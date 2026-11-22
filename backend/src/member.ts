@@ -17,7 +17,7 @@ function safeMember(row: Member) {
 }
 
 routes.post('/auth/register', async c => {
-  const body = await c.req.json<any>().catch(() => ({}));
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const username = String(body.username || '').trim();
   const name = String(body.name || '').trim();
   const phone = String(body.phone || '').trim();
@@ -42,7 +42,7 @@ routes.post('/auth/register', async c => {
 });
 
 routes.post('/auth/login', async c => {
-  const body = await c.req.json<any>().catch(() => ({}));
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const who = String(body.username || '').trim();
   const password = String(body.password || '');
   if (!who || !password) return c.json({ error: 'Username/nomor HP dan password wajib diisi.' }, 400);
