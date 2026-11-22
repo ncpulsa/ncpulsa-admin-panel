@@ -8,7 +8,7 @@ async function memberAuth(c: any): Promise<Member | null> {
   const header = c.req.header('Authorization') || '';
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
   if (!token) return null;
-  const id = await readSession(c.env, token);
+  const id = await readSession(c.env, token, 'member');
   if (!id) return null;
   return await c.env.DB.prepare('SELECT id,username,name,phone,email,level,status FROM users WHERE id=? AND status="active"').bind(id).first() as Promise<Member | null>;
 }
@@ -28,6 +28,14 @@ routes.post('/auth/register', async c => {
   if (phone.length < 8 || phone.length > 20 || !/^[0-9+ -]+$/.test(phone)) return c.json({ error: 'Nomor HP tidak valid.' }, 400);
   if (email && (email.length > 190 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return c.json({ error: 'Email tidak valid.' }, 400);
   if (password.length < 8 || password.length > 128) return c.json({ error: 'Password minimal 8 karakter.' }, 400);
+  const ip = c.req.header('CF-Connecting-IP') || 'unknown';
+  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const attempts = await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>? AND success=0')
+    .bind('member-register:' + ip, since).first<any>();
+  if ((attempts?.n || 0) >= 5) return c.json({ error: 'Terlalu banyak pendaftaran dari jaringan ini. Coba lagi satu jam.' }, 429);
+  await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,0,?)')
+    .bind('member-register:' + ip, new Date().toISOString()).run();
+
   const id = crypto.randomUUID(), walletId = crypto.randomUUID(), now = new Date().toISOString();
   try {
     await c.env.DB.batch([
@@ -37,7 +45,7 @@ routes.post('/auth/register', async c => {
   } catch {
     return c.json({ error: 'Username, nomor HP, atau email sudah terdaftar.' }, 409);
   }
-  const token = await createSession(c.env, id);
+  const token = await createSession(c.env, id, 'member');
   return c.json({ token, member: { id, username, name, phone, email: email || null, level: 'user' } }, 201);
 });
 
@@ -54,7 +62,7 @@ routes.post('/auth/login', async c => {
   const ok = !!row && row.status === 'active' && !!row.password_hash && await verifyPassword(password, row.password_hash);
   await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,?,?)').bind('member:' + ip, ok ? 1 : 0, new Date().toISOString()).run();
   if (!ok) return c.json({ error: 'Akun atau password salah.' }, 401);
-  const token = await createSession(c.env, row.id);
+  const token = await createSession(c.env, row.id, 'member');
   return c.json({ token, member: safeMember(row as Member) });
 });
 
