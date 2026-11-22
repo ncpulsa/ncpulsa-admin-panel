@@ -96,15 +96,18 @@ async function duplicateGuard(c: any, ref: string) {
 
 router.get('/outbound-ip', async c => {
   try {
-    const upstream = await fetch('https://api.ipify.org?format=json', { headers: { Accept: 'application/json' } });
-    if (!upstream.ok) return c.json({ error: 'Layanan pemeriksaan IP tidak merespons.' }, 502);
+    // api4.ipify.org is IPv4-only, so this tests an IPv4 outbound path specifically.
+    const upstream = await fetch('https://api4.ipify.org?format=json', { headers: { Accept: 'application/json' } });
+    if (!upstream.ok) return c.json({ ok: false, error: 'Layanan pemeriksaan IPv4 tidak merespons.', family: 4 }, 502);
     const data: any = await upstream.json();
     const ip = String(data?.ip || '').trim();
-    if (!ip) return c.json({ error: 'IP keluar tidak berhasil dibaca.' }, 502);
+    const parts = ip.split('.');
+    const validIPv4 = parts.length === 4 && parts.every(part => /^\\d{1,3}$/.test(part) && Number(part) >= 0 && Number(part) <= 255);
+    if (!validIPv4) return c.json({ ok: false, error: 'Worker belum mendapatkan alamat IPv4 outbound.', family: 4 }, 502);
     c.header('Cache-Control', 'no-store');
-    return c.json({ ok: true, ip, static: false, note: 'IP yang terlihat saat pemeriksaan ini. Cloudflare Workers tidak menjamin IP ini tetap untuk koneksi berikutnya.' });
+    return c.json({ ok: true, ip, family: 4, static: false, note: 'IPv4 yang terlihat saat pemeriksaan ini. Cloudflare Workers tidak menjamin IP ini tetap untuk koneksi berikutnya.' });
   } catch {
-    return c.json({ error: 'Gagal memeriksa IP keluar Worker.' }, 502);
+    return c.json({ ok: false, error: 'Gagal memeriksa jalur IPv4 keluar Worker.', family: 4 }, 502);
   }
 });
 
