@@ -1,0 +1,58 @@
+"""Local SQL invariants test. Uses Python stdlib SQLite; does not emulate Cloudflare Workers."""
+import pathlib, sqlite3, unittest
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+class WorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(':memory:')
+        self.db.execute('PRAGMA foreign_keys=ON')
+        for migration in sorted((ROOT/'database/migrations').glob('*.sql')):
+            self.db.executescript(migration.read_text())
+        now='2026-11-22T00:00:00.000Z'
+        self.db.execute("INSERT INTO roles(id,name) VALUES('role-super','Super Admin')")
+        self.db.execute("INSERT INTO admins(id,username,display_name,password_hash,status,created_at) VALUES('admin','root','Root','hash','active',?)",(now,))
+        self.db.execute("INSERT INTO users(id,username,name,level,status,created_at,updated_at) VALUES('u1','buyer','Buyer','user','active',?,?),( 'u2','agent','Agent','agen','active',?,?)",(now,now,now,now))
+        self.db.execute("UPDATE users SET upline_id='u2' WHERE id='u1'")
+        self.db.execute("INSERT INTO wallets(id,user_id,balance,updated_at) VALUES('w1','u1',50000,?)",(now,))
+        self.db.execute("INSERT INTO categories(id,name,slug,created_at,updated_at) VALUES('cat','Pulsa','pulsa',?,?)",(now,now))
+        self.db.execute("INSERT INTO products(id,provider_sku,name,category_id,cost_price,selling_price,pricing_mode,status,created_at,updated_at) VALUES('p1','SKU1','Pulsa 10K','cat',9000,10000,'manual','active',?,?)",(now,now))
+        self.db.execute("INSERT INTO reseller_levels(id,name,rank,commission_rate,created_at) VALUES('lvl','agen',1,10,?)",(now,))
+        self.db.commit()
+    def test_debit_ledger_and_idempotency(self):
+        now='2026-11-22T00:01:00.000Z';tx='tx1';key='request_key_12345'
+        self.db.execute("UPDATE wallets SET balance=balance-10000 WHERE user_id='u1' AND balance>=10000")
+        self.db.execute("INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) VALUES('l1','u1',-10000,'debit','transaction',?,'test',?)",(tx,now))
+        self.db.execute("INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,idempotency_key,created_at,updated_at) VALUES('tx1','u1','p1','ref1','08123456789',9000,10000,1000,'pending',?,?,?)",(key,now,now))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,idempotency_key,created_at,updated_at) VALUES('tx2','u1','p1','ref2','08123456789',9000,10000,1000,'pending',?,?,?)",(key,now,now))
+        self.assertEqual(self.db.execute("SELECT balance FROM wallets WHERE user_id='u1'").fetchone()[0],40000)
+    def test_refund_reference_is_unique(self):
+        now='2026-11-22T00:01:00.000Z'
+        self.db.execute("INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) VALUES('refund1','u1',10000,'credit','transaction_refund','tx1','refund',?)",(now,))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) VALUES('refund2','u1',10000,'credit','transaction_refund','tx1','duplicate',?)",(now,))
+    def test_manual_price_survives_provider_upsert(self):
+        now='2026-11-22T00:02:00.000Z'
+        self.db.execute("UPDATE products SET cost_price=9500,selling_price=CASE WHEN pricing_mode='manual' THEN selling_price ELSE 9500 END,updated_at=? WHERE provider_sku='SKU1'",(now,))
+        row=self.db.execute("SELECT cost_price,selling_price FROM products WHERE provider_sku='SKU1'").fetchone()
+        self.assertEqual(row,(9500,10000))
+    def test_deposit_approval_credits_wallet_once(self):
+        now='2026-11-22T00:04:00.000Z'
+        self.db.execute("INSERT INTO deposits(id,user_id,amount,method,status,created_at,updated_at) VALUES('d1','u1',5000,'bank_transfer','pending',?,?)",(now,now))
+        self.db.execute("UPDATE deposits SET status='approved' WHERE id='d1' AND status='pending'")
+        self.db.execute('INSERT INTO wallets(id,user_id,balance,updated_at) SELECT ?,?,?,? WHERE changes()=1 ON CONFLICT(user_id) DO UPDATE SET balance=wallets.balance+excluded.balance,updated_at=excluded.updated_at',('wallet-new','u1',5000,now))
+        self.db.execute("INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT 'dep-ledger','u1',5000,'credit','deposit','d1','deposit',? WHERE changes()=1",(now,))
+        self.db.execute("UPDATE deposits SET status='approved' WHERE id='d1' AND status='pending'")
+        self.db.execute('INSERT INTO wallets(id,user_id,balance,updated_at) SELECT ?,?,?,? WHERE changes()=1 ON CONFLICT(user_id) DO UPDATE SET balance=wallets.balance+excluded.balance,updated_at=excluded.updated_at',('wallet-new2','u1',5000,now))
+        self.assertEqual(self.db.execute("SELECT balance FROM wallets WHERE user_id='u1'").fetchone()[0],55000)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wallet_ledger WHERE reference_type='deposit' AND reference_id='d1'").fetchone()[0],1)
+    def test_price_history_tracks_cost_and_selling_types(self):
+        now='2026-11-22T00:05:00.000Z'
+        self.db.execute("INSERT INTO price_history(id,product_id,old_price,new_price,source,created_at,price_kind) VALUES('h1','p1',9000,9500,'provider_cost_sync',?,'cost')",(now,))
+        self.assertEqual(self.db.execute("SELECT price_kind FROM price_history WHERE id='h1'").fetchone()[0],'cost')
+    def test_callback_commission_is_unique(self):
+        now='2026-11-22T00:03:00.000Z'
+        self.db.execute("INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at) VALUES('tx1','u1','p1','ref1','0812',9000,10000,1000,'success',?,?)",(now,now))
+        self.db.execute("INSERT INTO commissions(id,user_id,transaction_id,amount,status,created_at) VALUES('c1','u2','tx1',100,'approved',?)",(now,))
+        self.db.execute("INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at) VALUES('c2','u2','tx1',100,'approved',?)",(now,))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM commissions WHERE transaction_id='tx1'").fetchone()[0],1)
+if __name__=='__main__': unittest.main(verbosity=2)
