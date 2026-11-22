@@ -28,8 +28,10 @@ app.post('/api/auth/bootstrap',async c=>{
 
   return c.json({ok:true,admin_id:id},201);
  }catch(e){
-  console.error('BOOTSTRAP_ERROR',{stage,name:e instanceof Error?e.name:'UnknownError',message:e instanceof Error?e.message:String(e)});
-  return c.json({error:'Bootstrap gagal',stage},500);
+  const detail=e instanceof Error?e.message:String(e);
+  console.error('BOOTSTRAP_ERROR',{stage,name:e instanceof Error?e.name:'UnknownError',message:detail});
+  return c.json({error:'Bootstrap gagal',stage,detail},500);
+}
  }
 });
 app.post('/api/auth/login',async c=>{const b=await c.req.json<any>();const who=String(b.username||'').trim();const ip=c.req.header('CF-Connecting-IP')||'unknown';const since=new Date(Date.now()-15*60*1000).toISOString();const attempts=await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>? AND success=0').bind(ip,since).first<any>();if((attempts?.n||0)>=8)return c.json({error:'Terlalu banyak percobaan. Coba lagi 15 menit.'},429);const row=await c.env.DB.prepare('SELECT id,username,email,display_name,password_hash,status FROM admins WHERE username=? OR email=?').bind(who,who).first<any>();const ok=!!row&&row.status==='active'&&await verifyPassword(String(b.password||''),row.password_hash);await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,?,?)').bind(ip,ok?1:0,new Date().toISOString()).run();if(!ok)return c.json({error:'Username atau password salah'},401);const token=await createSession(c.env,row.id);await c.env.DB.prepare('UPDATE admins SET last_login_at=? WHERE id=?').bind(new Date().toISOString(),row.id).run();await audit(c,'admin.login','admin',row.id);c.header('Set-Cookie',`np_session=${token}; HttpOnly; ${new URL(c.req.url).protocol==='https:'?'Secure; SameSite=None;':'SameSite=Lax;'} Path=/; Max-Age=${Number(c.env.SESSION_TTL_SECONDS||28800)}`);return c.json({admin:{id:row.id,username:row.username,display_name:row.display_name,role:'Admin'}});});
