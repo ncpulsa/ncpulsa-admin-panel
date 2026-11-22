@@ -1,0 +1,2 @@
+# Payment Gateway
+Belum ada adapter provider tertentu pada rilis ini karena belum ada nama provider dan kredensial merchant. Integrasi harus menambahkan create invoice, status inquiry, webhook signature verification, idempotency berdasarkan external transaction ID, expiry, dan rekonsiliasi. Hanya webhook terverifikasi atau status inquiry resmi yang boleh mengkredit wallet. Redirect browser tidak pernah menjadi bukti pembayaran.
