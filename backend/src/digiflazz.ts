@@ -86,7 +86,7 @@ function sign(cfg: { username: string; key: string }, suffix: string) {
 }
 async function prior(c: any, ref: string) {
   return await c.env.DB.prepare('SELECT created_at,response_body FROM provider_request_logs WHERE provider=? AND request_ref=? ORDER BY created_at DESC LIMIT 1')
-    .bind('digiflazz-api', ref).first<any>();
+    .bind('digiflazz-api', ref).first();
 }
 async function duplicateGuard(c: any, ref: string) {
   const old = await prior(c, ref);
@@ -230,7 +230,7 @@ router.post('/deposit', async c => {
 router.get('/logs', async c => {
   const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || 30)));
   const rows = await c.env.DB.prepare('SELECT id,mode,request_ref,http_status,response_body,duration_ms,created_at FROM provider_request_logs WHERE provider=? ORDER BY created_at DESC LIMIT ?')
-    .bind('digiflazz-api', limit).all<any>();
+    .bind('digiflazz-api', limit).all();
   return c.json({ items: rows.results });
 });
 
@@ -257,7 +257,7 @@ router.post('/webhook', async c => {
     const event = c.req.header('X-Digiflazz-Event') || 'unknown';
     await c.env.DB.prepare('INSERT OR IGNORE INTO provider_callbacks(id,serverid,clientid,statuscode,kp,msisdn,sn,msg,payload,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
       .bind(crypto.randomUUID(), 'digiflazz-api', ref, event + ':' + status, String(data.buyer_sku_code || ''), String(data.customer_no || ''), String(data.sn || ''), String(data.message || ''), raw.slice(0,8000), new Date().toISOString()).run();
-    const tx = await c.env.DB.prepare('SELECT * FROM transactions WHERE provider_ref=?').bind(ref).first<any>();
+    const tx = await c.env.DB.prepare('SELECT * FROM transactions WHERE provider_ref=?').bind(ref).first();
     if (tx && tx.status === 'pending' && status !== 'pending') {
       const now = new Date().toISOString();
       const changed = await c.env.DB.prepare('UPDATE transactions SET status=?,serial_number=?,provider_message=?,updated_at=? WHERE id=? AND status="pending"')
