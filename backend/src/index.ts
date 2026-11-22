@@ -15,7 +15,7 @@ function isAllowedAppOrigin(origin:string|undefined,configuredOrigin:string):boo
  if(origin===configuredOrigin)return true;
  try{
   const url=new URL(origin);
-  return url.protocol==='https:'&&/^(?:[a-z0-9-]+\\.)?ncpulsa-admin-panel\\.pages\\.dev$/i.test(url.hostname)&&url.port==='';
+  return url.protocol==='https:'&&/^(?:[a-z0-9-]+\.)?ncpulsa-admin-panel\.pages\.dev$/i.test(url.hostname)&&url.port==='';
  }catch{return false;}
 }
 app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token','X-Callback-Secret']}));
