@@ -3,7 +3,35 @@ const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 app.use('/api/*',cors({origin:(origin,c)=>origin===c.env.APP_ORIGIN?origin:c.env.APP_ORIGIN,credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token','X-Callback-Secret']}));
 app.use('/api/*',async(c,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(c.req.method)){const path=new URL(c.req.url).pathname,origin=c.req.header('Origin');const externalCallback=path==='/api/provider/digiflazz/callback-v2'||path==='/api/auth/bootstrap';if(!externalCallback&&(!origin||origin!==c.env.APP_ORIGIN))return c.json({error:'Origin tidak diizinkan atau tidak tersedia'},403);}await next();});
 app.get('/health',c=>c.json({ok:true,service:'ncpulsa-api',time:new Date().toISOString()}));
-app.post('/api/auth/bootstrap',async c=>{const secret=c.req.header('X-Bootstrap-Secret');if(!c.env.BOOTSTRAP_SECRET||secret!==c.env.BOOTSTRAP_SECRET)return c.json({error:'Bootstrap tidak diizinkan'},403);const count=await c.env.DB.prepare('SELECT COUNT(*) n FROM admins').first<any>();if(count?.n)return c.json({error:'Bootstrap hanya boleh dilakukan saat belum ada admin'},409);const body=await c.req.json<any>();if(!/^[a-zA-Z0-9_.-]{3,40}$/.test(body.username||'')||typeof body.password!=='string'||body.password.length<12||typeof body.display_name!=='string')return c.json({error:'Username tidak valid; password minimal 12 karakter; nama wajib diisi'},400);const id=crypto.randomUUID(),hash=await hashPassword(body.password);await c.env.DB.batch([c.env.DB.prepare('INSERT INTO admins(id,username,email,display_name,password_hash,status,created_at) VALUES(?,?,?,?,?,?,?)').bind(id,body.username,body.email||null,body.display_name,hash,'active',new Date().toISOString()),c.env.DB.prepare('INSERT INTO admin_roles(admin_id,role_id) SELECT ?,id FROM roles WHERE name="Super Admin"').bind(id)]);return c.json({ok:true,admin_id:id},201);});
+app.post('/api/auth/bootstrap',async c=>{
+ let stage='check_secret';
+ try{
+  const secret=c.req.header('X-Bootstrap-Secret');
+  if(!c.env.BOOTSTRAP_SECRET||secret!==c.env.BOOTSTRAP_SECRET)return c.json({error:'Bootstrap tidak diizinkan'},403);
+
+  stage='check_admin_count';
+  const count=await c.env.DB.prepare('SELECT COUNT(*) n FROM admins').first<any>();
+  if(count?.n)return c.json({error:'Bootstrap hanya boleh dilakukan saat belum ada admin'},409);
+
+  stage='parse_body';
+  const body=await c.req.json<any>();
+  if(!/^[a-zA-Z0-9_.-]{3,40}$/.test(body.username||'')||typeof body.password!=='string'||body.password.length<12||typeof body.display_name!=='string')return c.json({error:'Username tidak valid; password minimal 12 karakter; nama wajib diisi'},400);
+
+  stage='hash_password';
+  const id=crypto.randomUUID(),hash=await hashPassword(body.password);
+
+  stage='insert_admin_and_role';
+  await c.env.DB.batch([
+   c.env.DB.prepare('INSERT INTO admins(id,username,email,display_name,password_hash,status,created_at) VALUES(?,?,?,?,?,?,?)').bind(id,body.username,body.email||null,body.display_name,hash,'active',new Date().toISOString()),
+   c.env.DB.prepare('INSERT INTO admin_roles(admin_id,role_id) SELECT ?,id FROM roles WHERE name="Super Admin"').bind(id)
+  ]);
+
+  return c.json({ok:true,admin_id:id},201);
+ }catch(e){
+  console.error('BOOTSTRAP_ERROR',{stage,name:e instanceof Error?e.name:'UnknownError',message:e instanceof Error?e.message:String(e)});
+  return c.json({error:'Bootstrap gagal',stage},500);
+ }
+});
 app.post('/api/auth/login',async c=>{const b=await c.req.json<any>();const who=String(b.username||'').trim();const ip=c.req.header('CF-Connecting-IP')||'unknown';const since=new Date(Date.now()-15*60*1000).toISOString();const attempts=await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>? AND success=0').bind(ip,since).first<any>();if((attempts?.n||0)>=8)return c.json({error:'Terlalu banyak percobaan. Coba lagi 15 menit.'},429);const row=await c.env.DB.prepare('SELECT id,username,email,display_name,password_hash,status FROM admins WHERE username=? OR email=?').bind(who,who).first<any>();const ok=!!row&&row.status==='active'&&await verifyPassword(String(b.password||''),row.password_hash);await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,?,?)').bind(ip,ok?1:0,new Date().toISOString()).run();if(!ok)return c.json({error:'Username atau password salah'},401);const token=await createSession(c.env,row.id);await c.env.DB.prepare('UPDATE admins SET last_login_at=? WHERE id=?').bind(new Date().toISOString(),row.id).run();await audit(c,'admin.login','admin',row.id);c.header('Set-Cookie',`np_session=${token}; HttpOnly; ${new URL(c.req.url).protocol==='https:'?'Secure; SameSite=None;':'SameSite=Lax;'} Path=/; Max-Age=${Number(c.env.SESSION_TTL_SECONDS||28800)}`);return c.json({admin:{id:row.id,username:row.username,display_name:row.display_name,role:'Admin'}});});
 app.post('/api/auth/logout',auth,async c=>{await audit(c,'admin.logout');c.header('Set-Cookie','np_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0');return c.json({ok:true});});
 app.get('/api/auth/me',auth,c=>c.json({admin:c.get('admin')}));
