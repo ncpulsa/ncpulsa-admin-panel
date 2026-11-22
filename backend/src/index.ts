@@ -55,6 +55,19 @@ app.post('/api/auth/login',async c=>{const b=await c.req.json<any>();const who=S
 app.post('/api/auth/logout',auth,async c=>{await audit(c,'admin.logout');c.header('Set-Cookie','np_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0');return c.json({ok:true});});
 app.get('/api/auth/me',auth,c=>c.json({admin:c.get('admin')}));
 app.use('/api/*',async(c,next)=>{const path=new URL(c.req.url).pathname;if(['/api/auth/login','/api/auth/bootstrap','/api/provider/digiflazz/callback','/api/provider/digiflazz/callback-v2'].includes(path))return next();const response=await auth(c,async()=>{});if(response instanceof Response)return response;const admin=c.get('admin');if(admin?.role!=='Super Admin'){let permission='dashboard.read';if(path.startsWith('/api/products')||path.startsWith('/api/categories')||path.startsWith('/api/pricing')||path.startsWith('/api/promotions'))permission='products.manage';else if(path.startsWith('/api/users'))permission='users.manage';else if(path.startsWith('/api/transactions'))permission='transactions.manage';else if(path.startsWith('/api/deposits'))permission='deposits.manage';else if(path.startsWith('/api/wallet')||path.startsWith('/api/commissions'))permission='wallet.manage';else if(path.startsWith('/api/provider'))permission='provider.manage';else if(path.startsWith('/api/support'))permission='support.manage';else if(path.startsWith('/api/reports')||path.startsWith('/api/audit'))permission='reports.read';if(!admin?.permissions?.includes(permission))return c.json({error:'Tidak memiliki izin untuk fitur ini'},403);}return next();});
+app.get('/api/provider/digiflazz/outbound-ip',async c=>{
+ try{
+  const upstream=await fetch('https://api.ipify.org?format=json',{headers:{Accept:'application/json'}});
+  if(!upstream.ok)return c.json({error:'Layanan pemeriksaan IP tidak merespons'},502);
+  const result=await upstream.json<any>();
+  const ip=String(result?.ip||'').trim();
+  if(!ip)return c.json({error:'Alamat IP keluar tidak berhasil dibaca'},502);
+  c.header('Cache-Control','no-store');
+  return c.json({ok:true,ip,static:false,note:'IP ini adalah IP keluar yang teramati saat pemeriksaan. Cloudflare Workers tidak menjamin IP ini tetap atau selalu sama untuk koneksi ke Digiflazz.'});
+ }catch{
+  return c.json({error:'Gagal memeriksa IP keluar Worker'},502);
+ }
+});
 app.get('/api/provider/digiflazz/mode',async c=>{const mode=await getDigiflazzMode(c.env.DB);return c.json({mode});});
 app.get('/api/provider/digiflazz/credentials',async c=>{
  const config=await getDigiflazzApiConfig(c.env.DB,c.env.SESSION_SECRET);
