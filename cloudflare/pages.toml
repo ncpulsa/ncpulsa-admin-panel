@@ -1,0 +1,4 @@
+# Cloudflare Pages settings
+# Build command: npm run build -w frontend
+# Build output directory: frontend/dist
+# Root directory: /
