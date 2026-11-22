@@ -19,7 +19,7 @@ function isAllowedAppOrigin(origin:string|undefined,configuredOrigin:string):boo
  }catch{return false;}
 }
 app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token','X-Callback-Secret']}));
-app.use('/api/*',async(c,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(c.req.method)){const path=new URL(c.req.url).pathname,origin=c.req.header('Origin');const externalCallback=path==='/api/provider/digiflazz/callback-v2'||path==='/api/provider/digiflazz/webhook'||path==='/api/auth/bootstrap';if(path.startsWith('/api/member/auth/')&&!origin)return next();if(!externalCallback&&!isAllowedAppOrigin(origin,c.env.APP_ORIGIN))return c.json({error:'Origin tidak diizinkan atau tidak tersedia'},403);}await next();});
+app.use('/api/*',async(c,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(c.req.method)){const path=new URL(c.req.url).pathname,origin=c.req.header('Origin');const externalCallback=path==='/api/provider/digiflazz/callback-v2'||path==='/api/provider/digiflazz/webhook'||path==='/api/auth/bootstrap';if(path.startsWith('/api/member/'))return next();if(!externalCallback&&!isAllowedAppOrigin(origin,c.env.APP_ORIGIN))return c.json({error:'Origin tidak diizinkan atau tidak tersedia'},403);}await next();});
 app.get('/health',c=>c.json({ok:true,service:'ncpulsa-api',time:new Date().toISOString()}));
 app.post('/api/auth/bootstrap',async c=>{
  let stage='check_secret';
