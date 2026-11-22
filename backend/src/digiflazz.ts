@@ -257,12 +257,29 @@ router.post('/webhook', async c => {
     const event = c.req.header('X-Digiflazz-Event') || 'unknown';
     await c.env.DB.prepare('INSERT OR IGNORE INTO provider_callbacks(id,serverid,clientid,statuscode,kp,msisdn,sn,msg,payload,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
       .bind(crypto.randomUUID(), 'digiflazz-api', ref, event + ':' + status, String(data.buyer_sku_code || ''), String(data.customer_no || ''), String(data.sn || ''), String(data.message || ''), raw.slice(0,8000), new Date().toISOString()).run();
-    const tx = await c.env.DB.prepare('SELECT id,status FROM transactions WHERE provider_ref=?').bind(ref).first<any>();
+    const tx = await c.env.DB.prepare('SELECT * FROM transactions WHERE provider_ref=?').bind(ref).first<any>();
     if (tx && tx.status === 'pending' && status !== 'pending') {
-      await c.env.DB.prepare('UPDATE transactions SET status=?,serial_number=?,provider_message=?,updated_at=? WHERE id=? AND status="pending"')
-        .bind(status, String(data.sn || ''), String(data.message || ''), new Date().toISOString(), tx.id).run();
-      await c.env.DB.prepare('INSERT INTO transaction_status_history(id,transaction_id,old_status,new_status,source,note,created_at) VALUES(?,?,"pending",?,"digiflazz_webhook",?,?)')
-        .bind(crypto.randomUUID(), tx.id, status, String(data.message || '').slice(0,500), new Date().toISOString()).run();
+      const now = new Date().toISOString();
+      const changed = await c.env.DB.prepare('UPDATE transactions SET status=?,serial_number=?,provider_message=?,updated_at=? WHERE id=? AND status="pending"')
+        .bind(status, String(data.sn || ''), String(data.message || ''), now, tx.id).run();
+      if (changed.meta.changes) {
+        await c.env.DB.prepare('INSERT INTO transaction_status_history(id,transaction_id,old_status,new_status,source,note,created_at) VALUES(?,?,"pending",?,"digiflazz_webhook",?,?)')
+          .bind(crypto.randomUUID(), tx.id, status, String(data.message || '').slice(0,500), now).run();
+        if (status === 'failed') {
+          const refunded = await c.env.DB.prepare('SELECT id FROM wallet_ledger WHERE reference_type=? AND reference_id=?').bind('transaction_refund', tx.id).first();
+          if (!refunded) {
+            await c.env.DB.batch([
+              c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET balance=wallets.balance+excluded.balance,updated_at=excluded.updated_at')
+                .bind(crypto.randomUUID(), tx.user_id, tx.selling_price, now),
+              c.env.DB.prepare('INSERT OR IGNORE INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) VALUES(?,?,?,"credit","transaction_refund",?,"Refund transaksi Digiflazz gagal",?)')
+                .bind(crypto.randomUUID(), tx.user_id, tx.selling_price, tx.id, now)
+            ]);
+          }
+        } else if (status === 'success') {
+          await c.env.DB.prepare('INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at) SELECT ?,u.upline_id,CAST(?*COALESCE(rl.commission_rate,0)/100 AS INTEGER),"approved",? FROM users u LEFT JOIN reseller_levels rl ON rl.name=(SELECT level FROM users WHERE id=u.upline_id) WHERE u.id=? AND u.upline_id IS NOT NULL')
+            .bind(crypto.randomUUID(), tx.profit, now, tx.user_id).run();
+        }
+      }
     }
   }
   return c.json({ ok: true });
