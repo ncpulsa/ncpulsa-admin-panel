@@ -1,0 +1,23 @@
+{
+  "name": "ncpulsa-admin-panel",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w frontend",
+    "dev:api": "npm run dev -w backend",
+    "build": "npm run build -w frontend && npm run typecheck -w backend",
+    "test": "npm run test -w backend",
+    "db:migrate:local": "wrangler d1 migrations apply ncpulsa-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply ncpulsa-db --remote",
+    "deploy:api": "wrangler deploy --config backend/wrangler.toml",
+    "deploy:web": "npm run build -w frontend && wrangler pages deploy frontend/dist --project-name ncpulsa-admin",
+    "test:sql": "python3 tests/sqlite_workflows_test.py"
+  },
+  "devDependencies": {
+    "wrangler": "^4.45.0"
+  }
+}
