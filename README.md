@@ -1,4 +1,4 @@
-# NcPulsa Admin Panel v4
+# NcPulsa Admin Panel
 
 Admin console berbasis React + Vite (Cloudflare Pages), Hono (Cloudflare Workers), D1, R2, dan Cron Triggers.
 
