@@ -191,7 +191,7 @@ export function requirePermission(
 }
 
 export async function audit(
-  c: Context<{ Bindings: Env; Variables: { admin?: Admin } }>,
+  c: Context<{ Bindings: Env; Variables: { admin: any } }, any, {}>,
   action: string,
   entity?: string,
   entityId?: string,
