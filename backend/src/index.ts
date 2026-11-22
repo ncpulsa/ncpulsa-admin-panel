@@ -10,8 +10,16 @@ async function getDigiflazzMode(_db:D1Database):Promise<'development'>{
  return 'development';
 }
 
-app.use('/api/*',cors({origin:(origin,c)=>origin===c.env.APP_ORIGIN?origin:c.env.APP_ORIGIN,credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token','X-Callback-Secret']}));
-app.use('/api/*',async(c,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(c.req.method)){const path=new URL(c.req.url).pathname,origin=c.req.header('Origin');const externalCallback=path==='/api/provider/digiflazz/callback-v2'||path==='/api/auth/bootstrap';if(!externalCallback&&(!origin||origin!==c.env.APP_ORIGIN))return c.json({error:'Origin tidak diizinkan atau tidak tersedia'},403);}await next();});
+function isAllowedAppOrigin(origin:string|undefined,configuredOrigin:string):boolean{
+ if(!origin)return false;
+ if(origin===configuredOrigin)return true;
+ try{
+  const url=new URL(origin);
+  return url.protocol==='https:'&&/^(?:[a-z0-9-]+\\.)?ncpulsa-admin-panel\\.pages\\.dev$/i.test(url.hostname)&&url.port==='';
+ }catch{return false;}
+}
+app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token','X-Callback-Secret']}));
+app.use('/api/*',async(c,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(c.req.method)){const path=new URL(c.req.url).pathname,origin=c.req.header('Origin');const externalCallback=path==='/api/provider/digiflazz/callback-v2'||path==='/api/auth/bootstrap';if(!externalCallback&&!isAllowedAppOrigin(origin,c.env.APP_ORIGIN))return c.json({error:'Origin tidak diizinkan atau tidak tersedia'},403);}await next();});
 app.get('/health',c=>c.json({ok:true,service:'ncpulsa-api',time:new Date().toISOString()}));
 app.post('/api/auth/bootstrap',async c=>{
  let stage='check_secret';
