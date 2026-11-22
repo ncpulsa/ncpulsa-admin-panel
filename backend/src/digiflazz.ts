@@ -171,6 +171,9 @@ router.post('/postpaid/pay', async c => {
   if (!sku || !customer || !ref) return c.json({ error: 'Kode produk, nomor pelanggan, dan Ref ID valid wajib diisi.' }, 400);
   const inquiry = await prior(c, 'inq:' + ref);
   if (!inquiry) return c.json({ error: 'Tagihan belum dicek di NcPulsa. Lakukan inquiry dahulu.' }, 409);
+  let inquiryResponse: any = {}; try { inquiryResponse = JSON.parse(String(inquiry.response_body || '{}')); } catch {}
+  const inquiryData = inquiryResponse?.data;
+  if (!inquiryData || !['sukses','success'].includes(String(inquiryData.status || '').toLowerCase())) return c.json({ error: 'Inquiry belum berstatus sukses. Jangan bayar sebelum data tagihan valid.', inquiry_status: inquiryData?.status || 'unknown' }, 409);
   const age = Date.now() - new Date(inquiry.created_at).getTime();
   if (age > 24 * 60 * 60 * 1000 || new Date(inquiry.created_at).toDateString() !== new Date().toDateString())
     return c.json({ error: 'Tagihan hanya dapat dibayar pada tanggal yang sama dengan tanggal inquiry. Silakan cek tagihan ulang.' }, 409);
@@ -201,7 +204,7 @@ router.post('/deposit', async c => {
   const r = await ready(c); if (r.error) return c.json({ error: r.error }, 400);
   const b = await c.req.json<any>().catch(() => ({}));
   const amount = Math.trunc(Number(b.amount)), bank = validText(b.bank, 40), owner = validText(b.owner_name, 100), ref = safeRef(b.ref_id);
-  if (!Number.isSafeInteger(amount) || amount < 10000 || amount > 1000000000 || !bank || !owner || !ref)
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000000 || !bank || !owner || !ref)
     return c.json({ error: 'Nominal deposit (minimal Rp10.000), bank, nama pemilik, dan Ref ID wajib valid.' }, 400);
   const dup = await duplicateGuard(c, 'deposit:' + ref); if (dup) return dup;
   const result = await send(c, '/deposit', { username: r.cfg.username, amount, Bank: bank, owner_name: owner, sign: sign(r.cfg, 'deposit') }, 'deposit:' + ref);
