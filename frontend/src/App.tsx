@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react'; import type {FormEvent} from 'react';
 import DigiflazzOperations from './DigiflazzOperations';
 import {Activity,ArrowDownToLine,ArrowUpRight,BarChart3,Boxes,CheckCircle2,CircleDollarSign,ClipboardList,Command, CreditCard, Gauge, Headphones, LayoutDashboard, LogOut, Menu, Package, Plus, RefreshCw, Search, Settings, ShieldCheck, Users, Wallet, X} from 'lucide-react';
-const API=import.meta.env.VITE_API_BASE_URL||'http://127.0.0.1:8787';
+const API=import.meta.env.VITE_API_BASE_URL||'https://ncpulsa-api.ncpulsa.workers.dev';
 type User={id:string,username:string,display_name:string,role:string};
 async function request(path:string,opts:RequestInit={}){const r=await fetch(API+path,{...opts,credentials:'include',headers:{'Content-Type':'application/json',...(opts.headers||{})}});const d=await r.json().catch(()=>({error:'Respons server tidak valid'}));if(!r.ok)throw new Error(d.error||'Permintaan gagal');return d;}
 const nav=[['Ringkasan',LayoutDashboard],['Produk',Package],['Kategori',Boxes],['Pengguna',Users],['Transaksi',ClipboardList],['Deposit',ArrowDownToLine],['Wallet',Wallet],['Harga',CircleDollarSign],['Reseller & Komisi',Activity],['Promo',CreditCard],['Customer Service',Headphones],['Laporan',BarChart3],['Pengaturan Provider',Settings],['Audit Log',ShieldCheck]] as const;
