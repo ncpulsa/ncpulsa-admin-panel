@@ -94,6 +94,20 @@ async function duplicateGuard(c: any, ref: string) {
   return c.json({ error: 'Ref ID sudah pernah digunakan. Gunakan ID transaksi baru agar tidak terjadi transaksi ganda.', ref_id: ref }, 409);
 }
 
+router.get('/outbound-ip', async c => {
+  try {
+    const upstream = await fetch('https://api.ipify.org?format=json', { headers: { Accept: 'application/json' } });
+    if (!upstream.ok) return c.json({ error: 'Layanan pemeriksaan IP tidak merespons.' }, 502);
+    const data: any = await upstream.json();
+    const ip = String(data?.ip || '').trim();
+    if (!ip) return c.json({ error: 'IP keluar tidak berhasil dibaca.' }, 502);
+    c.header('Cache-Control', 'no-store');
+    return c.json({ ok: true, ip, static: false, note: 'IP yang terlihat saat pemeriksaan ini. Cloudflare Workers tidak menjamin IP ini tetap untuk koneksi berikutnya.' });
+  } catch {
+    return c.json({ error: 'Gagal memeriksa IP keluar Worker.' }, 502);
+  }
+});
+
 router.post('/balance', async c => {
   const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
   const { cfg } = r;
