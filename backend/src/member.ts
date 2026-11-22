@@ -10,7 +10,7 @@ async function memberAuth(c: any): Promise<Member | null> {
   if (!token) return null;
   const id = await readSession(c.env, token);
   if (!id) return null;
-  return await c.env.DB.prepare('SELECT id,username,name,phone,email,level,status FROM users WHERE id=? AND status="active"').bind(id).first<Member>();
+  return await c.env.DB.prepare('SELECT id,username,name,phone,email,level,status FROM users WHERE id=? AND status="active"').bind(id).first() as Promise<Member | null>;
 }
 function safeMember(row: Member) {
   return { id: row.id, username: row.username, name: row.name, phone: row.phone, email: row.email, level: row.level };
