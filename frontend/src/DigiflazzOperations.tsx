@@ -25,6 +25,7 @@ export default function DigiflazzOperations() {
   const [postpaid, setPostpaid] = useState({ buyer_sku_code: '', customer_no: '', ref_id: '' });
   const [deposit, setDeposit] = useState({ amount: '100000', bank: 'BCA', owner_name: '', ref_id: '' });
   const [logs, setLogs] = useState<any[]>([]);
+  const [outboundIP, setOutboundIP] = useState<any>(null);
 
   async function run(path: string, body: any, confirmText?: string) {
     if (confirmText && !window.confirm(confirmText)) return;
@@ -73,7 +74,7 @@ export default function DigiflazzOperations() {
         <label>Brand<input value={filters.brand} onChange={e => setFilters({ ...filters, brand: e.target.value })} placeholder="Contoh: TELKOMSEL" /></label>
         <label>Kode produk<input value={filters.code} onChange={e => setFilters({ ...filters, code: e.target.value })} /></label>
       </div>
-      <button className="primary" disabled={busy} onClick={() => run('/api/provider/digiflazz/price-list', filters)}>Ambil daftar harga</button>
+      <div className="heading-actions"><button className="primary" disabled={busy} onClick={() => run('/api/provider/digiflazz/price-list', filters)}>Ambil daftar harga</button><button className="mini-action" disabled={busy} onClick={() => run('/api/provider/digiflazz/sync', filters, 'Sinkronkan katalog Digiflazz ke database NcPulsa? Harga manual tetap dipertahankan.')}>Sinkronkan ke produk NcPulsa</button></div>
       {result?.items && <div className="table-wrap" style={{ marginTop: 16 }}><table><thead><tr><th>Produk</th><th>Kode</th><th>Kategori</th><th>Brand</th><th>Modal</th><th>Status</th></tr></thead><tbody>
         {result.items.slice(0, 100).map((p: any, i: number) => <tr key={p.buyer_sku_code || i}><td>{p.product_name}</td><td>{p.buyer_sku_code}</td><td>{p.category}</td><td>{p.brand}</td><td>{rupiah(p.price)}</td><td>{p.buyer_product_status && p.seller_product_status ? 'Aktif' : 'Nonaktif'}</td></tr>)}
       </tbody></table><p className="muted tiny">Menampilkan maksimal 100 dari {result.count} produk. Gunakan sinkronisasi katalog di menu Produk untuk menyimpan harga ke database NcPulsa.</p></div>}
@@ -130,6 +131,7 @@ export default function DigiflazzOperations() {
 
     {message && <p className="muted tiny" style={{ marginTop: 12 }}>{message}</p>}
     {result && <div className="secret-help" style={{ marginTop: 14 }}><b>Respons API Digiflazz</b>{result.deposit !== undefined && <h2>{rupiah(result.deposit)}</h2>}<pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 360, overflow: 'auto' }}>{JSON.stringify(result.data ?? result, null, 2)}</pre></div>}
+    <div className="secret-help" style={{ marginTop: 16 }}><b>IP keluar Worker</b><p className="muted tiny">Periksa IP yang terlihat dari Worker untuk membantu pengujian whitelist. Ini bukan IP statis yang dijamin.</p><button className="mini-action" disabled={busy} onClick={async()=>{setBusy(true);try{setOutboundIP(await api('/api/provider/digiflazz/outbound-ip'));}catch(e:any){setMessage(e.message);}finally{setBusy(false);}}}>Periksa IP keluar</button>{outboundIP&&<p><b>{outboundIP.ip}</b><br/><small className="muted">{outboundIP.note}</small></p>}</div>
     <div className="secret-help" style={{ marginTop: 16 }}><b>Alamat webhook</b><p className="muted tiny">Daftarkan URL ini pada pengaturan Webhook Digiflazz:</p><code>{API}/api/provider/digiflazz/webhook</code><p className="muted tiny">Gunakan Secret webhook yang sama dengan CALLBACK_SHARED_SECRET di Worker.</p></div>
   </div>;
 }
