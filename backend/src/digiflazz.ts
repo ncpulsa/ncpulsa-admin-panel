@@ -122,7 +122,7 @@ router.post('/price-list', async c => {
 });
 
 router.post('/prepaid', async c => {
-  const r = await ready(c); if (r.error) return c.json({ error: r.error }, 400);
+  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
   const b = await c.req.json<any>().catch(() => ({}));
   const sku = validText(b.buyer_sku_code, 100), customer = validText(b.customer_no, 100), ref = safeRef(b.ref_id);
   if (!sku || !customer || !ref) return c.json({ error: 'Kode produk, nomor tujuan, dan Ref ID valid wajib diisi.' }, 400);
@@ -135,7 +135,7 @@ router.post('/prepaid', async c => {
 });
 
 router.post('/prepaid/status', async c => {
-  const r = await ready(c); if (r.error) return c.json({ error: r.error }, 400);
+  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
   const b = await c.req.json<any>().catch(() => ({})), ref = safeRef(b.ref_id);
   if (!ref) return c.json({ error: 'Ref ID tidak valid.' }, 400);
   const old = await prior(c, ref);
@@ -153,7 +153,7 @@ router.post('/prepaid/status', async c => {
 });
 
 router.post('/postpaid/inquiry', async c => {
-  const r = await ready(c); if (r.error) return c.json({ error: r.error }, 400);
+  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
   const b = await c.req.json<any>().catch(() => ({}));
   const sku = validText(b.buyer_sku_code, 100), customer = validText(b.customer_no, 120), ref = safeRef(b.ref_id);
   if (!sku || !customer || !ref) return c.json({ error: 'Kode produk, nomor pelanggan, dan Ref ID valid wajib diisi.' }, 400);
@@ -165,7 +165,7 @@ router.post('/postpaid/inquiry', async c => {
 });
 
 router.post('/postpaid/pay', async c => {
-  const r = await ready(c); if (r.error) return c.json({ error: r.error }, 400);
+  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
   const b = await c.req.json<any>().catch(() => ({}));
   const sku = validText(b.buyer_sku_code, 100), customer = validText(b.customer_no, 120), ref = safeRef(b.ref_id);
   if (!sku || !customer || !ref) return c.json({ error: 'Kode produk, nomor pelanggan, dan Ref ID valid wajib diisi.' }, 400);
@@ -186,7 +186,7 @@ router.post('/postpaid/pay', async c => {
 });
 
 router.post('/postpaid/status', async c => {
-  const r = await ready(c); if (r.error) return c.json({ error: r.error }, 400);
+  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
   const b = await c.req.json<any>().catch(() => ({}));
   const sku = validText(b.buyer_sku_code, 100), customer = validText(b.customer_no, 120), ref = safeRef(b.ref_id);
   if (!sku || !customer || !ref) return c.json({ error: 'Kode produk, nomor pelanggan, dan Ref ID wajib diisi.' }, 400);
@@ -201,7 +201,7 @@ router.post('/postpaid/status', async c => {
 });
 
 router.post('/deposit', async c => {
-  const r = await ready(c); if (r.error) return c.json({ error: r.error }, 400);
+  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
   const b = await c.req.json<any>().catch(() => ({}));
   const amount = Math.trunc(Number(b.amount)), bank = validText(b.bank, 40), owner = validText(b.owner_name, 100), ref = safeRef(b.ref_id);
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000000 || !bank || !owner || !ref)
