@@ -76,10 +76,10 @@ async function send(c: any, endpoint: string, payload: any, ref: string) {
   }
   return { ok: true, status: response.status, data: parsed.data, error: null, rc: parsed.data?.rc || null };
 }
-async function ready(c: any) {
+async function ready(c: any): Promise<{ error: string | null; cfg: { username: string; key: string } | null }> {
   const cfg = await credentials(c.env.DB, c.env.SESSION_SECRET);
-  if (!cfg.username || !cfg.key) return { error: 'Username dan Development Key Digiflazz belum disimpan.' };
-  return { cfg };
+  if (!cfg.username || !cfg.key) return { error: 'Username dan Development Key Digiflazz belum disimpan.', cfg: null };
+  return { error: null, cfg };
 }
 function sign(cfg: { username: string; key: string }, suffix: string) {
   return md5(cfg.username + cfg.key + suffix);
@@ -95,7 +95,7 @@ async function duplicateGuard(c: any, ref: string) {
 }
 
 router.post('/balance', async c => {
-  const r = await ready(c); if (r.error) return c.json({ error: r.error }, 400);
+  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
   const { cfg } = r;
   const result = await send(c, '/cek-saldo', { cmd: 'deposit', username: cfg.username, sign: sign(cfg, 'depo') }, 'balance');
   if (!result.ok) return c.json({ ok: false, error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
@@ -104,7 +104,7 @@ router.post('/balance', async c => {
 });
 
 router.post('/price-list', async c => {
-  const r = await ready(c); if (r.error) return c.json({ error: r.error }, 400);
+  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
   const b = await c.req.json<any>().catch(() => ({}));
   const type = b.product_type === 'postpaid' ? 'pasca' : 'prepaid';
   const payload: any = { cmd: type, username: r.cfg.username, sign: sign(r.cfg, 'pricelist') };
