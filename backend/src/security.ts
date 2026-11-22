@@ -115,7 +115,7 @@ async function sign(value: string, secret: string) {
   );
 }
 
-export async function createSession(env: Env, adminId: string) {
+export async function createSession(env: Env, adminId: string, audience: 'admin' | 'member' = 'admin') {
   const exp = Math.floor(Date.now() / 1000) +
     Number(env.SESSION_TTL_SECONDS || 28800);
 
@@ -123,6 +123,7 @@ export async function createSession(env: Env, adminId: string) {
     enc.encode(
       JSON.stringify({
         sub: adminId,
+        aud: audience,
         exp,
         nonce: crypto.randomUUID()
       })
@@ -132,7 +133,7 @@ export async function createSession(env: Env, adminId: string) {
   return `${payload}.${await sign(payload, env.SESSION_SECRET)}`;
 }
 
-export async function readSession(env: Env, token: string) {
+export async function readSession(env: Env, token: string, audience: 'admin' | 'member' = 'admin') {
   const [payload, sig] = token.split('.');
 
   if (!payload || !sig || await sign(payload, env.SESSION_SECRET) !== sig) {
@@ -143,8 +144,11 @@ export async function readSession(env: Env, token: string) {
     const p = JSON.parse(
       new TextDecoder().decode(unb64(payload))
     );
-
-    return p.exp > Date.now() / 1000 ? p.sub as string : null;
+    // Accept legacy audience-less tokens only for admin sessions during migration.
+    const audienceMatches = p.aud === audience || (audience === 'admin' && p.aud === undefined);
+    return audienceMatches && p.exp > Date.now() / 1000 && typeof p.sub === 'string'
+      ? p.sub as string
+      : null;
   } catch {
     return null;
   }
