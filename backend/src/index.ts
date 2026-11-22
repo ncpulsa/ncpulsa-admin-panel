@@ -81,8 +81,9 @@ app.post('/api/provider/digiflazz/test',async c=>{
  const data=parsed?.data||{},rc=String(data.rc||parsed.rc||'');
  await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),'digiflazz-api','development','cek-saldo',upstream.status,raw.slice(0,2000),Date.now()-started,new Date().toISOString()).run();
  await audit(c,'provider.digiflazz.connection_tested','provider','digiflazz',{mode:'development',httpStatus:upstream.status,rc:rc||null});
- if(!upstream.ok||parsed?.data===undefined)return c.json({ok:false,mode:'development',http_status:upstream.status,message:String(parsed?.message||'Respons Digiflazz tidak valid'),rc:rc||null},502);
- return c.json({ok:!rc||rc==='00',mode:'development',http_status:upstream.status,rc:rc||null,message:String(data.message||parsed.message||'Respons diterima dari Digiflazz'),deposit:data.deposit??null});
+ const success=upstream.ok&&data.deposit!==undefined&&(!rc||rc==='00');
+ if(!success)return c.json({ok:false,mode:'development',http_status:upstream.status,message:String(data.message||parsed?.message||'Respons Digiflazz tidak valid'),rc:rc||null},502);
+ return c.json({ok:true,mode:'development',http_status:upstream.status,rc:rc||null,message:String(data.message||parsed.message||'Koneksi Digiflazz berhasil'),deposit:data.deposit});
 });
 function validIPv4(value:string):boolean{
  const parts=value.split('.');
