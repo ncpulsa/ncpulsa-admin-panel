@@ -64,8 +64,6 @@ app.post('/api/provider/digiflazz/whitelist',async c=>{
  const b=await c.req.json<any>();
  const development=parseWhitelist(b.developmentIp),production=parseWhitelist(b.productionIp);
  if(development.error||production.error)return c.json({error:development.error||production.error},400);
- const current=await c.env.DB.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?').bind('digiflazz','whitelist').first<any>();
- let old:any={};try{old=JSON.parse(String(current?.config_json||'{}'));}catch{}
  const config={developmentIp:development.items.join(','),productionIp:production.items.join(',')};
  const now=new Date().toISOString();
  await c.env.DB.prepare('INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at').bind('digiflazz-whitelist','digiflazz','whitelist',JSON.stringify(config),now).run();
