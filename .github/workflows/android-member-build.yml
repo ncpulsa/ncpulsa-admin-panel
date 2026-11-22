@@ -4,12 +4,14 @@ on:
   pull_request:
     paths:
       - "android-member/**"
+      - "backend/**"
       - ".github/workflows/android-member-build.yml"
   push:
     branches:
       - "feature/ncpulsa-android-member"
     paths:
       - "android-member/**"
+      - "backend/**"
       - ".github/workflows/android-member-build.yml"
 
 permissions:
