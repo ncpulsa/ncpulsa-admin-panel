@@ -6,9 +6,8 @@ async function getDigiflazzApiConfig(db:D1Database,secret:string){
  const decrypt=async(value:string)=>value?decryptSecret(value,secret):'';
  return {username:typeof config.username==='string'?config.username:'',developmentKey:await decrypt(String(config.developmentKeyEncrypted||'')),productionKey:await decrypt(String(config.productionKeyEncrypted||'')),developmentConfigured:!!config.developmentKeyEncrypted,productionConfigured:!!config.productionKeyEncrypted};
 }
-async function getDigiflazzMode(db:D1Database):Promise<'development'|'production'>{
- const row=await db.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?').bind('digiflazz','active').first<any>();
- try{const value=JSON.parse(String(row?.config_json||'{}'));return value.mode==='production'?'production':'development';}catch{return 'development';}
+async function getDigiflazzMode(_db:D1Database):Promise<'development'>{
+ return 'development';
 }
 
 app.use('/api/*',cors({origin:(origin,c)=>origin===c.env.APP_ORIGIN?origin:c.env.APP_ORIGIN,credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token','X-Callback-Secret']}));
@@ -135,8 +134,8 @@ function md5(input:string){
  return [a0,b0,c0,d0].map(v=>[0,8,16,24].map(n=>((v>>>n)&255).toString(16).padStart(2,'0')).join('')).join('');
 }
 app.post('/api/provider/digiflazz/sync',async c=>{
- const b=await c.req.json<any>(),mode=await getDigiflazzMode(c.env.DB),key=mode==='production'?'PROD':'DEV';const username=(c.env as any)[`DIGIFLAZZ_API_${key}_USERNAME`],apiKey=(c.env as any)[`DIGIFLAZZ_API_${key}_KEY`];
- if(!username||!apiKey)return c.json({error:`Secret DIGIFLAZZ_API_${key}_USERNAME dan DIGIFLAZZ_API_${key}_KEY belum diatur. Kredensial API katalog terpisah dari Otomax.`},503);
+ const b=await c.req.json<any>(),mode='development',credentials=await getDigiflazzApiConfig(c.env.DB,c.env.SESSION_SECRET),username=credentials.username,apiKey=credentials.developmentKey;
+ if(!username||!apiKey)return c.json({error:'Simpan Username dan Development Key Digiflazz terlebih dahulu.'},503);
  const id=crypto.randomUUID(),started=new Date().toISOString();await c.env.DB.prepare('INSERT INTO sync_logs(id,provider,mode,status,started_at,summary) VALUES(?,?,?,?,?,?)').bind(id,'digiflazz-price-list',mode,'running',started,'Memulai sinkronisasi katalog resmi Buyer Price List').run();
  try{
   const payload={cmd:b.product_type==='postpaid'?'pasca':'prepaid',username,sign:md5(username+apiKey+'pricelist'),...(b.code?{code:String(b.code)}:{}),...(b.category?{category:String(b.category)}:{}),...(b.brand?{brand:String(b.brand)}:{})};
