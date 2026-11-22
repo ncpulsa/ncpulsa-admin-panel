@@ -9,6 +9,10 @@ database_name = "ncpulsa-db"
 database_id = "f5d03cc0-3af6-4374-901f-2648d7529d3b"
 migrations_dir = "../database/migrations"
 
+[previews]
+[[previews.d1_databases]]
+binding = "DB"
+database_id = "f5d03cc0-3af6-4374-901f-2648d7529d3b"
 
 [triggers]
 crons = ["*/15 * * * *"]
