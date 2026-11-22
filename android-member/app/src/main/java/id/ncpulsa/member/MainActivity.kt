@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -65,9 +67,9 @@ private fun NcPulsaApp() {
         ) { padding ->
             when (selectedTab) {
                 0 -> HomeScreen(Modifier.padding(padding))
-                1 -> PlaceholderScreen("Riwayat transaksi", "Riwayat transaksi akan terhubung ke server NcPulsa.")
-                2 -> PlaceholderScreen("Deposit saldo", "Deposit dengan kode unit unik akan menggunakan backend NcPulsa.")
-                else -> PlaceholderScreen("Akun saya", "Pengaturan profil, keamanan, dan printer Bluetooth.")
+                1 -> PlaceholderScreen("Riwayat transaksi", "Riwayat transaksi akan terhubung ke server NcPulsa.", Modifier.padding(padding))
+                2 -> PlaceholderScreen("Deposit saldo", "Deposit dengan kode unit unik akan menggunakan backend NcPulsa.", Modifier.padding(padding))
+                else -> PlaceholderScreen("Akun saya", "Pengaturan profil, keamanan, dan printer Bluetooth.", Modifier.padding(padding))
             }
         }
     }
@@ -84,7 +86,7 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
         "Tagihan" to Icons.Default.Receipt
     )
     Column(
-        modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 22.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 22.dp).padding(bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -111,7 +113,7 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
                         Text("Isi Saldo")
                     }
                     Spacer(Modifier.width(10.dp))
-                    OutlinedButton(onClick = { }, border = ButtonDefaults.outlinedButtonBorder) {
+                    OutlinedButton(onClick = { }) {
                         Text("Mutasi", color = Color.White)
                     }
                 }
@@ -162,9 +164,9 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PlaceholderScreen(title: String, description: String) {
+private fun PlaceholderScreen(title: String, description: String, modifier: Modifier = Modifier) {
     Column(
-        Modifier.fillMaxSize().padding(24.dp),
+        modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
