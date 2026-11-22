@@ -228,7 +228,7 @@ router.post('/webhook', async c => {
   const raw = await c.req.text();
   const supplied = c.req.header('X-Hub-Signature') || '';
   const expected = 'sha1=' + await hmacSha1Hex(raw, secret);
-  if (supplied.length !== expected.length || !crypto.subtle.timingSafeEqual)
+  if (supplied.length !== expected.length)
     return c.json({ error: 'Signature webhook tidak valid.' }, 401);
   const a = new TextEncoder().encode(supplied), b = new TextEncoder().encode(expected);
   let diff = 0; for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
