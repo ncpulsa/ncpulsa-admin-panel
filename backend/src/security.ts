@@ -18,6 +18,23 @@ export function unb64(s: string) {
   return Uint8Array.from(raw, c => c.charCodeAt(0));
 }
 
+export async function encryptSecret(value: string, secret: string) {
+  const material = await crypto.subtle.digest('SHA-256', enc.encode(secret));
+  const key = await crypto.subtle.importKey('raw', material, 'AES-GCM', false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(value));
+  return `v1.${b64(iv)}.${b64(new Uint8Array(encrypted))}`;
+}
+
+export async function decryptSecret(value: string, secret: string) {
+  const [version, ivText, dataText] = value.split('.');
+  if (version !== 'v1' || !ivText || !dataText) throw new Error('Format secret terenkripsi tidak valid');
+  const material = await crypto.subtle.digest('SHA-256', enc.encode(secret));
+  const key = await crypto.subtle.importKey('raw', material, 'AES-GCM', false, ['decrypt']);
+  const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(ivText) }, key, unb64(dataText));
+  return new TextDecoder().decode(decrypted);
+}
+
 export async function hashPassword(password: string) {
   const iterations = 100000;
   const salt = crypto.getRandomValues(new Uint8Array(16));
