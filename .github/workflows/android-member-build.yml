@@ -43,3 +43,19 @@ jobs:
           name: ncpulsa-member-debug
           path: android-member/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  backend-typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm install --no-audit --no-fund
+      - name: Type-check backend
+        working-directory: backend
+        run: npm run typecheck
