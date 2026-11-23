@@ -28,7 +28,5 @@ APK output:
 `app/build/outputs/apk/debug/app-debug.apk`
 
 ## Remaining member app work
-1. System contact picker for destination numbers.
-2. Bluetooth ESC/POS thermal printer pairing and 58/80 mm receipts.
-3. Backend-verified push notifications for confirmed success/failure.
-4. Receipt sharing and additional transaction detail view.
+1. Backend-verified push notifications for confirmed success/failure.
+2. Receipt sharing and additional transaction detail view.
