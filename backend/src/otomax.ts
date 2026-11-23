@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { audit, decryptSecret, encryptSecret } from './security';
 import type { Env } from './types';
+import { settleOtomaxTransaction } from './otomax-service';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const PROVIDER = 'otomax';
@@ -112,6 +113,43 @@ router.post('/test', async c => {
     message: raw.slice(0, 1000) || 'Respons Otomax kosong',
     note: 'Pengujian memakai testing=true dan nomor uji resmi Digiflazz; tidak mengirim transaksi production.'
   }, 200);
+});
+
+
+router.get('/callback', async c => {
+  const expected = String(c.env.OTOMAX_CALLBACK_TOKEN || '');
+  const supplied = String(c.req.query('token') || '');
+  if (!expected) return c.text('CALLBACK NOT CONFIGURED', 503);
+  if (supplied.length !== expected.length) return c.text('UNAUTHORIZED', 401);
+  let diff = 0;
+  for (let i = 0; i < supplied.length; i++) diff |= supplied.charCodeAt(i) ^ expected.charCodeAt(i);
+  if (diff !== 0) return c.text('UNAUTHORIZED', 401);
+
+  const q = c.req.query();
+  const required = ['serverid', 'clientid', 'statuscode', 'kp', 'msisdn', 'sn', 'msg'];
+  if (required.some(key => q[key] === undefined || q[key] === '')) return c.text('INVALID', 400);
+  if (q.statuscode !== '1' && q.statuscode !== '2') return c.text('INVALID STATUS', 400);
+
+  const tx = await c.env.DB.prepare('SELECT id,status FROM transactions WHERE provider_ref=?')
+    .bind(String(q.clientid)).first<any>();
+  if (!tx) return c.text('UNKNOWN TRANSACTION', 404);
+  const now = new Date().toISOString();
+  const payload = {
+    serverid: q.serverid, clientid: q.clientid, statuscode: q.statuscode,
+    kp: q.kp, msisdn: q.msisdn, sn: q.sn, msg: q.msg
+  };
+  const inserted = await c.env.DB.prepare(
+    'INSERT OR IGNORE INTO provider_callbacks(id,serverid,clientid,statuscode,kp,msisdn,sn,msg,payload,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)'
+  ).bind(crypto.randomUUID(), String(q.serverid), String(q.clientid), String(q.statuscode),
+    String(q.kp), String(q.msisdn), String(q.sn), String(q.msg), JSON.stringify(payload).slice(0, 8000), now).run();
+  if (!inserted.meta.changes) return c.text('OK');
+  if (tx.status === 'pending') {
+    await settleOtomaxTransaction(
+      c.env.DB, String(tx.id), q.statuscode === '1' ? 'success' : 'failed',
+      String(q.sn || '') || null, String(q.msg || ''), 'otomax_callback'
+    );
+  }
+  return c.text('OK');
 });
 
 router.get('/logs', async c => {
