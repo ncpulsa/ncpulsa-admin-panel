@@ -42,4 +42,8 @@ object NcPulsaApi {
         request("/api/member/auth/register", "POST", JSONObject().put("username", username).put("name", name).put("phone", phone).put("email", email).put("password", password))
 
     suspend fun dashboard(token: String) = request("/api/member/dashboard", token = token)
+
+    suspend fun transactions(token: String) = request("/api/member/transactions", token = token)
+
+    suspend fun walletLedger(token: String) = request("/api/member/wallet/ledger", token = token)
 }
