@@ -59,6 +59,8 @@ export default function ProductPanel() {
   useEffect(() => { refresh(); }, []);
 
   const categoryNames = useMemo(() => new Map(categories.map(c => [c.id, c.name])), [categories]);
+  const categoryNumbers = useMemo(() => new Map(categories.map((c, i) => [c.id, i + 1])), [categories]);
+  const productNumbers = useMemo(() => new Map(products.map((p, i) => [p.id, i + 1])), [products]);
   const visible = useMemo(() => products.filter(p => {
     const text = [p.name, p.provider_sku, p.brand, categoryNames.get(p.category_id)].join(' ').toLowerCase();
     return text.includes(query.toLowerCase()) &&
@@ -85,6 +87,18 @@ export default function ProductPanel() {
     } catch (e: any) { setMessage(e.message); }
     finally { setSaving(false); }
   }
+  async function toggleProductStatus(product: Product) {
+    const next = product.status === 'active' ? 'inactive' : 'active';
+    if (!window.confirm((next === 'active' ? 'Aktifkan' : 'Nonaktifkan') + ' produk ' + product.name + '?')) return;
+    try {
+      await request('/api/products/' + encodeURIComponent(product.id), {
+        method: 'PATCH', body: JSON.stringify({ status: next })
+      });
+      setMessage('Status produk berhasil diperbarui.');
+      await refresh();
+    } catch (e: any) { setMessage(e.message); }
+  }
+
   async function syncCatalog() {
     if (!configured) {
       setMessage('Kredensial katalog Production belum disimpan. Buka Pengaturan Provider untuk mengisinya terlebih dahulu.');
@@ -122,15 +136,15 @@ export default function ProductPanel() {
     {summary && <div className="secret-help"><b>Hasil impor Production</b><p className="muted tiny">Prabayar {summary.prepaid} · Pascabayar {summary.postpaid} · Baru {summary.inserted} · Diperbarui {summary.updated} · Nonaktif {summary.inactive} · Dilewati {summary.skipped}</p></div>}
     {loading ? <div className="center">Memuat katalog dari database…</div> : !visible.length ?
       <div className="empty">Belum ada produk yang cocok. Atur kredensial katalog Production di Pengaturan Provider, lalu impor katalog.</div> :
-      <div className="table-wrap"><table><thead><tr><th>Produk / SKU</th><th>Kategori</th><th>Brand</th><th>Tipe</th><th>Harga modal</th><th>Harga jual</th><th>Margin</th><th>Status</th><th>Aksi</th></tr></thead>
+      <div className="table-wrap"><table><thead><tr><th>ID Produk</th><th>Produk / SKU</th><th>ID Kategori</th><th>Kategori</th><th>Brand</th><th>Tipe</th><th>Harga modal</th><th>Harga jual</th><th>Margin</th><th>Status</th><th>Aksi</th></tr></thead>
         <tbody>{visible.map(p => <tr key={p.id}>
-          <td><b>{p.name}</b><small style={{ display: 'block' }}>{p.provider_sku || 'SKU manual'}</small></td>
-          <td>{categoryNames.get(p.category_id) || '—'}</td><td>{p.brand || '—'}</td>
+          <td>{productNumbers.get(p.id) || '—'}</td><td><b>{p.name}</b><small style={{ display: 'block' }}>{p.provider_sku || 'SKU manual'}</small></td>
+          <td>{categoryNumbers.get(p.category_id) ? `#${categoryNumbers.get(p.category_id)}` : '—'}</td><td>{categoryNames.get(p.category_id) || '—'}</td><td>{p.brand || '—'}</td>
           <td>{p.product_type === 'postpaid' ? 'Pascabayar' : 'Prabayar'}</td>
           <td>{rupiah(p.cost_price)}</td><td>{rupiah(p.selling_price)}<small style={{ display: 'block' }}>{p.pricing_mode === 'manual' ? 'Manual' : 'Otomatis'}</small></td>
           <td>{rupiah(Number(p.selling_price) - Number(p.cost_price))}</td>
           <td><span className="pill">{p.status === 'active' ? 'Aktif' : 'Nonaktif'}</span></td>
-          <td><button className="mini-action" onClick={() => openEdit(p)}>Edit</button></td>
+          <td><div className="heading-actions" style={{ gap: 6, flexWrap: 'wrap' }}><button className="mini-action" onClick={() => openEdit(p)}>Edit</button><button className="mini-action" onClick={() => toggleProductStatus(p)}>{p.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button></div></td>
         </tr>)}</tbody></table></div>}
     <p className="muted tiny">Menampilkan {visible.length} dari {products.length} produk. Harga modal mengikuti sinkronisasi katalog; harga jual manual dipertahankan, sedangkan margin harga otomatis dipertahankan ketika modal berubah. Pembelian pelanggan tetap melalui Otomax Buyer.</p>
     {editing && <div className="panel" style={{ marginTop: 20 }}>
