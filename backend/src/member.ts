@@ -108,6 +108,16 @@ function newDepositCode(): string {
   return String(100 + (bytes[0] % 900));
 }
 
+
+routes.get('/bank-accounts', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const rows = await c.env.DB.prepare(
+    'SELECT id,bank_name,account_number,account_name FROM bank_accounts WHERE is_active=1 ORDER BY bank_name ASC'
+  ).all();
+  return c.json({ items: rows.results });
+});
+
 routes.post('/deposits', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
