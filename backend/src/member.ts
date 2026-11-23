@@ -254,7 +254,7 @@ function safeIdempotencyKey(value: unknown): string {
   return /^[A-Za-z0-9_-]{8,80}$/.test(key) ? key : '';
 }
 
-async function memberQuote(db: D1Database, userId: string, productId: string) {
+export async function memberQuote(db: D1Database, userId: string, productId: string) {
   const row = await db.prepare(`SELECT p.*,u.level FROM products p JOIN users u ON u.id=? JOIN categories c ON c.id=p.category_id WHERE p.id=? AND p.status='active' AND c.status='active' AND p.provider_active=1 AND u.status='active'`)
     .bind(userId, productId).first<any>();
   if (!row || !row.provider_sku) throw new Error('Produk tidak tersedia untuk transaksi Otomax.');
