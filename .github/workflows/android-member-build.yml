@@ -1,4 +1,5 @@
 name: Android Member Build
+# Rebuild after fixing missing Compose icon imports
 
 on:
   pull_request:
