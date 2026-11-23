@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { FormEvent, CSSProperties } from 'react';
 import { Landmark, Plus, Save, ToggleLeft, ToggleRight } from 'lucide-react';
 
 type BankAccount = { id:string; bank_name:string; account_number:string; account_name:string; is_active:number };
@@ -13,14 +14,14 @@ export default function BankAccountsPanel({request}:Props) {
   async function load(){const x=await request('/api/bank-accounts');setItems(x.items||[]);}
   useEffect(()=>{load().catch(e=>setMessage(e.message));},[]);
   function reset(){setForm({bank_name:'',account_number:'',account_name:''});setEditing(null);}
-  async function save(e:React.FormEvent){e.preventDefault();setBusy(true);setMessage('');try{
+  async function save(e:FormEvent){e.preventDefault();setBusy(true);setMessage('');try{
     const path=editing?'/api/bank-accounts/'+editing:'/api/bank-accounts';
     await request(path,{method:editing?'PATCH':'POST',body:JSON.stringify(form)});
     await load();reset();setMessage(editing?'Rekening berhasil diperbarui.':'Rekening berhasil ditambahkan.');
   }catch(e:any){setMessage(e.message);}finally{setBusy(false);}}
   async function toggle(row:BankAccount){setBusy(true);setMessage('');try{await request('/api/bank-accounts/'+row.id,{method:'PATCH',body:JSON.stringify({is_active:!row.is_active})});await load();setMessage('Status rekening diperbarui.');}catch(e:any){setMessage(e.message);}finally{setBusy(false);}}
   function edit(row:BankAccount){setEditing(row.id);setForm({bank_name:row.bank_name,account_number:row.account_number,account_name:row.account_name});}
-  const field:React.CSSProperties={display:'block',width:'100%',padding:'12px',marginTop:6,border:'1px solid #dbe4f0',borderRadius:10,background:'#fff',color:'#172b4d',boxSizing:'border-box'};
+  const field:CSSProperties={display:'block',width:'100%',padding:'12px',marginTop:6,border:'1px solid #dbe4f0',borderRadius:10,background:'#fff',color:'#172b4d',boxSizing:'border-box'};
   const label:React.CSSProperties={display:'block',fontSize:13,fontWeight:600,color:'#334155',marginBottom:12};
   return <div style={{display:'grid',gap:18}}>
     <section className="panel">
