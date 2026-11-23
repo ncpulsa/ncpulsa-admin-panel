@@ -37,10 +37,16 @@ router.post('/submit', async c => {
   const sku = String(body.product_code || '').trim();
   const destination = String(body.destination || '').trim();
   const confirm = body.confirm === true;
+  const requestId = String(body.request_id || '').trim();
   if (!confirm) return c.json({ error: 'Konfirmasi transaksi Live wajib diberikan.', stage: currentStage }, 400);
+  if (!/^[a-f0-9-]{36}$/i.test(requestId)) return c.json({ error: 'ID pengujian tidak valid.', stage: currentStage }, 400);
   if (!memberId || !sku || destination.length < 5 || destination.length > 40 || !/^[0-9A-Za-z.+-]+$/.test(destination))
     return c.json({ error: 'Member, kode produk, dan nomor tujuan tidak valid.', stage: currentStage }, 400);
   if (!productionGate(c.env)) return c.json({ error: 'Production gate Worker sedang OFF. Tidak ada transaksi dikirim.', stage: 'production_gate' }, 503);
+
+  const idempotencyKey = 'admintest_' + requestId.replaceAll('-', '');
+  const prior = await c.env.DB.prepare('SELECT id,status,provider_ref,destination,selling_price,provider_message,created_at,updated_at FROM transactions WHERE user_id=? AND idempotency_key=?').bind(memberId, idempotencyKey).first<any>();
+  if (prior) return c.json({ ok: true, duplicate: true, transaction: prior, diagnostics: { mode: 'production', stage: 'idempotensi', note: 'ID pengujian ini sudah pernah diproses. Tidak ada request provider baru.', providerStatus: prior.status } });
 
   currentStage = 'cek_member_dan_produk';
   const member = await c.env.DB.prepare("SELECT id,username FROM users WHERE id=? AND status='active'").bind(memberId).first<any>();
@@ -59,7 +65,6 @@ router.post('/submit', async c => {
 
   currentStage = 'buat_transaksi_dan_debit_wallet';
   const transactionId = crypto.randomUUID(), debitId = crypto.randomUUID(), now = new Date().toISOString();
-  const idempotencyKey = 'admintest_' + crypto.randomUUID().replaceAll('-', '');
   let reserved: any[];
   try {
     reserved = await c.env.DB.batch([
