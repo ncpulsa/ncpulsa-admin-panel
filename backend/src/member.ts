@@ -337,8 +337,8 @@ routes.post('/transactions/:id/check', async c => {
   const age = Date.now() - Date.parse(tx.created_at);
   if (!Number.isFinite(age) || age > 90 * 86400000)
     return c.json({ error: 'Pengecekan transaksi lebih dari 90 hari dibatalkan untuk mencegah transaksi baru.' }, 410);
-  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider=? AND request_ref=? ORDER BY created_at DESC LIMIT 1')
-    .bind('otomax', tx.provider_ref).first<any>();
+  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider IN (?,?) AND request_ref=? ORDER BY created_at DESC LIMIT 1')
+    .bind('otomax', 'digiflazz-otomax', tx.provider_ref).first<any>();
   if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
     return c.json({ error: 'Tunggu minimal 1 menit sebelum mengecek status transaksi yang sama.' }, 429);
   const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
@@ -452,8 +452,8 @@ routes.post('/postpaid/inquiries/:id/check', async c => {
   const age = Date.now() - Date.parse(inquiry.created_at);
   if (!Number.isFinite(age) || age > 90 * 86400000)
     return c.json({ error: 'Pengecekan inquiry lebih dari 90 hari dibatalkan.' }, 410);
-  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider=? AND request_ref=? ORDER BY created_at DESC LIMIT 1')
-    .bind('otomax', inquiry.inquiry_ref).first<any>();
+  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider IN (?,?) AND request_ref=? ORDER BY created_at DESC LIMIT 1')
+    .bind('otomax', 'digiflazz-otomax', inquiry.inquiry_ref).first<any>();
   if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
     return c.json({ error: 'Tunggu minimal 1 menit sebelum mengecek ulang tagihan.' }, 429);
   const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
@@ -571,8 +571,8 @@ routes.post('/postpaid/transactions/:id/check', async c => {
   if (tx.status !== 'pending') return c.json({ ok: true, transaction: tx });
   const age = Date.now() - Date.parse(tx.created_at);
   if (!Number.isFinite(age) || age > 90 * 86400000) return c.json({ error: 'Cek status lebih dari 90 hari dibatalkan.' }, 410);
-  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider=? AND request_ref=? ORDER BY created_at DESC LIMIT 1')
-    .bind('otomax', tx.provider_ref).first<any>();
+  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider IN (?,?) AND request_ref=? ORDER BY created_at DESC LIMIT 1')
+    .bind('otomax', 'digiflazz-otomax', tx.provider_ref).first<any>();
   if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
     return c.json({ error: 'Tunggu minimal 1 menit sebelum cek status pembayaran.' }, 429);
   const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
