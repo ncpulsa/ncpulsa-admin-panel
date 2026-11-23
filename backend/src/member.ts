@@ -342,17 +342,23 @@ routes.post('/transactions', async c => {
     await logDigiflazzRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed') {
       await settleTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'digiflazz_response', c.env);
+    } else {
+      // Keep the wallet reserved, but expose the actual provider response instead of implying acceptance.
+      await c.env.DB.prepare('UPDATE transactions SET provider_message=?,updated_at=? WHERE id=? AND status="pending"')
+        .bind(('Respons Digiflazz belum terminal: ' + outcome.parsed.message).slice(0, 1000), new Date().toISOString(), transactionId).run();
     }
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Network error';
     await logDigiflazzRequest(c.env.DB, idtrx, 0, 'NETWORK_OR_TIMEOUT: ' + message, Date.now() - started);
+    await c.env.DB.prepare('UPDATE transactions SET provider_message=?,updated_at=? WHERE id=? AND status="pending"')
+      .bind(('Request ke Digiflazz tidak terkonfirmasi: ' + message).slice(0, 1000), new Date().toISOString(), transactionId).run();
   }
   const saved = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
     .bind(transactionId).first<any>();
   return c.json({
     ok: true,
     transaction: saved,
-    provider_status: outcome?.parsed?.status || 'pending',
+    provider_status: outcome?.parsed?.status || 'unknown',
     message: saved?.status === 'success' ? 'Transaksi berhasil.' :
       saved?.status === 'failed' ? 'Transaksi gagal; saldo telah dikembalikan.' :
       'Transaksi sedang diproses atau menunggu konfirmasi. Jangan membuat transaksi baru untuk pesanan yang sama.'
