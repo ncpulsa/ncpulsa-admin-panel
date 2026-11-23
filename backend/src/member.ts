@@ -130,7 +130,7 @@ routes.post('/notifications/:id/read', async c => {
 routes.get('/products', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const rows = await c.env.DB.prepare(`SELECT p.id,p.name,p.brand,p.description,
+  const rows = await c.env.DB.prepare(`SELECT p.id,p.name,p.brand,p.provider_description AS description,
     COALESCE(up.selling_price,
       CASE pr.markup_type
         WHEN 'fixed' THEN p.cost_price + pr.markup_value
