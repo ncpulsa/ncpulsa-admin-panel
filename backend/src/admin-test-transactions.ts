@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { audit } from './security';
 import type { Env } from './types';
 import { memberQuote } from './member';
-import { getOtomaxCredentials, requestOtomax, logOtomaxRequest, settleOtomaxTransaction } from './otomax-service';
+import { getOtomaxCredentials, requestOtomax, requestOtomaxPlnInquiry, parseOtomaxInquiry, logOtomaxRequest, settleOtomaxTransaction } from './otomax-service';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const productionGate = (env: Env) => env.OTOMAX_PRODUCTION_ENABLED === 'true';
@@ -120,6 +120,33 @@ router.post('/submit', async c => {
   try { await audit(c, 'admin.live_transaction_test', 'transaction', transactionId, { sku, destination, memberId, status: saved?.status, httpStatus: diagnostics.httpStatus, providerStatus: diagnostics.providerStatus }); }
   catch (e) { console.error('ADMIN_LIVE_TEST_AUDIT_ERROR', e instanceof Error ? e.message : String(e)); }
   return c.json({ ok: true, member: member.username, product: product.name, transaction: saved, diagnostics }, 201);
+});
+
+
+router.post('/pln-inquiry', async c => {
+  const started = Date.now();
+  const body = await c.req.json<any>().catch(() => ({}));
+  const sku = String(body.product_code || '').trim();
+  const destination = String(body.destination || '').trim();
+  if (!sku || !/^[0-9]{5,30}$/.test(destination)) return c.json({ error: 'Kode produk PLN dan ID pelanggan 5-30 digit wajib diisi.' }, 400);
+  if (!productionGate(c.env)) return c.json({ error: 'Production gate Worker sedang OFF. Inquiry tidak dikirim.' }, 503);
+  const product = await c.env.DB.prepare("SELECT provider_sku,name,product_type FROM products WHERE provider_sku=? AND status='active' AND provider_active=1").bind(sku).first<any>();
+  if (!product) return c.json({ error: 'Kode produk tidak ditemukan atau tidak aktif di katalog NcPulsa.' }, 404);
+  if (String(product.product_type || '').toLowerCase() !== 'postpaid') return c.json({ error: 'SKU harus terdaftar sebagai produk pascabayar.' }, 400);
+  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass) return c.json({ error: 'Kredensial Otomax Production belum lengkap.' }, 503);
+  const idrx = String(Date.now()) + String(Math.floor(Math.random() * 900 + 100));
+  let httpStatus = 0, raw = '', relayError: string | null = null;
+  try {
+    const response = await requestOtomaxPlnInquiry(c.env, credentials, sku, destination, idrx);
+    httpStatus = response.httpStatus; raw = response.raw;
+  } catch (error) { relayError = error instanceof Error ? error.message : 'Network error'; }
+  try { await logOtomaxRequest(c.env.DB, idrx, httpStatus, relayError ? 'RELAY_ERROR: ' + relayError : raw, Date.now() - started); }
+  catch (error) { console.error('PLN_INQUIRY_LOG_ERROR', error instanceof Error ? error.message : String(error)); }
+  const parsed = parseOtomaxInquiry(raw);
+  try { await audit(c, 'admin.pln_postpaid_inquiry', 'provider_request', idrx, { sku, destination, httpStatus, inquiryStatus: parsed.status, relayError }); }
+  catch (error) { console.error('PLN_INQUIRY_AUDIT_ERROR', error instanceof Error ? error.message : String(error)); }
+  return c.json({ ok: !relayError && httpStatus >= 200 && httpStatus < 300 && parsed.status === 'success', mode: 'production', action: 'pln_postpaid_inquiry', idrx, product: product.name, httpStatus, relayError, parsed, providerRaw: raw || null, walletChanged: false, transactionCreated: false });
 });
 
 export default router;
