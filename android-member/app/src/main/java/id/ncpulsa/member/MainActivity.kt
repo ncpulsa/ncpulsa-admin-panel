@@ -236,6 +236,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var productsError by remember { mutableStateOf("") }
     var productRefresh by remember { mutableIntStateOf(0) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var destinationConfirmed by remember { mutableStateOf(false) }
     var selectedProduct by remember { mutableStateOf<JSONObject?>(null) }
     var destination by remember { mutableStateOf("") }
     var inquiry by remember { mutableStateOf<JSONObject?>(null) }
@@ -374,17 +375,17 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 Text("Pilih kategori untuk melihat daftar produk.", color = Color(0xFF64748B), fontSize = 12.sp)
                 Text("Prabayar", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { selectedCategory = "Pulsa" }
-                    CategoryShortcut("Paket Data", Icons.Default.Language) { ; selectedCategory = "Paket Data" }
-                    CategoryShortcut("Token PLN", Icons.Default.Bolt) { productSearch = ""; selectedCategory = "Token PLN" }
-                    CategoryShortcut("Game", Icons.Default.SportsEsports) { productSearch = ""; selectedCategory = "Game" }
+                    CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
+                    CategoryShortcut("Paket Data", Icons.Default.Language) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
+                    CategoryShortcut("Token PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "Token PLN" }
+                    CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; destinationConfirmed = false; selectedCategory = "Game" }
                 }
                 Text("Pascabayar", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CategoryShortcut("PLN", Icons.Default.Bolt) { productSearch = ""; selectedCategory = "PLN Pascabayar" }
-                    CategoryShortcut("Internet", Icons.Default.Wifi) { productSearch = ""; selectedCategory = "Internet Pascabayar" }
-                    CategoryShortcut("Telepon", Icons.Default.Phone) { productSearch = ""; selectedCategory = "Telepon Pascabayar" }
-                    CategoryShortcut("Lainnya", Icons.Default.MoreHoriz) { productSearch = ""; selectedCategory = "Pascabayar Lainnya" }
+                    CategoryShortcut("PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "PLN Pascabayar" }
+                    CategoryShortcut("Internet", Icons.Default.Wifi) { destination = ""; destinationConfirmed = false; selectedCategory = "Internet Pascabayar" }
+                    CategoryShortcut("Telepon", Icons.Default.Phone) { destination = ""; destinationConfirmed = false; selectedCategory = "Telepon Pascabayar" }
+                    CategoryShortcut("Lainnya", Icons.Default.MoreHoriz) { destination = ""; destinationConfirmed = false; selectedCategory = "Pascabayar Lainnya" }
                 }
                 if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
@@ -392,11 +393,48 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { selectedCategory = null; productSearch = "" }) {
+                    IconButton(onClick = { selectedCategory = null; destinationConfirmed = false; destination = "" }) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy)
                     }
                     Text(selectedCategory!!, color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 }
+                if (!destinationConfirmed) {
+                    Text(if (selectedCategory == "Game") "Masukkan Player ID" else if (selectedCategory!!.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    OutlinedTextField(
+                        value = destination,
+                        onValueChange = { destination = it.filter { ch -> ch.isLetterOrDigit() || ch == '+' }.take(80); inquiry = null; purchaseError = "" },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text(if (selectedCategory == "Game") "Player ID / User ID" else if (selectedCategory!!.contains("Pascabayar")) "ID pelanggan / nomor meter" else "Nomor HP tujuan") },
+                        leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Blue) }
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (selectedCategory == "Pulsa" || selectedCategory == "Paket Data") {
+                            OutlinedButton(onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.Contacts, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Kontak")
+                            }
+                        }
+                        OutlinedButton(onClick = {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan nomor tujuan atau Player ID")
+                            }
+                            try { speechPicker.launch(intent) } catch (_: Exception) { purchaseError = "Input suara tidak tersedia." }
+                        }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Mic, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Suara")
+                        }
+                    }
+                    if (purchaseError.isNotBlank()) Text(purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
+                    Button(
+                        onClick = { if (destination.isNotBlank()) destinationConfirmed = true else purchaseError = "Masukkan nomor tujuan terlebih dahulu." },
+                        enabled = destination.isNotBlank(), modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                    ) { Text("Lanjut Pilih Produk") }
+                } else {
+                    Text("Nomor tujuan: $destination", color = Color(0xFF64748B), fontSize = 12.sp)
+                    TextButton(onClick = { destinationConfirmed = false }) { Text("Ubah nomor tujuan") }
+                }
+                if (destinationConfirmed) {
                 if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
                 val categoryKey = selectedCategory!!.lowercase()
@@ -467,6 +505,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         }
                         if (rowProducts.size == 1) Spacer(Modifier.weight(1f))
                     }
+                }
                 }
             }
         }
