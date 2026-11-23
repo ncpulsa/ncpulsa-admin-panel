@@ -495,6 +495,9 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
+    var checkingId by remember { mutableStateOf("") }
+    var checkMessage by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(token, refresh) {
         loading = true
         error = ""
@@ -529,6 +532,31 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
                     if (item.optString("serial_number").isNotBlank()) Text("SN: " + item.optString("serial_number"), color = Color.Gray, fontSize = 12.sp)
                     if (item.optString("provider_message").isNotBlank()) Text(item.optString("provider_message"), color = Color.Gray, fontSize = 12.sp)
                     Text(item.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
+                    if (status == "pending") {
+                        Button(
+                            onClick = {
+                                checkingId = item.optString("id")
+                                checkMessage = ""
+                                scope.launch {
+                                    try {
+                                        if (item.optString("product_type") == "postpaid")
+                                            NcPulsaApi.checkPostpaid(checkingId, token)
+                                        else NcPulsaApi.checkPrepaid(checkingId, token)
+                                        checkMessage = "Status transaksi diperbarui dari server."
+                                        refresh++
+                                    } catch (e: Exception) {
+                                        checkMessage = e.message ?: "Status belum dapat diperiksa."
+                                    } finally { checkingId = "" }
+                                }
+                            },
+                            enabled = checkingId.isBlank(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (checkingId == item.optString("id")) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                            else Text("Cek status transaksi")
+                        }
+                    }
+                    if (checkMessage.isNotBlank()) Text(checkMessage, color = Color.Gray, fontSize = 11.sp)
                 }
             }
         }
