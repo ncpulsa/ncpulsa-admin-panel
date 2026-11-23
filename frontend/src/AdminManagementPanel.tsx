@@ -18,8 +18,14 @@ export default function AdminManagementPanel({ kind, request }: Props) {
   async function refresh() {
     setLoading(true);
     try {
-      const result = await request('/api/' + (isCategory ? 'categories' : 'users') + '?limit=100&offset=0');
-      setRows(result.items || []);
+      const all: Row[] = [];
+      for (let offset = 0; offset < 10000; offset += 100) {
+        const result = await request('/api/' + (isCategory ? 'categories' : 'users') + '?limit=100&offset=' + offset);
+        const page = result.items || [];
+        all.push(...page);
+        if (page.length < 100) break;
+      }
+      setRows(all);
     } catch (e: any) { setMessage(e.message || 'Gagal memuat data'); }
     finally { setLoading(false); }
   }
