@@ -31,7 +31,7 @@ async function requestViaRelay(env: RelayEnv, params: Record<string, string>): P
 export type OtomaxState = 'success' | 'failed' | 'pending' | 'unknown';
 
 export function parseOtomaxReportedBalance(raw: string): number | null {
-  const match = String(raw || '').match(/(?:SISA\s+SALDO|SALDO)\s*[:=]?\s*(?:Rp\\.?\s*)?([0-9][0-9.,]*)/i);
+  const match = String(raw || '').match(/(?:SISA\s+SALDO|SALDO)\s*[:=]?\s*(?:Rp\.?\s*)?([0-9][0-9.,]*)/i);
   if (!match) return null;
   const digits = match[1].replace(/[^0-9]/g, '');
   const value = Number(digits);
