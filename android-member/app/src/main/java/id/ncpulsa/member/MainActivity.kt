@@ -500,7 +500,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 ) {
                     if (purchaseBusy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                    else Text(if (postpaid && inquiry == null) "Cek tagihan" else if (postpaid && inquiry?.optString("status") in listOf("pending", "unknown")) "Cek ulang tagihan" else if (postpaid) "Bayar tagihan" else "Beli sekarang")
+                    else Text(if (postpaid && inquiry == null) "Cek tagihan" else if (postpaid && (inquiry?.optString("status") == "pending" || inquiry?.optString("status") == "unknown")) "Cek ulang tagihan" else if (postpaid && inquiry?.optString("status") != "success") "Tagihan tidak valid" else if (postpaid) "Bayar tagihan" else "Beli sekarang")
                 }
             },
             dismissButton = {
