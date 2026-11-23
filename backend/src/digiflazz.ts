@@ -42,7 +42,7 @@ router.post('/webhook', async c => {
     const expectedUrl = new URL('/api/provider/digiflazz/webhook', c.req.url).toString();
     const expectedId = String(c.env.DIGIFLAZZ_WEBHOOK_ID || '');
     const pingValid =
-      String(payload.hook_id) === (expectedId || String(payload.hook_id)) &&
+      !!expectedId && String(payload.hook_id) === expectedId &&
       equalSecret(String(hook.secret || ''), secret) &&
       String(hook.url || '').replace(/\/$/, '') === expectedUrl.replace(/\/$/, '') &&
       String(hook.type || '').toLowerCase() === 'application/json' &&
@@ -117,12 +117,12 @@ router.get('/webhook/status', async c => {
     credentialsConfigured: cfg.configured,
     webhookSecretConfigured: secretConfigured,
     webhookIdConfigured,
-    ready: cfg.configured && secretConfigured,
+    ready: cfg.configured && secretConfigured && webhookIdConfigured,
     authentication: {
       ping: 'echoed secret + hook URL + application/json + active status',
       transaction: 'HMAC-SHA1 over raw request body using X-Hub-Signature'
     },
-    note: 'Secret webhook pada dashboard Digiflazz harus sama dengan DIGIFLAZZ_WEBHOOK_SECRET pada Worker.'
+    note: 'Set DIGIFLAZZ_WEBHOOK_ID sesuai ID webhook pada dashboard dan samakan Secret dashboard dengan DIGIFLAZZ_WEBHOOK_SECRET pada Worker.'
   });
 });
 
