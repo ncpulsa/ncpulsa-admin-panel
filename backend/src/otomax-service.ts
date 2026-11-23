@@ -52,7 +52,7 @@ export async function requestOtomax(
     signal: AbortSignal.timeout(20000)
   });
   const raw = await response.text();
-  return { httpStatus: response.status, raw, parsed: parseOtomaxResponse(raw) };
+  return { httpStatus: response.status, raw, parsed: response.ok ? parseOtomaxResponse(raw) : { status: 'unknown', serialNumber: null, message: 'HTTP provider ' + response.status + ': ' + raw.slice(0, 900) } };
 }
 
 export async function logOtomaxRequest(
