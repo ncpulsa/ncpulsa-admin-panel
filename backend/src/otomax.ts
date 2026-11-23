@@ -78,7 +78,8 @@ router.post('/credentials', async c => {
 router.get('/callback', async c => {
   const expected = String(c.env.OTOMAX_CALLBACK_TOKEN || '');
   const supplied = String(c.req.query('token') || '');
-  if (!expected) return c.text('CALLBACK NOT CONFIGURED', 503);
+  // Require a sufficiently strong shared secret; never accept an empty/short token.
+  if (expected.length < 32) return c.text('CALLBACK NOT CONFIGURED', 503);
   const allowedIps = String(c.env.OTOMAX_CALLBACK_IPS || '').split(',').map((value: string) => value.trim()).filter(Boolean);
   const sourceIp = String(c.req.header('CF-Connecting-IP') || '');
   if (allowedIps.length && !allowedIps.includes(sourceIp)) return c.text('FORBIDDEN SOURCE', 403);
@@ -91,6 +92,9 @@ router.get('/callback', async c => {
   const required = ['serverid', 'clientid', 'statuscode', 'kp', 'msisdn', 'msg'];
   if (required.some(key => q[key] === undefined || q[key] === '') || q.sn === undefined) return c.text('INVALID', 400);
   if (q.statuscode !== '1' && q.statuscode !== '2') return c.text('INVALID STATUS', 400);
+  const maxLengths: Record<string, number> = { serverid: 128, clientid: 128, kp: 100, msisdn: 32, sn: 256, msg: 1000 };
+  if (Object.entries(maxLengths).some(([key, max]) => String(q[key] || '').length > max))
+    return c.text('INVALID FIELD LENGTH', 400);
 
   const tx = await c.env.DB.prepare('SELECT t.id,t.status,t.destination,p.provider_sku FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.provider_ref=?')
     .bind(String(q.clientid)).first<any>();
@@ -118,7 +122,8 @@ router.get('/callback', async c => {
 });
 
 router.get('/callback/status', async c => {
-  const tokenConfigured = !!String(c.env.OTOMAX_CALLBACK_TOKEN || '').trim();
+  const callbackTokenLength = String(c.env.OTOMAX_CALLBACK_TOKEN || '').length;
+  const tokenConfigured = callbackTokenLength >= 32;
   const allowedIps = String(c.env.OTOMAX_CALLBACK_IPS || '').split(',').map(value => value.trim()).filter(Boolean);
   const [recent, totals] = await Promise.all([
     c.env.DB.prepare('SELECT id,serverid,clientid,statuscode,kp,msisdn,sn,msg,created_at FROM provider_callbacks ORDER BY created_at DESC LIMIT 25').all<any>(),
@@ -128,6 +133,7 @@ router.get('/callback/status', async c => {
     ok: true,
     endpoint: new URL('/api/provider/otomax/callback', c.req.url).toString(),
     tokenConfigured,
+    tokenLengthValid: tokenConfigured,
     ipWhitelistEnabled: allowedIps.length > 0,
     allowedIpCount: allowedIps.length,
     recent: recent.results || [],
