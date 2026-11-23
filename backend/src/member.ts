@@ -81,6 +81,24 @@ routes.get('/dashboard', async c => {
   return c.json({ member: safeMember(member), balance: Number(wallet?.balance || 0), balance_updated_at: wallet?.updated_at || null, recent_transactions: recent.results });
 });
 
+
+routes.get('/notifications', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const rows = await c.env.DB.prepare('SELECT id,title,message,channel,status,created_at,read_at FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 50')
+    .bind(member.id).all();
+  return c.json({ items: rows.results });
+});
+
+routes.post('/notifications/:id/read', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const now = new Date().toISOString();
+  const result = await c.env.DB.prepare('UPDATE notifications SET read_at=? WHERE id=? AND user_id=? AND read_at IS NULL')
+    .bind(now, c.req.param('id'), member.id).run();
+  return c.json({ ok: true, updated: Number(result.meta.changes || 0) === 1 });
+});
+
 routes.get('/products', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
