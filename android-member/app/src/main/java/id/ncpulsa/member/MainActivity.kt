@@ -367,9 +367,6 @@ private fun WalletHistoryScreen(token: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-
-
-@Composable
 private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout: () -> Unit) {
     var profile by remember { mutableStateOf<JSONObject?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -420,6 +417,7 @@ private fun ProfileRow(label: String, value: String) {
     }
 }
 
+@Composable
 private fun EmptyHistory(title: String, description: String) {
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
