@@ -52,9 +52,11 @@ Nilai ini **bukan live balance**. Jika belum ada respons yang membawa saldo, UI 
 - Status pending dicek dengan mengirim ulang ID transaksi yang sama. Beri jeda minimal satu menit dan jangan cek transaksi lebih dari 90 hari.
 - Respons timeout/ambigu tetap pending. Jangan refund sebelum status provider terverifikasi.
 - Callback Otomax menggunakan HTTP GET dengan `serverid`, `clientid`, `statuscode`, `kp`, `msisdn`, `sn`, dan `msg`; NcPulsa mencocokkan `clientid` ke `provider_ref`, lalu memvalidasi SKU dan nomor tujuan.
-- Callback hanya diterima jika secret `OTOMAX_CALLBACK_TOKEN` tersedia dan panjangnya minimal 32 karakter. Secret dikirim sebagai parameter URL `token`; pastikan pengaturan callback provider mempertahankan parameter tetap ini saat menambahkan parameter laporan. Verifikasi dahulu pada Development atau konfirmasi ke provider karena dukungan parameter URL tetap harus dipastikan pada konfigurasi akun.
+- Endpoint callback mendukung URL dasar tanpa parameter tambahan, mengikuti pola URL langsung seperti `https://domain/callback/transaction/prabayar`, dengan syarat autentikasi sumber dikonfigurasi.
+- Mode URL dasar: jika `OTOMAX_CALLBACK_TOKEN` tidak diatur/kurang dari 32 karakter, `OTOMAX_CALLBACK_IPS` wajib berisi IP sumber callback yang telah diverifikasi. Jika token minimal 32 karakter diatur, parameter URL `token` wajib dikirim; jika whitelist IP juga diatur, kedua pemeriksaan berlaku.
+- Jangan mengisi `OTOMAX_CALLBACK_IPS` dengan tebakan. IP whitelist koneksi transaksi pada dokumentasi provider belum tentu merupakan IP sumber callback yang terlihat oleh Cloudflare Worker. Verifikasi melalui uji Development atau konfirmasi provider sebelum memakai mode URL dasar tanpa token.
+- Endpoint menolak callback dengan HTTP 503 jika token dan whitelist IP sama-sama belum dikonfigurasi.
 - Settlement dilakukan secara kondisional hanya saat transaksi masih `pending`; refund gagal dan notifikasi mengikuti settlement satu kali. Callback dicatat setelah settlement agar retry provider tidak dibuang sebagai duplikat bila proses settlement sebelumnya gagal.
-- `OTOMAX_CALLBACK_IPS` bersifat opsional. Isi hanya setelah alamat sumber callback yang benar-benar terlihat oleh Cloudflare Worker diverifikasi; jangan menebak IP sumber hanya dari dokumentasi whitelist koneksi transaksi.
 
 ## Dokumentasi resmi
 
