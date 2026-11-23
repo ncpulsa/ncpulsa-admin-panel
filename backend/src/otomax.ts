@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { audit, decryptSecret, encryptSecret } from './security';
 import type { Env } from './types';
-import { settleOtomaxTransaction, requestOtomax, requestOtomaxPostpaid, parseOtomaxInquiry } from './otomax-service';
+import { settleOtomaxTransaction, requestOtomax, requestOtomaxPostpaid, parseOtomaxInquiry, parseOtomaxReportedBalance } from './otomax-service';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const PROVIDER = 'otomax';
@@ -17,11 +17,8 @@ async function readConfig(db: D1Database, secret: string) {
   return {
     id: String(config.id || ''),
     user: String(config.user || ''),
-    developmentPin: await dec(config.developmentPinEncrypted),
-    developmentPass: await dec(config.developmentPassEncrypted),
     productionPin: await dec(config.productionPinEncrypted),
     productionPass: await dec(config.productionPassEncrypted),
-    developmentConfigured: !!(config.developmentPinEncrypted && config.developmentPassEncrypted),
     productionConfigured: !!(config.productionPinEncrypted && config.productionPassEncrypted),
   };
 }
@@ -30,7 +27,6 @@ router.get('/credentials', async c => {
   const cfg = await readConfig(c.env.DB, c.env.SESSION_SECRET);
   return c.json({
     id: cfg.id, user: cfg.user,
-    developmentConfigured: cfg.developmentConfigured,
     productionConfigured: cfg.productionConfigured,
     endpoint: ENDPOINT,
     mode: 'production'
@@ -43,7 +39,7 @@ router.post('/credentials', async c => {
   const user = String(body.user || '').trim();
   if (!/^[a-zA-Z0-9_.-]{3,80}$/.test(id) || !/^[a-zA-Z0-9_.-]{3,80}$/.test(user))
     return c.json({ error: 'ID Mitra dan User Otomax wajib diisi (3–80 karakter).' }, 400);
-  for (const key of ['developmentPin', 'developmentPass', 'productionPin', 'productionPass']) {
+  for (const key of ['productionPin', 'productionPass']) {
     if (body[key] !== undefined && (typeof body[key] !== 'string' || body[key].length > 256))
       return c.json({ error: 'Format kredensial Otomax tidak valid.' }, 400);
   }
@@ -52,9 +48,8 @@ router.post('/credentials', async c => {
   let config: any = {};
   try { config = JSON.parse(String(oldRow?.config_json || '{}')); } catch {}
   config.id = id; config.user = user;
+  delete config.developmentPinEncrypted; delete config.developmentPassEncrypted;
   for (const [field, encrypted] of [
-    ['developmentPin', 'developmentPinEncrypted'],
-    ['developmentPass', 'developmentPassEncrypted'],
     ['productionPin', 'productionPinEncrypted'],
     ['productionPass', 'productionPassEncrypted']
   ]) {
@@ -67,22 +62,18 @@ router.post('/credentials', async c => {
     .bind('otomax-buyer-credentials', PROVIDER, MODE, JSON.stringify(config), now).run();
   await audit(c, 'provider.otomax.credentials_updated', 'provider', PROVIDER, {
     idUpdated: true, userUpdated: true,
-    developmentUpdated: !!(body.developmentPin?.trim() && body.developmentPass?.trim()),
     productionUpdated: !!(body.productionPin?.trim() && body.productionPass?.trim())
   });
   const saved = await readConfig(c.env.DB, c.env.SESSION_SECRET);
   return c.json({
     ok: true, id: saved.id, user: saved.user,
-    developmentConfigured: saved.developmentConfigured,
     productionConfigured: saved.productionConfigured
   });
 });
 
-router.post('/test', async c => c.json({ error: 'Mode testing dinonaktifkan. Gunakan pemeriksaan saldo Production; tidak ada transaksi uji yang dikirim.' }, 410));
 
 
 
-router.post('/test-postpaid-inquiry', async c => c.json({ error: 'Inquiry uji dinonaktifkan. Inquiry hanya dijalankan untuk tagihan pelanggan yang sebenarnya.' }, 410));
 
 router.get('/callback', async c => {
   const expected = String(c.env.OTOMAX_CALLBACK_TOKEN || '');
@@ -124,9 +115,19 @@ router.get('/callback', async c => {
   return c.text('OK');
 });
 
+router.get('/balance', async c => {
+  const rows = await c.env.DB.prepare('SELECT response_body,created_at FROM provider_request_logs WHERE provider IN (?,?) ORDER BY created_at DESC LIMIT 100')
+    .bind('otomax', 'digiflazz-otomax').all<any>();
+  for (const row of rows.results || []) {
+    const balance = parseOtomaxReportedBalance(String(row.response_body || ''));
+    if (balance !== null) return c.json({ ok: true, live: false, balance, observed_at: row.created_at, source: 'otomax_response' });
+  }
+  return c.json({ ok: true, live: false, balance: null, observed_at: null, source: null, message: 'Belum ada respons Otomax yang memuat saldo. Otomax Buyer tidak menyediakan endpoint cek saldo mandiri.' });
+});
+
 router.get('/logs', async c => {
   const rows = await c.env.DB.prepare('SELECT id,mode,request_ref,http_status,response_body,duration_ms,created_at FROM provider_request_logs WHERE provider=? ORDER BY created_at DESC LIMIT 50')
-    .bind('digiflazz-otomax').all();
+    .bind('otomax').all();
   return c.json({ items: rows.results });
 });
 
