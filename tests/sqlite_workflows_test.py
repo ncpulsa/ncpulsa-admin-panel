@@ -119,6 +119,7 @@ class WorkflowTests(unittest.TestCase):
               300000,2750,302750,300950,304750,?,?,?)""",
             (expires,now,now)
         )
+        self.db.execute("UPDATE wallets SET balance=500000 WHERE user_id='u1'")
         txid='postpaid-tx'
         txref='NCP-POSTPAID-01'
         idem='POSTPAID_inqpay'
