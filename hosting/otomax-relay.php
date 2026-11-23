@@ -110,8 +110,8 @@ curl_setopt_array($ch, array(
     ),
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_CONNECTTIMEOUT => 10,
-    // Balance checks must finish before the Worker 30-second request timeout.
-    // Keep transaction timeout unchanged to avoid altering purchase behavior.
+    // Balance and catalog requests use a 25-second cap; transaction requests retain 40 seconds.
+    // Worker waits up to 50 seconds so it does not cut off the relay's transaction window.
     CURLOPT_TIMEOUT => ($action === 'transaction' ? 40 : 25),
     CURLOPT_SSL_VERIFYPEER => true,
     CURLOPT_SSL_VERIFYHOST => 2,
