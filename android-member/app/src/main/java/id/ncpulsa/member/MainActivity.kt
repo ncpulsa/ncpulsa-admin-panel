@@ -324,6 +324,7 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
 private fun WalletHistoryScreen(token: String, modifier: Modifier = Modifier) {
     var items by remember { mutableStateOf(emptyList<JSONObject>()) }
     var deposits by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var bankAccounts by remember { mutableStateOf(emptyList<JSONObject>()) }
     var amountText by remember { mutableStateOf("100000") }
     var loading by remember { mutableStateOf(true) }
     var creating by remember { mutableStateOf(false) }
@@ -342,6 +343,11 @@ private fun WalletHistoryScreen(token: String, modifier: Modifier = Modifier) {
             val depositResponse = NcPulsaApi.deposits(token)
             val depositRows = depositResponse.optJSONArray("items")
             deposits = (0 until (depositRows?.length() ?: 0)).mapNotNull { depositRows?.optJSONObject(it) }
+            bankAccounts = try {
+                val bankResponse = NcPulsaApi.bankAccounts(token)
+                val bankRows = bankResponse.optJSONArray("items")
+                (0 until (bankRows?.length() ?: 0)).mapNotNull { bankRows?.optJSONObject(it) }
+            } catch (_: Exception) { emptyList() }
         } catch (e: Exception) {
             error = e.message ?: "Data deposit dan mutasi saldo gagal dimuat."
         } finally { loading = false }
@@ -353,6 +359,23 @@ private fun WalletHistoryScreen(token: String, modifier: Modifier = Modifier) {
             IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
         }
         Text("Buat permintaan deposit tanpa mengunggah foto bukti transfer.", color = Color.Gray, fontSize = 13.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Rekening resmi NcPulsa", color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                if (bankAccounts.isEmpty()) {
+                    Text("Rekening tujuan belum tersedia. Jangan melakukan transfer. Silakan hubungi Admin NcPulsa.", color = Color(0xFFB42318), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                } else {
+                    bankAccounts.forEach { bank ->
+                        Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(bank.optString("bank_name"), color = Navy, fontWeight = FontWeight.Bold)
+                            Text(bank.optString("account_number"), color = Blue, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("a.n. " + bank.optString("account_name"), color = Color.DarkGray, fontSize = 12.sp)
+                        }
+                    }
+                    Text("Pastikan nama bank, nomor rekening, dan pemilik rekening cocok sebelum transfer.", color = Color.Gray, fontSize = 11.sp)
+                }
+            }
+        }
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)), shape = RoundedCornerShape(14.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Cara kerja kode unik", color = Navy, fontWeight = FontWeight.Bold)
@@ -393,7 +416,7 @@ private fun WalletHistoryScreen(token: String, modifier: Modifier = Modifier) {
                             }
                         }
                     },
-                    enabled = !creating,
+                    enabled = !creating && bankAccounts.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {
                     if (creating) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)

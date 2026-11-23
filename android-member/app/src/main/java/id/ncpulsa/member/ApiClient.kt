@@ -51,6 +51,7 @@ object NcPulsaApi {
 
     suspend fun walletLedger(token: String) = request("/api/member/wallet/ledger", token = token)
     suspend fun deposits(token: String) = request("/api/member/deposits", token = token)
+    suspend fun bankAccounts(token: String) = request("/api/member/bank-accounts", token = token)
 
     suspend fun createDeposit(amount: Long, token: String) =
         request("/api/member/deposits", "POST", JSONObject().put("amount", amount), token)
