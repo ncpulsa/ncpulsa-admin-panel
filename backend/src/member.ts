@@ -367,7 +367,7 @@ routes.post('/postpaid/inquiry', async c => {
     message: parsed.status === 'success' ? 'Tagihan ditemukan. Periksa rincian sebelum membayar.' :
       parsed.status === 'failed' ? 'Tagihan tidak ditemukan atau ditolak provider.' :
       'Inquiry belum terkonfirmasi. Jangan lakukan pembayaran sebelum status tagihan sukses.'
-  }, parsed.status === 'success' ? 200 : 422);
+  }, 200);
 });
 
 routes.get('/postpaid/inquiries/:id', async c => {
