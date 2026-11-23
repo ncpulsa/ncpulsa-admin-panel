@@ -1,6 +1,8 @@
 package id.ncpulsa.member
 
 import android.os.Bundle
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.Activity
 import android.Manifest
 import android.content.pm.PackageManager
@@ -54,6 +56,14 @@ private val Page = Color(0xFFF4F7FB)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                "ncpulsa_transaction_updates",
+                "Status Transaksi",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply { description = "Pemberitahuan transaksi berhasil atau gagal" }
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
+        }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7001)
         }
