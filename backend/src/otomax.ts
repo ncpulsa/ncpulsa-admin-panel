@@ -109,7 +109,7 @@ router.post('/test', async c => {
     .bind(crypto.randomUUID(), 'digiflazz-otomax', 'development', idtrx, httpStatus, raw.slice(0, 2000), Date.now() - started, new Date().toISOString()).run();
   await audit(c, 'provider.otomax.connection_tested', 'provider', PROVIDER, { httpStatus, status });
   return c.json({
-    ok: response.ok && status !== 'unknown',
+    ok: httpStatus >= 200 && httpStatus < 300 && status !== 'unknown',
     mode: 'development',
     http_status: httpStatus,
     status,
