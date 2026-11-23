@@ -44,12 +44,13 @@ export default function DigiflazzPanel() {
   const checks = [
     ['Production Worker', providerStatus?.checks?.workerProductionGate],
     ['Username + API Key Buyer', providerStatus?.checks?.apiBuyerCredentials],
-    ['Endpoint HTTPS langsung', providerStatus?.checks?.directHttpsEndpoint],
+    ['URL PHP relay HTTPS', providerStatus?.checks?.relayUrlConfigured],
+    ['Secret PHP relay', providerStatus?.checks?.relaySecretConfigured],
     ['Secret webhook HMAC-SHA1', providerStatus?.checks?.webhookSecret]
   ];
   return <section className="panel" style={{ marginTop: 24 }}>
     <h3>Jalur Transaksi · Digiflazz Buyer API Production</h3>
-    <p className="muted">Semua transaksi prabayar, inquiry dan pembayaran pascabayar, serta pengecekan status menggunakan Digiflazz Buyer API secara langsung. Otomax dan PHP relay tidak digunakan.</p>
+    <p className="muted">Seluruh request Buyer API Production—katalog, cek saldo, transaksi prabayar, inquiry dan pembayaran pascabayar—dikirim melalui PHP relay NcPulsa. Webhook status masuk langsung ke Cloudflare Worker.</p>
 
     <div className="secret-help">
       <div className="panel-head"><b>Status jalur transaksi utama</b><button className="mini-action" disabled={loading} onClick={() => { setLoading(true); refresh().catch(e => setMessage(e.message)).finally(() => setLoading(false)); }}>{loading ? 'Memeriksa…' : 'Periksa ulang'}</button></div>
@@ -63,7 +64,7 @@ export default function DigiflazzPanel() {
     <div className="secret-help">
       <div className="panel-head"><b>Saldo Digiflazz (live)</b><button className="mini-action" disabled={balanceLoading} onClick={loadBalance}>{balanceLoading ? 'Memuat…' : 'Cek saldo sekarang'}</button></div>
       {balance?.balance !== null && balance?.balance !== undefined
-        ? <><h2>{rupiah(Number(balance.balance))}</h2><p className="muted tiny">Saldo provider diperiksa langsung melalui endpoint cek-saldo pada {balance.observed_at ? new Date(balance.observed_at).toLocaleString('id-ID') : '—'}.</p></>
+        ? <><h2>{rupiah(Number(balance.balance))}</h2><p className="muted tiny">Saldo provider diperiksa melalui endpoint cek-saldo lewat PHP relay pada {balance.observed_at ? new Date(balance.observed_at).toLocaleString('id-ID') : '—'}.</p></>
         : <p className="muted tiny">{balance?.message || 'Saldo belum dapat dibaca.'}</p>}
     </div>
 
