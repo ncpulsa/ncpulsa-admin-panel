@@ -303,7 +303,7 @@ routes.post('/transactions', async c => {
   const started = Date.now();
   let outcome: any = null;
   try {
-    outcome = await requestOtomax(credentials, String(quote.product.provider_sku), destination, idtrx);
+    outcome = await requestOtomax(c.env, credentials, String(quote.product.provider_sku), destination, idtrx);
     await logOtomaxRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed') {
       await settleOtomaxTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response');
@@ -343,7 +343,7 @@ routes.post('/transactions/:id/check', async c => {
     return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
   const started = Date.now();
   try {
-    const outcome = await requestOtomax(credentials, String(tx.provider_sku || ''), String(tx.destination), String(tx.provider_ref));
+    const outcome = await requestOtomax(c.env, credentials, String(tx.provider_sku || ''), String(tx.destination), String(tx.provider_ref));
     await logOtomaxRequest(c.env.DB, String(tx.provider_ref), outcome.httpStatus, outcome.raw, Date.now() - started);
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed')
       await settleOtomaxTransaction(c.env.DB, tx.id, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response');
@@ -391,7 +391,7 @@ routes.post('/postpaid/inquiry', async c => {
   let raw = '', parsed: ReturnType<typeof parseOtomaxInquiry>;
   let httpStatus = 0;
   try {
-    const response = await requestOtomaxPostpaid(credentials, String(quote.product.provider_sku), destination, inquiryRef, 5);
+    const response = await requestOtomaxPostpaid(c.env, credentials, String(quote.product.provider_sku), destination, inquiryRef, 5);
     raw = response.raw; httpStatus = response.httpStatus;
     parsed = confirmedOtomaxInquiry(httpStatus, raw);
   } catch (e) {
@@ -459,7 +459,7 @@ routes.post('/postpaid/inquiries/:id/check', async c => {
   let raw = '', httpStatus = 0;
   let parsed: ReturnType<typeof parseOtomaxInquiry>;
   try {
-    const response = await requestOtomaxPostpaid(credentials, String(inquiry.provider_sku), String(inquiry.destination), String(inquiry.inquiry_ref), 5);
+    const response = await requestOtomaxPostpaid(c.env, credentials, String(inquiry.provider_sku), String(inquiry.destination), String(inquiry.inquiry_ref), 5);
     raw = response.raw; httpStatus = response.httpStatus; parsed = confirmedOtomaxInquiry(httpStatus, raw);
   } catch (e) {
     raw = 'INQUIRY_CHECK_NETWORK_ERROR: ' + (e instanceof Error ? e.message : 'Network error');
@@ -537,7 +537,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
   let raw = '', httpStatus = 0;
   let payment: ReturnType<typeof parseOtomaxPayment> = { status: 'unknown', serialNumber: null, message: 'Pembayaran belum terkonfirmasi.' };
   try {
-    const response = await requestOtomaxPostpaid(credentials, String(inquiry.provider_sku), String(inquiry.destination), payRef, 6);
+    const response = await requestOtomaxPostpaid(c.env, credentials, String(inquiry.provider_sku), String(inquiry.destination), payRef, 6);
     raw = response.raw; httpStatus = response.httpStatus;
     payment = confirmedOtomaxPayment(httpStatus, raw);
   } catch (e) {
@@ -575,7 +575,7 @@ routes.post('/postpaid/transactions/:id/check', async c => {
     return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
   const started = Date.now();
   try {
-    const response = await requestOtomaxPostpaid(credentials, String(tx.provider_sku), String(tx.destination), String(tx.provider_ref), 6);
+    const response = await requestOtomaxPostpaid(c.env, credentials, String(tx.provider_sku), String(tx.destination), String(tx.provider_ref), 6);
     await logOtomaxRequest(c.env.DB, String(tx.provider_ref), response.httpStatus, response.raw, Date.now() - started);
     const parsed = confirmedOtomaxPayment(response.httpStatus, response.raw);
     if (parsed.status === 'success' || parsed.status === 'failed')

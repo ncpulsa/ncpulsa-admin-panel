@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { audit, decryptSecret, encryptSecret } from './security';
 import type { Env } from './types';
-import { settleOtomaxTransaction, requestOtomaxPostpaid, parseOtomaxInquiry } from './otomax-service';
+import { settleOtomaxTransaction, requestOtomax, requestOtomaxPostpaid, parseOtomaxInquiry } from './otomax-service';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const PROVIDER = 'otomax';
@@ -83,29 +83,29 @@ router.post('/test', async c => {
   if (!cfg.id || !cfg.user || !cfg.developmentPin || !cfg.developmentPass)
     return c.json({ error: 'Simpan ID, User, Development PIN, dan Development Password Otomax terlebih dahulu.' }, 400);
   const idtrx = 'NCPTEST' + Date.now().toString(36).toUpperCase();
-  const params = new URLSearchParams({
-    id: cfg.id, pin: cfg.developmentPin, user: cfg.user, pass: cfg.developmentPass,
-    kodeproduk: 'S1', tujuan: '087800001230', idtrx, testing: 'true'
-  });
   const started = Date.now();
-  let response: Response;
   let raw = '';
+  let httpStatus = 0;
   try {
-    response = await fetch(ENDPOINT + '?' + params.toString(), { method: 'GET', headers: { 'Accept': 'text/plain' } });
-    raw = await response.text();
+    const outcome = await requestOtomax(
+      c.env,
+      { id: cfg.id, user: cfg.user, pin: cfg.developmentPin, pass: cfg.developmentPass },
+      'S1', '087800001230', idtrx
+    );
+    raw = outcome.raw;
+    httpStatus = outcome.httpStatus;
   } catch {
-    return c.json({ ok: false, error: 'Tidak dapat menghubungi endpoint Otomax Digiflazz.' }, 502);
+    return c.json({ ok: false, status: 'unknown', error: 'Relay IndoWebsite belum dapat dihubungi atau responsnya tidak valid. Periksa URL dan secret relay.' }, 502);
   }
   const normalized = raw.toLowerCase();
   const status = /berhasil|sukses/.test(normalized) ? 'success' :
     /gagal|failed/.test(normalized) ? 'failed' :
     /pending|proses|diproses|request/.test(normalized) ? 'pending' : 'unknown';
-  const httpStatus = response.status;
   await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
     .bind(crypto.randomUUID(), 'digiflazz-otomax', 'development', idtrx, httpStatus, raw.slice(0, 2000), Date.now() - started, new Date().toISOString()).run();
   await audit(c, 'provider.otomax.connection_tested', 'provider', PROVIDER, { httpStatus, status });
   return c.json({
-    ok: response.ok && status !== 'unknown',
+    ok: httpStatus >= 200 && httpStatus < 300 && status !== 'unknown',
     mode: 'development',
     http_status: httpStatus,
     status,
@@ -126,6 +126,7 @@ router.post('/test-postpaid-inquiry', async c => {
   let response: { httpStatus: number; raw: string };
   try {
     response = await requestOtomaxPostpaid(
+      c.env,
       { id: cfg.id, user: cfg.user, pin: cfg.developmentPin, pass: cfg.developmentPass },
       'pln', '530000000001', idtrx, 5
     );
