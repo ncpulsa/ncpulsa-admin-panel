@@ -111,7 +111,7 @@ router.post('/test', async c => {
     idtrx,
     message: raw.slice(0, 1000) || 'Respons Otomax kosong',
     note: 'Pengujian memakai testing=true dan nomor uji resmi Digiflazz; tidak mengirim transaksi production.'
-  }, response.ok && status !== 'unknown' ? 200 : 502);
+  }, 200);
 });
 
 router.get('/logs', async c => {
