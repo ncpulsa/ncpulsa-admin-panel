@@ -687,7 +687,7 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { printerForTx = null }, enabled = printingAddress.isBlank()) { Text("Tutup") },
+            confirmButton = { TextButton(onClick = { printerForTx = null }, enabled = printingAddress.isBlank()) { Text("Tutup") } },
             containerColor = Color.White
         )
     }
