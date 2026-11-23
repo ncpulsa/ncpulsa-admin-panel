@@ -211,6 +211,16 @@ routes.get('/deposits', async c => {
 });
 
 
+
+function confirmedOtomaxInquiry(httpStatus: number, raw: string): ReturnType<typeof parseOtomaxInquiry> {
+  if (httpStatus >= 200 && httpStatus < 300) return parseOtomaxInquiry(raw);
+  return { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: 'HTTP provider ' + httpStatus + ': ' + String(raw || '').slice(0, 900) };
+}
+function confirmedOtomaxPayment(httpStatus: number, raw: string): ReturnType<typeof parseOtomaxPayment> {
+  if (httpStatus >= 200 && httpStatus < 300) return parseOtomaxPayment(raw);
+  return { status: 'unknown', serialNumber: null, message: 'HTTP provider ' + httpStatus + ': ' + String(raw || '').slice(0, 900) };
+}
+
 function safeIdempotencyKey(value: unknown): string {
   const key = String(value || '').trim();
   return /^[A-Za-z0-9_-]{8,80}$/.test(key) ? key : '';
@@ -383,7 +393,7 @@ routes.post('/postpaid/inquiry', async c => {
   try {
     const response = await requestOtomaxPostpaid(credentials, String(quote.product.provider_sku), destination, inquiryRef, 5);
     raw = response.raw; httpStatus = response.httpStatus;
-    parsed = parseOtomaxInquiry(raw);
+    parsed = confirmedOtomaxInquiry(httpStatus, raw);
   } catch (e) {
     raw = 'NETWORK_OR_TIMEOUT: ' + (e instanceof Error ? e.message : 'Network error');
     parsed = { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: raw };
@@ -529,7 +539,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
   try {
     const response = await requestOtomaxPostpaid(credentials, String(inquiry.provider_sku), String(inquiry.destination), payRef, 6);
     raw = response.raw; httpStatus = response.httpStatus;
-    payment = parseOtomaxPayment(raw);
+    payment = confirmedOtomaxPayment(httpStatus, raw);
   } catch (e) {
     raw = 'NETWORK_OR_TIMEOUT: ' + (e instanceof Error ? e.message : 'Network error');
     payment = { status: 'unknown', serialNumber: null, message: raw };
@@ -567,7 +577,7 @@ routes.post('/postpaid/transactions/:id/check', async c => {
   try {
     const response = await requestOtomaxPostpaid(credentials, String(tx.provider_sku), String(tx.destination), String(tx.provider_ref), 6);
     await logOtomaxRequest(c.env.DB, String(tx.provider_ref), response.httpStatus, response.raw, Date.now() - started);
-    const parsed = parseOtomaxPayment(response.raw);
+    const parsed = confirmedOtomaxPayment(response.httpStatus, response.raw);
     if (parsed.status === 'success' || parsed.status === 'failed')
       await settleOtomaxTransaction(c.env.DB, tx.id, parsed.status, parsed.serialNumber, parsed.message, 'otomax_response');
   } catch (e) {
