@@ -1,6 +1,9 @@
 package id.ncpulsa.member
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.app.Activity
 import android.Manifest
 import android.content.pm.PackageManager
@@ -42,6 +45,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
@@ -53,6 +57,9 @@ private val Page = Color(0xFFF4F7FB)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7001)
+        }
         setContent { NcPulsaApp() }
     }
 }
@@ -69,6 +76,19 @@ private fun NcPulsaApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
     var homeNavigationRequest by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(token) {
+        if (!token.isNullOrBlank()) {
+            FirebaseMessaging.getInstance().token
+                .addOnSuccessListener { fcmToken ->
+                    if (fcmToken.isNotBlank()) {
+                        scope.launch {
+                            try { NcPulsaApi.registerFcmToken(fcmToken, token!!) } catch (_: Exception) { }
+                        }
+                    }
+                }
+        }
+    }
 
     LaunchedEffect(token) {
         if (!token.isNullOrBlank()) {
