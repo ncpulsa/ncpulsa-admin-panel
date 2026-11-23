@@ -168,46 +168,6 @@ export async function verifyDigiflazzWebhook(rawBody: string, signatureHeader: s
 }
 
 
-// Compatibility exports for the existing transaction orchestration. All requests below
-// go directly to Digiflazz Buyer API; no Otomax relay is called.
-export async function getOtomaxCredentials(db: D1Database, secret: string) {
-  const credentials = await getDigiflazzCredentials(db, secret);
-  return { id: credentials.username, user: credentials.username, pin: credentials.apiKey, pass: credentials.apiKey,
-    username: credentials.username, apiKey: credentials.apiKey };
-}
-type LegacyCredentials = { id: string; user: string; pin: string; pass: string; username?: string; apiKey?: string };
-function apiCredentials(c: LegacyCredentials): DigiflazzCredentials {
-  return { username: String(c.username || c.user || c.id || ''), apiKey: String(c.apiKey || c.pass || '') };
-}
-export async function requestOtomax(_env: unknown, credentials: LegacyCredentials, sku: string, destination: string, refId: string) {
-  const response = await requestDigiflazzPrepaid(apiCredentials(credentials), sku, destination, refId);
-  return { httpStatus: response.httpStatus, raw: response.raw, parsed: {
-    status: response.parsed.status, serialNumber: response.parsed.serialNumber, message: response.parsed.message
-  }};
-}
-export async function requestOtomaxPostpaid(_env: unknown, credentials: LegacyCredentials, sku: string, destination: string, refId: string, kind: 5 | 6) {
-  return requestDigiflazzPostpaid(apiCredentials(credentials), sku, destination, refId, kind === 5 ? 'inq-pasca' : 'pay-pasca');
-}
-export async function requestOtomaxPlnInquiry(_env: unknown, credentials: LegacyCredentials, sku: string, destination: string, refId: string) {
-  return requestDigiflazzPostpaid(apiCredentials(credentials), sku, destination, refId, 'inq-pasca');
-}
-export function parseOtomaxInquiry(raw: string) {
-  const parsed = parseDigiflazzInquiry(200, raw);
-  return { status: parsed.status, customerName: parsed.customerName, billAmount: parsed.billAmount,
-    adminFee: parsed.adminFee, totalAmount: parsed.totalAmount, providerCost: parsed.providerCost,
-    serialNumber: parsed.serialNumber, message: parsed.message };
-}
-export function parseOtomaxPayment(raw: string) {
-  return parseDigiflazzPayment(200, raw);
-}
-export async function logOtomaxRequest(db: D1Database, refId: string, httpStatus: number, raw: string, durationMs: number) {
-  return logDigiflazzRequest(db, refId, httpStatus, raw, durationMs);
-}
-export async function requestDigiflazzPostpaidStatus(credentials: LegacyCredentials, sku: string, destination: string, refId: string) {
-  return requestDigiflazzPostpaid(apiCredentials(credentials), sku, destination, refId, 'status-pasca');
-}
-
-
 export async function requestDigiflazzBalance(credentials: DigiflazzCredentials) {
   const response = await fetch('https://api.digiflazz.com/v1/cek-saldo', {
     method: 'POST',
@@ -230,4 +190,8 @@ export async function requestDigiflazzBalance(credentials: DigiflazzCredentials)
     balance: Number.isSafeInteger(balance) && balance >= 0 ? balance : null,
     message: String(data?.message || json?.message || 'Respons cek saldo tidak dikenali.')
   };
+}
+
+export async function requestDigiflazzPostpaidStatus(credentials: DigiflazzCredentials, sku: string, destination: string, refId: string) {
+  return requestDigiflazzPostpaid(credentials, sku, destination, refId, 'status-pasca');
 }
