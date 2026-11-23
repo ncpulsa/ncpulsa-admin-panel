@@ -61,7 +61,7 @@ export default function OtomaxPanel() {
       const data = await request('/api/provider/otomax/credentials', form);
       setProdSaved(!!data.productionConfigured);
       setForm(old => ({ ...old, productionPin: '', productionPass: '' }));
-      setMessage('Kredensial Otomax Production tersimpan terenkripsi. Nilai rahasia tidak ditampilkan kembali.');
+      setMessage('Kredensial Otomax Production tersimpan terenkripsi. Nilai rahasia tidak ditampilkan kembali.');\n      await loadProviderStatus();
     } catch (e: any) { setMessage(e.message); }
     finally { setSaving(false); }
   }
@@ -73,6 +73,23 @@ export default function OtomaxPanel() {
       <label>User Otomax<input value={form.user} onChange={e => setForm({ ...form, user: e.target.value })} autoComplete="off" /></label>
       <label>Production PIN<input type="password" value={form.productionPin} onChange={e => setForm({ ...form, productionPin: e.target.value })} placeholder={prodSaved ? 'Tersimpan · isi untuk mengganti' : 'Masukkan Production PIN'} autoComplete="new-password" /></label>
       <label>Production Password<input type="password" value={form.productionPass} onChange={e => setForm({ ...form, productionPass: e.target.value })} placeholder={prodSaved ? 'Tersimpan · isi untuk mengganti' : 'Masukkan Production Password'} autoComplete="new-password" /></label>
+    </div>
+    <div className="secret-help">
+      <div className="panel-head">
+        <b>Status jalur provider utama</b>
+        <button className="mini-action" disabled={statusLoading} onClick={loadProviderStatus}>{statusLoading ? 'Memeriksa…' : 'Periksa ulang'}</button>
+      </div>
+      <p><b>{providerStatus?.workerChecksReady ? 'Konfigurasi Worker lengkap' : 'Belum siap'}</b></p>
+      {[
+        ['Pengunci Production Worker', providerStatus?.checks?.workerProductionGate],
+        ['ID Mitra dan User', providerStatus?.checks?.partnerIdAndUser],
+        ['PIN dan Password Production', providerStatus?.checks?.productionCredentials],
+        ['URL relay HTTPS', providerStatus?.checks?.relayHttpsUrl],
+        ['Kunci autentikasi relay', providerStatus?.checks?.relaySharedSecret],
+        ['Keamanan callback', providerStatus?.checks?.callbackSecurity]
+      ].map(([label, ready]: any) => <p className="muted tiny" key={label}>{label}: <b>{ready ? 'Siap' : 'Belum siap'}</b></p>)}
+      <p className="muted tiny">{providerStatus?.message || 'Status belum diperiksa.'}</p>
+      <p className="muted tiny">Pengunci PHP relay tidak dapat dibaca dari Worker. Periksa variabel <code>$NCPULSA_RELAY_ALLOW_PRODUCTION</code> pada server relay secara terpisah. Pemeriksaan ini tidak mengirim transaksi.</p>
     </div>
     <div className="secret-help">
       <b>Status kredensial</b>
