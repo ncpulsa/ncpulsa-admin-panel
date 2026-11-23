@@ -267,18 +267,25 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var productsError by remember { mutableStateOf("") }
     var productRefresh by remember { mutableIntStateOf(0) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var selectedWalletBrand by remember { mutableStateOf("") }
     var destinationConfirmed by remember { mutableStateOf(false) }
     var selectedProduct by remember { mutableStateOf<JSONObject?>(null) }
     var destination by remember { mutableStateOf("") }
     BackHandler(enabled = selectedCategory != null && selectedProduct == null) {
-        selectedCategory = null
-        destinationConfirmed = false
-        destination = ""
-        selectedProduct = null
+        if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) {
+            selectedWalletBrand = ""
+        } else {
+            selectedCategory = null
+            selectedWalletBrand = ""
+            destinationConfirmed = false
+            destination = ""
+            selectedProduct = null
+        }
     }
     LaunchedEffect(homeNavigationRequest) {
         if (homeNavigationRequest > 0) {
             selectedCategory = null
+            selectedWalletBrand = ""
             destinationConfirmed = false
             destination = ""
             selectedProduct = null
@@ -430,8 +437,14 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
                     CategoryShortcut("Paket Data", Icons.Default.Language) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
+                    CategoryShortcut("Paket Telepon", Icons.Default.PhoneInTalk) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Telepon" }
                     CategoryShortcut("Token PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "Token PLN" }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; destinationConfirmed = false; selectedCategory = "Game" }
+                    CategoryShortcut("Voucher", Icons.Default.ConfirmationNumber) { destination = ""; destinationConfirmed = false; selectedCategory = "Voucher" }
+                    CategoryShortcut("E-Wallet", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = ""; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                    Spacer(Modifier.width(76.dp))
                 }
                 Text("Pascabayar", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -446,6 +459,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         } else {
             val categoryArgs = CategoryScreenArgs(
                 category = selectedCategory!!,
+                brandFilter = selectedWalletBrand,
                 destination = destination,
                 destinationConfirmed = destinationConfirmed,
                 products = products,
@@ -472,12 +486,49 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     purchaseNotice = ""
                 }
             )
-            when (selectedCategory) {
+            if (selectedCategory == "E-Wallet" && selectedWalletBrand.isBlank()) {
+                val walletBrands = products.filter { isEWalletCatalogProduct(it) }
+                    .map { it.optString("brand").trim() }
+                    .filter { it.isNotBlank() }
+                    .distinctBy { it.lowercase() }
+                    .sortedBy { it }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { selectedCategory = null; selectedWalletBrand = "" }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy)
+                        }
+                        Text("Pilih E-Wallet", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Pilih penyedia e-wallet terlebih dahulu.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    if (walletBrands.isEmpty() && !productsLoading) {
+                        EmptyHistory("E-Wallet belum tersedia", "Belum ada produk DANA, OVO, atau e-wallet lain yang aktif di katalog.")
+                    }
+                    walletBrands.forEach { brand ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                selectedWalletBrand = brand
+                                destination = ""
+                                destinationConfirmed = false
+                            },
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Blue)
+                                Spacer(Modifier.width(12.dp))
+                                Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+                            }
+                        }
+                    }
+                }
+            } else when (selectedCategory) {
                 "Pulsa" -> PulsaScreen(categoryArgs)
                 "Paket Data" -> PaketDataScreen(categoryArgs)
                 "Game" -> GameScreen(categoryArgs)
                 "Token PLN" -> TokenPlnScreen(categoryArgs)
-                else -> PascabayarScreen(categoryArgs)
+                else -> CategoryProductScreen(categoryArgs)
             }
         }
     }
@@ -485,7 +536,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     val currentProduct = selectedProduct
     if (currentProduct != null) {
         val postpaid = currentProduct.optString("product_type") == "postpaid"
-        val mobilePurchase = selectedCategory == "Pulsa" || selectedCategory == "Paket Data"
+        val mobilePurchase = selectedCategory == "Pulsa" || selectedCategory == "Paket Data" || selectedCategory == "Paket Telepon" || selectedCategory == "E-Wallet"
         val mobileNumberValid = destination.filter(Char::isDigit).length in 10..13
         AlertDialog(
             onDismissRequest = { if (!purchaseBusy) selectedProduct = null },
