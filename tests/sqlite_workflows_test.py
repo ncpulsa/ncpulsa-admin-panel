@@ -150,4 +150,15 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wallet_ledger WHERE reference_type='transaction_purchase' AND reference_id=?",(txid,)).fetchone()[0],1)
         self.assertEqual(self.db.execute("SELECT status,paid_transaction_id FROM postpaid_inquiries WHERE id='inq-pay'").fetchone(),('paid',txid))
 
+
+    def test_member_notification_read_state_is_separate_from_delivery_status(self):
+        now='2026-11-23T02:00:00.000Z'
+        self.db.execute(
+            "INSERT INTO notifications(id,user_id,title,message,channel,status,created_at) VALUES('n1','u1','Transaksi berhasil','Pesanan selesai','in_app','queued',?)",
+            (now,)
+        )
+        self.db.execute("UPDATE notifications SET read_at=? WHERE id='n1' AND user_id='u1' AND read_at IS NULL",(now,))
+        row=self.db.execute("SELECT status,read_at FROM notifications WHERE id='n1'").fetchone()
+        self.assertEqual(row,('queued',now))
+
 if __name__=='__main__': unittest.main(verbosity=2)
