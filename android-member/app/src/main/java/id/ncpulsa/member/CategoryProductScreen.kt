@@ -36,6 +36,25 @@ internal data class CategoryScreenArgs(
     val onSelectProduct: (JSONObject) -> Unit
 )
 
+private fun productNominal(product: JSONObject): Double? {
+    val explicit = listOf("nominal", "amount", "denomination", "product_nominal")
+        .firstNotNullOfOrNull { key ->
+            if (!product.has(key) || product.isNull(key)) null
+            else product.optString(key).filter { it.isDigit() || it == '.' || it == ',' }.takeIf { it.isNotBlank() }
+        }
+    val source = explicit ?: product.optString("name").ifBlank { product.optString("code") }
+    val match = Regex("""\\d+(?:[.,]\\d+)?""").find(source) ?: return null
+    val token = match.value
+    val separators = token.filter { it == '.' || it == ',' }
+    val normalized = when {
+        separators.isEmpty() -> token.toDoubleOrNull()
+        token.substringAfterLast('.').length == 3 && token.contains('.') -> token.filter(Char::isDigit).toDoubleOrNull()
+        token.substringAfterLast(',').length == 3 && token.contains(',') -> token.filter(Char::isDigit).toDoubleOrNull()
+        else -> token.replace(',', '.').toDoubleOrNull()
+    }
+    return normalized
+}
+
 private data class DetectedOperator(val name: String, val aliases: List<String>)
 
 private fun detectIndonesianOperator(rawNumber: String): DetectedOperator? {
@@ -60,7 +79,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
     val categoryKey = args.category.lowercase()
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data"
     val detectedOperator = if (mobileCategory) detectIndonesianOperator(args.destination) else null
-    val categoryProducts = if (mobileCategory && detectedOperator == null) emptyList() else args.products.filter { p ->
+    val categoryProducts = (if (mobileCategory && detectedOperator == null) emptyList() else args.products.filter { p ->
         val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
         val postpaid = p.optString("product_type") == "postpaid"
         val matchesCategory = when (categoryKey) {
@@ -75,7 +94,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
             else -> false
         }
         matchesCategory && (detectedOperator == null || detectedOperator.aliases.any(haystack::contains))
-    }
+    }).sortedWith(compareBy<JSONObject> { productNominal(it) ?: Double.MAX_VALUE }.thenBy { it.optString("name") })
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = args.onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color(0xFF0B1F3A)) }
