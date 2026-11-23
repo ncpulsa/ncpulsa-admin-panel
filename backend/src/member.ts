@@ -132,8 +132,6 @@ routes.post('/deposits', async c => {
     ).bind(id, member.id, transferAmount, referenceCode, createdAt, createdAt, baseAmount, code, expiresAt, code, createdAt).run();
 
     if (result.meta.changes === 1) {
-      await c.env.DB.prepare('INSERT INTO notifications(id,user_id,title,message,channel,status,created_at) VALUES(?,?,?,?,\'in_app\',\'queued\',?)')
-        .bind(crypto.randomUUID(), member.id, 'Permintaan deposit dibuat', `Silakan transfer Rp${transferAmount.toLocaleString('id-ID')} sebelum ${expiresAt}.`, createdAt).run();
       return c.json({
         id,
         reference_code: referenceCode,
