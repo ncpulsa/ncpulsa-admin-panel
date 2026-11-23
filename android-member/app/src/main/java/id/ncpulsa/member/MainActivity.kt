@@ -127,7 +127,7 @@ private fun NcPulsaApp() {
                     })
                     1 -> TransactionsScreen(token!!, Modifier.padding(padding))
                     2 -> WalletHistoryScreen(token!!, Modifier.padding(padding))
-                    else -> InfoScreen("Akun saya", "Masuk sebagai $memberName", Modifier.padding(padding), onLogout = {
+                    else -> ProfileScreen(token!!, Modifier.padding(padding), onLogout = {
                         prefs.edit().remove("session_token").apply()
                         token = null
                         selectedTab = 0
@@ -367,6 +367,59 @@ private fun WalletHistoryScreen(token: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
+
+
+@Composable
+private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout: () -> Unit) {
+    var profile by remember { mutableStateOf<JSONObject?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    var refresh by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(token, refresh) {
+        loading = true
+        error = ""
+        try { profile = NcPulsaApi.me(token).optJSONObject("member") }
+        catch (e: Exception) { error = e.message ?: "Profil gagal dimuat." }
+        finally { loading = false }
+    }
+
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Akun saya", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang profil") }
+        }
+        Text("Informasi akun yang tersimpan di server NcPulsa.", color = Color.Gray, fontSize = 13.sp)
+        if (loading) CircularProgressIndicator()
+        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
+        profile?.let { data ->
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    ProfileRow("Nama lengkap", data.optString("name").ifBlank { "-" })
+                    ProfileRow("Username", data.optString("username").ifBlank { "-" })
+                    ProfileRow("Nomor HP", data.optString("phone").ifBlank { "-" })
+                    ProfileRow("Email", data.optString("email").ifBlank { "Belum diisi" })
+                    ProfileRow("Level akun", data.optString("level").ifBlank { "Member" })
+                }
+            }
+        }
+        Text("Pengubahan data profil akan ditambahkan setelah endpoint pembaruan akun tersedia.", color = Color.Gray, fontSize = 12.sp)
+        OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+            Icon(Icons.Default.Logout, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Keluar akun")
+        }
+    }
+}
+
+@Composable
+private fun ProfileRow(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, color = Color.Gray, fontSize = 11.sp)
+        Text(value, color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+    }
+}
+
 private fun EmptyHistory(title: String, description: String) {
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
