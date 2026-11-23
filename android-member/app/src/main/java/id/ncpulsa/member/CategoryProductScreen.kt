@@ -133,7 +133,9 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
             "internet pascabayar" -> postpaid && listOf("internet","indihome","wifi","first media","biznet").any(haystack::contains)
             "telepon pascabayar" -> postpaid && listOf("telepon","telkom","pascabayar").any(haystack::contains)
             "pascabayar lainnya" -> postpaid
-            else -> false
+            else -> if (categoryKey.startsWith("pascabayar:")) {
+                postpaid && providerCategory.equals(args.category.substringAfter(":", "").trim(), true)
+            } else false
         }
         matchesCategory && (detectedOperator == null || detectedOperator.aliases.any(haystack::contains))
     }).sortedWith(compareBy<JSONObject> { productNominal(it) ?: Double.MAX_VALUE }.thenBy { it.optString("name") })
