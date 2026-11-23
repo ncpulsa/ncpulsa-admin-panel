@@ -1,0 +1,92 @@
+import { decryptSecret } from './security';
+
+const ENDPOINT = 'https://api.digiflazz.com/v1/buyer/otomax/transaction';
+
+export type OtomaxState = 'success' | 'failed' | 'pending' | 'unknown';
+
+export async function getOtomaxCredentials(db: D1Database, secret: string) {
+  const row = await db.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?')
+    .bind('otomax', 'buyer_credentials').first<any>();
+  let config: any = {};
+  try { config = JSON.parse(String(row?.config_json || '{}')); } catch {}
+  const decrypt = async (value: unknown) => value ? decryptSecret(String(value), secret) : '';
+  return {
+    id: String(config.id || ''),
+    user: String(config.user || ''),
+    pin: await decrypt(config.developmentPinEncrypted),
+    pass: await decrypt(config.developmentPassEncrypted)
+  };
+}
+
+export function parseOtomaxResponse(raw: string): { status: OtomaxState; serialNumber: string | null; message: string } {
+  const text = String(raw || '').trim();
+  if (/\bBERHASIL\b/i.test(text)) {
+    const sn = text.match(/\bSN\s*:\s*([^\s.]+)/i)?.[1] || null;
+    return { status: 'success', serialNumber: sn, message: text.slice(0, 1000) };
+  }
+  if (/\bGAGAL\b/i.test(text)) return { status: 'failed', serialNumber: null, message: text.slice(0, 1000) };
+  if (/\b(PROSES|DIPROSES|PENDING|SEGERA\s+DIPROSES)\b/i.test(text))
+    return { status: 'pending', serialNumber: null, message: text.slice(0, 1000) };
+  return { status: 'unknown', serialNumber: null, message: text.slice(0, 1000) || 'Respons Otomax kosong; status perlu direkonsiliasi.' };
+}
+
+export async function requestOtomax(
+  credentials: { id: string; user: string; pin: string; pass: string },
+  productCode: string,
+  destination: string,
+  idtrx: string
+): Promise<{ httpStatus: number; raw: string; parsed: ReturnType<typeof parseOtomaxResponse> }> {
+  const params = new URLSearchParams({
+    id: credentials.id,
+    pin: credentials.pin,
+    user: credentials.user,
+    pass: credentials.pass,
+    kodeproduk: productCode,
+    tujuan: destination,
+    idtrx,
+    testing: 'true'
+  });
+  const response = await fetch(ENDPOINT + '?' + params.toString(), {
+    method: 'GET',
+    headers: { Accept: 'text/plain' },
+    signal: AbortSignal.timeout(20000)
+  });
+  const raw = await response.text();
+  return { httpStatus: response.status, raw, parsed: parseOtomaxResponse(raw) };
+}
+
+export async function logOtomaxRequest(
+  db: D1Database, idtrx: string, httpStatus: number, raw: string, durationMs: number
+) {
+  await db.prepare(
+    'INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)'
+  ).bind(crypto.randomUUID(), 'digiflazz-otomax', 'development', idtrx, httpStatus, raw.slice(0, 4000), durationMs, new Date().toISOString()).run();
+}
+
+export async function settleOtomaxTransaction(
+  db: D1Database,
+  transactionId: string,
+  status: 'success' | 'failed',
+  serialNumber: string | null,
+  message: string,
+  source: 'otomax_response' | 'otomax_callback'
+): Promise<boolean> {
+  const now = new Date().toISOString();
+  const result = await db.batch([
+    db.prepare('UPDATE transactions SET status=?,serial_number=?,provider_message=?,updated_at=? WHERE id=? AND status="pending"')
+      .bind(status, serialNumber, message.slice(0, 1000), now, transactionId),
+    db.prepare('INSERT INTO transaction_status_history(id,transaction_id,old_status,new_status,source,note,created_at) SELECT ?,?,"pending",?,?,?,? WHERE changes()=1')
+      .bind(crypto.randomUUID(), transactionId, status, source, message.slice(0, 500), now),
+    db.prepare('INSERT INTO notifications(id,user_id,title,message,channel,status,created_at) SELECT ?,user_id,?,?, "in_app","queued",? FROM transactions WHERE id=? AND status=? AND updated_at=?')
+      .bind(crypto.randomUUID(), status === 'success' ? 'Transaksi berhasil' : 'Transaksi gagal',
+        status === 'success' ? 'Pesanan berhasil diproses.' : 'Pesanan gagal. Saldo dikembalikan ke wallet.',
+        now, transactionId, status),
+    db.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=(SELECT user_id FROM transactions WHERE id=?) AND ?="failed" AND EXISTS(SELECT 1 FROM transactions WHERE id=? AND status="failed" AND updated_at=?) AND NOT EXISTS(SELECT 1 FROM wallet_ledger WHERE reference_type="transaction_refund" AND reference_id=?)')
+      .bind(0, now, transactionId, status, transactionId, now, transactionId),
+    db.prepare('INSERT OR IGNORE INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,user_id,selling_price,"credit","transaction_refund",?,"Refund transaksi Otomax gagal",? FROM transactions WHERE id=? AND status="failed" AND updated_at=? AND NOT EXISTS(SELECT 1 FROM wallet_ledger WHERE reference_type="transaction_refund" AND reference_id=?)')
+      .bind(crypto.randomUUID(), transactionId, now, transactionId, now, transactionId),
+    db.prepare('INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at) SELECT ?,u.upline_id,t.id,CAST(t.profit*COALESCE(rl.commission_rate,0)/100 AS INTEGER),"approved",? FROM transactions t JOIN users u ON u.id=t.user_id LEFT JOIN reseller_levels rl ON rl.name=(SELECT level FROM users WHERE id=u.upline_id) WHERE t.id=? AND t.status="success" AND u.upline_id IS NOT NULL')
+      .bind(crypto.randomUUID(), now, transactionId)
+  ]);
+  return Number(result[0]?.meta?.changes || 0) === 1;
+}
