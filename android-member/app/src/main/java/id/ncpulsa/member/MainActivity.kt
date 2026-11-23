@@ -12,6 +12,7 @@ import android.speech.RecognizerIntent
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -66,6 +67,7 @@ private fun NcPulsaApp() {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(0) }
+    var homeNavigationRequest by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(token) {
@@ -133,6 +135,7 @@ private fun NcPulsaApp() {
                                     if (index == 2) {
                                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
                                     } else {
+                                        if (index == 0 && selectedTab == 0) homeNavigationRequest++
                                         selectedTab = index
                                     }
                                 },
@@ -151,7 +154,7 @@ private fun NcPulsaApp() {
                 }
             ) { padding ->
                 when (selectedTab) {
-                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), onDeposit = { selectedTab = 4 }, onRefresh = {
+                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onDeposit = { selectedTab = 4 }, onRefresh = {
                         scope.launch {
                             loading = true
                             try {
@@ -230,7 +233,7 @@ private fun AuthScreen(
 }
 
 @Composable
-private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, onDeposit: () -> Unit, onRefresh: () -> Unit) {
+private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, homeNavigationRequest: Int, onDeposit: () -> Unit, onRefresh: () -> Unit) {
     var products by remember { mutableStateOf(emptyList<JSONObject>()) }
     var productsLoading by remember { mutableStateOf(true) }
     var productsError by remember { mutableStateOf("") }
@@ -239,6 +242,20 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var destinationConfirmed by remember { mutableStateOf(false) }
     var selectedProduct by remember { mutableStateOf<JSONObject?>(null) }
     var destination by remember { mutableStateOf("") }
+    BackHandler(enabled = selectedCategory != null) {
+        selectedCategory = null
+        destinationConfirmed = false
+        destination = ""
+        selectedProduct = null
+    }
+    LaunchedEffect(homeNavigationRequest) {
+        if (homeNavigationRequest > 0) {
+            selectedCategory = null
+            destinationConfirmed = false
+            destination = ""
+            selectedProduct = null
+        }
+    }
     var inquiry by remember { mutableStateOf<JSONObject?>(null) }
     var purchaseBusy by remember { mutableStateOf(false) }
     var purchaseError by remember { mutableStateOf("") }
