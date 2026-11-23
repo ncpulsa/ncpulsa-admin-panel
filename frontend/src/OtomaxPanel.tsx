@@ -21,6 +21,14 @@ export default function OtomaxPanel() {
   const [loaded, setLoaded] = useState(false), [saving, setSaving] = useState(false), [balanceLoading, setBalanceLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [balance, setBalance] = useState<any>(null);
+  const [callbackReport, setCallbackReport] = useState<any>(null);
+  const [callbackLoading, setCallbackLoading] = useState(false);
+  async function loadCallbackReport() {
+    setCallbackLoading(true);
+    try { setCallbackReport(await request('/api/provider/otomax/callback/status')); }
+    catch (e: any) { setMessage(e.message); }
+    finally { setCallbackLoading(false); }
+  }
   async function loadBalance() {
     setBalanceLoading(true);
     try { setBalance(await request('/api/provider/otomax/balance')); }
@@ -28,11 +36,12 @@ export default function OtomaxPanel() {
     finally { setBalanceLoading(false); }
   }
   useEffect(() => {
-    Promise.all([request('/api/provider/otomax/credentials'), request('/api/provider/otomax/balance')])
-      .then(([credentials, latestBalance]) => {
+    Promise.all([request('/api/provider/otomax/credentials'), request('/api/provider/otomax/balance'), request('/api/provider/otomax/callback/status')])
+      .then(([credentials, latestBalance, callback]) => {
         setForm(old => ({ ...old, id: credentials.id || '', user: credentials.user || '' }));
         setProdSaved(!!credentials.productionConfigured);
         setBalance(latestBalance);
+        setCallbackReport(callback);
       })
       .catch(e => setMessage(e.message))
       .finally(() => setLoaded(true));
@@ -72,6 +81,32 @@ export default function OtomaxPanel() {
       <p className="muted tiny">Catatan: angka ini bukan pengecekan saldo live. Dokumentasi Otomax Buyer tidak menyediakan endpoint saldo mandiri; saldo hanya bisa diperbarui ketika Otomax menyertakannya pada respons transaksi atau inquiry.</p>
     </div>
     {message && <p className="muted tiny">{message}</p>}
+    <div className="secret-help">
+      <div className="panel-head">
+        <b>Callback / Report transaksi Otomax</b>
+        <button className="mini-action" disabled={callbackLoading} onClick={loadCallbackReport}>{callbackLoading ? 'Memuat…' : 'Muat ulang laporan'}</button>
+      </div>
+      <p className="muted tiny">URL callback untuk didaftarkan pada pengaturan callback Otomax:</p>
+      <code style={{ display: 'block', overflowWrap: 'anywhere', padding: 10, borderRadius: 8, background: 'var(--surface, #f3f6fb)' }}>{callbackReport?.endpoint || API + '/api/provider/otomax/callback'}</code>
+      <p className="muted tiny">Token callback: <b>{callbackReport?.tokenConfigured ? 'Sudah terpasang di konfigurasi Worker' : 'BELUM DIATUR'}</b>. Token tidak ditampilkan di panel. Atur sebagai secret <code>OTOMAX_CALLBACK_TOKEN</code> di Cloudflare Worker. URL di atas adalah alamat endpoint tanpa token; parameter token harus disertakan sesuai konfigurasi provider.</p>
+      <p className="muted tiny">Whitelist IP: <b>{callbackReport?.ipWhitelistEnabled ? 'Aktif (' + callbackReport.allowedIpCount + ' IP)' : 'Tidak aktif'}</b>. Jika provider menyediakan IP callback tetap, isi <code>OTOMAX_CALLBACK_IPS</code> sebagai secret/variable Worker sesuai format daftar IP dipisahkan koma.</p>
+      <div className="form-grid">
+        <div><b>{callbackReport?.last24Hours?.total ?? '—'}</b><p className="muted tiny">Callback diterima · 24 jam</p></div>
+        <div><b>{callbackReport?.last24Hours?.success ?? '—'}</b><p className="muted tiny">Laporan sukses</p></div>
+        <div><b>{callbackReport?.last24Hours?.failed ?? '—'}</b><p className="muted tiny">Laporan gagal</p></div>
+        <div><b>{callbackReport?.last24Hours?.lastReceived ? new Date(callbackReport.last24Hours.lastReceived).toLocaleString('id-ID') : 'Belum ada'}</b><p className="muted tiny">Callback terakhir</p></div>
+      </div>
+      <b>Riwayat callback terbaru</b>
+      {!callbackReport?.recent?.length ? <p className="muted tiny">Belum ada callback yang diterima.</p> :
+        <div className="table-wrap"><table><thead><tr><th>Waktu</th><th>ID Transaksi</th><th>SKU</th><th>Tujuan</th><th>Status</th><th>SN / Pesan</th></tr></thead><tbody>
+          {callbackReport.recent.map((item: any) => <tr key={item.id}>
+            <td>{new Date(item.created_at).toLocaleString('id-ID')}</td><td>{item.clientid}</td><td>{item.kp}</td><td>{item.msisdn}</td>
+            <td><span className="pill">{item.statuscode === '1' ? 'Sukses' : item.statuscode === '2' ? 'Gagal' : item.statuscode}</span></td>
+            <td>{item.sn || '—'}{item.msg ? ' · ' + item.msg : ''}</td>
+          </tr>)}
+        </tbody></table></div>}
+      <p className="muted tiny">Callback hanya dianggap sah setelah token, sumber (bila whitelist aktif), ID transaksi, SKU, dan tujuan cocok. Pemeriksaan ini tidak mengirim transaksi percobaan.</p>
+    </div>
     <div className="secret-help">
       <b>Katalog produk</b>
       <p className="muted tiny">Otomax Buyer tidak menyediakan endpoint daftar harga/katalog. Produk yang dijual dibaca dari database NcPulsa dan harus dimasukkan atau diimpor dari data katalog Otomax yang tersedia pada akun/sistem Anda. SKU produk harus sama persis dengan kode Otomax.</p>
