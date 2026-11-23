@@ -323,32 +323,123 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
 @Composable
 private fun WalletHistoryScreen(token: String, modifier: Modifier = Modifier) {
     var items by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var deposits by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var amountText by remember { mutableStateOf("100000") }
     var loading by remember { mutableStateOf(true) }
+    var creating by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+
     LaunchedEffect(token, refresh) {
         loading = true
         error = ""
         try {
-            val response = NcPulsaApi.walletLedger(token)
-            val rows = response.optJSONArray("items")
-            items = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+            val walletResponse = NcPulsaApi.walletLedger(token)
+            val walletRows = walletResponse.optJSONArray("items")
+            items = (0 until (walletRows?.length() ?: 0)).mapNotNull { walletRows?.optJSONObject(it) }
+            val depositResponse = NcPulsaApi.deposits(token)
+            val depositRows = depositResponse.optJSONArray("items")
+            deposits = (0 until (depositRows?.length() ?: 0)).mapNotNull { depositRows?.optJSONObject(it) }
         } catch (e: Exception) {
-            error = e.message ?: "Mutasi saldo gagal dimuat."
+            error = e.message ?: "Data deposit dan mutasi saldo gagal dimuat."
         } finally { loading = false }
     }
+
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Saldo & mutasi", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Deposit & saldo", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
         }
-        Text("Riwayat perubahan saldo yang tercatat di server.", color = Color.Gray, fontSize = 13.sp)
+        Text("Buat permintaan deposit tanpa mengunggah foto bukti transfer.", color = Color.Gray, fontSize = 13.sp)
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)), shape = RoundedCornerShape(14.dp)) {
-            Text("Pengajuan deposit belum diaktifkan. Jangan transfer sebelum permintaan deposit tersedia di aplikasi.", Modifier.padding(14.dp), color = Navy, fontSize = 12.sp)
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Cara kerja kode unik", color = Navy, fontWeight = FontWeight.Bold)
+                Text("Kode 3 digit ditambahkan otomatis ke nominal transfer. Masa berlaku permintaan 24 jam. Saldo masuk setelah admin memverifikasi dana diterima.", color = Navy, fontSize = 12.sp)
+                Text("Transfer hanya ke rekening resmi NcPulsa. Jangan transfer jika informasi rekening resmi belum diberikan.", color = Color(0xFF9A3412), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Buat permintaan deposit", color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { amountText = it.filter { ch -> ch.isDigit() }.take(9); error = ""; notice = "" },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Nominal dasar (Rp)") },
+                    placeholder = { Text("Contoh: 100000") }
+                )
+                Text("Minimal Rp1.000 · Maksimal Rp100.000.000 · Kode unik ditambahkan otomatis", color = Color.Gray, fontSize = 11.sp)
+                Button(
+                    onClick = {
+                        val amount = amountText.toLongOrNull()
+                        if (amount == null || amount < 1000L || amount > 100000000L) {
+                            error = "Masukkan nominal antara Rp1.000 sampai Rp100.000.000."
+                        } else {
+                            creating = true
+                            error = ""
+                            notice = ""
+                            scope.launch {
+                                try {
+                                    val response = NcPulsaApi.createDeposit(amount, token)
+                                    notice = "Permintaan berhasil dibuat. Total transfer: " + rupiah(response.optLong("transfer_amount"))
+                                    amountText = ""
+                                    refresh++
+                                } catch (e: Exception) {
+                                    error = e.message ?: "Permintaan deposit gagal dibuat."
+                                } finally { creating = false }
+                            }
+                        }
+                    },
+                    enabled = !creating,
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    if (creating) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    else Text("Buat permintaan deposit")
+                }
+                if (notice.isNotBlank()) Text(notice, color = Color(0xFF16803C), fontSize = 12.sp)
+                if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
+            }
+        }
+
+        Text("Riwayat permintaan deposit", color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         if (loading) CircularProgressIndicator()
-        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
-        if (!loading && error.isBlank() && items.isEmpty()) EmptyHistory("Belum ada mutasi saldo", "Penambahan dan pemakaian saldo akan tercatat di sini.")
+        if (!loading && deposits.isEmpty()) EmptyHistory("Belum ada permintaan deposit", "Permintaan yang dibuat akan muncul di sini.")
+        deposits.forEach { item ->
+            val code = item.optString("unique_code")
+            val status = item.optString("status", "pending").lowercase()
+            val statusLabel = when (status) {
+                "approved" -> "DISETUJUI"
+                "rejected" -> "DITOLAK"
+                else -> "MENUNGGU"
+            }
+            val statusColor = when (status) {
+                "approved" -> Color(0xFF16803C)
+                "rejected" -> Color(0xFFB42318)
+                else -> Color(0xFFB7791F)
+            }
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Deposit", color = Navy, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(statusLabel, color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Nominal dasar: " + rupiah(item.optLong("base_amount")), color = Color.DarkGray, fontSize = 12.sp)
+                    if (code.isNotBlank()) {
+                        Text("KODE UNIK", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        Text(code, color = Blue, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Text("TOTAL TRANSFER: " + rupiah(item.optLong("transfer_amount")), color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("Berlaku sampai: " + item.optString("expires_at", "-"), color = Color.Gray, fontSize = 11.sp)
+                    if (item.optString("admin_note").isNotBlank()) Text("Catatan admin: " + item.optString("admin_note"), color = Color.Gray, fontSize = 11.sp)
+                }
+            }
+        }
+
+        Text("Mutasi saldo", color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        if (!loading && items.isEmpty()) EmptyHistory("Belum ada mutasi saldo", "Penambahan dan pemakaian saldo akan tercatat di sini.")
         items.forEach { item ->
             val positive = item.optString("direction", "").equals("credit", true)
             Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
