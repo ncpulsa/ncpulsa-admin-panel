@@ -436,13 +436,19 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
                     CategoryShortcut("Paket Data", Icons.Default.Language) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
-                    CategoryShortcut("Paket Telepon", Icons.Default.PhoneInTalk) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Telepon" }
+                    CategoryShortcut("Paket SMS & Telepon", Icons.Default.PhoneInTalk) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket SMS & Telepon" }
                     CategoryShortcut("Token PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "Token PLN" }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
-                    CategoryShortcut("Voucher", Icons.Default.ConfirmationNumber) { destination = ""; destinationConfirmed = false; selectedCategory = "Voucher" }
+                    CategoryShortcut("Voucher", Icons.Default.ConfirmationNumber) { destination = ""; selectedVoucherBrand = ""; destinationConfirmed = false; selectedCategory = "Voucher" }
                     CategoryShortcut("E-Wallet", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = ""; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                    Spacer(Modifier.width(76.dp))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CategoryShortcut("Aktivasi Voucher", Icons.Default.SimCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" }
+                    CategoryShortcut("Aktivasi Perdana", Icons.Default.AddCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" }
+                    CategoryShortcut("TV", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
                     Spacer(Modifier.width(76.dp))
                 }
                 Text("Pascabayar", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -607,7 +613,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     val currentProduct = selectedProduct
     if (currentProduct != null) {
         val postpaid = currentProduct.optString("product_type") == "postpaid"
-        val mobilePurchase = selectedCategory == "Pulsa" || selectedCategory == "Paket Data" || selectedCategory == "Paket Telepon" || selectedCategory == "E-Wallet"
+        val mobilePurchase = selectedCategory == "Pulsa" || selectedCategory == "Paket Data" || selectedCategory == "Paket Telepon" || selectedCategory == "Paket SMS & Telepon" || selectedCategory == "E-Wallet"
         val mobileNumberValid = destination.filter(Char::isDigit).length in 10..13
         AlertDialog(
             onDismissRequest = { if (!purchaseBusy) selectedProduct = null },
