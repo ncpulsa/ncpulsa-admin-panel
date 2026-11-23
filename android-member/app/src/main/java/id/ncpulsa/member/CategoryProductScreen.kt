@@ -21,6 +21,7 @@ import org.json.JSONObject
 
 internal data class CategoryScreenArgs(
     val category: String,
+    val brandFilter: String = "",
     val destination: String,
     val destinationConfirmed: Boolean,
     val products: List<JSONObject>,
@@ -35,6 +36,17 @@ internal data class CategoryScreenArgs(
     val onEditDestination: () -> Unit,
     val onSelectProduct: (JSONObject) -> Unit
 )
+
+internal fun isEWalletCatalogProduct(product: JSONObject): Boolean {
+    val category = product.optString("category").lowercase()
+    val brand = product.optString("brand").lowercase()
+    val name = product.optString("name").lowercase()
+    val categoryMatch = listOf("e-money", "emoney", "e-wallet", "ewallet", "uang elektronik").any(category::contains)
+    val walletBrandMatch = listOf("dana", "ovo", "gopay", "go pay", "shopeepay", "linkaja", "isaku", "sakuku", "doku").any {
+        brand.contains(it) || name.contains(it)
+    }
+    return categoryMatch || walletBrandMatch
+}
 
 private fun productNominal(product: JSONObject): Double? {
     val explicit = listOf("nominal", "amount", "denomination", "product_nominal")
@@ -77,16 +89,21 @@ private fun detectIndonesianOperator(rawNumber: String): DetectedOperator? {
 @Composable
 internal fun CategoryProductScreen(args: CategoryScreenArgs) {
     val categoryKey = args.category.lowercase()
-    val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data"
-    val detectedOperator = if (mobileCategory) detectIndonesianOperator(args.destination) else null
+    val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "e-wallet"
+    val walletCategory = categoryKey == "e-wallet"
+    val detectedOperator = if (mobileCategory && !walletCategory) detectIndonesianOperator(args.destination) else null
     val categoryProducts = (if (mobileCategory && detectedOperator == null) emptyList() else args.products.filter { p ->
         val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
         val postpaid = p.optString("product_type") == "postpaid"
+        val providerCategory = p.optString("category").lowercase()
         val matchesCategory = when (categoryKey) {
-            "pulsa" -> !postpaid && listOf("pulsa","tsel","telkomsel","axis","xl","indosat","tri","smartfren","by.u","byu").any(haystack::contains)
-            "paket data" -> !postpaid && listOf("data","internet","kuota").any(haystack::contains)
-            "token pln" -> !postpaid && listOf("token","pln").any(haystack::contains)
-            "game" -> !postpaid && listOf("game","free fire","mobile legends","mobile legend","pubg","garena","call of duty","codm").any(haystack::contains)
+            "pulsa" -> !postpaid && (providerCategory.contains("pulsa") || listOf("pulsa","tsel","telkomsel","axis","xl","indosat","tri","smartfren","by.u","byu").any(haystack::contains))
+            "paket data" -> !postpaid && (providerCategory.contains("data") || providerCategory.contains("internet") || listOf("kuota","paket data").any(haystack::contains))
+            "paket telepon" -> !postpaid && (listOf("telpon","telepon","sms & tel","sms dan tel","voice").any(providerCategory::contains) || listOf("telpon","telepon","nelpon","voice","combo").any(haystack::contains))
+            "voucher" -> !postpaid && (providerCategory.contains("voucher") || listOf("voucher","steam wallet","google play","itunes","garena shell").any(haystack::contains))
+            "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || p.optString("brand").equals(args.brandFilter, true))
+            "token pln" -> !postpaid && (providerCategory.contains("pln") || listOf("token","pln").any(haystack::contains))
+            "game" -> !postpaid && (providerCategory.contains("game") || listOf("game","free fire","mobile legends","mobile legend","pubg","garena","call of duty","codm").any(haystack::contains))
             "pln pascabayar" -> postpaid && listOf("pln","listrik").any(haystack::contains)
             "internet pascabayar" -> postpaid && listOf("internet","indihome","wifi","first media","biznet").any(haystack::contains)
             "telepon pascabayar" -> postpaid && listOf("telepon","telkom","pascabayar").any(haystack::contains)
@@ -114,7 +131,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) }
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (args.category == "Pulsa" || args.category == "Paket Data") {
+                if (args.category == "Pulsa" || args.category == "Paket Data" || args.category == "Paket Telepon" || args.category == "E-Wallet") {
                     OutlinedButton(onClick = args.onContact, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Default.Contacts, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Kontak")
                     }
@@ -126,13 +143,13 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
             if (args.purchaseError.isNotBlank()) Text(args.purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
         } else {
             if (mobileCategory) {
-                Text("Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(if (walletCategory) "Masukkan nomor akun ${args.brandFilter}" else "Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 OutlinedTextField(
                     value = args.destination,
                     onValueChange = args.onDestinationChange,
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    label = { Text("Nomor HP tujuan") },
+                    label = { Text(if (walletCategory) "Nomor HP / ID akun ${args.brandFilter}" else "Nomor HP tujuan") },
                     leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) }
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
