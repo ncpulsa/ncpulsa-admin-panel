@@ -34,14 +34,36 @@ internal data class CategoryScreenArgs(
     val onSelectProduct: (JSONObject) -> Unit
 )
 
+private data class DetectedOperator(val name: String, val aliases: List<String>)
+
+private fun detectIndonesianOperator(rawNumber: String): DetectedOperator? {
+    var number = rawNumber.filter(Char::isDigit)
+    if (number.startsWith("62")) number = "0" + number.drop(2)
+    if (!number.startsWith("0")) return null
+
+    val prefixes = listOf(
+        "Telkomsel" to (listOf("0811", "0812", "0813", "0821", "0822", "0823", "0851", "0852", "0853") to listOf("telkomsel", "tsel", "by.u", "byu")),
+        "XL" to (listOf("0817", "0818", "0819", "0859", "0877", "0878") to listOf("xl")),
+        "Axis" to (listOf("0831", "0832", "0833", "0838") to listOf("axis")),
+        "Indosat" to (listOf("0814", "0815", "0816", "0855", "0856", "0857", "0858") to listOf("indosat", "im3", "mentari", "matrix")),
+        "Tri" to (listOf("0895", "0896", "0897", "0898", "0899") to listOf("tri", "three", "3")),
+        "Smartfren" to (listOf("0881", "0882", "0883", "0884", "0885", "0886", "0887", "0888", "0889") to listOf("smartfren"))
+    )
+    val match = prefixes.firstOrNull { (_, data) -> data.first.any(number::startsWith) }
+    return match?.let { DetectedOperator(it.first, it.second.second) }
+}
+
 @Composable
 internal fun CategoryProductScreen(args: CategoryScreenArgs) {
     val categoryKey = args.category.lowercase()
+    val detectedOperator = if (categoryKey == "pulsa" || categoryKey == "paket data") {
+        detectIndonesianOperator(args.destination)
+    } else null
     val categoryProducts = args.products.filter { p ->
         val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
         val postpaid = p.optString("product_type") == "postpaid"
-        when (categoryKey) {
-            "pulsa" -> !postpaid && listOf("pulsa","tsel","telkomsel","axis","xl","indosat","tri","smartfren").any(haystack::contains)
+        val matchesCategory = when (categoryKey) {
+            "pulsa" -> !postpaid && listOf("pulsa","tsel","telkomsel","axis","xl","indosat","tri","smartfren","by.u","byu").any(haystack::contains)
             "paket data" -> !postpaid && listOf("data","internet","kuota").any(haystack::contains)
             "token pln" -> !postpaid && listOf("token","pln").any(haystack::contains)
             "game" -> !postpaid && listOf("game","free fire","mobile legends","mobile legend","pubg","garena","call of duty","codm").any(haystack::contains)
@@ -51,6 +73,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
             "pascabayar lainnya" -> postpaid
             else -> false
         }
+        matchesCategory && (detectedOperator == null || detectedOperator.aliases.any(haystack::contains))
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -59,6 +82,9 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
         }
         if (!args.destinationConfirmed) {
             Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            if (detectedOperator != null) {
+                Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            }
             OutlinedTextField(
                 value = args.destination,
                 onValueChange = args.onDestinationChange,
@@ -82,6 +108,9 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
             }
         } else {
             Text("Nomor tujuan: ${args.destination}", color = Color(0xFF64748B), fontSize = 12.sp)
+            if (detectedOperator != null) {
+                Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            }
             TextButton(onClick = args.onEditDestination) { Text("Ubah nomor tujuan") }
             if (args.productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             if (args.productsError.isNotBlank()) Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
