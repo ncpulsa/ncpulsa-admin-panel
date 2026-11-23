@@ -91,7 +91,7 @@ export function parseOtomaxInquiry(raw: string): OtomaxInvoice {
     const providerCost = numericField(text, 'Harga');
     const details = text.match(/\bSN:(.*?)(?:\/Tagihan=)/i)?.[1] || '';
     const customerName = details.match(/(?:^|\/)Nama=([^/]+)/i)?.[1]?.trim() || null;
-    if (billAmount === null || adminFee === null || totalAmount === null || providerCost === null || totalAmount < billAmount)
+    if (billAmount === null || adminFee === null || totalAmount === null || providerCost === null || billAmount <= 0 || totalAmount <= 0 || providerCost <= 0 || totalAmount < billAmount)
       return { status: 'unknown', customerName, billAmount, adminFee, totalAmount, providerCost, serialNumber: null, message: text.slice(0,1000) || 'Format tagihan Otomax tidak lengkap.' };
     return { status: 'success', customerName, billAmount, adminFee, totalAmount, providerCost, serialNumber: null, message: text.slice(0,1000) };
   }
