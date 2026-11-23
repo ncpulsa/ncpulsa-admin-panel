@@ -932,6 +932,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
     var creating by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
+    var activeDeposit by remember { mutableStateOf<JSONObject?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     var showHistory by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -949,6 +950,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             val depositResponse = NcPulsaApi.deposits(token)
             val depositRows = depositResponse.optJSONArray("items")
             deposits = (0 until (depositRows?.length() ?: 0)).mapNotNull { depositRows?.optJSONObject(it) }
+            if (activeDeposit == null) activeDeposit = deposits.firstOrNull { it.optString("status", "pending").equals("pending", true) }
             bankAccounts = try {
                 val bankResponse = NcPulsaApi.bankAccounts(token)
                 val bankRows = bankResponse.optJSONArray("items")
@@ -1113,52 +1115,13 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             }
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Metode pembayaran tersedia", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("Pilih salah satu rekening resmi di bawah ini", color = Color.Gray, fontSize = 11.sp)
-                    }
-                    Icon(Icons.Default.AccountBalance, contentDescription = null, tint = Blue)
-                }
-                if (loading && bankAccounts.isEmpty()) {
-                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                } else if (bankAccounts.isEmpty()) {
-                    Text(
-                        if (bankError.isNotBlank()) bankError else "Belum ada metode pembayaran aktif. Silakan hubungi admin NcPulsa.",
-                        color = Color(0xFFB42318), fontSize = 12.sp, fontWeight = FontWeight.SemiBold
-                    )
-                } else {
-                    bankAccounts.forEach { bank ->
-                        Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(13.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(bank.optString("bank_name", "Transfer bank"), color = Navy, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                Surface(color = Color(0xFFE5F5EB), shape = RoundedCornerShape(20.dp)) {
-                                    Text("Tersedia", color = Color(0xFF16803C), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                                }
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(bank.optString("account_number"), color = Blue, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                                TextButton(onClick = { clipboard.setText(AnnotatedString(bank.optString("account_number"))) }) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(3.dp)); Text("Salin")
-                                }
-                            }
-                            Text("a.n. " + bank.optString("account_name"), color = Color.DarkGray, fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-        }
-
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
                 Icon(Icons.Default.Info, contentDescription = null, tint = Blue)
                 Spacer(Modifier.width(9.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Pembayaran dengan kode unik", color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("Sistem menambahkan kode unik pada total transfer agar admin dapat mencocokkan pembayaran. Masa berlaku 24 jam. Saldo masuk setelah dana diverifikasi admin.", color = Navy, fontSize = 11.sp)
+                    Text("Cara pembayaran", color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Masukkan nominal lalu buat permintaan deposit. Informasi bank dan nomor rekening akan ditampilkan setelah permintaan berhasil dibuat.", color = Navy, fontSize = 11.sp)
                 }
             }
         }
@@ -1177,7 +1140,8 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     scope.launch {
                         try {
                             val response = NcPulsaApi.createDeposit(amount, token)
-                            notice = "Permintaan dibuat. Total transfer: " + rupiah(response.optLong("transfer_amount"))
+                            activeDeposit = response
+                            notice = "Permintaan deposit berhasil dibuat. Silakan transfer sesuai detail rekening di bawah ini."
                             amountText = ""
                             refresh++
                         } catch (e: Exception) {
@@ -1196,6 +1160,62 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
         if (notice.isNotBlank()) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F7EE)), shape = RoundedCornerShape(12.dp)) {
                 Text(notice, color = Color(0xFF16803C), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(13.dp))
+            }
+        }
+        if (activeDeposit != null) {
+            val deposit = activeDeposit!!
+            val transferAmount = deposit.optLong("transfer_amount")
+            val baseAmount = deposit.optLong("base_amount")
+            val status = deposit.optString("status", "pending").lowercase()
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(color = Color(0xFFE8F7EE), shape = RoundedCornerShape(12.dp)) {
+                            Icon(Icons.Default.AccountBalance, contentDescription = null, tint = Color(0xFF16803C), modifier = Modifier.padding(10.dp))
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Instruksi pembayaran", color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            Text("Permintaan deposit berhasil dibuat", color = Color(0xFF16803C), fontSize = 11.sp)
+                        }
+                        Surface(color = Color(0xFFFFF4DB), shape = RoundedCornerShape(20.dp)) {
+                            Text(if (status == "pending") "MENUNGGU" else status.uppercase(), color = Color(0xFF9A6700), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                        }
+                    }
+                    HorizontalDivider(color = Page)
+                    Text("TRANSFER TEPAT SEJUMLAH", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(rupiah(transferAmount), color = Blue, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Nominal deposit " + rupiah(baseAmount), color = Color.Gray, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(transferAmount.toString())) }) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp)); Text("Salin nominal")
+                        }
+                    }
+                    HorizontalDivider(color = Page)
+                    Text("TRANSFER KE REKENING RESMI", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    if (bankAccounts.isEmpty()) {
+                        Text(if (bankError.isNotBlank()) bankError else "Rekening pembayaran belum tersedia. Hubungi admin NcPulsa.", color = Color(0xFFB42318), fontSize = 12.sp)
+                    } else {
+                        bankAccounts.forEach { bank ->
+                            Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text(bank.optString("bank_name", "Transfer bank"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(bank.optString("account_number"), color = Blue, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { clipboard.setText(AnnotatedString(bank.optString("account_number"))) }) {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(3.dp)); Text("Salin")
+                                    }
+                                }
+                                Text("Atas nama " + bank.optString("account_name"), color = Color.DarkGray, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    if (deposit.optString("expires_at").isNotBlank()) {
+                        Text("Batas pembayaran: " + deposit.optString("expires_at"), color = Color(0xFF9A6700), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text("Saldo akan masuk setelah pembayaran diterima dan diverifikasi admin. Jangan transfer ke rekening selain yang tertera di aplikasi.", color = Color.Gray, fontSize = 11.sp)
+                }
             }
         }
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
