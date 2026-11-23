@@ -235,7 +235,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var productsLoading by remember { mutableStateOf(true) }
     var productsError by remember { mutableStateOf("") }
     var productRefresh by remember { mutableIntStateOf(0) }
-    var productSearch by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var selectedProduct by remember { mutableStateOf<JSONObject?>(null) }
     var destination by remember { mutableStateOf("") }
@@ -375,8 +374,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 Text("Pilih kategori untuk melihat daftar produk.", color = Color(0xFF64748B), fontSize = 12.sp)
                 Text("Prabayar", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { productSearch = ""; selectedCategory = "Pulsa" }
-                    CategoryShortcut("Paket Data", Icons.Default.Language) { productSearch = ""; selectedCategory = "Paket Data" }
+                    CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { selectedCategory = "Pulsa" }
+                    CategoryShortcut("Paket Data", Icons.Default.Language) { ; selectedCategory = "Paket Data" }
                     CategoryShortcut("Token PLN", Icons.Default.Bolt) { productSearch = ""; selectedCategory = "Token PLN" }
                     CategoryShortcut("Game", Icons.Default.SportsEsports) { productSearch = ""; selectedCategory = "Game" }
                 }
@@ -398,12 +397,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                     Text(selectedCategory!!, color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 }
-                OutlinedTextField(
-                    value = productSearch, onValueChange = { productSearch = it },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
-                    label = { Text("Cari nominal atau produk") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Blue) }
-                )
                 if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
                 val categoryKey = selectedCategory!!.lowercase()
@@ -424,7 +417,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         "pascabayar lainnya" -> postpaid
                         else -> false
                     }
-                    matchesCategory && (productSearch.isBlank() || haystack.contains(productSearch, true))
+                    matchesCategory
                 }
                 if (!productsLoading && productsError.isBlank() && categoryProducts.isEmpty()) {
                     EmptyHistory("Produk belum tersedia", "Produk kategori ini belum tersedia di katalog.")
