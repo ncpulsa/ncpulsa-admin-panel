@@ -21,7 +21,7 @@ async function accessToken(env: Env): Promise<string> {
       exp: now + 3600
     }));
   const keyBytes = Uint8Array.from(
-    atob(pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g, '')),
+    atob(pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, '')),
     ch => ch.charCodeAt(0)
   );
   const key = await crypto.subtle.importKey(
