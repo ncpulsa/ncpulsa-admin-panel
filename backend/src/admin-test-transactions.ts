@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { audit } from './security';
 import type { Env } from './types';
 import { memberQuote } from './member';
 import { getOtomaxCredentials, requestOtomax, logOtomaxRequest, settleOtomaxTransaction } from './otomax-service';
@@ -30,7 +31,6 @@ router.post('/preview', async c => {
 });
 
 router.post('/submit', async c => {
-  const stage = (value: string) => value;
   let currentStage = 'validasi_input';
   const body = await c.req.json<any>().catch(() => ({}));
   const memberId = String(body.member_id || '').trim();
@@ -117,8 +117,8 @@ router.post('/submit', async c => {
     transactionStatus: saved?.status || 'unknown',
     walletBalanceAfter: money(wallet?.balance)
   };
-  await c.env.DB.prepare('INSERT INTO admin_logs(id,admin_id,action,entity,entity_id,details,ip,created_at) VALUES(?,?,?,?,?,?,?,?)')
-    .bind(crypto.randomUUID(), c.get('admin')?.id || null, 'admin.live_transaction_test', 'transaction', transactionId, JSON.stringify({ sku, destination, memberId, status: saved?.status, httpStatus: diagnostics.httpStatus, providerStatus: diagnostics.providerStatus }), c.req.header('CF-Connecting-IP') || null, new Date().toISOString()).run();
+  try { await audit(c, 'admin.live_transaction_test', 'transaction', transactionId, { sku, destination, memberId, status: saved?.status, httpStatus: diagnostics.httpStatus, providerStatus: diagnostics.providerStatus }); }
+  catch (e) { console.error('ADMIN_LIVE_TEST_AUDIT_ERROR', e instanceof Error ? e.message : String(e)); }
   return c.json({ ok: true, member: member.username, product: product.name, transaction: saved, diagnostics }, 201);
 });
 
