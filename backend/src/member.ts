@@ -162,7 +162,7 @@ routes.get('/products', async c => {
 routes.get('/transactions', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const rows = await c.env.DB.prepare('SELECT t.id,t.destination,t.selling_price,t.status,t.serial_number,t.provider_message,t.created_at,p.name product_name FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.user_id=? ORDER BY t.created_at DESC LIMIT 100').bind(member.id).all();
+  const rows = await c.env.DB.prepare('SELECT t.id,t.provider_ref,t.destination,t.selling_price,t.status,t.serial_number,t.provider_message,t.created_at,p.name product_name,p.product_type FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.user_id=? ORDER BY t.created_at DESC LIMIT 100').bind(member.id).all();
   return c.json({ items: rows.results });
 });
 
@@ -303,7 +303,6 @@ routes.post('/transactions', async c => {
     return c.json({ error: 'Kredensial Production Otomax belum lengkap di Pengaturan Provider.' }, 503);
 
   const transactionId = crypto.randomUUID();
-  const idtrx = 'NCP' + crypto.randomUUID().replaceAll('-', '').toUpperCase();
   const now = new Date().toISOString();
   const debitId = crypto.randomUUID();
   let reserved: any[];
@@ -311,9 +310,10 @@ routes.post('/transactions', async c => {
     reserved = await c.env.DB.batch([
       c.env.DB.prepare('UPDATE wallets SET balance=balance-?,updated_at=? WHERE user_id=? AND balance>=? AND NOT EXISTS(SELECT 1 FROM transactions WHERE user_id=? AND idempotency_key=?)')
         .bind(quote.selling, now, member.id, quote.selling, member.id, idempotencyKey),
-      c.env.DB.prepare('INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at,idempotency_key,provider_mode) SELECT ?,?,?,?,?,?,?,?,\'pending\',?,?,?,\'production\' WHERE changes()=1')
-        .bind(transactionId, member.id, productId, idtrx, destination, quote.cost, quote.selling, quote.selling - quote.cost, now, now, idempotencyKey),
-      c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,"debit","transaction_purchase",?,"Pembelian produk melalui Otomax",? WHERE changes()=1')
+      c.env.DB.prepare('UPDATE transaction_sequences SET next_value=next_value+1 WHERE id=1 AND changes()=1'),
+      c.env.DB.prepare('INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at,idempotency_key,provider_mode) SELECT ?,?,?,(SELECT CAST(next_value-1 AS TEXT) FROM transaction_sequences WHERE id=1),?,?,?,?,\'pending\',?,?,?,\'production\' WHERE changes()=1')
+        .bind(transactionId, member.id, productId, destination, quote.cost, quote.selling, quote.selling - quote.cost, now, now, idempotencyKey),
+      c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,\"debit\",\"transaction_purchase\",?,\"Pembelian produk melalui Otomax\",? WHERE changes()=1')
         .bind(debitId, member.id, -quote.selling, transactionId, now)
     ]);
   } catch {
@@ -322,12 +322,16 @@ routes.post('/transactions', async c => {
     if (duplicate) return c.json({ ok: true, duplicate: true, transaction: duplicate });
     return c.json({ error: 'Transaksi tidak dapat dibuat. Silakan coba kembali.' }, 409);
   }
-  if (!reserved?.[0]?.meta?.changes || !reserved?.[1]?.meta?.changes || !reserved?.[2]?.meta?.changes) {
+  if (reserved.length !== 4 || reserved.some(r => Number(r?.meta?.changes || 0) !== 1)) {
     const duplicate = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,created_at FROM transactions WHERE user_id=? AND idempotency_key=?')
       .bind(member.id, idempotencyKey).first<any>();
     if (duplicate) return c.json({ ok: true, duplicate: true, transaction: duplicate });
     return c.json({ error: 'Saldo tidak mencukupi atau wallet tidak tersedia.' }, 409);
   }
+
+  const allocatedRef = await c.env.DB.prepare('SELECT provider_ref FROM transactions WHERE id=?').bind(transactionId).first<any>();
+  const idtrx = String(allocatedRef?.provider_ref || '');
+  if (!idtrx) return c.json({ error: 'Nomor transaksi gagal dibuat. Hubungi admin sebelum mencoba ulang.' }, 503);
 
   const started = Date.now();
   let outcome: any = null;
@@ -528,7 +532,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
   if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
     return c.json({ error: 'Kredensial Production Otomax belum lengkap.' }, 503);
 
-  const txId = crypto.randomUUID(), payRef = 'NCP' + crypto.randomUUID().replaceAll('-', '').toUpperCase();
+  const txId = crypto.randomUUID();
   const idempotencyKey = 'POSTPAID_' + inquiry.id.replaceAll('-', '');
   const now = new Date().toISOString(), amount = Number(inquiry.customer_amount), cost = Number(inquiry.provider_cost);
   if (!Number.isSafeInteger(amount) || amount < Number(inquiry.total_amount) || !Number.isSafeInteger(cost) || cost < 0)
@@ -541,9 +545,10 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
         AND EXISTS(SELECT 1 FROM postpaid_inquiries WHERE id=? AND user_id=? AND status='success' AND paid_transaction_id IS NULL AND expires_at>?)
         AND NOT EXISTS(SELECT 1 FROM transactions WHERE idempotency_key=?)`)
         .bind(amount, now, member.id, amount, inquiry.id, member.id, now, idempotencyKey),
+      c.env.DB.prepare('UPDATE transaction_sequences SET next_value=next_value+1 WHERE id=1 AND changes()=1'),
       c.env.DB.prepare(`INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at,idempotency_key,provider_mode)
-        SELECT ?,?,?,?,?,?,?,?,'pending',?,?,?,'production' WHERE changes()=1`)
-        .bind(txId, member.id, inquiry.product_id, payRef, inquiry.destination, cost, amount, amount - cost, now, now, idempotencyKey),
+        SELECT ?,?,?,(SELECT CAST(next_value-1 AS TEXT) FROM transaction_sequences WHERE id=1),?,?,?,?, 'pending',?,?,?,'production' WHERE changes()=1`)
+        .bind(txId, member.id, inquiry.product_id, inquiry.destination, cost, amount, amount - cost, now, now, idempotencyKey),
       c.env.DB.prepare(`INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at)
         SELECT ?,?,?,'debit','transaction_purchase',?,'Pembayaran tagihan pascabayar Otomax',? WHERE changes()=1`)
         .bind(crypto.randomUUID(), member.id, -amount, txId, now),
@@ -557,12 +562,16 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
     if (duplicate) return c.json({ ok: true, duplicate: true, transaction: duplicate });
     return c.json({ error: 'Pembayaran tidak dapat dibuat. Coba periksa saldo atau status tagihan.' }, 409);
   }
-  if (reserved.some(r => Number(r?.meta?.changes || 0) !== 1)) {
+  if (reserved.length !== 5 || reserved.some(r => Number(r?.meta?.changes || 0) !== 1)) {
     const duplicate = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,created_at FROM transactions WHERE idempotency_key=?')
       .bind(idempotencyKey).first<any>();
     if (duplicate) return c.json({ ok: true, duplicate: true, transaction: duplicate });
     return c.json({ error: 'Saldo tidak cukup atau tagihan sudah digunakan/kedaluwarsa.' }, 409);
   }
+
+  const allocatedPayRef = await c.env.DB.prepare('SELECT provider_ref FROM transactions WHERE id=?').bind(txId).first<any>();
+  const payRef = String(allocatedPayRef?.provider_ref || '');
+  if (!payRef) return c.json({ error: 'Nomor transaksi pembayaran gagal dibuat. Hubungi admin.' }, 503);
 
   const started = Date.now();
   let raw = '', httpStatus = 0;
