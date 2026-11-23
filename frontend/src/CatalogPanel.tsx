@@ -54,7 +54,7 @@ export default function CatalogPanel() {
   }
   return <section className="panel" style={{ marginTop: 24 }}>
     <h3>API Katalog Produk · Production</h3>
-    <p className="muted">API ini hanya mengambil daftar harga produk dari Digiflazz Buyer. Semua pembelian pelanggan, inquiry, pembayaran, dan cek status tetap melalui Otomax. Tidak ada mode Development pada fitur ini.</p>
+    <p className="muted">API ini hanya mengambil daftar harga produk dari Digiflazz Buyer. Semua pembelian pelanggan, inquiry, pembayaran, dan cek status menggunakan API Digiflazz langsung. Tidak ada mode Development pada fitur ini.</p>
     <div className="form-grid">
       <label>Username API Buyer<input value={username} onChange={e => setUsername(e.target.value)} autoComplete="off" /></label>
       <label>API Key Production<input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder={configured ? 'Tersimpan · isi hanya jika ingin mengganti' : 'Masukkan API Key Production'} autoComplete="new-password" /></label>
@@ -63,7 +63,7 @@ export default function CatalogPanel() {
       <b>Status API katalog</b>
       <p className="muted tiny">Mode: Production · {configured ? 'Kredensial sudah tersimpan' : 'Belum dikonfigurasi'}</p>
       <p className="muted tiny">Endpoint: https://api.digiflazz.com/v1/price-list</p>
-      <p className="muted tiny">API Key dienkripsi di backend dan tidak pernah ditampilkan kembali. Jangan masukkan PIN/Password Otomax di sini.</p>
+      <p className="muted tiny">API Key dienkripsi di backend dan tidak pernah ditampilkan kembali. Kredensial ini juga dipakai untuk seluruh transaksi API Production NcPulsa.</p>
     </div>
     <div className="heading-actions">
       <button className="primary" disabled={!loaded || saving || !username.trim() || (!configured && !apiKey.trim())} onClick={save}>{saving ? 'Menyimpan…' : 'Simpan API Katalog'}</button>
