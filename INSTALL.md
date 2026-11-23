@@ -1,23 +1,18 @@
 # Instalasi
+Panduan lengkap bahasa Indonesia ada di [`docs/INSTALL-ID.md`](docs/INSTALL-ID.md).
 
-Panduan lengkap bahasa Indonesia ada di [`docs/INSTALL-ID.md`](docs/INSTALL-ID.md). Ikuti urutannya, khususnya membuat D1, mengisi database ID, migration, seed role, Worker Secrets, dan bootstrap Super Admin.
+## Provider Otomax saja
 
-## Tambahan konfigurasi Digiflazz katalog
+Tidak ada lagi konfigurasi Digiflazz Buyer API langsung. NcPulsa menggunakan kredensial Otomax Buyer Production yang disimpan terenkripsi melalui menu **Pengaturan Provider**.
 
-Katalog API Buyer menggunakan kredensial yang berbeda dari Otomax Buyer. Atur Worker Secrets berikut sesuai mode:
+Worker harus memiliki:
+- `NCPULSA_RELAY_URL` — URL HTTPS relay PHP di hosting Anda.
+- `NCPULSA_RELAY_SECRET` — secret yang sama dengan konfigurasi relay.
+- `OTOMAX_PRODUCTION_ENABLED` — tetap `false` sampai siap mengaktifkan transaksi.
+- `OTOMAX_CALLBACK_TOKEN` dan `OTOMAX_CALLBACK_IPS` — pengamanan callback jika sudah dikonfirmasi.
 
-```bash
-npx wrangler secret put DIGIFLAZZ_API_DEV_USERNAME --config backend/wrangler.toml
-npx wrangler secret put DIGIFLAZZ_API_DEV_KEY --config backend/wrangler.toml
-npx wrangler secret put DIGIFLAZZ_API_PROD_USERNAME --config backend/wrangler.toml
-npx wrangler secret put DIGIFLAZZ_API_PROD_KEY --config backend/wrangler.toml
-```
+Jangan mengaktifkan `OTOMAX_PRODUCTION_ENABLED=true` sebelum saldo provider tersedia dan pengunci relay `$NCPULSA_RELAY_ALLOW_PRODUCTION` juga sengaja dibuka.
 
-Atur juga secret Otomax `DIGIFLAZZ_DEV_ID`, `DIGIFLAZZ_DEV_PIN`, `DIGIFLAZZ_DEV_USER`, `DIGIFLAZZ_DEV_PASS` dan versi `PROD` setelah whitelist IP Development/Production selesai di Buyer Area. Jalankan migration terbaru sebelum memakai endpoint Upgrade 2:
+## Katalog dan saldo
 
-```bash
-npm run db:migrate:local
-npm run db:migrate:remote
-```
-
-Sinkronisasi katalog manual tersedia pada menu Produk atau Pengaturan Provider. Mulai dari Development. Pastikan aturan margin default dibuat sebelum mengaktifkan produk untuk penjualan; tanpa aturan margin, produk otomatis mengikuti harga modal.
+Otomax Buyer transaction endpoint tidak menyediakan API daftar produk/price list dan tidak menyediakan endpoint saldo mandiri. Katalog produk NcPulsa harus berasal dari file/data katalog yang tersedia di sistem Otomax dan dimasukkan ke database NcPulsa dengan SKU yang persis sama. Saldo yang tampil adalah saldo terakhir yang dilaporkan oleh respons transaksi/inquiry, bukan saldo live.
