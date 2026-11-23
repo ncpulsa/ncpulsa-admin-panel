@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
+import { audit } from './security';
 
 const routes = new Hono<{ Bindings: Env }>();
 
@@ -28,9 +29,7 @@ routes.post('/', async c => {
   await c.env.DB.prepare(
     'INSERT INTO bank_accounts(id,bank_name,account_number,account_name,is_active,created_at,updated_at) VALUES(?,?,?,?,?,?,?)'
   ).bind(id, bankName, accountNumber, accountName, isActive, now, now).run();
-  await c.env.DB.prepare(
-    'INSERT INTO admin_logs(id,admin_id,action,entity_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)'
-  ).bind(crypto.randomUUID(), c.get('admin')?.id ?? null, 'bank_account.created', 'bank_account', id, JSON.stringify({ bank_name: bankName, is_active: !!isActive }), now).run();
+  await audit(c, 'bank_account.created', 'bank_account', id, { bank_name: bankName, is_active: !!isActive });
   return c.json({ id, bank_name: bankName, account_number: accountNumber, account_name: accountName, is_active: isActive }, 201);
 });
 
@@ -50,9 +49,7 @@ routes.patch('/:id', async c => {
   await c.env.DB.prepare(
     'UPDATE bank_accounts SET bank_name=?,account_number=?,account_name=?,is_active=?,updated_at=? WHERE id=?'
   ).bind(bankName, accountNumber, accountName, isActive, now, id).run();
-  await c.env.DB.prepare(
-    'INSERT INTO admin_logs(id,admin_id,action,entity_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)'
-  ).bind(crypto.randomUUID(), c.get('admin')?.id ?? null, 'bank_account.updated', 'bank_account', id, JSON.stringify({ bank_name: bankName, is_active: !!isActive }), now).run();
+  await audit(c, 'bank_account.updated', 'bank_account', id, { bank_name: bankName, is_active: !!isActive });
   return c.json({ ok: true });
 });
 
