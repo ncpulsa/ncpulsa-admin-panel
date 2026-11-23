@@ -1,6 +1,32 @@
 import { decryptSecret } from './security';
 
-const ENDPOINT = 'https://api.digiflazz.com/v1/buyer/otomax/transaction';
+const RELAY_TIMEOUT_MS = 30000;
+
+type RelayEnv = { NCPULSA_RELAY_URL?: string; NCPULSA_RELAY_SECRET?: string };
+
+async function requestViaRelay(env: RelayEnv, params: Record<string, string>): Promise<{ httpStatus: number; raw: string }> {
+  const endpoint = String(env.NCPULSA_RELAY_URL || '').trim();
+  const secret = String(env.NCPULSA_RELAY_SECRET || '');
+  if (!endpoint || !secret) throw new Error('Otomax relay belum dikonfigurasi.');
+  let url: URL;
+  try { url = new URL(endpoint); } catch { throw new Error('URL Otomax relay tidak valid.'); }
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash)
+    throw new Error('URL Otomax relay wajib HTTPS dan tidak boleh berisi kredensial/query.');
+  const response = await fetch(url.toString(), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'X-NcPulsa-Relay-Key': secret
+    },
+    body: JSON.stringify({ action: 'otomax', ...params, testing: 'true' }),
+    signal: AbortSignal.timeout(RELAY_TIMEOUT_MS)
+  });
+  const payload = await response.json().catch(() => null) as any;
+  if (!response.ok || !payload || typeof payload !== 'object' || typeof payload.response !== 'string' || !Number.isInteger(Number(payload.http_status)))
+    throw new Error('Relay Otomax mengembalikan respons tidak valid (HTTP ' + response.status + ').');
+  return { httpStatus: Number(payload.http_status), raw: payload.response };
+}
 
 export type OtomaxState = 'success' | 'failed' | 'pending' | 'unknown';
 
@@ -31,28 +57,20 @@ export function parseOtomaxResponse(raw: string): { status: OtomaxState; serialN
 }
 
 export async function requestOtomax(
+  env: RelayEnv,
   credentials: { id: string; user: string; pin: string; pass: string },
   productCode: string,
   destination: string,
   idtrx: string
 ): Promise<{ httpStatus: number; raw: string; parsed: ReturnType<typeof parseOtomaxResponse> }> {
-  const params = new URLSearchParams({
-    id: credentials.id,
-    pin: credentials.pin,
-    user: credentials.user,
-    pass: credentials.pass,
-    kodeproduk: productCode,
-    tujuan: destination,
-    idtrx,
-    testing: 'true'
+  const response = await requestViaRelay(env, {
+    id: credentials.id, pin: credentials.pin, user: credentials.user, pass: credentials.pass,
+    kodeproduk: productCode, tujuan: destination, idtrx
   });
-  const response = await fetch(ENDPOINT + '?' + params.toString(), {
-    method: 'GET',
-    headers: { Accept: 'text/plain' },
-    signal: AbortSignal.timeout(20000)
-  });
-  const raw = await response.text();
-  return { httpStatus: response.status, raw, parsed: response.ok ? parseOtomaxResponse(raw) : { status: 'unknown', serialNumber: null, message: 'HTTP provider ' + response.status + ': ' + raw.slice(0, 900) } };
+  const raw = response.raw;
+  return { httpStatus: response.httpStatus, raw, parsed: response.httpStatus >= 200 && response.httpStatus < 300
+    ? parseOtomaxResponse(raw)
+    : { status: 'unknown', serialNumber: null, message: 'HTTP provider ' + response.httpStatus + ': ' + raw.slice(0, 900) } };
 }
 
 export async function logOtomaxRequest(
@@ -112,20 +130,18 @@ export function parseOtomaxPayment(raw: string): { status: OtomaxState; serialNu
 }
 
 export async function requestOtomaxPostpaid(
+  env: RelayEnv,
   credentials: { id: string; user: string; pin: string; pass: string },
   productCode: string,
   destination: string,
   idtrx: string,
   kind: 5 | 6
 ): Promise<{ httpStatus: number; raw: string }> {
-  const params = new URLSearchParams({
+  return requestViaRelay(env, {
     id: credentials.id, pin: credentials.pin, user: credentials.user, pass: credentials.pass,
-    kodeproduk: productCode, tujuan: destination, idtrx, jenis: String(kind), version: '2', testing: 'true'
+    kodeproduk: productCode, tujuan: destination, idtrx,
+    jenis: String(kind), version: '2'
   });
-  const response = await fetch(ENDPOINT + '?' + params.toString(), {
-    method: 'GET', headers: { Accept: 'text/plain' }, signal: AbortSignal.timeout(20000)
-  });
-  return { httpStatus: response.status, raw: await response.text() };
 }
 
 function jakartaDay(date: Date): string {
