@@ -29,3 +29,8 @@ APK output:
 7. Receipt sharing and transaction history.
 
 Production API integration must wait until the H2H transaction endpoints and authentication contract are audited and ready.
+
+
+## Deposit Member
+
+The Deposit tab now calls the authenticated Worker endpoints `POST /api/member/deposits` and `GET /api/member/deposits`. The server creates a unique three-digit transfer suffix with a 24-hour expiry. The stored deposit amount is the full transfer amount (base amount plus suffix); balance is credited only after Admin approval through the existing wallet ledger. No proof-image upload is required.
