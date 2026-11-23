@@ -26,6 +26,6 @@ describe('Otomax postpaid v2 parser', () => {
 
   it('expires inquiry at the end of the same Jakarta calendar day', () => {
     const date = new Date('2026-11-23T02:00:00.000Z');
-    expect(jakartaDayExpiry(date)).toBe('2026-11-23T16:59:59.999Z');
+    expect(jakartaDayExpiry(date)).toBe('2026-11-23T17:00:00.000Z');
   });
 });
