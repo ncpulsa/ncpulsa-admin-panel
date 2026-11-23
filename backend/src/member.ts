@@ -108,7 +108,7 @@ routes.get('/products', async c => {
       ORDER BY CASE rule.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END
       LIMIT 1
     )
-    WHERE p.status='active' AND c.status='active'
+    WHERE p.status='active' AND c.status='active' AND p.provider_active=1 AND p.provider_sku IS NOT NULL
     ORDER BY c.sort_order,p.name LIMIT 500`).bind(member.id).all();
   return c.json({ items: rows.results });
 });
