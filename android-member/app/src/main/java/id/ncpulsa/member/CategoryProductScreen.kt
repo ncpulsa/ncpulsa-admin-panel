@@ -119,7 +119,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
     val detectedOperator = if (mobileCategory && !walletCategory) detectIndonesianOperator(args.destination) else null
     val categoryProducts = (if ((mobileCategory && !walletCategory && detectedOperator == null)) emptyList() else args.products.filter { p ->
         val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
-        val postpaid = p.optString("product_type") == "postpaid"
+        val postpaid = p.optString("product_type").equals("postpaid", true)
         val providerCategory = p.optString("category").lowercase()
         val matchesCategory = when (categoryKey) {
             "pulsa" -> !postpaid && (providerCategory.contains("pulsa") || listOf("pulsa","tsel","telkomsel","axis","xl","indosat","tri","smartfren","by.u","byu").any(haystack::contains))
