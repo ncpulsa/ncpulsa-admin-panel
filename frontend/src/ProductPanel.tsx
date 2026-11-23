@@ -59,6 +59,8 @@ export default function ProductPanel() {
   useEffect(() => { refresh(); }, []);
 
   const categoryNames = useMemo(() => new Map(categories.map(c => [c.id, c.name])), [categories]);
+  const categoryNumbers = useMemo(() => new Map(categories.map((c, i) => [c.id, i + 1])), [categories]);
+  const productNumbers = useMemo(() => new Map(products.map((p, i) => [p.id, i + 1])), [products]);
   const visible = useMemo(() => products.filter(p => {
     const text = [p.name, p.provider_sku, p.brand, categoryNames.get(p.category_id)].join(' ').toLowerCase();
     return text.includes(query.toLowerCase()) &&
@@ -122,10 +124,10 @@ export default function ProductPanel() {
     {summary && <div className="secret-help"><b>Hasil impor Production</b><p className="muted tiny">Prabayar {summary.prepaid} · Pascabayar {summary.postpaid} · Baru {summary.inserted} · Diperbarui {summary.updated} · Nonaktif {summary.inactive} · Dilewati {summary.skipped}</p></div>}
     {loading ? <div className="center">Memuat katalog dari database…</div> : !visible.length ?
       <div className="empty">Belum ada produk yang cocok. Atur kredensial katalog Production di Pengaturan Provider, lalu impor katalog.</div> :
-      <div className="table-wrap"><table><thead><tr><th>Produk / SKU</th><th>Kategori</th><th>Brand</th><th>Tipe</th><th>Harga modal</th><th>Harga jual</th><th>Margin</th><th>Status</th><th>Aksi</th></tr></thead>
+      <div className="table-wrap"><table><thead><tr><th>No. Produk</th><th>Produk / SKU</th><th>ID Kategori</th><th>Kategori</th><th>Brand</th><th>Tipe</th><th>Harga modal</th><th>Harga jual</th><th>Margin</th><th>Status</th><th>Aksi</th></tr></thead>
         <tbody>{visible.map(p => <tr key={p.id}>
           <td><b>{p.name}</b><small style={{ display: 'block' }}>{p.provider_sku || 'SKU manual'}</small></td>
-          <td>{categoryNames.get(p.category_id) || '—'}</td><td>{p.brand || '—'}</td>
+          <td>{categoryNumbers.get(p.category_id) ? `#${categoryNumbers.get(p.category_id)}` : '—'}</td><td>{categoryNames.get(p.category_id) || '—'}</td><td>{p.brand || '—'}</td>
           <td>{p.product_type === 'postpaid' ? 'Pascabayar' : 'Prabayar'}</td>
           <td>{rupiah(p.cost_price)}</td><td>{rupiah(p.selling_price)}<small style={{ display: 'block' }}>{p.pricing_mode === 'manual' ? 'Manual' : 'Otomatis'}</small></td>
           <td>{rupiah(Number(p.selling_price) - Number(p.cost_price))}</td>
