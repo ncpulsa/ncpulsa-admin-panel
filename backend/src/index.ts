@@ -1,4 +1,4 @@
-import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret} from './security';import digiflazzRoutes from './digiflazz';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';
+import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret} from './security';import digiflazzRoutes from './digiflazz';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import otomaxRoutes from './otomax';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 async function getDigiflazzApiConfig(db:D1Database,secret:string){
  const row=await db.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?').bind('digiflazz','api_credentials').first<any>();
@@ -210,6 +210,6 @@ app.patch('/api/support/tickets/:id/status',async c=>{const b=await c.req.json<a
 
 app.route('/api/member',memberRoutes);
 app.route('/api/bank-accounts',bankAccountsRoutes);
-app.route('/api/provider/digiflazz',digiflazzRoutes);
+app.route('/api/provider/digiflazz',digiflazzRoutes);app.route('/api/provider/otomax',otomaxRoutes);
 app.notFound(c=>c.json({error:'Endpoint tidak ditemukan'},404));app.onError((e,c)=>{console.error('API error',e);return c.json({error:'Terjadi kesalahan internal'},500)});
 export default {fetch:app.fetch,async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){ctx.waitUntil(env.DB.prepare('DELETE FROM login_attempts WHERE created_at < datetime("now","-2 days")').run());}};
