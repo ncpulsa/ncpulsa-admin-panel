@@ -482,7 +482,45 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     purchaseNotice = ""
                 }
             )
-            if (selectedCategory == "E-Wallet" && selectedWalletBrand.isBlank()) {
+            if (selectedCategory == "Pascabayar Lainnya") {
+                val postpaidCategories = products
+                    .filter { it.optString("product_type").equals("postpaid", true) }
+                    .map { it.optString("category").trim() }
+                    .filter { it.isNotBlank() }
+                    .distinctBy { it.lowercase() }
+                    .sortedBy { it.lowercase() }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { selectedCategory = null; destination = "" }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy)
+                        }
+                        Text("Kategori Pascabayar Lainnya", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Pilih jenis layanan terlebih dahulu. Nomor pelanggan baru diminta setelah kategori dipilih agar tidak salah layanan.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    if (postpaidCategories.isEmpty() && !productsLoading) {
+                        EmptyHistory("Kategori belum tersedia", "Belum ada kategori pascabayar lain pada katalog aktif.")
+                    }
+                    postpaidCategories.forEach { category ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                selectedCategory = "Pascabayar: $category"
+                                destination = ""
+                                destinationConfirmed = false
+                            },
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Blue)
+                                Spacer(Modifier.width(12.dp))
+                                Text(category, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+                            }
+                        }
+                    }
+                }
+            } else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isBlank()) {
                 val walletBrands = products.filter { isEWalletCatalogProduct(it) }.map { walletProviderName(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = { selectedCategory = null; selectedWalletBrand = "" }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }; Text("Pilih E-Wallet", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
