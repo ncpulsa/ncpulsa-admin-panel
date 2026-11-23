@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
 import { hashPassword, verifyPassword, createSession, readSession } from './security';
+import { getOtomaxCredentials, requestOtomax, logOtomaxRequest, settleOtomaxTransaction } from './otomax-service';
 
 const routes = new Hono<{ Bindings: Env }>();
 type Member = { id: string; username: string; name: string; phone: string | null; email: string | null; level: string; status: string };
@@ -164,6 +165,142 @@ routes.get('/deposits', async c => {
     'SELECT id,reference_code,base_amount,unique_code,amount transfer_amount,status,admin_note,created_at,updated_at,expires_at FROM deposits WHERE user_id=? ORDER BY created_at DESC LIMIT 50'
   ).bind(member.id).all();
   return c.json({ items: rows.results });
+});
+
+
+function safeIdempotencyKey(value: unknown): string {
+  const key = String(value || '').trim();
+  return /^[A-Za-z0-9_-]{8,80}$/.test(key) ? key : '';
+}
+
+async function memberQuote(db: D1Database, userId: string, productId: string) {
+  const row = await db.prepare(`SELECT p.*,u.level FROM products p JOIN users u ON u.id=? JOIN categories c ON c.id=p.category_id WHERE p.id=? AND p.status='active' AND c.status='active' AND p.provider_active=1 AND u.status='active'`)
+    .bind(userId, productId).first<any>();
+  if (!row || !row.provider_sku) throw new Error('Produk tidak tersedia untuk transaksi Otomax.');
+  const custom = await db.prepare('SELECT selling_price FROM user_prices WHERE user_id=? AND product_id=?')
+    .bind(userId, productId).first<any>();
+  if (custom) {
+    const price = Number(custom.selling_price);
+    if (!Number.isSafeInteger(price) || price < Number(row.cost_price)) throw new Error('Harga khusus produk tidak valid.');
+    return { product: row, cost: Number(row.cost_price), selling: price };
+  }
+  const rule = await db.prepare(`SELECT * FROM price_rules WHERE (scope='level' AND level=?) OR (scope='product' AND scope_id=?) OR (scope='category' AND scope_id=?) OR (scope='brand' AND scope_id=?) OR scope='default' ORDER BY CASE scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END LIMIT 1`)
+    .bind(row.level, productId, row.category_id, row.brand || '').first<any>();
+  let price = Number(row.selling_price);
+  if (rule) {
+    if (rule.markup_type === 'fixed') price = Number(row.cost_price) + Number(rule.markup_value);
+    else if (rule.markup_type === 'percent') price = Math.ceil(Number(row.cost_price) * (1 + Number(rule.markup_value) / 100));
+    else if (rule.markup_type === 'manual') price = Number(rule.markup_value);
+  }
+  if (!Number.isSafeInteger(price) || price < Number(row.cost_price)) throw new Error('Aturan harga menghasilkan harga tidak valid.');
+  return { product: row, cost: Number(row.cost_price), selling: price };
+}
+
+routes.post('/transactions', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const productId = String(body.product_id || '').trim();
+  const destination = String(body.destination || '').trim();
+  const idempotencyKey = safeIdempotencyKey(body.idempotency_key);
+  if (!productId || destination.length < 5 || destination.length > 40 || !/^[0-9A-Za-z.+-]+$/.test(destination) || !idempotencyKey)
+    return c.json({ error: 'Produk, nomor tujuan, dan idempotency_key yang valid wajib diisi.' }, 400);
+
+  const old = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,created_at FROM transactions WHERE user_id=? AND idempotency_key=?')
+    .bind(member.id, idempotencyKey).first<any>();
+  if (old) return c.json({ ok: true, duplicate: true, transaction: old });
+
+  let quote: any;
+  try { quote = await memberQuote(c.env.DB, member.id, productId); }
+  catch (e) { return c.json({ error: e instanceof Error ? e.message : 'Harga produk tidak valid.' }, 400); }
+  if (String(quote.product.product_type || 'prepaid') !== 'prepaid')
+    return c.json({ error: 'Produk pascabayar harus melalui alur inquiry dan pembayaran. Endpoint ini hanya untuk prabayar.' }, 400);
+
+  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
+    return c.json({ error: 'Kredensial Development Otomax belum lengkap di Pengaturan Provider.' }, 503);
+
+  const transactionId = crypto.randomUUID();
+  const idtrx = 'NCP' + crypto.randomUUID().replaceAll('-', '').toUpperCase();
+  const now = new Date().toISOString();
+  const debitId = crypto.randomUUID();
+  let reserved: any[];
+  try {
+    reserved = await c.env.DB.batch([
+      c.env.DB.prepare('UPDATE wallets SET balance=balance-?,updated_at=? WHERE user_id=? AND balance>=? AND NOT EXISTS(SELECT 1 FROM transactions WHERE user_id=? AND idempotency_key=?)')
+        .bind(quote.selling, now, member.id, quote.selling, member.id, idempotencyKey),
+      c.env.DB.prepare('INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at,idempotency_key,provider_mode) SELECT ?,?,?,?,?,?,?,?,\'pending\',?,?,?,\'development\' WHERE changes()=1')
+        .bind(transactionId, member.id, productId, idtrx, destination, quote.cost, quote.selling, quote.selling - quote.cost, now, now, idempotencyKey),
+      c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,"debit","transaction_purchase",?,"Pembelian produk melalui Otomax",? WHERE changes()=1')
+        .bind(debitId, member.id, -quote.selling, transactionId, now)
+    ]);
+  } catch {
+    const duplicate = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,created_at FROM transactions WHERE user_id=? AND idempotency_key=?')
+      .bind(member.id, idempotencyKey).first<any>();
+    if (duplicate) return c.json({ ok: true, duplicate: true, transaction: duplicate });
+    return c.json({ error: 'Transaksi tidak dapat dibuat. Silakan coba kembali.' }, 409);
+  }
+  if (!reserved?.[0]?.meta?.changes || !reserved?.[1]?.meta?.changes || !reserved?.[2]?.meta?.changes) {
+    const duplicate = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,created_at FROM transactions WHERE user_id=? AND idempotency_key=?')
+      .bind(member.id, idempotencyKey).first<any>();
+    if (duplicate) return c.json({ ok: true, duplicate: true, transaction: duplicate });
+    return c.json({ error: 'Saldo tidak mencukupi atau wallet tidak tersedia.' }, 409);
+  }
+
+  const started = Date.now();
+  let outcome: any = null;
+  try {
+    outcome = await requestOtomax(credentials, String(quote.product.provider_sku), destination, idtrx);
+    await logOtomaxRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
+    if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed') {
+      await settleOtomaxTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response');
+    }
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'Network error';
+    await logOtomaxRequest(c.env.DB, idtrx, 0, 'NETWORK_OR_TIMEOUT: ' + message, Date.now() - started);
+  }
+  const saved = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
+    .bind(transactionId).first<any>();
+  return c.json({
+    ok: true,
+    transaction: saved,
+    provider_status: outcome?.parsed?.status || 'pending',
+    message: saved?.status === 'success' ? 'Transaksi berhasil.' :
+      saved?.status === 'failed' ? 'Transaksi gagal; saldo telah dikembalikan.' :
+      'Transaksi sedang diproses atau menunggu konfirmasi. Jangan membuat transaksi baru untuk pesanan yang sama.'
+  }, 201);
+});
+
+routes.post('/transactions/:id/check', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const tx = await c.env.DB.prepare('SELECT * FROM transactions WHERE id=? AND user_id=?')
+    .bind(c.req.param('id'), member.id).first<any>();
+  if (!tx) return c.json({ error: 'Transaksi tidak ditemukan.' }, 404);
+  if (tx.status !== 'pending') return c.json({ ok: true, status: tx.status, transaction: tx });
+  const age = Date.now() - Date.parse(tx.created_at);
+  if (!Number.isFinite(age) || age > 90 * 86400000)
+    return c.json({ error: 'Pengecekan transaksi lebih dari 90 hari dibatalkan untuk mencegah transaksi baru.' }, 410);
+  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider=? AND request_ref=? ORDER BY created_at DESC LIMIT 1')
+    .bind('digiflazz-otomax', tx.provider_ref).first<any>();
+  if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
+    return c.json({ error: 'Tunggu minimal 1 menit sebelum mengecek status transaksi yang sama.' }, 429);
+  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
+    return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
+  const started = Date.now();
+  try {
+    const outcome = await requestOtomax(credentials, String(tx.provider_sku || tx.product_id), String(tx.destination), String(tx.provider_ref));
+    await logOtomaxRequest(c.env.DB, String(tx.provider_ref), outcome.httpStatus, outcome.raw, Date.now() - started);
+    if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed')
+      await settleOtomaxTransaction(c.env.DB, tx.id, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response');
+  } catch (e) {
+    await logOtomaxRequest(c.env.DB, String(tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
+    return c.json({ ok: false, status: 'pending', message: 'Pengecekan gagal dijangkau. Saldo tetap ditahan sampai status terverifikasi.' }, 502);
+  }
+  const latest = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
+    .bind(tx.id).first<any>();
+  return c.json({ ok: true, transaction: latest });
 });
 
 export default routes;
