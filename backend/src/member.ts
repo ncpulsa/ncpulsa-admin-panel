@@ -338,7 +338,7 @@ routes.post('/transactions', async c => {
   const started = Date.now();
   let outcome: any = null;
   try {
-    outcome = await requestDigiflazzPrepaid(c.env, credentials, String(quote.product.provider_sku), destination, idtrx);
+    outcome = await requestDigiflazzPrepaid(credentials, String(quote.product.provider_sku), destination, idtrx);
     await logDigiflazzRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed') {
       await settleTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'digiflazz_response', c.env);
@@ -378,12 +378,12 @@ routes.post('/transactions/:id/check', async c => {
     return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap.' }, 503);
   const started = Date.now();
   try {
-    const outcome = await requestDigiflazzPrepaid(c.env, credentials, String(tx.provider_sku || ''), String(tx.destination), String(tx.provider_ref));
+    const outcome = await requestDigiflazzPrepaid(credentials, String(tx.provider_sku || ''), String(tx.destination), String(tx.provider_ref));
     await logDigiflazzRequest(c.env.DB, String(tx.provider_ref), outcome.httpStatus, outcome.raw, Date.now() - started);
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed')
       await settleTransaction(c.env.DB, tx.id, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'digiflazz_response', c.env);
   } catch (e) {
-    await logDigiflazzRequest(c.env.DB, String(tx.inquiry_ref || tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
+    await logDigiflazzRequest(c.env.DB, String(tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
     return c.json({ ok: false, status: 'pending', message: 'Pengecekan API gagal dijangkau. Saldo tetap ditahan sampai status terverifikasi.' }, 502);
   }
   const latest = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
@@ -577,7 +577,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
 
   const started = Date.now();
   let raw = '', httpStatus = 0;
-  let payment: ReturnType<typeof parseDigiflazzPayment> = { status: 'unknown', serialNumber: null, message: 'Pembayaran belum terkonfirmasi.' };
+  let payment: ReturnType<typeof parseDigiflazzPayment> = { status: 'unknown', serialNumber: null, message: 'Pembayaran belum terkonfirmasi.', data: null };
   try {
     const response = await requestDigiflazzPostpaid(credentials, String(inquiry.provider_sku), String(inquiry.destination), String(inquiry.inquiry_ref), 'pay-pasca');
     raw = response.raw; httpStatus = response.httpStatus;
