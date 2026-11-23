@@ -1,6 +1,6 @@
 import { decryptSecret } from './security';
-import type { Env } from './types';
 
+const ENDPOINT = 'https://api.digiflazz.com/v1/transaction';
 const TIMEOUT_MS = 30000;
 
 export type DigiflazzState = 'success' | 'failed' | 'pending' | 'unknown';
@@ -45,40 +45,20 @@ function signature(credentials: DigiflazzCredentials, refId: string): string {
   return md5(credentials.username + credentials.apiKey + refId);
 }
 
-async function post(payload: Record<string, unknown>, env: Env, action: 'transaction' | 'balance' = 'transaction'): Promise<{ httpStatus: number; raw: string; data: any }> {
-  const relayUrl = String(env.NCPULSA_RELAY_URL || '').trim();
-  const relaySecret = String(env.NCPULSA_RELAY_SECRET || '');
-  if (!relayUrl || !relaySecret) throw new Error('Relay Digiflazz belum dikonfigurasi. Periksa NCPULSA_RELAY_URL dan NCPULSA_RELAY_SECRET pada Worker.');
-  let target: URL;
-  try { target = new URL(relayUrl); } catch { throw new Error('NCPULSA_RELAY_URL bukan URL yang valid.'); }
-  if (target.protocol !== 'https:') throw new Error('Relay Digiflazz wajib menggunakan HTTPS.');
-  const response = await fetch(target.toString(), {
+async function post(payload: Record<string, unknown>): Promise<{ httpStatus: number; raw: string; data: any }> {
+  const response = await fetch(ENDPOINT, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      'X-NcPulsa-Relay-Key': relaySecret
-    },
-    body: JSON.stringify({ action, payload }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    redirect: 'error'
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(TIMEOUT_MS)
   });
-  const outerRaw = (await response.text()).slice(0, 6000);
-  let envelope: any = null;
-  try { envelope = JSON.parse(outerRaw); } catch {}
-  if (!response.ok || !envelope || envelope.ok !== true || typeof envelope.response !== 'string') {
-    const message = String(envelope?.error || envelope?.message || outerRaw || ('HTTP ' + response.status)).slice(0, 1000);
-    return { httpStatus: response.status, raw: JSON.stringify({ relay_error: message, relay_http_status: response.status }).slice(0, 4000), data: null };
+  const raw = await response.text();
+  let parsed: any = null;
+  try { parsed = JSON.parse(raw); } catch {}
+  if (!parsed || typeof parsed !== 'object') {
+    return { httpStatus: response.status, raw: raw.slice(0, 4000), data: null };
   }
-  const providerRaw = envelope.response.slice(0, 4000);
-  let providerJson: any = null;
-  try { providerJson = JSON.parse(providerRaw); } catch {}
-  const providerStatus = Number(envelope.http_status);
-  return {
-    httpStatus: Number.isInteger(providerStatus) && providerStatus >= 100 && providerStatus <= 599 ? providerStatus : 502,
-    raw: providerRaw,
-    data: providerJson?.data || null
-  };
+  return { httpStatus: response.status, raw: raw.slice(0, 4000), data: parsed.data || null };
 }
 
 function classify(data: any, httpStatus: number): DigiflazzState {
@@ -112,14 +92,14 @@ export function parseDigiflazzPrepaid(httpStatus: number, raw: string) {
   };
 }
 
-export async function requestDigiflazzPrepaid(credentials: DigiflazzCredentials, sku: string, customerNo: string, refId: string, env: Env) {
+export async function requestDigiflazzPrepaid(credentials: DigiflazzCredentials, sku: string, customerNo: string, refId: string) {
   const response = await post({
     username: credentials.username,
     buyer_sku_code: sku,
     customer_no: customerNo,
     ref_id: refId,
     sign: signature(credentials, refId)
-  }, env);
+  });
   return { ...response, parsed: parseDigiflazzPrepaid(response.httpStatus, response.raw) };
 }
 
@@ -161,8 +141,7 @@ export async function requestDigiflazzPostpaid(
   sku: string,
   customerNo: string,
   refId: string,
-  command: 'inq-pasca' | 'pay-pasca' | 'status-pasca',
-  env: Env
+  command: 'inq-pasca' | 'pay-pasca' | 'status-pasca'
 ) {
   return post({
     commands: command,
@@ -171,7 +150,7 @@ export async function requestDigiflazzPostpaid(
     customer_no: customerNo,
     ref_id: refId,
     sign: signature(credentials, refId)
-  }, env);
+  });
 }
 
 export async function logDigiflazzRequest(db: D1Database, refId: string, httpStatus: number, raw: string, durationMs: number) {
@@ -193,24 +172,30 @@ export async function verifyDigiflazzWebhook(rawBody: string, signatureHeader: s
 }
 
 
-export async function requestDigiflazzBalance(credentials: DigiflazzCredentials, env: Env) {
-  const response = await post({
-    cmd: 'deposit',
-    username: credentials.username,
-    sign: md5(credentials.username + credentials.apiKey + 'depo')
-  }, env, 'balance');
+export async function requestDigiflazzBalance(credentials: DigiflazzCredentials) {
+  const response = await fetch('https://api.digiflazz.com/v1/cek-saldo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+    body: JSON.stringify({
+      cmd: 'deposit',
+      username: credentials.username,
+      sign: md5(credentials.username + credentials.apiKey + 'depo')
+    }),
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  });
+  const raw = await response.text();
   let json: any = null;
-  try { json = JSON.parse(response.raw); } catch {}
+  try { json = JSON.parse(raw); } catch {}
   const data = json?.data || null;
   const balance = Number(data?.deposit);
   return {
-    httpStatus: response.httpStatus,
-    raw: response.raw,
+    httpStatus: response.status,
+    raw: raw.slice(0, 4000),
     balance: Number.isFinite(balance) && balance >= 0 ? balance : null,
     message: String(data?.message || json?.message || 'Respons cek saldo tidak dikenali.')
   };
 }
 
-export async function requestDigiflazzPostpaidStatus(credentials: DigiflazzCredentials, sku: string, destination: string, refId: string, env: Env) {
-  return requestDigiflazzPostpaid(credentials, sku, destination, refId, 'status-pasca', env);
+export async function requestDigiflazzPostpaidStatus(credentials: DigiflazzCredentials, sku: string, destination: string, refId: string) {
+  return requestDigiflazzPostpaid(credentials, sku, destination, refId, 'status-pasca');
 }
