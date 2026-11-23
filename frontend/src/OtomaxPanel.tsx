@@ -21,9 +21,9 @@ export default function OtomaxPanel() {
   const [loaded, setLoaded] = useState(false), [saving, setSaving] = useState(false), [balanceLoading, setBalanceLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [balance, setBalance] = useState<any>(null);
-  const [callbackReport, setCallbackReport] = useState<any>(null);
+  const [callbackReport, setCallbackReport] = useState<any>(null);\n  const [providerStatus, setProviderStatus] = useState<any>(null);\n  const [statusLoading, setStatusLoading] = useState(false);
   const [callbackLoading, setCallbackLoading] = useState(false);
-  async function loadCallbackReport() {
+  async function loadProviderStatus() {\n    setStatusLoading(true);\n    try { setProviderStatus(await request('/api/provider/otomax/status')); }\n    catch (e: any) { setMessage(e.message); }\n    finally { setStatusLoading(false); }\n  }\n  async function loadCallbackReport() {
     setCallbackLoading(true);
     try { setCallbackReport(await request('/api/provider/otomax/callback/status')); }
     catch (e: any) { setMessage(e.message); }
@@ -36,12 +36,12 @@ export default function OtomaxPanel() {
     finally { setBalanceLoading(false); }
   }
   useEffect(() => {
-    Promise.all([request('/api/provider/otomax/credentials'), request('/api/provider/otomax/balance'), request('/api/provider/otomax/callback/status')])
-      .then(([credentials, latestBalance, callback]) => {
+    Promise.all([request('/api/provider/otomax/credentials'), request('/api/provider/otomax/balance'), request('/api/provider/otomax/callback/status'), request('/api/provider/otomax/status')])
+      .then(([credentials, latestBalance, callback, status]) => {
         setForm(old => ({ ...old, id: credentials.id || '', user: credentials.user || '' }));
         setProdSaved(!!credentials.productionConfigured);
         setBalance(latestBalance);
-        setCallbackReport(callback);
+        setCallbackReport(callback);\n        setProviderStatus(status);
       })
       .catch(e => setMessage(e.message))
       .finally(() => setLoaded(true));
