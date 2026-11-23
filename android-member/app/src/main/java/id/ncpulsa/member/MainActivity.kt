@@ -268,7 +268,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     null, null, null
                 )?.use { cursor ->
                     if (cursor.moveToFirst()) {
-                        destination = cursor.getString(0).orEmpty().filter { ch -> ch.isDigit() || ch == '+' || ch == ',' || ch == '-' }
+                        val rawNumber = cursor.getString(0).orEmpty()
+                        val digits = rawNumber.filter(Char::isDigit)
+                        destination = when {
+                            digits.startsWith("62") -> "0" + digits.drop(2)
+                            digits.startsWith("8") -> "0" + digits
+                            else -> digits
+                        }
                     }
                 }
             } catch (_: Exception) {
