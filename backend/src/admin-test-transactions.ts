@@ -2,7 +2,8 @@ import { Hono } from 'hono';
 import { audit } from './security';
 import type { Env } from './types';
 import { memberQuote } from './member';
-import { getOtomaxCredentials, requestOtomax, requestOtomaxPlnInquiry, parseOtomaxInquiry, logOtomaxRequest, settleOtomaxTransaction } from './otomax-service';
+import { getOtomaxCredentials, requestOtomax, requestOtomaxPlnInquiry, parseOtomaxInquiry, logOtomaxRequest } from './digiflazz-service';
+import { settleOtomaxTransaction } from './otomax-service';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const productionGate = (env: Env) => env.OTOMAX_PRODUCTION_ENABLED === 'true';
@@ -61,7 +62,7 @@ router.post('/submit', async c => {
   catch (e) { return c.json({ error: e instanceof Error ? e.message : 'Harga produk tidak valid.', stage: currentStage }, 400); }
   const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
-    return c.json({ error: 'Kredensial Production Otomax belum lengkap. Tidak ada transaksi dikirim.', stage: 'kredensial_production' }, 503);
+    return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap. Tidak ada transaksi dikirim.', stage: 'kredensial_production' }, 503);
 
   currentStage = 'buat_transaksi_dan_debit_wallet';
   const transactionId = crypto.randomUUID(), debitId = crypto.randomUUID(), now = new Date().toISOString();
@@ -87,7 +88,7 @@ router.post('/submit', async c => {
   const idtrx = String(allocated?.provider_ref || '');
   if (!idtrx) return c.json({ error: 'ID transaksi tidak berhasil dialokasikan. Jangan mengulang otomatis.', stage: currentStage, transaction_id: transactionId }, 503);
 
-  currentStage = 'kirim_ke_relay_otomax_production';
+  currentStage = 'kirim_langsung_ke_digiflazz_api_production';
   const started = Date.now();
   let outcome: any = null, relayError: string | null = null;
   try {
@@ -96,7 +97,7 @@ router.post('/submit', async c => {
     await logOtomaxRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
     currentStage = 'settlement_status_provider';
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed')
-      await settleOtomaxTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response', c.env);
+      await settleOtomaxTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'digiflazz_response', c.env);
   } catch (e) {
     relayError = e instanceof Error ? e.message : 'Network error';
     try { await logOtomaxRequest(c.env.DB, idtrx, 0, 'NETWORK_OR_TIMEOUT: ' + relayError, Date.now() - started); } catch {}
@@ -106,9 +107,9 @@ router.post('/submit', async c => {
   const wallet = await c.env.DB.prepare('SELECT balance FROM wallets WHERE user_id=?').bind(memberId).first<any>();
   const diagnostics = {
     mode: 'production',
-    stage: relayError ? 'relay_atau_network' : currentStage,
+    stage: relayError ? 'api_atau_network' : currentStage,
     workerProductionGate: true,
-    relayRequest: relayError ? 'error' : outcome ? 'response_received' : 'unknown',
+    providerRequest: relayError ? 'error' : outcome ? 'response_received' : 'unknown',
     httpStatus: outcome?.httpStatus ?? 0,
     providerStatus: outcome?.parsed?.status || 'unknown',
     providerRaw: outcome?.raw || null,
