@@ -139,6 +139,14 @@ export function parseOtomaxPayment(raw: string): { status: OtomaxState; serialNu
   return { status: 'unknown', serialNumber: null, message: text.slice(0,1000) || 'Respons pembayaran Otomax kosong.' };
 }
 
+// PLN pascabayar inquiry: sama dengan script PHP yang berhasil, jenis=5 tanpa parameter tambahan.
+export async function requestOtomaxPlnInquiry(env: RelayEnv, credentials: { id: string; user: string; pin: string; pass: string }, productCode: string, destination: string, idtrx: string): Promise<{ httpStatus: number; raw: string }> {
+  return requestViaRelay(env, {
+    id: credentials.id, pin: credentials.pin, user: credentials.user, pass: credentials.pass,
+    kodeproduk: productCode, tujuan: destination, idtrx, jenis: '5'
+  });
+}
+
 export async function requestOtomaxPostpaid(
   env: RelayEnv,
   credentials: { id: string; user: string; pin: string; pass: string },
