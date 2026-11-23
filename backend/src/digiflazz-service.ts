@@ -1,7 +1,7 @@
 import { decryptSecret } from './security';
 import type { Env } from './types';
 
-const TIMEOUT_MS = 30000;
+const TIMEOUT_MS = 50000;
 
 export type DigiflazzState = 'success' | 'failed' | 'pending' | 'unknown';
 export type DigiflazzCredentials = { username: string; apiKey: string };
@@ -45,7 +45,7 @@ function signature(credentials: DigiflazzCredentials, refId: string): string {
   return md5(credentials.username + credentials.apiKey + refId);
 }
 
-async function post(payload: Record<string, unknown>, env: Env, action: 'transaction' | 'balance' = 'transaction'): Promise<{ httpStatus: number; raw: string; data: any }> {
+async function post(payload: Record<string, unknown>, env: Env, action: 'transaction' | 'balance' | 'price_list' = 'transaction'): Promise<{ httpStatus: number; raw: string; data: any }> {
   const relayUrl = String(env.NCPULSA_RELAY_URL || '').trim();
   const relaySecret = String(env.NCPULSA_RELAY_SECRET || '');
   if (!relayUrl || !relaySecret) throw new Error('Relay Digiflazz belum dikonfigurasi. Periksa NCPULSA_RELAY_URL dan NCPULSA_RELAY_SECRET pada Worker.');
@@ -192,6 +192,19 @@ export async function verifyDigiflazzWebhook(rawBody: string, signatureHeader: s
   return diff === 0;
 }
 
+
+export async function requestDigiflazzPriceList(credentials: DigiflazzCredentials, command: 'prepaid' | 'pasca', env: Env): Promise<any[]> {
+  const response = await post({
+    cmd: command,
+    username: credentials.username,
+    sign: md5(credentials.username + credentials.apiKey + 'pricelist')
+  }, env, 'price_list');
+  if (response.httpStatus < 200 || response.httpStatus >= 300 || !Array.isArray(response.data)) {
+    const message = String(response.data?.message || 'Respons daftar harga Digiflazz tidak valid.').slice(0, 300);
+    throw new Error('Gagal mengambil katalog ' + command + ' (HTTP ' + response.httpStatus + '): ' + message);
+  }
+  return response.data;
+}
 
 export async function requestDigiflazzBalance(credentials: DigiflazzCredentials, env: Env) {
   const response = await post({
