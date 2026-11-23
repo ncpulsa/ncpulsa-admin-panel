@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react'; import type {FormEvent} from 'react';
 import DigiflazzOperations from './DigiflazzOperations';
+import OtomaxPanel from './OtomaxPanel';
 import BankAccountsPanel from './BankAccountsPanel';
 import {Activity,ArrowDownToLine,ArrowUpRight,BarChart3,Boxes,CheckCircle2,CircleDollarSign,ClipboardList,Command, CreditCard, Gauge, Headphones, LayoutDashboard, Landmark, LogOut, Menu, Package, Plus, RefreshCw, Search, Settings, ShieldCheck, Users, Wallet, X} from 'lucide-react';
 const API=import.meta.env.VITE_API_BASE_URL||'https://ncpulsa-api.ncpulsa.workers.dev';
@@ -46,6 +47,7 @@ function ProviderPanel({busy}:{busy:boolean}){
  {message&&<p className="muted tiny">{message}</p>}
  <div className="secret-help"><b>Mode keamanan</b><p className="muted tiny">Pengujian hanya menggunakan Development dan endpoint cek saldo resmi Digiflazz. Production belum diaktifkan. Seluruh operasi menggunakan Development.</p></div>
  <DigiflazzOperations />
+ <OtomaxPanel />
  </div>
 }
 function WalletPanel(){const [form,setForm]=useState({user_id:'',amount:'',direction:'credit',reason:''}),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false);async function save(){setBusy(true);setMsg('');try{await request('/api/wallet/adjust',{method:'POST',body:JSON.stringify({...form,amount:Number(form.amount)})});setMsg('Mutasi saldo berhasil dicatat di wallet ledger.');setForm({...form,amount:'',reason:''});}catch(e:any){setMsg(e.message);}finally{setBusy(false);}}return <div className="panel"><h3>Penyesuaian saldo admin</h3><p className="muted">Setiap perubahan saldo wajib memiliki alasan dan otomatis masuk ke wallet ledger. Pastikan ID pengguna benar.</p><div className="form-grid"><label>ID Pengguna<input value={form.user_id} onChange={e=>setForm({...form,user_id:e.target.value})}/></label><label>Nominal Rupiah<input type="number" min="1" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})}/></label><label>Arah mutasi<select value={form.direction} onChange={e=>setForm({...form,direction:e.target.value})}><option value="credit">Tambah saldo</option><option value="debit">Kurangi saldo</option></select></label><label>Alasan<input value={form.reason} onChange={e=>setForm({...form,reason:e.target.value})}/></label></div><button className="primary" disabled={busy||!form.user_id||!form.amount||form.reason.trim().length<5} onClick={save}>Simpan mutasi saldo</button>{msg&&<p className="muted">{msg}</p>}</div>}

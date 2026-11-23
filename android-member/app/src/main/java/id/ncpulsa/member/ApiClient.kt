@@ -50,9 +50,33 @@ object NcPulsaApi {
     suspend fun transactions(token: String) = request("/api/member/transactions", token = token)
 
     suspend fun walletLedger(token: String) = request("/api/member/wallet/ledger", token = token)
+    suspend fun notifications(token: String) = request("/api/member/notifications", token = token)
+    suspend fun markNotificationRead(id: String, token: String) = request("/api/member/notifications/$id/read", "POST", JSONObject(), token)
     suspend fun deposits(token: String) = request("/api/member/deposits", token = token)
     suspend fun bankAccounts(token: String) = request("/api/member/bank-accounts", token = token)
 
     suspend fun createDeposit(amount: Long, token: String) =
         request("/api/member/deposits", "POST", JSONObject().put("amount", amount), token)
+
+    suspend fun buyPrepaid(productId: String, destination: String, token: String) =
+        request("/api/member/transactions", "POST",
+            JSONObject().put("product_id", productId).put("destination", destination)
+                .put("idempotency_key", "APP_" + java.util.UUID.randomUUID().toString().replace("-", "")), token)
+
+    suspend fun postpaidInquiry(productId: String, destination: String, token: String) =
+        request("/api/member/postpaid/inquiry", "POST",
+            JSONObject().put("product_id", productId).put("destination", destination)
+                .put("idempotency_key", "APP_" + java.util.UUID.randomUUID().toString().replace("-", "")), token)
+
+    suspend fun checkPostpaidInquiry(inquiryId: String, token: String) =
+        request("/api/member/postpaid/inquiries/$inquiryId/check", "POST", JSONObject(), token)
+
+    suspend fun payPostpaid(inquiryId: String, token: String) =
+        request("/api/member/postpaid/inquiries/$inquiryId/pay", "POST", JSONObject(), token)
+
+    suspend fun checkPrepaid(transactionId: String, token: String) =
+        request("/api/member/transactions/$transactionId/check", "POST", JSONObject(), token)
+
+    suspend fun checkPostpaid(transactionId: String, token: String) =
+        request("/api/member/postpaid/transactions/$transactionId/check", "POST", JSONObject(), token)
 }

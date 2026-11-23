@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
 import { hashPassword, verifyPassword, createSession, readSession } from './security';
+import { getOtomaxCredentials, requestOtomax, logOtomaxRequest, settleOtomaxTransaction } from './otomax-service';
 
 const routes = new Hono<{ Bindings: Env }>();
 type Member = { id: string; username: string; name: string; phone: string | null; email: string | null; level: string; status: string };
@@ -76,14 +77,57 @@ routes.get('/dashboard', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
   const wallet = await c.env.DB.prepare('SELECT balance,updated_at FROM wallets WHERE user_id=?').bind(member.id).first<any>();
-  const recent = await c.env.DB.prepare('SELECT t.id,t.destination,t.selling_price,t.status,t.serial_number,t.created_at,p.name product_name FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.user_id=? ORDER BY t.created_at DESC LIMIT 5').bind(member.id).all();
+  const recent = await c.env.DB.prepare('SELECT t.id,t.destination,t.selling_price,t.status,t.serial_number,t.created_at,p.name product_name,p.product_type FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.user_id=? ORDER BY t.created_at DESC LIMIT 5').bind(member.id).all();
   return c.json({ member: safeMember(member), balance: Number(wallet?.balance || 0), balance_updated_at: wallet?.updated_at || null, recent_transactions: recent.results });
+});
+
+
+routes.get('/notifications', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const rows = await c.env.DB.prepare('SELECT id,title,message,channel,status,created_at,read_at FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 50')
+    .bind(member.id).all();
+  return c.json({ items: rows.results });
+});
+
+routes.post('/notifications/:id/read', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const now = new Date().toISOString();
+  const result = await c.env.DB.prepare('UPDATE notifications SET read_at=? WHERE id=? AND user_id=? AND read_at IS NULL')
+    .bind(now, c.req.param('id'), member.id).run();
+  return c.json({ ok: true, updated: Number(result.meta.changes || 0) === 1 });
 });
 
 routes.get('/products', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const rows = await c.env.DB.prepare('SELECT p.id,p.name,p.brand,p.selling_price,p.product_type,c.name category,c.slug category_slug FROM products p JOIN categories c ON c.id=p.category_id WHERE p.status="active" AND c.status="active" ORDER BY c.sort_order,p.name LIMIT 500').all();
+  const rows = await c.env.DB.prepare(`SELECT p.id,p.name,p.brand,
+    COALESCE(up.selling_price,
+      CASE pr.markup_type
+        WHEN 'fixed' THEN p.cost_price + pr.markup_value
+        WHEN 'percent' THEN CAST((p.cost_price * (100 + pr.markup_value) + 99) / 100 AS INTEGER)
+        WHEN 'manual' THEN pr.markup_value
+        ELSE p.selling_price
+      END
+    ) AS selling_price,
+    p.product_type,c.name category,c.slug category_slug
+    FROM products p
+    JOIN categories c ON c.id=p.category_id
+    JOIN users u ON u.id=?
+    LEFT JOIN user_prices up ON up.user_id=u.id AND up.product_id=p.id
+    LEFT JOIN price_rules pr ON pr.id=(
+      SELECT rule.id FROM price_rules rule
+      WHERE (rule.scope='level' AND rule.level=u.level)
+        OR (rule.scope='product' AND rule.scope_id=p.id)
+        OR (rule.scope='category' AND rule.scope_id=p.category_id)
+        OR (rule.scope='brand' AND rule.scope_id=p.brand)
+        OR rule.scope='default'
+      ORDER BY CASE rule.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END
+      LIMIT 1
+    )
+    WHERE p.status='active' AND c.status='active' AND p.provider_active=1 AND p.provider_sku IS NOT NULL
+    ORDER BY c.sort_order,p.name LIMIT 500`).bind(member.id).all();
   return c.json({ items: rows.results });
 });
 
@@ -164,6 +208,385 @@ routes.get('/deposits', async c => {
     'SELECT id,reference_code,base_amount,unique_code,amount transfer_amount,status,admin_note,created_at,updated_at,expires_at FROM deposits WHERE user_id=? ORDER BY created_at DESC LIMIT 50'
   ).bind(member.id).all();
   return c.json({ items: rows.results });
+});
+
+
+
+function confirmedOtomaxInquiry(httpStatus: number, raw: string): ReturnType<typeof parseOtomaxInquiry> {
+  if (httpStatus >= 200 && httpStatus < 300) return parseOtomaxInquiry(raw);
+  return { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: 'HTTP provider ' + httpStatus + ': ' + String(raw || '').slice(0, 900) };
+}
+function confirmedOtomaxPayment(httpStatus: number, raw: string): ReturnType<typeof parseOtomaxPayment> {
+  if (httpStatus >= 200 && httpStatus < 300) return parseOtomaxPayment(raw);
+  return { status: 'unknown', serialNumber: null, message: 'HTTP provider ' + httpStatus + ': ' + String(raw || '').slice(0, 900) };
+}
+
+function safeIdempotencyKey(value: unknown): string {
+  const key = String(value || '').trim();
+  return /^[A-Za-z0-9_-]{8,80}$/.test(key) ? key : '';
+}
+
+async function memberQuote(db: D1Database, userId: string, productId: string) {
+  const row = await db.prepare(`SELECT p.*,u.level FROM products p JOIN users u ON u.id=? JOIN categories c ON c.id=p.category_id WHERE p.id=? AND p.status='active' AND c.status='active' AND p.provider_active=1 AND u.status='active'`)
+    .bind(userId, productId).first<any>();
+  if (!row || !row.provider_sku) throw new Error('Produk tidak tersedia untuk transaksi Otomax.');
+  const custom = await db.prepare('SELECT selling_price FROM user_prices WHERE user_id=? AND product_id=?')
+    .bind(userId, productId).first<any>();
+  if (custom) {
+    const price = Number(custom.selling_price);
+    if (!Number.isSafeInteger(price) || price < Number(row.cost_price)) throw new Error('Harga khusus produk tidak valid.');
+    return { product: row, cost: Number(row.cost_price), selling: price };
+  }
+  const rule = await db.prepare(`SELECT * FROM price_rules WHERE (scope='level' AND level=?) OR (scope='product' AND scope_id=?) OR (scope='category' AND scope_id=?) OR (scope='brand' AND scope_id=?) OR scope='default' ORDER BY CASE scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END LIMIT 1`)
+    .bind(row.level, productId, row.category_id, row.brand || '').first<any>();
+  let price = Number(row.selling_price);
+  if (rule) {
+    if (rule.markup_type === 'fixed') price = Number(row.cost_price) + Number(rule.markup_value);
+    else if (rule.markup_type === 'percent') price = Math.ceil(Number(row.cost_price) * (1 + Number(rule.markup_value) / 100));
+    else if (rule.markup_type === 'manual') price = Number(rule.markup_value);
+  }
+  if (!Number.isSafeInteger(price) || price < Number(row.cost_price)) throw new Error('Aturan harga menghasilkan harga tidak valid.');
+  return { product: row, cost: Number(row.cost_price), selling: price };
+}
+
+routes.post('/transactions', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const productId = String(body.product_id || '').trim();
+  const destination = String(body.destination || '').trim();
+  const idempotencyKey = safeIdempotencyKey(body.idempotency_key);
+  if (!productId || destination.length < 5 || destination.length > 40 || !/^[0-9A-Za-z.+-]+$/.test(destination) || !idempotencyKey)
+    return c.json({ error: 'Produk, nomor tujuan, dan idempotency_key yang valid wajib diisi.' }, 400);
+
+  const old = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,created_at FROM transactions WHERE user_id=? AND idempotency_key=?')
+    .bind(member.id, idempotencyKey).first<any>();
+  if (old) return c.json({ ok: true, duplicate: true, transaction: old });
+
+  let quote: any;
+  try { quote = await memberQuote(c.env.DB, member.id, productId); }
+  catch (e) { return c.json({ error: e instanceof Error ? e.message : 'Harga produk tidak valid.' }, 400); }
+  if (String(quote.product.product_type || 'prepaid') !== 'prepaid')
+    return c.json({ error: 'Produk pascabayar harus melalui alur inquiry dan pembayaran. Endpoint ini hanya untuk prabayar.' }, 400);
+
+  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
+    return c.json({ error: 'Kredensial Development Otomax belum lengkap di Pengaturan Provider.' }, 503);
+
+  const transactionId = crypto.randomUUID();
+  const idtrx = 'NCP' + crypto.randomUUID().replaceAll('-', '').toUpperCase();
+  const now = new Date().toISOString();
+  const debitId = crypto.randomUUID();
+  let reserved: any[];
+  try {
+    reserved = await c.env.DB.batch([
+      c.env.DB.prepare('UPDATE wallets SET balance=balance-?,updated_at=? WHERE user_id=? AND balance>=? AND NOT EXISTS(SELECT 1 FROM transactions WHERE user_id=? AND idempotency_key=?)')
+        .bind(quote.selling, now, member.id, quote.selling, member.id, idempotencyKey),
+      c.env.DB.prepare('INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at,idempotency_key,provider_mode) SELECT ?,?,?,?,?,?,?,?,\'pending\',?,?,?,\'development\' WHERE changes()=1')
+        .bind(transactionId, member.id, productId, idtrx, destination, quote.cost, quote.selling, quote.selling - quote.cost, now, now, idempotencyKey),
+      c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,"debit","transaction_purchase",?,"Pembelian produk melalui Otomax",? WHERE changes()=1')
+        .bind(debitId, member.id, -quote.selling, transactionId, now)
+    ]);
+  } catch {
+    const duplicate = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,created_at FROM transactions WHERE user_id=? AND idempotency_key=?')
+      .bind(member.id, idempotencyKey).first<any>();
+    if (duplicate) return c.json({ ok: true, duplicate: true, transaction: duplicate });
+    return c.json({ error: 'Transaksi tidak dapat dibuat. Silakan coba kembali.' }, 409);
+  }
+  if (!reserved?.[0]?.meta?.changes || !reserved?.[1]?.meta?.changes || !reserved?.[2]?.meta?.changes) {
+    const duplicate = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,created_at FROM transactions WHERE user_id=? AND idempotency_key=?')
+      .bind(member.id, idempotencyKey).first<any>();
+    if (duplicate) return c.json({ ok: true, duplicate: true, transaction: duplicate });
+    return c.json({ error: 'Saldo tidak mencukupi atau wallet tidak tersedia.' }, 409);
+  }
+
+  const started = Date.now();
+  let outcome: any = null;
+  try {
+    outcome = await requestOtomax(credentials, String(quote.product.provider_sku), destination, idtrx);
+    await logOtomaxRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
+    if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed') {
+      await settleOtomaxTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response');
+    }
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'Network error';
+    await logOtomaxRequest(c.env.DB, idtrx, 0, 'NETWORK_OR_TIMEOUT: ' + message, Date.now() - started);
+  }
+  const saved = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
+    .bind(transactionId).first<any>();
+  return c.json({
+    ok: true,
+    transaction: saved,
+    provider_status: outcome?.parsed?.status || 'pending',
+    message: saved?.status === 'success' ? 'Transaksi berhasil.' :
+      saved?.status === 'failed' ? 'Transaksi gagal; saldo telah dikembalikan.' :
+      'Transaksi sedang diproses atau menunggu konfirmasi. Jangan membuat transaksi baru untuk pesanan yang sama.'
+  }, 201);
+});
+
+routes.post('/transactions/:id/check', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const tx = await c.env.DB.prepare('SELECT t.*,p.provider_sku FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.id=? AND t.user_id=?')
+    .bind(c.req.param('id'), member.id).first<any>();
+  if (!tx) return c.json({ error: 'Transaksi tidak ditemukan.' }, 404);
+  if (tx.status !== 'pending') return c.json({ ok: true, status: tx.status, transaction: tx });
+  const age = Date.now() - Date.parse(tx.created_at);
+  if (!Number.isFinite(age) || age > 90 * 86400000)
+    return c.json({ error: 'Pengecekan transaksi lebih dari 90 hari dibatalkan untuk mencegah transaksi baru.' }, 410);
+  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider=? AND request_ref=? ORDER BY created_at DESC LIMIT 1')
+    .bind('digiflazz-otomax', tx.provider_ref).first<any>();
+  if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
+    return c.json({ error: 'Tunggu minimal 1 menit sebelum mengecek status transaksi yang sama.' }, 429);
+  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
+    return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
+  const started = Date.now();
+  try {
+    const outcome = await requestOtomax(credentials, String(tx.provider_sku || ''), String(tx.destination), String(tx.provider_ref));
+    await logOtomaxRequest(c.env.DB, String(tx.provider_ref), outcome.httpStatus, outcome.raw, Date.now() - started);
+    if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed')
+      await settleOtomaxTransaction(c.env.DB, tx.id, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response');
+  } catch (e) {
+    await logOtomaxRequest(c.env.DB, String(tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
+    return c.json({ ok: false, status: 'pending', message: 'Pengecekan gagal dijangkau. Saldo tetap ditahan sampai status terverifikasi.' }, 502);
+  }
+  const latest = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
+    .bind(tx.id).first<any>();
+  return c.json({ ok: true, transaction: latest });
+});
+
+
+import { requestOtomaxPostpaid, parseOtomaxInquiry, parseOtomaxPayment, jakartaDayExpiry } from './otomax-service';
+
+routes.post('/postpaid/inquiry', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const productId = String(body.product_id || '').trim();
+  const destination = String(body.destination || '').trim();
+  const idempotencyKey = safeIdempotencyKey(body.idempotency_key);
+  if (!productId || destination.length < 5 || destination.length > 80 ||
+      !/^[0-9A-Za-z,.-]+$/.test(destination) || !idempotencyKey)
+    return c.json({ error: 'Produk, nomor pelanggan, dan idempotency_key valid wajib diisi.' }, 400);
+
+  const existing = await c.env.DB.prepare('SELECT id,status,customer_name,bill_amount,admin_fee,total_amount,customer_amount,expires_at,created_at FROM postpaid_inquiries WHERE user_id=? AND idempotency_key=?')
+    .bind(member.id, idempotencyKey).first<any>();
+  if (existing) return c.json({ ok: true, duplicate: true, inquiry: existing });
+
+  let quote: any;
+  try { quote = await memberQuote(c.env.DB, member.id, productId); }
+  catch (e) { return c.json({ error: e instanceof Error ? e.message : 'Produk tidak tersedia.' }, 400); }
+  if (String(quote.product.product_type || '') !== 'postpaid')
+    return c.json({ error: 'Produk ini bukan produk pascabayar.' }, 400);
+
+  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
+    return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
+
+  const inquiryId = crypto.randomUUID();
+  const inquiryRef = 'NCI' + crypto.randomUUID().replaceAll('-', '').toUpperCase();
+  const nowDate = new Date(), now = nowDate.toISOString(), expiresAt = jakartaDayExpiry(nowDate);
+  const started = Date.now();
+  let raw = '', parsed: ReturnType<typeof parseOtomaxInquiry>;
+  let httpStatus = 0;
+  try {
+    const response = await requestOtomaxPostpaid(credentials, String(quote.product.provider_sku), destination, inquiryRef, 5);
+    raw = response.raw; httpStatus = response.httpStatus;
+    parsed = confirmedOtomaxInquiry(httpStatus, raw);
+  } catch (e) {
+    raw = 'NETWORK_OR_TIMEOUT: ' + (e instanceof Error ? e.message : 'Network error');
+    parsed = { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: raw };
+  }
+  await logOtomaxRequest(c.env.DB, inquiryRef, httpStatus, raw, Date.now() - started);
+  const markup = Math.max(0, Number(quote.selling) - Number(quote.cost));
+  const customerAmount = parsed.status === 'success' && parsed.providerCost !== null && parsed.totalAmount !== null
+    ? parsed.totalAmount + markup : null;
+  const result = await c.env.DB.prepare(`INSERT INTO postpaid_inquiries(
+    id,user_id,product_id,provider_sku,destination,idempotency_key,inquiry_ref,status,customer_name,
+    bill_amount,admin_fee,total_amount,provider_cost,customer_amount,raw_response,expires_at,created_at,updated_at
+  ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(
+    inquiryId, member.id, productId, String(quote.product.provider_sku), destination, idempotencyKey,
+    inquiryRef, parsed.status, parsed.customerName, parsed.billAmount, parsed.adminFee,
+    parsed.totalAmount, parsed.providerCost, customerAmount, raw.slice(0,4000),
+    parsed.status === 'success' ? expiresAt : null, now, now
+  ).run();
+  if (!result.meta.changes) return c.json({ error: 'Hasil inquiry tidak dapat disimpan.' }, 503);
+  const inquiry = await c.env.DB.prepare('SELECT id,status,customer_name,bill_amount,admin_fee,total_amount,customer_amount,expires_at,created_at FROM postpaid_inquiries WHERE id=?')
+    .bind(inquiryId).first<any>();
+  return c.json({
+    ok: parsed.status === 'success',
+    inquiry,
+    message: parsed.status === 'success' ? 'Tagihan ditemukan. Periksa rincian sebelum membayar.' :
+      parsed.status === 'failed' ? 'Tagihan tidak ditemukan atau ditolak provider.' :
+      'Inquiry belum terkonfirmasi. Jangan lakukan pembayaran sebelum status tagihan sukses.'
+  }, 200);
+});
+
+routes.get('/postpaid/inquiries/:id', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const inquiry = await c.env.DB.prepare('SELECT id,product_id,destination,status,customer_name,bill_amount,admin_fee,total_amount,customer_amount,expires_at,paid_transaction_id,created_at FROM postpaid_inquiries WHERE id=? AND user_id=?')
+    .bind(c.req.param('id'), member.id).first<any>();
+  if (!inquiry) return c.json({ error: 'Data inquiry tidak ditemukan.' }, 404);
+  return c.json({ inquiry });
+});
+
+
+routes.post('/postpaid/inquiries/:id/check', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const inquiry = await c.env.DB.prepare('SELECT * FROM postpaid_inquiries WHERE id=? AND user_id=?')
+    .bind(c.req.param('id'), member.id).first<any>();
+  if (!inquiry) return c.json({ error: 'Data inquiry tidak ditemukan.' }, 404);
+  if (inquiry.status === 'success' || inquiry.status === 'paid' || inquiry.status === 'failed')
+    return c.json({ ok: true, inquiry: {
+      id: inquiry.id, status: inquiry.status, customer_name: inquiry.customer_name,
+      bill_amount: inquiry.bill_amount, admin_fee: inquiry.admin_fee, total_amount: inquiry.total_amount,
+      customer_amount: inquiry.customer_amount, expires_at: inquiry.expires_at
+    }});
+  const age = Date.now() - Date.parse(inquiry.created_at);
+  if (!Number.isFinite(age) || age > 90 * 86400000)
+    return c.json({ error: 'Pengecekan inquiry lebih dari 90 hari dibatalkan.' }, 410);
+  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider=? AND request_ref=? ORDER BY created_at DESC LIMIT 1')
+    .bind('digiflazz-otomax', inquiry.inquiry_ref).first<any>();
+  if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
+    return c.json({ error: 'Tunggu minimal 1 menit sebelum mengecek ulang tagihan.' }, 429);
+  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
+    return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
+  const started = Date.now();
+  let raw = '', httpStatus = 0;
+  let parsed: ReturnType<typeof parseOtomaxInquiry>;
+  try {
+    const response = await requestOtomaxPostpaid(credentials, String(inquiry.provider_sku), String(inquiry.destination), String(inquiry.inquiry_ref), 5);
+    raw = response.raw; httpStatus = response.httpStatus; parsed = confirmedOtomaxInquiry(httpStatus, raw);
+  } catch (e) {
+    raw = 'INQUIRY_CHECK_NETWORK_ERROR: ' + (e instanceof Error ? e.message : 'Network error');
+    parsed = { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: raw };
+  }
+  await logOtomaxRequest(c.env.DB, String(inquiry.inquiry_ref), httpStatus, raw, Date.now() - started);
+  let markup = 0;
+  try { const quote = await memberQuote(c.env.DB, member.id, String(inquiry.product_id)); markup = Math.max(0, Number(quote.selling) - Number(quote.cost)); } catch {}
+  const customerAmount = parsed.status === 'success' && parsed.totalAmount !== null
+    ? parsed.totalAmount + markup : null;
+  const expiresAt = parsed.status === 'success' ? jakartaDayExpiry(new Date()) : null;
+  await c.env.DB.prepare(`UPDATE postpaid_inquiries SET status=?,customer_name=?,bill_amount=?,admin_fee=?,total_amount=?,provider_cost=?,customer_amount=?,raw_response=?,expires_at=?,updated_at=?
+    WHERE id=? AND user_id=? AND status IN ('pending','unknown') AND paid_transaction_id IS NULL`)
+    .bind(parsed.status, parsed.customerName, parsed.billAmount, parsed.adminFee, parsed.totalAmount,
+      parsed.providerCost, customerAmount, raw.slice(0,4000), expiresAt, new Date().toISOString(), inquiry.id, member.id).run();
+  const latest = await c.env.DB.prepare('SELECT id,status,customer_name,bill_amount,admin_fee,total_amount,customer_amount,expires_at,created_at FROM postpaid_inquiries WHERE id=?')
+    .bind(inquiry.id).first<any>();
+  return c.json({ ok: latest?.status === 'success', inquiry: latest });
+});
+
+routes.post('/postpaid/inquiries/:id/pay', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const inquiry = await c.env.DB.prepare('SELECT * FROM postpaid_inquiries WHERE id=? AND user_id=?')
+    .bind(c.req.param('id'), member.id).first<any>();
+  if (!inquiry) return c.json({ error: 'Data inquiry tidak ditemukan.' }, 404);
+  if (inquiry.paid_transaction_id) {
+    const old = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=? AND user_id=?')
+      .bind(inquiry.paid_transaction_id, member.id).first<any>();
+    return c.json({ ok: true, duplicate: true, transaction: old });
+  }
+  if (inquiry.status !== 'success' || !inquiry.expires_at || Date.parse(inquiry.expires_at) <= Date.now())
+    return c.json({ error: 'Tagihan belum valid atau sudah kedaluwarsa. Silakan lakukan inquiry ulang.' }, 409);
+  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
+    return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
+
+  const txId = crypto.randomUUID(), payRef = 'NCP' + crypto.randomUUID().replaceAll('-', '').toUpperCase();
+  const idempotencyKey = 'POSTPAID_' + inquiry.id.replaceAll('-', '');
+  const now = new Date().toISOString(), amount = Number(inquiry.customer_amount), cost = Number(inquiry.provider_cost);
+  if (!Number.isSafeInteger(amount) || amount < Number(inquiry.total_amount) || !Number.isSafeInteger(cost) || cost < 0)
+    return c.json({ error: 'Nominal tagihan tersimpan tidak valid. Pembayaran dibatalkan.' }, 409);
+
+  let reserved: any[];
+  try {
+    reserved = await c.env.DB.batch([
+      c.env.DB.prepare(`UPDATE wallets SET balance=balance-?,updated_at=? WHERE user_id=? AND balance>=?
+        AND EXISTS(SELECT 1 FROM postpaid_inquiries WHERE id=? AND user_id=? AND status='success' AND paid_transaction_id IS NULL AND expires_at>?)
+        AND NOT EXISTS(SELECT 1 FROM transactions WHERE idempotency_key=?)`)
+        .bind(amount, now, member.id, amount, inquiry.id, member.id, now, idempotencyKey),
+      c.env.DB.prepare(`INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at,idempotency_key,provider_mode)
+        SELECT ?,?,?,?,?,?,?,?,'pending',?,?,?,'development' WHERE changes()=1`)
+        .bind(txId, member.id, inquiry.product_id, payRef, inquiry.destination, cost, amount, amount - cost, now, now, idempotencyKey),
+      c.env.DB.prepare(`INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at)
+        SELECT ?,?,?,'debit','transaction_purchase',?,'Pembayaran tagihan pascabayar Otomax',? WHERE changes()=1`)
+        .bind(crypto.randomUUID(), member.id, -amount, txId, now),
+      c.env.DB.prepare(`UPDATE postpaid_inquiries SET status='paid',paid_transaction_id=?,updated_at=?
+        WHERE id=? AND user_id=? AND status='success' AND paid_transaction_id IS NULL AND expires_at>? AND changes()=1`)
+        .bind(txId, now, inquiry.id, member.id, now)
+    ]);
+  } catch {
+    const duplicate = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,created_at FROM transactions WHERE idempotency_key=?')
+      .bind(idempotencyKey).first<any>();
+    if (duplicate) return c.json({ ok: true, duplicate: true, transaction: duplicate });
+    return c.json({ error: 'Pembayaran tidak dapat dibuat. Coba periksa saldo atau status tagihan.' }, 409);
+  }
+  if (reserved.some(r => Number(r?.meta?.changes || 0) !== 1)) {
+    const duplicate = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,created_at FROM transactions WHERE idempotency_key=?')
+      .bind(idempotencyKey).first<any>();
+    if (duplicate) return c.json({ ok: true, duplicate: true, transaction: duplicate });
+    return c.json({ error: 'Saldo tidak cukup atau tagihan sudah digunakan/kedaluwarsa.' }, 409);
+  }
+
+  const started = Date.now();
+  let raw = '', httpStatus = 0;
+  let payment: ReturnType<typeof parseOtomaxPayment> = { status: 'unknown', serialNumber: null, message: 'Pembayaran belum terkonfirmasi.' };
+  try {
+    const response = await requestOtomaxPostpaid(credentials, String(inquiry.provider_sku), String(inquiry.destination), payRef, 6);
+    raw = response.raw; httpStatus = response.httpStatus;
+    payment = confirmedOtomaxPayment(httpStatus, raw);
+  } catch (e) {
+    raw = 'NETWORK_OR_TIMEOUT: ' + (e instanceof Error ? e.message : 'Network error');
+    payment = { status: 'unknown', serialNumber: null, message: raw };
+  }
+  await logOtomaxRequest(c.env.DB, payRef, httpStatus, raw, Date.now() - started);
+  if (payment.status === 'success' || payment.status === 'failed')
+    await settleOtomaxTransaction(c.env.DB, txId, payment.status, payment.serialNumber, payment.message, 'otomax_response');
+  const saved = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
+    .bind(txId).first<any>();
+  return c.json({
+    ok: true, transaction: saved,
+    message: saved?.status === 'success' ? 'Pembayaran tagihan berhasil.' :
+      saved?.status === 'failed' ? 'Pembayaran gagal; saldo dikembalikan.' :
+      'Pembayaran menunggu konfirmasi. Jangan mengirim pembayaran ulang dengan tagihan baru.'
+  }, 201);
+});
+
+routes.post('/postpaid/transactions/:id/check', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const tx = await c.env.DB.prepare("SELECT t.*,p.provider_sku FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.id=? AND t.user_id=? AND t.provider_mode=? AND p.product_type='postpaid'")
+    .bind(c.req.param('id'), member.id, 'development').first<any>();
+  if (!tx) return c.json({ error: 'Transaksi pascabayar tidak ditemukan.' }, 404);
+  if (tx.status !== 'pending') return c.json({ ok: true, transaction: tx });
+  const age = Date.now() - Date.parse(tx.created_at);
+  if (!Number.isFinite(age) || age > 90 * 86400000) return c.json({ error: 'Cek status lebih dari 90 hari dibatalkan.' }, 410);
+  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider=? AND request_ref=? ORDER BY created_at DESC LIMIT 1')
+    .bind('digiflazz-otomax', tx.provider_ref).first<any>();
+  if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
+    return c.json({ error: 'Tunggu minimal 1 menit sebelum cek status pembayaran.' }, 429);
+  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
+    return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
+  const started = Date.now();
+  try {
+    const response = await requestOtomaxPostpaid(credentials, String(tx.provider_sku), String(tx.destination), String(tx.provider_ref), 6);
+    await logOtomaxRequest(c.env.DB, String(tx.provider_ref), response.httpStatus, response.raw, Date.now() - started);
+    const parsed = confirmedOtomaxPayment(response.httpStatus, response.raw);
+    if (parsed.status === 'success' || parsed.status === 'failed')
+      await settleOtomaxTransaction(c.env.DB, tx.id, parsed.status, parsed.serialNumber, parsed.message, 'otomax_response');
+  } catch (e) {
+    await logOtomaxRequest(c.env.DB, String(tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
+    return c.json({ ok: false, status: 'pending', message: 'Status belum dapat diverifikasi. Saldo tetap ditahan.' }, 502);
+  }
+  const latest = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
+    .bind(tx.id).first<any>();
+  return c.json({ ok: true, transaction: latest });
 });
 
 export default routes;
