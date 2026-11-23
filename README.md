@@ -2,7 +2,7 @@
 
 Admin console berbasis React + Vite (Cloudflare Pages), Hono (Cloudflare Workers), D1, R2, dan Cron Triggers.
 
-> **Status rilis:** fondasi aplikasi dan modul inti sudah dibuat. Ini belum boleh dianggap sistem PPOB produksi penuh. Sinkronisasi katalog Digiflazz, alur transaksi end-user lengkap, payment gateway, callback yang tervalidasi secara kriptografis, komisi otomatis, tiket CS, dan laporan lanjutan memerlukan implementasi serta pengujian tambahan. Fitur yang belum siap tidak dibuat seolah-olah sukses.
+> **Status rilis:** NcPulsa memakai Otomax Buyer Production sebagai satu-satunya jalur provider. Katalog produk dikelola di database lokal karena Otomax Buyer tidak menyediakan endpoint daftar harga; saldo terakhir dibaca dari respons transaksi/inquiry, bukan live balance. Jangan membuka transaksi produksi sebelum saldo, relay, callback, dan pengujian diverifikasi.
 
 ## Struktur
 - `frontend/` UI responsif React
@@ -33,11 +33,11 @@ Frontend menggunakan `VITE_API_BASE_URL` dan API lokal default `http://127.0.0.1
 - Jangan commit `.dev.vars`, `.env`, atau kredensial provider.
 - Bootstrap hanya bisa dilakukan sekali saat tabel admin kosong.
 - Untuk production, gunakan HTTPS dan sesuaikan `APP_ORIGIN`.
-- Kredensial Digiflazz disimpan sebagai Worker Secrets terpisah untuk DEV dan PROD.
+- Kredensial Otomax Production disimpan terenkripsi di D1; request provider dikirim melalui relay HTTPS.
 
-Baca `docs/INSTALL-ID.md`, `docs/API.md`, dan `docs/DIGIFLAZZ.md` sebelum deploy.
+Baca `docs/INSTALL-ID.md`, `docs/API.md`, dan `docs/OTOMAX.md` sebelum deploy.
 
 
 ## Upgrade 2
 
-Upgrade ini menambahkan katalog resmi Digiflazz API Buyer Price List, sinkronisasi produk, quote harga berprioritas, harga khusus pengguna, workflow transaksi dengan idempotency dan wallet ledger, callback/refund/komisi, deposit proof R2, laporan CSV, promo, customer service, audit log, dan beberapa kontrol UI. Lihat `docs/FEATURE-STATUS.md` untuk batasan dan hasil pengujian aktual.
+Upgrade ini memakai Otomax Buyer untuk transaksi prabayar/pascabayar, callback/refund/komisi, katalog lokal NcPulsa, quote harga berprioritas, harga khusus pengguna, deposit proof R2, laporan CSV, promo, customer service, audit log, dan kontrol UI. Lihat `docs/FEATURE-STATUS.md` untuk batasan dan hasil pengujian aktual.
