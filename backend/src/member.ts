@@ -303,7 +303,7 @@ routes.post('/transactions', async c => {
   const started = Date.now();
   let outcome: any = null;
   try {
-    outcome = await requestOtomax(credentials, String(quote.product.provider_sku), destination, idtrx);
+    outcome = await requestOtomax(c.env, credentials, String(quote.product.provider_sku), destination, idtrx);
     await logOtomaxRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed') {
       await settleOtomaxTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response');
@@ -391,7 +391,7 @@ routes.post('/postpaid/inquiry', async c => {
   let raw = '', parsed: ReturnType<typeof parseOtomaxInquiry>;
   let httpStatus = 0;
   try {
-    const response = await requestOtomaxPostpaid(credentials, String(quote.product.provider_sku), destination, inquiryRef, 5);
+    const response = await requestOtomaxPostpaid(c.env, credentials, String(quote.product.provider_sku), destination, inquiryRef, 5);
     raw = response.raw; httpStatus = response.httpStatus;
     parsed = confirmedOtomaxInquiry(httpStatus, raw);
   } catch (e) {
