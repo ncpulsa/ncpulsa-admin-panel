@@ -432,7 +432,7 @@ routes.post('/postpaid/inquiry', async c => {
     parsed = confirmedDigiflazzInquiry(httpStatus, raw);
   } catch (e) {
     raw = 'NETWORK_OR_TIMEOUT: ' + (e instanceof Error ? e.message : 'Network error');
-    parsed = { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: raw };
+    parsed = { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: raw, data: null };
   }
   await logDigiflazzRequest(c.env.DB, inquiryRef, httpStatus, raw, Date.now() - started);
   const markup = Math.max(0, Number(quote.selling) - Number(quote.cost));
@@ -584,7 +584,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
     payment = confirmedDigiflazzPayment(httpStatus, raw);
   } catch (e) {
     raw = 'NETWORK_OR_TIMEOUT: ' + (e instanceof Error ? e.message : 'Network error');
-    payment = { status: 'unknown', serialNumber: null, message: raw };
+    payment = { status: 'unknown', serialNumber: null, message: raw, data: null };
   }
   await logDigiflazzRequest(c.env.DB, String(inquiry.inquiry_ref), httpStatus, raw, Date.now() - started);
   if (payment.status === 'success' || payment.status === 'failed')
