@@ -87,7 +87,7 @@ export default function OtomaxPanel() {
         <button className="mini-action" disabled={callbackLoading} onClick={loadCallbackReport}>{callbackLoading ? 'Memuat…' : 'Muat ulang laporan'}</button>
       </div>
       <p className="muted tiny">URL callback untuk didaftarkan pada pengaturan callback Otomax:</p>
-      <code style={{ display: 'block', overflowWrap: 'anywhere', padding: 10, borderRadius: 8, background: 'var(--surface, #f3f6fb)' }}>{callbackReport?.endpoint || API + '/api/provider/otomax/callback'}</code>
+      <code style={{ display: 'block', overflowWrap: 'anywhere', padding: 10, borderRadius: 8, background: 'var(--surface, #f3f6fb)' }}>{(callbackReport?.endpoint || API + '/api/provider/otomax/callback') + '?token=<TOKEN_CALLBACK>'}</code>
       <p className="muted tiny">Token callback: <b>{callbackReport?.tokenConfigured ? 'Sudah terpasang di konfigurasi Worker' : 'BELUM DIATUR'}</b>. Token tidak ditampilkan di panel. Atur sebagai secret <code>OTOMAX_CALLBACK_TOKEN</code> di Cloudflare Worker. URL di atas adalah alamat endpoint tanpa token; parameter token harus disertakan sesuai konfigurasi provider.</p>
       <p className="muted tiny">Whitelist IP: <b>{callbackReport?.ipWhitelistEnabled ? 'Aktif (' + callbackReport.allowedIpCount + ' IP)' : 'Tidak aktif'}</b>. Jika provider menyediakan IP callback tetap, isi <code>OTOMAX_CALLBACK_IPS</code> sebagai secret/variable Worker sesuai format daftar IP dipisahkan koma.</p>
       <div className="form-grid">
