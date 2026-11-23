@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { Env } from './types';
 import { audit } from './security';
 
-const routes = new Hono<{ Bindings: Env }>();
+const routes = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 
 function cleanText(value: unknown, max: number): string {
   return String(value ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
