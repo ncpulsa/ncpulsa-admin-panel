@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import org.json.JSONObject
 
 internal data class CategoryScreenArgs(
@@ -88,6 +90,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 value = args.destination,
                 onValueChange = args.onDestinationChange,
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = if (args.category == "Game") KeyboardType.Text else KeyboardType.Phone),
                 label = { Text(if (args.category == "Game") "Player ID / User ID" else if (args.category.contains("Pascabayar")) "ID pelanggan / nomor meter" else "Nomor HP tujuan") },
                 leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) }
             )
@@ -109,6 +112,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                     value = args.destination,
                     onValueChange = args.onDestinationChange,
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     label = { Text("Nomor HP tujuan") },
                     leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) }
                 )
