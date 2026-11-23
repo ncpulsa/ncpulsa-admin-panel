@@ -434,12 +434,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     val currentProduct = selectedProduct
     if (currentProduct != null) {
         val postpaid = currentProduct.optString("product_type") == "postpaid"
+        val mobilePurchase = selectedCategory == "Pulsa" || selectedCategory == "Paket Data"
+        val mobileNumberValid = destination.filter(Char::isDigit).length in 10..13
         AlertDialog(
             onDismissRequest = { if (!purchaseBusy) selectedProduct = null },
             title = { Text(currentProduct.optString("name", "Pembelian"), color = Navy, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val mobilePurchase = selectedCategory == "Pulsa" || selectedCategory == "Paket Data"
                     if (mobilePurchase) {
                         Text("Nomor tujuan: $destination", color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         Text("Pastikan nomor sudah benar sebelum melanjutkan pembelian.", color = Color.Gray, fontSize = 11.sp)
@@ -495,7 +496,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             },
             confirmButton = {
                 Button(
-                    enabled = !purchaseBusy && destination.isNotBlank() && (!postpaid || inquiry == null || inquiry?.optString("status") == "success" || inquiry?.optString("status") == "pending" || inquiry?.optString("status") == "unknown"),
+                    enabled = !purchaseBusy && (if (mobilePurchase) mobileNumberValid else destination.isNotBlank()) && (!postpaid || inquiry == null || inquiry?.optString("status") == "success" || inquiry?.optString("status") == "pending" || inquiry?.optString("status") == "unknown"),
                     onClick = {
                         purchaseScope.launch {
                             purchaseBusy = true
