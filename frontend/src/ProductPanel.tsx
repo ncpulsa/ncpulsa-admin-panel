@@ -146,7 +146,7 @@ export default function ProductPanel() {
           <td><span className="pill">{p.status === 'active' ? 'Aktif' : 'Nonaktif'}</span></td>
           <td><div className="heading-actions" style={{ gap: 6, flexWrap: 'wrap' }}><button className="mini-action" onClick={() => openEdit(p)}>Edit</button><button className="mini-action" onClick={() => toggleProductStatus(p)}>{p.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button></div></td>
         </tr>)}</tbody></table></div>}
-    <p className="muted tiny">Menampilkan {visible.length} dari {products.length} produk. Harga modal mengikuti sinkronisasi katalog; harga jual manual dipertahankan, sedangkan margin harga otomatis dipertahankan ketika modal berubah. Pembelian pelanggan tetap melalui Otomax Buyer.</p>
+    <p className="muted tiny">Menampilkan {visible.length} dari {products.length} produk. Harga modal mengikuti sinkronisasi katalog; harga jual manual dipertahankan, sedangkan margin harga otomatis dipertahankan ketika modal berubah. Pembelian pelanggan menggunakan Digiflazz Buyer API secara langsung.</p>
     {editing && <div className="panel" style={{ marginTop: 20 }}>
       <div className="panel-head"><h3>Edit Produk</h3><button className="mini-action" onClick={() => setEditing(null)}>Tutup</button></div>
       <div className="form-grid">
