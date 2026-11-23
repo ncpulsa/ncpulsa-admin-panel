@@ -96,11 +96,19 @@ router.post('/submit', async c => {
     currentStage = 'catat_log_provider';
     await logDigiflazzRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
     currentStage = 'settlement_status_provider';
-    if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed')
+    if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed') {
       await settleTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'digiflazz_response', c.env);
+    } else {
+      await c.env.DB.prepare('UPDATE transactions SET provider_message=?,updated_at=? WHERE id=? AND status="pending"')
+        .bind(('Respons Digiflazz belum terminal: ' + outcome.parsed.message).slice(0, 1000), new Date().toISOString(), transactionId).run();
+    }
   } catch (e) {
     providerError = e instanceof Error ? e.message : 'Network error';
     try { await logDigiflazzRequest(c.env.DB, idtrx, 0, 'NETWORK_OR_TIMEOUT: ' + providerError, Date.now() - started); } catch {}
+    try {
+      await c.env.DB.prepare('UPDATE transactions SET provider_message=?,updated_at=? WHERE id=? AND status="pending"')
+        .bind(('Request ke Digiflazz tidak terkonfirmasi: ' + providerError).slice(0, 1000), new Date().toISOString(), transactionId).run();
+    } catch {}
   }
 
   const saved = await c.env.DB.prepare('SELECT id,status,provider_ref,destination,cost_price,selling_price,serial_number,provider_message,created_at,updated_at FROM transactions WHERE id=?').bind(transactionId).first<any>();
