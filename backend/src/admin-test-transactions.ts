@@ -135,7 +135,7 @@ router.post('/pln-inquiry', async c => {
   if (!product) return c.json({ error: 'Kode produk tidak ditemukan atau tidak aktif di katalog NcPulsa.' }, 404);
   if (String(product.product_type || '').toLowerCase() !== 'postpaid') return c.json({ error: 'SKU harus terdaftar sebagai produk pascabayar.' }, 400);
   const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
-  if (!credentials.configured) return c.json({ error: 'Kredensial Otomax Production belum lengkap.' }, 503);
+  if (!credentials.configured) return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap.' }, 503);
   const idrx = String(Date.now()) + String(Math.floor(Math.random() * 900 + 100));
   let httpStatus = 0, raw = '', relayError: string | null = null;
   try {
