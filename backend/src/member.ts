@@ -413,7 +413,8 @@ routes.post('/postpaid/inquiries/:id/check', async c => {
     parsed = { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: raw };
   }
   await logOtomaxRequest(c.env.DB, String(inquiry.inquiry_ref), httpStatus, raw, Date.now() - started);
-  const markup = Math.max(0, Number(inquiry.customer_amount || 0) - Number(inquiry.total_amount || 0));
+  let markup = 0;
+  try { const quote = await memberQuote(c.env.DB, member.id, String(inquiry.product_id)); markup = Math.max(0, Number(quote.selling) - Number(quote.cost)); } catch {}
   const customerAmount = parsed.status === 'success' && parsed.totalAmount !== null
     ? parsed.totalAmount + markup : null;
   const expiresAt = parsed.status === 'success' ? jakartaDayExpiry(new Date()) : null;
