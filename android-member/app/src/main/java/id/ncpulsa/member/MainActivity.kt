@@ -414,7 +414,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                         if (saved.optString("status") != "success")
                                             purchaseError = "Tagihan belum terkonfirmasi. Gunakan cek ulang sebelum membayar."
                                     } else purchaseError = "Data tagihan belum diterima dari server."
-                                } else if (postpaid && inquiry?.optString("status") in listOf("pending", "unknown")) {
+                                } else if (postpaid && (inquiry?.optString("status") == "pending" || inquiry?.optString("status") == "unknown")) {
                                     val response = NcPulsaApi.checkPostpaidInquiry(inquiry!!.optString("id"), token)
                                     val saved = response.optJSONObject("inquiry")
                                     if (saved != null) {
