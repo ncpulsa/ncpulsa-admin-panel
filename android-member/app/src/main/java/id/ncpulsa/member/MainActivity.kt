@@ -160,8 +160,10 @@ private fun AuthScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text("NcPulsa", color = Blue, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Solusi transaksi digital Anda", color = Color.Gray, fontSize = 13.sp)
+        AppMark()
+        Spacer(Modifier.height(12.dp))
+        Text("NcPulsa", color = Navy, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Semua transaksi digital, lebih mudah.", color = Color(0xFF64748B), fontSize = 13.sp)
         Spacer(Modifier.height(28.dp))
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -387,6 +389,8 @@ private fun WalletHistoryScreen(token: String, modifier: Modifier = Modifier) {
     var items by remember { mutableStateOf(emptyList<JSONObject>()) }
     var deposits by remember { mutableStateOf(emptyList<JSONObject>()) }
     var bankAccounts by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var bankError by remember { mutableStateOf("") }
+    val clipboard = LocalClipboardManager.current
     var amountText by remember { mutableStateOf("100000") }
     var loading by remember { mutableStateOf(true) }
     var creating by remember { mutableStateOf(false) }
@@ -408,8 +412,12 @@ private fun WalletHistoryScreen(token: String, modifier: Modifier = Modifier) {
             bankAccounts = try {
                 val bankResponse = NcPulsaApi.bankAccounts(token)
                 val bankRows = bankResponse.optJSONArray("items")
+                bankError = ""
                 (0 until (bankRows?.length() ?: 0)).mapNotNull { bankRows?.optJSONObject(it) }
-            } catch (_: Exception) { emptyList() }
+            } catch (e: Exception) {
+                bankError = e.message ?: "Gagal mengambil rekening dari server."
+                emptyList()
+            }
         } catch (e: Exception) {
             error = e.message ?: "Data deposit dan mutasi saldo gagal dimuat."
         } finally { loading = false }
@@ -425,12 +433,22 @@ private fun WalletHistoryScreen(token: String, modifier: Modifier = Modifier) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Rekening resmi NcPulsa", color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 if (bankAccounts.isEmpty()) {
-                    Text("Rekening tujuan belum tersedia. Jangan melakukan transfer. Silakan hubungi Admin NcPulsa.", color = Color(0xFFB42318), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (bankError.isNotBlank()) "Rekening gagal dimuat: $bankError" else "Rekening aktif belum tersedia. Jangan melakukan transfer sebelum rekening resmi ditampilkan.",
+                        color = Color(0xFFB42318), fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                    )
                 } else {
                     bankAccounts.forEach { bank ->
                         Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(bank.optString("bank_name"), color = Navy, fontWeight = FontWeight.Bold)
-                            Text(bank.optString("account_number"), color = Blue, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(bank.optString("account_number"), color = Blue, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { clipboard.setText(AnnotatedString(bank.optString("account_number"))) }) {
+                                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Salin")
+                                }
+                            }
                             Text("a.n. " + bank.optString("account_name"), color = Color.DarkGray, fontSize = 12.sp)
                         }
                     }
@@ -516,7 +534,17 @@ private fun WalletHistoryScreen(token: String, modifier: Modifier = Modifier) {
                         Text("KODE UNIK", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                         Text(code, color = Blue, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                     }
-                    Text("TOTAL TRANSFER: " + rupiah(item.optLong("transfer_amount")), color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("TOTAL TRANSFER", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(rupiah(item.optLong("transfer_amount")), color = Navy, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(item.optLong("transfer_amount").toString())) }) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Salin nominal")
+                        }
+                    }
                     Text("Berlaku sampai: " + item.optString("expires_at", "-"), color = Color.Gray, fontSize = 11.sp)
                     if (item.optString("admin_note").isNotBlank()) Text("Catatan admin: " + item.optString("admin_note"), color = Color.Gray, fontSize = 11.sp)
                 }
