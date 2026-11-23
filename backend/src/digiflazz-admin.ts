@@ -3,17 +3,17 @@ import type { Env } from './types';
 import { getDigiflazzCredentials, requestDigiflazzBalance } from './digiflazz-service';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
-const ENDPOINT = 'https://api.digiflazz.com/v1/transaction';
 
 router.get('/status', async c => {
   const cfg = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
   const checks = {
     workerProductionGate: c.env.DIGIFLAZZ_PRODUCTION_ENABLED === 'true',
     apiBuyerCredentials: cfg.configured,
-    directHttpsEndpoint: ENDPOINT.startsWith('https://'),
+    relayUrlConfigured: /^https:\/\//i.test(String(c.env.NCPULSA_RELAY_URL || '')),
+    relaySecretConfigured: String(c.env.NCPULSA_RELAY_SECRET || '').length > 0,
     webhookSecret: String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '').length > 0
   };
-  const ready = checks.workerProductionGate && checks.apiBuyerCredentials && checks.directHttpsEndpoint;
+  const ready = checks.workerProductionGate && checks.apiBuyerCredentials && checks.relayUrlConfigured && checks.relaySecretConfigured;
   return c.json({
     ok: true,
     provider: 'Digiflazz Buyer API Production',
@@ -21,11 +21,11 @@ router.get('/status', async c => {
     primaryRouteActive: ready,
     workerChecksReady: ready,
     checks,
-    relayRequired: false,
+    relayRequired: true,
     otomaxRequired: false,
     message: ready
-      ? 'Transaksi menggunakan Digiflazz Buyer API secara langsung. Otomax dan PHP relay tidak digunakan.'
-      : 'Periksa gate Production dan kredensial pada menu API Katalog.',
+      ? 'Transaksi menggunakan Digiflazz Buyer API melalui PHP relay NcPulsa.'
+      : 'Periksa gate Production, kredensial API Katalog, NCPULSA_RELAY_URL, dan NCPULSA_RELAY_SECRET.',
     checkedAt: new Date().toISOString()
   });
 });
@@ -35,7 +35,7 @@ router.get('/credentials', async c => {
   return c.json({
     username: cfg.username,
     productionConfigured: cfg.configured,
-    endpoint: ENDPOINT,
+    endpoint: 'PHP relay NcPulsa',
     mode: 'production',
     source: 'API Katalog'
   });
@@ -49,7 +49,7 @@ router.get('/balance', async c => {
   const cfg = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!cfg.configured) return c.json({ error: 'Username dan API Key Production di menu API Katalog belum lengkap.' }, 503);
   try {
-    const result = await requestDigiflazzBalance(cfg);
+    const result = await requestDigiflazzBalance(cfg, c.env);
     if (result.httpStatus < 200 || result.httpStatus >= 300 || result.balance === null)
       return c.json({ ok: false, live: true, balance: null, httpStatus: result.httpStatus, message: result.message, providerRaw: result.raw }, 502);
     return c.json({ ok: true, live: true, balance: result.balance, observed_at: new Date().toISOString(), source: 'digiflazz_api', message: result.message });
