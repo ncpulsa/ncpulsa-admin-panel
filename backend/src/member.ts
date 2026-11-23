@@ -281,7 +281,7 @@ export async function memberQuote(db: D1Database, userId: string, productId: str
 routes.post('/transactions', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  if (!productionGate(c.env)) return c.json({ error: 'Pembelian Production belum dibuka. Saldo provider dan pengunci relay harus siap terlebih dahulu.' }, 503);
+  if (!productionGate(c.env)) return c.json({ error: 'Pembelian Production belum dibuka. Koneksi Digiflazz API Production harus siap terlebih dahulu.' }, 503);
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const productId = String(body.product_id || '').trim();
   const destination = String(body.destination || '').trim();
@@ -382,8 +382,8 @@ routes.post('/transactions/:id/check', async c => {
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed')
       await settleOtomaxTransaction(c.env.DB, tx.id, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'digiflazz_response', c.env);
   } catch (e) {
-    await logOtomaxRequest(c.env.DB, String(tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
-    return c.json({ ok: false, status: 'pending', message: 'Pengecekan gagal dijangkau. Saldo tetap ditahan sampai status terverifikasi.' }, 502);
+    await logOtomaxRequest(c.env.DB, String(tx.inquiry_ref || tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
+    return c.json({ ok: false, status: 'pending', message: 'Pengecekan API gagal dijangkau. Saldo tetap ditahan sampai status terverifikasi.' }, 502);
   }
   const latest = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
     .bind(tx.id).first<any>();
@@ -396,7 +396,7 @@ routes.post('/transactions/:id/check', async c => {
 routes.post('/postpaid/inquiry', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  if (!productionGate(c.env)) return c.json({ error: 'Inquiry Production belum dibuka. Saldo provider dan pengunci relay harus siap terlebih dahulu.' }, 503);
+  if (!productionGate(c.env)) return c.json({ error: 'Inquiry Production belum dibuka. Koneksi Digiflazz API Production harus siap terlebih dahulu.' }, 503);
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
   const productId = String(body.product_id || '').trim();
   const destination = String(body.destination || '').trim();
@@ -417,7 +417,7 @@ routes.post('/postpaid/inquiry', async c => {
 
   const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
-    return c.json({ error: 'Kredensial Production Otomax belum lengkap.' }, 503);
+    return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap.' }, 503);
 
   const inquiryId = crypto.randomUUID();
   const inquiryRef = 'NCI' + crypto.randomUUID().replaceAll('-', '').toUpperCase();
@@ -484,12 +484,12 @@ routes.post('/postpaid/inquiries/:id/check', async c => {
   if (!Number.isFinite(age) || age > 90 * 86400000)
     return c.json({ error: 'Pengecekan inquiry lebih dari 90 hari dibatalkan.' }, 410);
   const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider IN (?,?) AND request_ref=? ORDER BY created_at DESC LIMIT 1')
-    .bind('otomax', 'digiflazz-otomax', inquiry.inquiry_ref).first<any>();
+    .bind('digiflazz-api', 'digiflazz-api', inquiry.inquiry_ref).first<any>();
   if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
     return c.json({ error: 'Tunggu minimal 1 menit sebelum mengecek ulang tagihan.' }, 429);
   const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
-    return c.json({ error: 'Kredensial Production Otomax belum lengkap.' }, 503);
+    return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap.' }, 503);
   const started = Date.now();
   let raw = '', httpStatus = 0;
   let parsed: ReturnType<typeof parseOtomaxInquiry>;
@@ -518,7 +518,7 @@ routes.post('/postpaid/inquiries/:id/check', async c => {
 routes.post('/postpaid/inquiries/:id/pay', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  if (!productionGate(c.env)) return c.json({ error: 'Pembayaran Production belum dibuka. Saldo provider dan pengunci relay harus siap terlebih dahulu.' }, 503);
+  if (!productionGate(c.env)) return c.json({ error: 'Pembayaran Production belum dibuka. Koneksi Digiflazz API Production harus siap terlebih dahulu.' }, 503);
   const inquiry = await c.env.DB.prepare('SELECT * FROM postpaid_inquiries WHERE id=? AND user_id=?')
     .bind(c.req.param('id'), member.id).first<any>();
   if (!inquiry) return c.json({ error: 'Data inquiry tidak ditemukan.' }, 404);
@@ -531,7 +531,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
     return c.json({ error: 'Tagihan belum valid atau sudah kedaluwarsa. Silakan lakukan inquiry ulang.' }, 409);
   const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
-    return c.json({ error: 'Kredensial Production Otomax belum lengkap.' }, 503);
+    return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap.' }, 503);
 
   const txId = crypto.randomUUID();
   const idempotencyKey = 'POSTPAID_' + inquiry.id.replaceAll('-', '');
@@ -608,21 +608,21 @@ routes.post('/postpaid/transactions/:id/check', async c => {
   const age = Date.now() - Date.parse(tx.created_at);
   if (!Number.isFinite(age) || age > 90 * 86400000) return c.json({ error: 'Cek status lebih dari 90 hari dibatalkan.' }, 410);
   const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider IN (?,?) AND request_ref=? ORDER BY created_at DESC LIMIT 1')
-    .bind('otomax', 'digiflazz-otomax', tx.provider_ref).first<any>();
+    .bind('digiflazz-api', 'digiflazz-api', tx.provider_ref).first<any>();
   if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
     return c.json({ error: 'Tunggu minimal 1 menit sebelum cek status pembayaran.' }, 429);
   const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
-    return c.json({ error: 'Kredensial Production Otomax belum lengkap.' }, 503);
+    return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap.' }, 503);
   const started = Date.now();
   try {
     const response = await requestDigiflazzPostpaidStatus(credentials, String(tx.provider_sku), String(tx.destination), String(tx.inquiry_ref || tx.provider_ref));
-    await logOtomaxRequest(c.env.DB, String(tx.provider_ref), response.httpStatus, response.raw, Date.now() - started);
+    await logOtomaxRequest(c.env.DB, String(tx.inquiry_ref || tx.provider_ref), response.httpStatus, response.raw, Date.now() - started);
     const parsed = confirmedOtomaxPayment(response.httpStatus, response.raw);
     if (parsed.status === 'success' || parsed.status === 'failed')
-      await settleOtomaxTransaction(c.env.DB, tx.id, parsed.status, parsed.serialNumber, parsed.message, 'otomax_response', c.env);
+      await settleOtomaxTransaction(c.env.DB, tx.id, parsed.status, parsed.serialNumber, parsed.message, 'digiflazz_response', c.env);
   } catch (e) {
-    await logOtomaxRequest(c.env.DB, String(tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
+    await logOtomaxRequest(c.env.DB, String(tx.inquiry_ref || tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
     return c.json({ ok: false, status: 'pending', message: 'Status belum dapat diverifikasi. Saldo tetap ditahan.' }, 502);
   }
   const latest = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
