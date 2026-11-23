@@ -83,24 +83,28 @@ router.post('/test', async c => {
   if (!cfg.id || !cfg.user || !cfg.developmentPin || !cfg.developmentPass)
     return c.json({ error: 'Simpan ID, User, Development PIN, dan Development Password Otomax terlebih dahulu.' }, 400);
   const idtrx = 'NCPTEST' + Date.now().toString(36).toUpperCase();
-  const params = new URLSearchParams({
-    id: cfg.id, pin: cfg.developmentPin, user: cfg.user, pass: cfg.developmentPass,
-    kodeproduk: 'S1', tujuan: '087800001230', idtrx, testing: 'true'
-  });
   const started = Date.now();
-  let response: Response;
   let raw = '';
+  let httpStatus = 0;
   try {
-    response = await fetch(ENDPOINT + '?' + params.toString(), { method: 'GET', headers: { 'Accept': 'text/plain' } });
-    raw = await response.text();
+    const response = await fetch(String(c.env.NCPULSA_RELAY_URL || ''), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-NcPulsa-Relay-Key': String(c.env.NCPULSA_RELAY_SECRET || '') },
+      body: JSON.stringify({ action: 'otomax', id: cfg.id, pin: cfg.developmentPin, user: cfg.user, pass: cfg.developmentPass, kodeproduk: 'S1', tujuan: '087800001230', idtrx, testing: 'true' }),
+      signal: AbortSignal.timeout(30000)
+    });
+    const payload = await response.json().catch(() => null) as any;
+    if (!response.ok || !payload || typeof payload.response !== 'string' || !Number.isInteger(Number(payload.http_status)))
+      throw new Error('Relay response invalid');
+    raw = payload.response;
+    httpStatus = Number(payload.http_status);
   } catch {
-    return c.json({ ok: false, error: 'Tidak dapat menghubungi endpoint Otomax Digiflazz.' }, 502);
+    return c.json({ ok: false, status: 'unknown', error: 'Relay IndoWebsite belum dapat dihubungi atau responsnya tidak valid. Periksa URL dan secret relay.' }, 502);
   }
   const normalized = raw.toLowerCase();
   const status = /berhasil|sukses/.test(normalized) ? 'success' :
     /gagal|failed/.test(normalized) ? 'failed' :
     /pending|proses|diproses|request/.test(normalized) ? 'pending' : 'unknown';
-  const httpStatus = response.status;
   await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
     .bind(crypto.randomUUID(), 'digiflazz-otomax', 'development', idtrx, httpStatus, raw.slice(0, 2000), Date.now() - started, new Date().toISOString()).run();
   await audit(c, 'provider.otomax.connection_tested', 'provider', PROVIDER, { httpStatus, status });
