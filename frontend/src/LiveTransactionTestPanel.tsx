@@ -106,7 +106,7 @@ export default function LiveTransactionTestPanel({ request }: Props) {
       <p><b>Pesan provider tersimpan</b></p><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',padding:12,borderRadius:8,background:'var(--surface, #f3f6fb)',maxHeight:220,overflow:'auto'}}>{result.transaction?.provider_message || 'Belum ada pesan provider.'}</pre>
       <p><b>Respons mentah provider</b></p><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',padding:12,borderRadius:8,background:'var(--surface, #f3f6fb)',maxHeight:280,overflow:'auto'}}>{result.diagnostics?.providerRaw || result.diagnostics?.relayError || 'Tidak ada respons mentah.'}</pre>
       <p className="muted tiny">Jika status pending/unknown atau terjadi timeout, jangan kirim ulang. Gunakan ID transaksi di atas untuk pemeriksaan pada Riwayat Transaksi.</p>
-      <button className="mini-action" onClick={newTest}>Siapkan pengujian baru (ID baru)</button>
+      {(status === 'success' || status === 'failed') ? <button className="mini-action" onClick={newTest}>Siapkan pengujian baru (ID baru)</button> : <p className="error tiny">Tombol pengujian baru dikunci karena status belum final. Selesaikan rekonsiliasi transaksi ini terlebih dahulu.</p>}
     </div>}
   </div>;
 }
