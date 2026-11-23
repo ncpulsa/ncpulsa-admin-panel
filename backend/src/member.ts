@@ -101,4 +101,61 @@ routes.get('/wallet/ledger', async c => {
   return c.json({ items: rows.results });
 });
 
+
+function newDepositCode(): string {
+  const bytes = new Uint32Array(1);
+  crypto.getRandomValues(bytes);
+  return String(100 + (bytes[0] % 900));
+}
+
+routes.post('/deposits', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const baseAmount = Number(body.amount);
+  if (!Number.isSafeInteger(baseAmount) || baseAmount < 1000 || baseAmount > 100000000) {
+    return c.json({ error: 'Nominal deposit minimal Rp1.000 dan maksimal Rp100.000.000.' }, 400);
+  }
+
+  const now = new Date();
+  const createdAt = now.toISOString();
+  const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
+
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const code = newDepositCode();
+    const id = crypto.randomUUID();
+    const referenceCode = `DEP-${now.getTime()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
+    const transferAmount = baseAmount + Number(code);
+    const result = await c.env.DB.prepare(
+      'INSERT INTO deposits(id,user_id,amount,method,reference_code,status,created_at,updated_at,base_amount,unique_code,expires_at) SELECT ?,?,?,\'bank_transfer\',?,\'pending\',?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM deposits WHERE unique_code=? AND status=\'pending\' AND expires_at>?)'
+    ).bind(id, member.id, transferAmount, referenceCode, createdAt, createdAt, baseAmount, code, expiresAt, code, createdAt).run();
+
+    if (result.meta.changes === 1) {
+      await c.env.DB.prepare('INSERT INTO notifications(id,user_id,title,message,channel,status,created_at) VALUES(?,?,?,?,\'in_app\',\'queued\',?)')
+        .bind(crypto.randomUUID(), member.id, 'Permintaan deposit dibuat', `Silakan transfer Rp${transferAmount.toLocaleString('id-ID')} sebelum ${expiresAt}.`, createdAt).run();
+      return c.json({
+        id,
+        reference_code: referenceCode,
+        base_amount: baseAmount,
+        unique_code: code,
+        transfer_amount: transferAmount,
+        status: 'pending',
+        expires_at: expiresAt
+      }, 201);
+    }
+  }
+
+  return c.json({ error: 'Belum dapat membuat kode unik. Silakan coba lagi.' }, 503);
+});
+
+routes.get('/deposits', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const rows = await c.env.DB.prepare(
+    'SELECT id,reference_code,base_amount,unique_code,amount transfer_amount,status,admin_note,created_at,updated_at,expires_at FROM deposits WHERE user_id=? ORDER BY created_at DESC LIMIT 50'
+  ).bind(member.id).all();
+  return c.json({ items: rows.results });
+});
+
 export default routes;
