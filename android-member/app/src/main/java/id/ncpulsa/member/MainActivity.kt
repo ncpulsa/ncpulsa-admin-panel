@@ -269,19 +269,22 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var selectedWalletBrand by remember { mutableStateOf("") }
     var selectedGameBrand by remember { mutableStateOf("") }
+    var selectedVoucherBrand by remember { mutableStateOf("") }
     var destinationConfirmed by remember { mutableStateOf(false) }
     var selectedProduct by remember { mutableStateOf<JSONObject?>(null) }
     var destination by remember { mutableStateOf("") }
     BackHandler(enabled = selectedCategory != null && selectedProduct == null) {
         if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
         else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = ""
-        else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; destinationConfirmed = false; destination = ""; selectedProduct = null }
+        else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = ""
+        else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; selectedVoucherBrand = ""; destinationConfirmed = false; destination = ""; selectedProduct = null }
     }
     LaunchedEffect(homeNavigationRequest) {
         if (homeNavigationRequest > 0) {
             selectedCategory = null
             selectedWalletBrand = ""
             selectedGameBrand = ""
+            selectedVoucherBrand = ""
             destinationConfirmed = false
             destination = ""
             selectedProduct = null
@@ -455,14 +458,14 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         } else {
             val categoryArgs = CategoryScreenArgs(
                 category = selectedCategory!!,
-                brandFilter = if (selectedCategory == "Game") selectedGameBrand else selectedWalletBrand,
+                brandFilter = when (selectedCategory) { "Game" -> selectedGameBrand; "Voucher" -> selectedVoucherBrand; else -> selectedWalletBrand },
                 destination = destination,
                 destinationConfirmed = destinationConfirmed,
                 products = products,
                 productsLoading = productsLoading,
                 productsError = productsError,
                 purchaseError = purchaseError,
-                onBack = { if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = "" else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = "" else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; destinationConfirmed = false; destination = "" } },
+                onBack = { if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = "" else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = "" else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = "" else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; selectedVoucherBrand = ""; destinationConfirmed = false; destination = "" } },
                 onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
                 onContact = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },
                 onVoice = {
@@ -532,6 +535,42 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                     Text(category, color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                     Text("$count produk tersedia", color = Color(0xFF64748B), fontSize = 11.sp)
                                 }
+                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+                            }
+                        }
+                    }
+                }
+                        } else if (selectedCategory == "Voucher" && selectedVoucherBrand.isBlank()) {
+                val voucherBrands = products
+                    .filter { isVoucherCatalogProduct(it) }
+                    .map { voucherProviderName(it) }
+                    .filter { it.isNotBlank() }
+                    .distinctBy { it.lowercase() }
+                    .sortedBy { it }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { selectedCategory = null; selectedVoucherBrand = "" }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy)
+                        }
+                        Text("Pilih Voucher", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Pilih penyedia voucher terlebih dahulu, seperti saat memilih game.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    if (voucherBrands.isEmpty() && !productsLoading) EmptyHistory("Voucher belum tersedia", "Produk voucher belum aktif di katalog.")
+                    voucherBrands.forEach { brand ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                selectedVoucherBrand = brand
+                                destination = ""
+                                destinationConfirmed = false
+                            },
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.ConfirmationNumber, contentDescription = null, tint = Blue)
+                                Spacer(Modifier.width(12.dp))
+                                Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                 Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
                             }
                         }
