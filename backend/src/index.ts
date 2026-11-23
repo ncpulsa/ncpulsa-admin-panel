@@ -76,8 +76,7 @@ app.post('/api/provider/digiflazz/credentials',async c=>{
  return c.json({ok:true,username,developmentKeyConfigured:!!config.developmentKeyEncrypted,productionKeyConfigured:!!config.productionKeyEncrypted});
 });
 app.post('/api/provider/digiflazz/test',async c=>{
- const b=await c.req.json<any>().catch(()=>({})),mode=b.mode==='production'?'production':'production';
- if(mode!=='production')return c.json({error:'Pengujian Production dinonaktifkan sampai ada persetujuan khusus. Tidak ada transaksi yang dibuat.'},403);
+ const mode='production';
  const config=await getDigiflazzApiConfig(c.env.DB,c.env.SESSION_SECRET);
  if(!config.username||!config.productionKey)return c.json({error:'Simpan Username dan Production Key Digiflazz terlebih dahulu'},400);
  const payload={cmd:'deposit',username:config.username,sign:md5(config.username+config.productionKey+'depo')};
@@ -121,7 +120,7 @@ app.post('/api/provider/digiflazz/whitelist',async c=>{
 });
 app.post('/api/provider/digiflazz/mode',async c=>{
  const b=await c.req.json<any>();
- if(b.mode!=='production')return c.json({error:'Mode Production belum diaktifkan. NcPulsa tetap menggunakan Development.'},403);
+ if(b.mode!=='production')return c.json({error:'NcPulsa hanya menerima mode Production.'},403);
  const now=new Date().toISOString();
  await c.env.DB.prepare('INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at').bind('digiflazz-active-mode','digiflazz','active',JSON.stringify({mode:'production'}),now).run();
  await audit(c,'provider.digiflazz.mode_changed','provider','digiflazz',{mode:'production'});
