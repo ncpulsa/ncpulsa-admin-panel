@@ -34,6 +34,8 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Frontend build
+        run: npm run build -w frontend
       - name: Backend typecheck
         run: npm run typecheck -w backend
       - name: Backend tests
