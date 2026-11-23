@@ -1,7 +1,6 @@
 import { decryptSecret } from './security';
 import type { Env } from './types';
 
-const ENDPOINT = 'https://api.digiflazz.com/v1/transaction';
 const TIMEOUT_MS = 30000;
 
 export type DigiflazzState = 'success' | 'failed' | 'pending' | 'unknown';
@@ -46,7 +45,7 @@ function signature(credentials: DigiflazzCredentials, refId: string): string {
   return md5(credentials.username + credentials.apiKey + refId);
 }
 
-async function post(payload: Record<string, unknown>, env: Env, action: 'transaction' = 'transaction'): Promise<{ httpStatus: number; raw: string; data: any }> {
+async function post(payload: Record<string, unknown>, env: Env, action: 'transaction' | 'balance' = 'transaction'): Promise<{ httpStatus: number; raw: string; data: any }> {
   const relayUrl = String(env.NCPULSA_RELAY_URL || '').trim();
   const relaySecret = String(env.NCPULSA_RELAY_SECRET || '');
   if (!relayUrl || !relaySecret) throw new Error('Relay Digiflazz belum dikonfigurasi. Periksa NCPULSA_RELAY_URL dan NCPULSA_RELAY_SECRET pada Worker.');
