@@ -2,8 +2,8 @@ import { Hono } from 'hono';
 import { audit } from './security';
 import type { Env } from './types';
 import { memberQuote } from './member';
-import { getOtomaxCredentials, requestOtomax, requestOtomaxPlnInquiry, parseOtomaxInquiry, logOtomaxRequest } from './digiflazz-service';
-import { settleOtomaxTransaction } from './otomax-service';
+import { getDigiflazzCredentials, requestDigiflazzPrepaid, requestDigiflazzPostpaid, parseDigiflazzInquiry, logDigiflazzRequest } from './digiflazz-service';
+import { settleTransaction } from './transaction-settlement';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const productionGate = (env: Env) => env.DIGIFLAZZ_PRODUCTION_ENABLED === 'true';
@@ -60,8 +60,8 @@ router.post('/submit', async c => {
   let quote: any;
   try { quote = await memberQuote(c.env.DB, memberId, String(product.id)); }
   catch (e) { return c.json({ error: e instanceof Error ? e.message : 'Harga produk tidak valid.', stage: currentStage }, 400); }
-  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
-  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
+  const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.configured)
     return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap. Tidak ada transaksi dikirim.', stage: 'kredensial_production' }, 503);
 
   currentStage = 'buat_transaksi_dan_debit_wallet';
@@ -92,15 +92,15 @@ router.post('/submit', async c => {
   const started = Date.now();
   let outcome: any = null, relayError: string | null = null;
   try {
-    outcome = await requestOtomax(c.env, credentials, String(product.provider_sku), destination, idtrx);
+    outcome = await requestDigiflazzPrepaid(credentials, String(product.provider_sku), destination, idtrx);
     currentStage = 'catat_log_provider';
-    await logOtomaxRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
+    await logDigiflazzRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
     currentStage = 'settlement_status_provider';
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed')
-      await settleOtomaxTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'digiflazz_response', c.env);
+      await settleTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'digiflazz_response', c.env);
   } catch (e) {
     relayError = e instanceof Error ? e.message : 'Network error';
-    try { await logOtomaxRequest(c.env.DB, idtrx, 0, 'NETWORK_OR_TIMEOUT: ' + relayError, Date.now() - started); } catch {}
+    try { await logDigiflazzRequest(c.env.DB, idtrx, 0, 'NETWORK_OR_TIMEOUT: ' + relayError, Date.now() - started); } catch {}
   }
 
   const saved = await c.env.DB.prepare('SELECT id,status,provider_ref,destination,cost_price,selling_price,serial_number,provider_message,created_at,updated_at FROM transactions WHERE id=?').bind(transactionId).first<any>();
@@ -134,17 +134,17 @@ router.post('/pln-inquiry', async c => {
   const product = await c.env.DB.prepare("SELECT provider_sku,name,product_type FROM products WHERE provider_sku=? AND status='active' AND provider_active=1").bind(sku).first<any>();
   if (!product) return c.json({ error: 'Kode produk tidak ditemukan atau tidak aktif di katalog NcPulsa.' }, 404);
   if (String(product.product_type || '').toLowerCase() !== 'postpaid') return c.json({ error: 'SKU harus terdaftar sebagai produk pascabayar.' }, 400);
-  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
-  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass) return c.json({ error: 'Kredensial Otomax Production belum lengkap.' }, 503);
+  const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.configured) return c.json({ error: 'Kredensial Otomax Production belum lengkap.' }, 503);
   const idrx = String(Date.now()) + String(Math.floor(Math.random() * 900 + 100));
   let httpStatus = 0, raw = '', relayError: string | null = null;
   try {
-    const response = await requestOtomaxPlnInquiry(c.env, credentials, sku, destination, idrx);
+    const response = await requestDigiflazzPostpaid(credentials, sku, destination, idrx, 'inq-pasca');
     httpStatus = response.httpStatus; raw = response.raw;
   } catch (error) { relayError = error instanceof Error ? error.message : 'Network error'; }
-  try { await logOtomaxRequest(c.env.DB, idrx, httpStatus, relayError ? 'RELAY_ERROR: ' + relayError : raw, Date.now() - started); }
+  try { await logDigiflazzRequest(c.env.DB, idrx, httpStatus, relayError ? 'RELAY_ERROR: ' + relayError : raw, Date.now() - started); }
   catch (error) { console.error('PLN_INQUIRY_LOG_ERROR', error instanceof Error ? error.message : String(error)); }
-  const parsed = parseOtomaxInquiry(raw);
+  const parsed = parseDigiflazzInquiry(httpStatus, raw);
   try { await audit(c, 'admin.pln_postpaid_inquiry', 'provider_request', idrx, { sku, destination, httpStatus, inquiryStatus: parsed.status, relayError }); }
   catch (error) { console.error('PLN_INQUIRY_AUDIT_ERROR', error instanceof Error ? error.message : String(error)); }
   return c.json({ ok: !relayError && httpStatus >= 200 && httpStatus < 300 && parsed.status === 'success', mode: 'production', action: 'pln_postpaid_inquiry', idrx, product: product.name, httpStatus, relayError, parsed, providerRaw: raw || null, walletChanged: false, transactionCreated: false });
