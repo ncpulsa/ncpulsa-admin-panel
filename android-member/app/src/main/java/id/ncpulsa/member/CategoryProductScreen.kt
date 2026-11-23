@@ -57,6 +57,17 @@ internal fun walletProviderName(product: JSONObject): String {
 
 internal fun isEWalletCatalogProduct(product: JSONObject): Boolean = walletProviderName(product).isNotBlank()
 
+internal fun isVoucherCatalogProduct(product: JSONObject): Boolean {
+    if (product.optString("product_type").equals("postpaid", true)) return false
+    val category = product.optString("category").lowercase()
+    val source = "${product.optString("name")} ${product.optString("brand")} ${product.optString("code")}".lowercase()
+    return category.contains("voucher") ||
+        listOf("voucher", "steam wallet", "google play", "itunes", "garena shell").any(source::contains)
+}
+
+internal fun voucherProviderName(product: JSONObject): String =
+    product.optString("brand").trim().ifBlank { product.optString("category").trim() }
+
 private val knownGameProviders = listOf("Mobile Legends", "Free Fire", "PUBG Mobile", "Call of Duty Mobile", "Valorant", "Roblox", "Genshin Impact", "Honkai Star Rail", "Garena Shell", "Steam Wallet", "Riot Points")
 
 internal fun gameProviderName(product: JSONObject): String {
@@ -125,7 +136,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
             "pulsa" -> !postpaid && (providerCategory.contains("pulsa") || listOf("pulsa","tsel","telkomsel","axis","xl","indosat","tri","smartfren","by.u","byu").any(haystack::contains))
             "paket data" -> !postpaid && (providerCategory.contains("data") || providerCategory.contains("internet") || listOf("kuota","paket data").any(haystack::contains))
             "paket telepon" -> !postpaid && (listOf("telpon","telepon","sms & tel","sms dan tel","voice").any(providerCategory::contains) || listOf("telpon","telepon","nelpon","voice","combo").any(haystack::contains))
-            "voucher" -> !postpaid && (providerCategory.contains("voucher") || listOf("voucher","steam wallet","google play","itunes","garena shell").any(haystack::contains))
+            "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
             "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && walletProviderName(p).equals(args.brandFilter, true)
             "token pln" -> !postpaid && (providerCategory.contains("pln") || listOf("token","pln").any(haystack::contains))
             "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
@@ -158,7 +169,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) }
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (args.category == "Pulsa" || args.category == "Paket Data" || args.category == "Paket Telepon" || args.category == "E-Wallet") {
+                if (args.category == "Pulsa" || args.category == "Paket Data" || args.category == "Paket Telepon" || args.category == "E-Wallet" || args.category == "Token PLN") {
                     OutlinedButton(onClick = args.onContact, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Default.Contacts, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Kontak")
                     }
