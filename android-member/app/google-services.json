@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1045509933628",
+    "project_id": "ncpulsa-a67f6",
+    "storage_bucket": "ncpulsa-a67f6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1045509933628:android:ebebff93f2cc3b8e141139",
+        "android_client_info": {
+          "package_name": "id.ncpulsa.member"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyACmZs6jgDMN3fkLIGxsi8bu4M0r-x_gpQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
