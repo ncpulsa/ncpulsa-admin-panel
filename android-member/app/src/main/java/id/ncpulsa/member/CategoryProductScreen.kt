@@ -46,7 +46,7 @@ private fun detectIndonesianOperator(rawNumber: String): DetectedOperator? {
         "XL" to (listOf("0817", "0818", "0819", "0859", "0877", "0878") to listOf("xl")),
         "Axis" to (listOf("0831", "0832", "0833", "0838") to listOf("axis")),
         "Indosat" to (listOf("0814", "0815", "0816", "0855", "0856", "0857", "0858") to listOf("indosat", "im3", "mentari", "matrix")),
-        "Tri" to (listOf("0895", "0896", "0897", "0898", "0899") to listOf("tri", "three", "3")),
+        "Tri" to (listOf("0895", "0896", "0897", "0898", "0899") to listOf("tri", "three")),
         "Smartfren" to (listOf("0881", "0882", "0883", "0884", "0885", "0886", "0887", "0888", "0889") to listOf("smartfren"))
     )
     val match = prefixes.firstOrNull { (_, data) -> data.first.any(number::startsWith) }
