@@ -108,10 +108,22 @@ private fun NcPulsaApp() {
             Scaffold(
                 containerColor = Page,
                 bottomBar = {
-                    NavigationBar(containerColor = Color.White) {
+                    NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
                         val tabs = listOf(Icons.Default.Home to "Beranda", Icons.Default.ReceiptLong to "Transaksi", Icons.Default.AccountBalanceWallet to "Deposit", Icons.Default.Person to "Akun")
                         tabs.forEachIndexed { index, item ->
-                            NavigationBarItem(selected = selectedTab == index, onClick = { selectedTab = index }, icon = { Icon(item.first, contentDescription = item.second) }, label = { Text(item.second) })
+                            NavigationBarItem(
+                                selected = selectedTab == index,
+                                onClick = { selectedTab = index },
+                                icon = { Icon(item.first, contentDescription = item.second) },
+                                label = { Text(item.second, fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Blue,
+                                    selectedTextColor = Navy,
+                                    indicatorColor = Color(0xFFEAF2FF),
+                                    unselectedIconColor = Color(0xFF94A3B8),
+                                    unselectedTextColor = Color(0xFF64748B)
+                                )
+                            )
                         }
                     }
                 }
