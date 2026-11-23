@@ -537,7 +537,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
   let raw = '', httpStatus = 0;
   let payment: ReturnType<typeof parseOtomaxPayment> = { status: 'unknown', serialNumber: null, message: 'Pembayaran belum terkonfirmasi.' };
   try {
-    const response = await requestOtomaxPostpaid(credentials, String(inquiry.provider_sku), String(inquiry.destination), payRef, 6);
+    const response = await requestOtomaxPostpaid(c.env, credentials, String(inquiry.provider_sku), String(inquiry.destination), payRef, 6);
     raw = response.raw; httpStatus = response.httpStatus;
     payment = confirmedOtomaxPayment(httpStatus, raw);
   } catch (e) {
@@ -575,7 +575,7 @@ routes.post('/postpaid/transactions/:id/check', async c => {
     return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
   const started = Date.now();
   try {
-    const response = await requestOtomaxPostpaid(credentials, String(tx.provider_sku), String(tx.destination), String(tx.provider_ref), 6);
+    const response = await requestOtomaxPostpaid(c.env, credentials, String(tx.provider_sku), String(tx.destination), String(tx.provider_ref), 6);
     await logOtomaxRequest(c.env.DB, String(tx.provider_ref), response.httpStatus, response.raw, Date.now() - started);
     const parsed = confirmedOtomaxPayment(response.httpStatus, response.raw);
     if (parsed.status === 'success' || parsed.status === 'failed')
