@@ -84,6 +84,32 @@ routes.get('/dashboard', async c => {
 });
 
 
+
+routes.post('/push-token', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const token = String(body.token || '').trim();
+  const platform = String(body.platform || 'android');
+  if (token.length < 20 || token.length > 4096 || !['android'].includes(platform))
+    return c.json({ error: 'Token perangkat tidak valid.' }, 400);
+  const now = new Date().toISOString();
+  await c.env.DB.prepare(`INSERT INTO member_push_tokens(id,user_id,token,platform,created_at,updated_at)
+    VALUES(?,?,?,?,?,?) ON CONFLICT(token) DO UPDATE SET user_id=excluded.user_id,platform=excluded.platform,updated_at=excluded.updated_at`)
+    .bind(crypto.randomUUID(), member.id, token, platform, now, now).run();
+  return c.json({ ok: true });
+});
+
+routes.delete('/push-token', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const token = String(body.token || '').trim();
+  if (!token) return c.json({ error: 'Token perangkat wajib diisi.' }, 400);
+  await c.env.DB.prepare('DELETE FROM member_push_tokens WHERE user_id=? AND token=?').bind(member.id, token).run();
+  return c.json({ ok: true });
+});
+
 routes.get('/notifications', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
