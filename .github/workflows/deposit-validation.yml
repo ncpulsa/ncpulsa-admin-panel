@@ -1,0 +1,30 @@
+name: Deposit feature validation
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "database/migrations/**"
+      - "frontend/src/App.tsx"
+      - "tests/sqlite_workflows_test.py"
+      - ".github/workflows/deposit-validation.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: npm install
+      - name: Build frontend and typecheck backend
+        run: npm run build
+      - name: Backend tests
+        run: npm run test
+      - name: D1 migration and SQL workflow tests
+        run: python3 tests/sqlite_workflows_test.py
