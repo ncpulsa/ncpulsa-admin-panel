@@ -1,0 +1,50 @@
+name: NcPulsa production Worker deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "I confirm deployment of the NcPulsa API Worker to production"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ncpulsa-production-worker-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: inputs.confirm_production == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout production main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Verify backend before deployment
+        run: |
+          set -euo pipefail
+          npm run typecheck -w backend
+          npm run test -w backend
+
+      - name: Deploy NcPulsa API Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler deploy --config backend/wrangler.toml
