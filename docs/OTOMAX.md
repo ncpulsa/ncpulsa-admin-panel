@@ -51,7 +51,10 @@ Nilai ini **bukan live balance**. Jika belum ada respons yang membawa saldo, UI 
 - Pascabayar payment: `jenis=6`, hanya setelah inquiry sukses dan masih pada hari yang sama.
 - Status pending dicek dengan mengirim ulang ID transaksi yang sama. Beri jeda minimal satu menit dan jangan cek transaksi lebih dari 90 hari.
 - Respons timeout/ambigu tetap pending. Jangan refund sebelum status provider terverifikasi.
-- Callback Otomax menggunakan `clientid`, SKU, nomor tujuan, statuscode, SN, dan pesan; NcPulsa mencocokkan transaksi dan mendeduplikasi callback.
+- Callback Otomax menggunakan HTTP GET dengan `serverid`, `clientid`, `statuscode`, `kp`, `msisdn`, `sn`, dan `msg`; NcPulsa mencocokkan `clientid` ke `provider_ref`, lalu memvalidasi SKU dan nomor tujuan.
+- Callback hanya diterima jika secret `OTOMAX_CALLBACK_TOKEN` tersedia dan panjangnya minimal 32 karakter. Secret dikirim sebagai parameter URL `token`; pastikan pengaturan callback provider mempertahankan parameter tetap ini saat menambahkan parameter laporan. Verifikasi dahulu pada Development atau konfirmasi ke provider karena dukungan parameter URL tetap harus dipastikan pada konfigurasi akun.
+- Settlement dilakukan secara kondisional hanya saat transaksi masih `pending`; refund gagal dan notifikasi mengikuti settlement satu kali. Callback dicatat setelah settlement agar retry provider tidak dibuang sebagai duplikat bila proses settlement sebelumnya gagal.
+- `OTOMAX_CALLBACK_IPS` bersifat opsional. Isi hanya setelah alamat sumber callback yang benar-benar terlihat oleh Cloudflare Worker diverifikasi; jangan menebak IP sumber hanya dari dokumentasi whitelist koneksi transaksi.
 
 ## Dokumentasi resmi
 
