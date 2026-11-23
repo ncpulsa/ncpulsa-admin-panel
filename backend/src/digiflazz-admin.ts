@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
-import { getDigiflazzCredentials, requestDigiflazzBalance } from './digiflazz-service';
+import { getDigiflazzCredentials, requestDigiflazzBalance, logDigiflazzRequest } from './digiflazz-service';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 
@@ -48,13 +48,17 @@ router.post('/credentials', async c => c.json({
 router.get('/balance', async c => {
   const cfg = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!cfg.configured) return c.json({ error: 'Username dan API Key Production di menu API Katalog belum lengkap.' }, 503);
+  const startedAt = Date.now();
   try {
     const result = await requestDigiflazzBalance(cfg, c.env);
+    await logDigiflazzRequest(c.env.DB, 'balance-' + crypto.randomUUID(), result.httpStatus, result.raw, Date.now() - startedAt);
     if (result.httpStatus < 200 || result.httpStatus >= 300 || result.balance === null)
       return c.json({ ok: false, live: true, balance: null, httpStatus: result.httpStatus, message: result.message, providerRaw: result.raw }, 502);
     return c.json({ ok: true, live: true, balance: result.balance, observed_at: new Date().toISOString(), source: 'digiflazz_api', message: result.message });
   } catch (error) {
-    return c.json({ ok: false, live: false, balance: null, message: error instanceof Error ? error.message : 'Cek saldo Digiflazz gagal.' }, 502);
+    const message = error instanceof Error ? error.message : 'Cek saldo Digiflazz gagal.';
+    await logDigiflazzRequest(c.env.DB, 'balance-' + crypto.randomUUID(), 502, JSON.stringify({ error: message }), Date.now() - startedAt).catch(() => undefined);
+    return c.json({ ok: false, live: false, balance: null, message }, 502);
   }
 });
 
