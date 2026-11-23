@@ -44,7 +44,7 @@ internal fun walletProviderName(product: JSONObject): String {
     val brand = product.optString("brand").trim()
     val source = "$brand ${product.optString("name")}".lowercase()
     val compact = source.replace(Regex("[^a-z0-9]"), "")
-    if (nonWalletBrands.any { compact.contains(it.replace(Regex("[^a-z0-9]"), "")) }) return ""
+    if (nonWalletBrands.any { Regex("(^|[^a-z0-9])" + Regex.escape(it) + "([^a-z0-9]|$)").containsMatchIn(source) }) return ""
     return walletProviders.firstOrNull { compact.contains(it.lowercase().replace(Regex("[^a-z0-9]"), "")) }
         ?: brand.takeIf { it.isNotBlank() && listOf("e-money", "emoney", "e-wallet", "ewallet", "uang elektronik").any(product.optString("category").lowercase()::contains) }.orEmpty()
 }
@@ -109,6 +109,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
     val categoryKey = args.category.lowercase()
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "e-wallet"
     val walletCategory = categoryKey == "e-wallet"
+    val gameCategory = categoryKey == "game"
     val detectedOperator = if (mobileCategory && !walletCategory) detectIndonesianOperator(args.destination) else null
     val categoryProducts = (if ((mobileCategory && !walletCategory && detectedOperator == null)) emptyList() else args.products.filter { p ->
         val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
@@ -135,7 +136,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
             IconButton(onClick = args.onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color(0xFF0B1F3A)) }
             Text(args.category, color = Color(0xFF0B1F3A), fontSize = 19.sp, fontWeight = FontWeight.Bold)
         }
-        if (!args.destinationConfirmed && !mobileCategory) {
+        if (!args.destinationConfirmed && !mobileCategory && !gameCategory) {
             Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             if (detectedOperator != null) {
                 Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
@@ -183,6 +184,9 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 } else {
                     Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 }
+            } else if (gameCategory) {
+                Text("Masukkan Player ID / User ID", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                OutlinedTextField(value = args.destination, onValueChange = args.onDestinationChange, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), label = { Text("Player ID / User ID") }, leadingIcon = { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Color(0xFF1677F2)) })
             } else {
                 Text("Nomor tujuan: ${args.destination}", color = Color(0xFF64748B), fontSize = 12.sp)
                 if (detectedOperator != null) {
