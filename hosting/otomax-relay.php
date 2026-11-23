@@ -88,6 +88,8 @@ if ($action === 'transaction') {
     $endpoint = 'https://api.digiflazz.com/v1/transaction';
 } elseif ($action === 'balance') {
     $endpoint = 'https://api.digiflazz.com/v1/cek-saldo';
+} elseif ($action === 'price_list') {
+    $endpoint = 'https://api.digiflazz.com/v1/price-list';
 } else {
     relay_json(400, array('ok' => false, 'error' => 'Unsupported relay action.'));
 }
@@ -110,7 +112,7 @@ curl_setopt_array($ch, array(
     CURLOPT_CONNECTTIMEOUT => 10,
     // Balance checks must finish before the Worker 30-second request timeout.
     // Keep transaction timeout unchanged to avoid altering purchase behavior.
-    CURLOPT_TIMEOUT => ($action === 'balance' ? 25 : 40),
+    CURLOPT_TIMEOUT => ($action === 'transaction' ? 40 : 25),
     CURLOPT_SSL_VERIFYPEER => true,
     CURLOPT_SSL_VERIFYHOST => 2,
     CURLOPT_FOLLOWLOCATION => false,
