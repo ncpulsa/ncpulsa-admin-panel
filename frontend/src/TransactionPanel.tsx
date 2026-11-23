@@ -54,9 +54,9 @@ export default function TransactionPanel({ request }: Props) {
     <div className="heading-actions" style={{margin:'14px 0'}}><span className="pill">{total.toLocaleString('id-ID')} transaksi</span><span className="muted tiny">Menampilkan {rows.length ? offset + 1 : 0}–{offset + rows.length} dari {total}</span></div>
     {error && <div className="alert error">{error}</div>}
     {loading ? <div className="center">Memuat transaksi…</div> : !rows.length ? <div className="empty">Belum ada transaksi pada filter ini.</div> :
-      <div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Member</th><th>Produk</th><th>Tujuan</th><th>Harga jual</th><th>Status</th><th>Detail</th></tr></thead><tbody>
+      <div className="table-wrap"><table><thead><tr><th>ID transaksi</th><th>Waktu</th><th>Member</th><th>Produk</th><th>Tujuan</th><th>Harga jual</th><th>Status</th><th>Detail</th></tr></thead><tbody>
         {rows.map(row => <tr key={row.id}>
-          <td>{stamp(row.created_at)}</td><td>{row.username}</td><td>{row.product_name}<small className="muted" style={{display:'block'}}>{row.provider_sku || 'SKU —'}</small></td>
+          <td><b>{row.provider_ref}</b></td><td>{stamp(row.created_at)}</td><td>{row.username}</td><td>{row.product_name}<small className="muted" style={{display:'block'}}>{row.provider_sku || 'SKU —'}</small></td>
           <td>{row.destination}</td><td>{money(row.selling_price)}</td>
           <td><span className={'pill ' + (row.status === 'success' ? 'success' : row.status === 'failed' ? 'danger' : 'warn')}>{row.status === 'success' ? 'Berhasil' : row.status === 'failed' ? 'Gagal' : 'Menunggu'}</span></td>
           <td><button className="mini-action" onClick={() => setSelected(selected?.id === row.id ? null : row)}>{selected?.id === row.id ? 'Tutup' : 'Lihat'}</button></td>
