@@ -127,17 +127,6 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
         val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
         val postpaid = p.optString("product_type").equals("postpaid", true)
         val providerCategory = p.optString("category").trim()
-        val exactCategory = providerCategory.equals("Pulsa", true) ||
-            providerCategory.equals("Data", true) ||
-            providerCategory.equals("Paket SMS & Telpon", true) ||
-            providerCategory.equals("E-Money", true) ||
-            providerCategory.equals("Voucher", true) ||
-            providerCategory.equals("Aktivasi Voucher", true) ||
-            providerCategory.equals("Aktivasi Perdana", true) ||
-            providerCategory.equals("Games", true) ||
-            providerCategory.equals("PLN", true) ||
-            providerCategory.equals("TV", true) ||
-            providerCategory.equals("Pascabayar", true)
         val matchesCategory = when (categoryKey) {
             "pulsa" -> !postpaid && providerCategory.equals("Pulsa", true)
             "paket data" -> !postpaid && providerCategory.equals("Data", true)
@@ -149,7 +138,10 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
             "token pln" -> !postpaid && providerCategory.equals("PLN", true)
             "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
             "tv" -> !postpaid && providerCategory.equals("TV", true)
-            "pln pascabayar", "internet pascabayar", "telepon pascabayar", "pascabayar lainnya" -> postpaid && providerCategory.equals("Pascabayar", true)
+            "pln pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("pln", "listrik").any(haystack::contains)
+            "internet pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
+            "telepon pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("telepon", "telkom", "speedy").any(haystack::contains)
+            "pascabayar lainnya" -> postpaid && providerCategory.equals("Pascabayar", true)
             else -> if (categoryKey.startsWith("pascabayar:")) {
                 postpaid && providerCategory.equals(args.category.substringAfter(":", "").trim(), true)
             } else false
