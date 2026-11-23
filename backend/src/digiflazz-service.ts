@@ -171,7 +171,7 @@ export async function verifyDigiflazzWebhook(rawBody: string, signatureHeader: s
 // go directly to Digiflazz Buyer API; no Otomax relay is called.
 export async function getOtomaxCredentials(db: D1Database, secret: string) {
   const credentials = await getDigiflazzCredentials(db, secret);
-  return { id: credentials.username, user: credentials.username, pin: '', pass: credentials.apiKey,
+  return { id: credentials.username, user: credentials.username, pin: credentials.apiKey, pass: credentials.apiKey,
     username: credentials.username, apiKey: credentials.apiKey };
 }
 type LegacyCredentials = { id: string; user: string; pin: string; pass: string; username?: string; apiKey?: string };
