@@ -1,11 +1,19 @@
 # NcPulsa Member Android
 
-Native Android app foundation using Kotlin and Jetpack Compose.
+Native Android app using Kotlin and Jetpack Compose.
 
-## Status
-- Initial project structure and branded member dashboard scaffold.
-- No production API calls, login, deposit, purchase, printer pairing, contact picker, or push notifications are enabled yet.
-- All displayed balance/transaction areas are placeholders. Do not use this build for real transactions.
+## Current integration
+- Member login and registration use the existing NcPulsa Worker API.
+- Dashboard balance, product catalog, transaction history, deposit requests, and bank accounts are read from the existing D1-backed API.
+- Prepaid product cards submit member purchases through the authenticated backend endpoint.
+- Postpaid products use a separate inquiry → bill review → explicit payment flow. Pending inquiries and transactions can be rechecked through backend status endpoints.
+- The app displays only backend-reported transaction states; it does not infer success from request submission.
+- Provider credentials are never stored in the APK.
+
+## Safety status
+- Backend Otomax routes currently use Development mode only. Production transactions remain disabled until the backend integration is reviewed, deployed, and provider network/callback requirements are verified.
+- Do not use this build for live purchases until the backend changes have been merged and deployed.
+- Existing D1 database is reused; no new database is created.
 
 ## Build requirements
 - Android Studio with JDK 17
@@ -19,18 +27,8 @@ From this directory:
 APK output:
 `app/build/outputs/apk/debug/app-debug.apk`
 
-## Planned integrations
-1. Existing NcPulsa Worker API and D1-backed accounts/wallet.
-2. Secure login/session handling; no provider keys in the app.
-3. Backend-verified transaction status and push notifications.
-4. Deposit request with backend-generated unique amount code.
-5. Android contact picker (system picker; no broad contacts permission).
-6. Bluetooth ESC/POS thermal printer support (58/80 mm).
-7. Receipt sharing and transaction history.
-
-Production API integration must wait until the H2H transaction endpoints and authentication contract are audited and ready.
-
-
-## Deposit Member
-
-The Deposit tab now calls the authenticated Worker endpoints `POST /api/member/deposits` and `GET /api/member/deposits`. The server creates a unique three-digit transfer suffix with a 24-hour expiry. The stored deposit amount is the full transfer amount (base amount plus suffix); balance is credited only after Admin approval through the existing wallet ledger. No proof-image upload is required.
+## Remaining member app work
+1. System contact picker for destination numbers.
+2. Bluetooth ESC/POS thermal printer pairing and 58/80 mm receipts.
+3. Backend-verified push notifications for confirmed success/failure.
+4. Receipt sharing and additional transaction detail view.
