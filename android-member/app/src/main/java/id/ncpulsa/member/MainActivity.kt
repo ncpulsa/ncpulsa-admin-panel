@@ -466,7 +466,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 productsLoading = productsLoading,
                 productsError = productsError,
                 purchaseError = purchaseError,
-                onBack = { selectedCategory = null; destinationConfirmed = false; destination = "" },
+                onBack = { if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = "" else { selectedCategory = null; selectedWalletBrand = ""; destinationConfirmed = false; destination = "" } },
                 onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
                 onContact = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },
                 onVoice = {
