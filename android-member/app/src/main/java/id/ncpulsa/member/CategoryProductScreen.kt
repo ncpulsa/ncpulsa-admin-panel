@@ -49,7 +49,7 @@ private fun detectIndonesianOperator(rawNumber: String): DetectedOperator? {
         "Tri" to (listOf("0895", "0896", "0897", "0898", "0899") to listOf("tri", "three")),
         "Smartfren" to (listOf("0881", "0882", "0883", "0884", "0885", "0886", "0887", "0888", "0889") to listOf("smartfren"))
     )
-    val match = prefixes.firstOrNull { (_, data) -> data.first.any(number::startsWith) }
+    val match = prefixes.firstOrNull { (_, data) -> data.first.any { prefix -> number.startsWith(prefix) } }
     return match?.let { DetectedOperator(it.first, it.second.second) }
 }
 
