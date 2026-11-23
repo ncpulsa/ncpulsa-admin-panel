@@ -119,7 +119,7 @@ export default function ProductPanel() {
       <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)}><option value="all">Semua tipe</option><option value="prepaid">Prabayar</option><option value="postpaid">Pascabayar</option></select>
     </div>
     {message && <div className="alert">{message}</div>}
-    {summary && <div className="secret-help"><b>Hasil impor Production</b><p className="muted tiny">Total {summary.total} · Baru {summary.inserted} · Diperbarui {summary.updated} · Nonaktif {summary.inactive} · Dilewati {summary.skipped}</p></div>}
+    {summary && <div className="secret-help"><b>Hasil impor Production</b><p className="muted tiny">Prabayar {summary.prepaid} · Pascabayar {summary.postpaid} · Baru {summary.inserted} · Diperbarui {summary.updated} · Nonaktif {summary.inactive} · Dilewati {summary.skipped}</p></div>}
     {loading ? <div className="center">Memuat katalog dari database…</div> : !visible.length ?
       <div className="empty">Belum ada produk yang cocok. Atur kredensial katalog Production di Pengaturan Provider, lalu impor katalog.</div> :
       <div className="table-wrap"><table><thead><tr><th>Produk / SKU</th><th>Kategori</th><th>Brand</th><th>Tipe</th><th>Harga modal</th><th>Harga jual</th><th>Margin</th><th>Status</th><th>Aksi</th></tr></thead>
