@@ -242,7 +242,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var destinationConfirmed by remember { mutableStateOf(false) }
     var selectedProduct by remember { mutableStateOf<JSONObject?>(null) }
     var destination by remember { mutableStateOf("") }
-    BackHandler(enabled = selectedCategory != null) {
+    BackHandler(enabled = selectedCategory != null && selectedProduct == null) {
         selectedCategory = null
         destinationConfirmed = false
         destination = ""
