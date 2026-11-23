@@ -86,11 +86,11 @@ export default function OtomaxPanel() {
         <b>Callback / Report transaksi Otomax</b>
         <button className="mini-action" disabled={callbackLoading} onClick={loadCallbackReport}>{callbackLoading ? 'Memuat…' : 'Muat ulang laporan'}</button>
       </div>
-      <p className="muted tiny">URL callback untuk didaftarkan pada pengaturan callback Otomax:</p>
-      <code style={{ display: 'block', overflowWrap: 'anywhere', padding: 10, borderRadius: 8, background: 'var(--surface, #f3f6fb)' }}>{(callbackReport?.endpoint || API + '/api/provider/otomax/callback') + '?token=<TOKEN_CALLBACK>'}</code>
-      <p className="muted tiny">Token callback: <b>{callbackReport?.tokenConfigured ? 'Aktif · panjang minimal 32 karakter' : 'BELUM SIAP · secret belum ada atau kurang dari 32 karakter'}</b>. Token tidak ditampilkan di panel. Atur sebagai secret <code>OTOMAX_CALLBACK_TOKEN</code> di Cloudflare Worker dengan nilai acak minimal 32 karakter.</p>
-      <p className="muted tiny">Catatan integrasi: callback Otomax memakai HTTP GET. Pastikan pengaturan provider mempertahankan parameter tetap <code>token</code> pada URL ketika menambahkan parameter callback (serverid, clientid, statuscode, dan seterusnya). Hal ini perlu diverifikasi di konfigurasi Development/provider; jangan mengaktifkan Production sebelum callback uji benar-benar diterima.</p>
-      <p className="muted tiny">Whitelist IP: <b>{callbackReport?.ipWhitelistEnabled ? 'Aktif (' + callbackReport.allowedIpCount + ' IP)' : 'Tidak aktif'}</b>. Jika provider menyediakan IP callback tetap, isi <code>OTOMAX_CALLBACK_IPS</code> sebagai secret/variable Worker sesuai format daftar IP dipisahkan koma.</p>
+      <p className="muted tiny">URL callback dasar untuk didaftarkan di Digiflazz/Otomax (format URL langsung seperti contoh):</p>
+      <code style={{ display: 'block', overflowWrap: 'anywhere', padding: 10, borderRadius: 8, background: 'var(--surface, #f3f6fb)' }}>{callbackReport?.endpoint || API + '/api/provider/otomax/callback'}</code>
+      <p className="muted tiny">Kesiapan callback: <b>{callbackReport?.callbackReady ? 'Pengamanan sudah dikonfigurasi' : 'BELUM SIAP · token atau whitelist IP wajib dikonfigurasi'}</b>. Mode: <b>{callbackReport?.authMode === 'ip_allowlist' ? 'Whitelist IP' : callbackReport?.authMode === 'token+ip' ? 'Token + Whitelist IP' : callbackReport?.authMode === 'token' ? 'Token URL' : 'Belum dikonfigurasi'}</b>.</p>
+      <p className="muted tiny">Agar URL dasar dapat dipakai tanpa parameter token, atur <code>OTOMAX_CALLBACK_IPS</code> di Cloudflare Worker memakai IP sumber callback yang benar-benar teramati/terkonfirmasi dari Digiflazz. Jangan menebak IP atau menganggap IP koneksi transaksi sama dengan IP callback. Jika <code>OTOMAX_CALLBACK_TOKEN</code> aktif, parameter token tetap diwajibkan; jika whitelist juga aktif, kedua pemeriksaan berlaku.</p>
+      <p className="muted tiny">Whitelist IP: <b>{callbackReport?.ipWhitelistEnabled ? 'Aktif (' + callbackReport.allowedIpCount + ' IP)' : 'Tidak aktif'}</b>. Callback memakai HTTP GET dan tetap memvalidasi ID transaksi, SKU, nomor tujuan, serta status. Daftarkan URL Production hanya setelah uji Development berhasil.</p>
       <div className="form-grid">
         <div><b>{callbackReport?.last24Hours?.total ?? '—'}</b><p className="muted tiny">Callback diterima · 24 jam</p></div>
         <div><b>{callbackReport?.last24Hours?.success ?? '—'}</b><p className="muted tiny">Laporan sukses</p></div>
@@ -106,7 +106,7 @@ export default function OtomaxPanel() {
             <td>{item.sn || '—'}{item.msg ? ' · ' + item.msg : ''}</td>
           </tr>)}
         </tbody></table></div>}
-      <p className="muted tiny">Callback hanya dianggap sah setelah token, sumber (bila whitelist aktif), ID transaksi, SKU, dan tujuan cocok. Pemeriksaan ini tidak mengirim transaksi percobaan.</p>
+      <p className="muted tiny">Callback hanya dianggap sah setelah autentikasi token atau whitelist IP (sesuai konfigurasi), ID transaksi, SKU, dan tujuan cocok. Pemeriksaan ini tidak mengirim transaksi percobaan.</p>
     </div>
     <div className="secret-help">
       <b>Katalog produk</b>
