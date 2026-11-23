@@ -4,7 +4,7 @@ import { hashPassword, verifyPassword, createSession, readSession } from './secu
 import { getOtomaxCredentials, requestOtomax, logOtomaxRequest, requestOtomaxPostpaid, parseOtomaxInquiry, parseOtomaxPayment, jakartaDayExpiry, requestDigiflazzPostpaidStatus } from './digiflazz-service';
 import { settleOtomaxTransaction } from './otomax-service';
 
-function productionGate(env: Env): boolean { return env.OTOMAX_PRODUCTION_ENABLED === 'true'; }
+function productionGate(env: Env): boolean { return env.DIGIFLAZZ_PRODUCTION_ENABLED === 'true'; }
 
 const routes = new Hono<{ Bindings: Env }>();
 type Member = { id: string; username: string; name: string; phone: string | null; email: string | null; level: string; status: string };
