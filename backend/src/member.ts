@@ -459,7 +459,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
 routes.post('/postpaid/transactions/:id/check', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const tx = await c.env.DB.prepare('SELECT t.*,p.provider_sku FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.id=? AND t.user_id=? AND t.provider_mode=? AND p.product_type='postpaid'')
+  const tx = await c.env.DB.prepare("SELECT t.*,p.provider_sku FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.id=? AND t.user_id=? AND t.provider_mode=? AND p.product_type='postpaid'")
     .bind(c.req.param('id'), member.id, 'development').first<any>();
   if (!tx) return c.json({ error: 'Transaksi pascabayar tidak ditemukan.' }, 404);
   if (tx.status !== 'pending') return c.json({ ok: true, transaction: tx });
