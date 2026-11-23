@@ -55,15 +55,12 @@ internal fun walletProviderName(product: JSONObject): String {
         }.orEmpty()
 }
 
-internal fun isEWalletCatalogProduct(product: JSONObject): Boolean = walletProviderName(product).isNotBlank()
+internal fun isEWalletCatalogProduct(product: JSONObject): Boolean =
+    product.optString("category").trim().equals("E-Money", true) && walletProviderName(product).isNotBlank()
 
-internal fun isVoucherCatalogProduct(product: JSONObject): Boolean {
-    if (product.optString("product_type").equals("postpaid", true)) return false
-    val category = product.optString("category").lowercase()
-    val source = "${product.optString("name")} ${product.optString("brand")} ${product.optString("code")}".lowercase()
-    return category.contains("voucher") ||
-        listOf("voucher", "steam wallet", "google play", "itunes", "garena shell").any(source::contains)
-}
+internal fun isVoucherCatalogProduct(product: JSONObject): Boolean =
+    !product.optString("product_type").equals("postpaid", true) &&
+        product.optString("category").trim().equals("Voucher", true)
 
 internal fun voucherProviderName(product: JSONObject): String =
     product.optString("brand").trim().ifBlank { product.optString("category").trim() }
@@ -78,11 +75,9 @@ internal fun gameProviderName(product: JSONObject): String {
     } ?: product.optString("brand").trim().takeIf { it.isNotBlank() }.orEmpty()
 }
 
-internal fun isGameCatalogProduct(product: JSONObject): Boolean {
-    val category = product.optString("category").lowercase()
-    val source = "${product.optString("name")} ${product.optString("brand")} ${product.optString("code")}".lowercase()
-    return category.contains("game") || knownGameProviders.any { source.contains(it.lowercase()) } || source.contains("mobile legend") || source.contains("codm")
-}
+internal fun isGameCatalogProduct(product: JSONObject): Boolean =
+    !product.optString("product_type").equals("postpaid", true) &&
+        product.optString("category").trim().equals("Games", true)
 private fun productNominal(product: JSONObject): Double? {
     val explicit = listOf("nominal", "amount", "denomination", "product_nominal")
         .firstNotNullOfOrNull { key ->
@@ -124,26 +119,37 @@ private fun detectIndonesianOperator(rawNumber: String): DetectedOperator? {
 @Composable
 internal fun CategoryProductScreen(args: CategoryScreenArgs) {
     val categoryKey = args.category.lowercase()
-    val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "e-wallet"
+    val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon" || categoryKey == "e-wallet"
     val walletCategory = categoryKey == "e-wallet"
     val gameCategory = categoryKey == "game"
     val detectedOperator = if (mobileCategory && !walletCategory) detectIndonesianOperator(args.destination) else null
     val categoryProducts = (if ((mobileCategory && !walletCategory && detectedOperator == null)) emptyList() else args.products.filter { p ->
         val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
         val postpaid = p.optString("product_type").equals("postpaid", true)
-        val providerCategory = p.optString("category").lowercase()
+        val providerCategory = p.optString("category").trim()
+        val exactCategory = providerCategory.equals("Pulsa", true) ||
+            providerCategory.equals("Data", true) ||
+            providerCategory.equals("Paket SMS & Telpon", true) ||
+            providerCategory.equals("E-Money", true) ||
+            providerCategory.equals("Voucher", true) ||
+            providerCategory.equals("Aktivasi Voucher", true) ||
+            providerCategory.equals("Aktivasi Perdana", true) ||
+            providerCategory.equals("Games", true) ||
+            providerCategory.equals("PLN", true) ||
+            providerCategory.equals("TV", true) ||
+            providerCategory.equals("Pascabayar", true)
         val matchesCategory = when (categoryKey) {
-            "pulsa" -> !postpaid && (providerCategory.contains("pulsa") || listOf("pulsa","tsel","telkomsel","axis","xl","indosat","tri","smartfren","by.u","byu").any(haystack::contains))
-            "paket data" -> !postpaid && (providerCategory.contains("data") || providerCategory.contains("internet") || listOf("kuota","paket data").any(haystack::contains))
-            "paket telepon" -> !postpaid && (listOf("telpon","telepon","sms & tel","sms dan tel","voice").any(providerCategory::contains) || listOf("telpon","telepon","nelpon","voice","combo").any(haystack::contains))
+            "pulsa" -> !postpaid && providerCategory.equals("Pulsa", true)
+            "paket data" -> !postpaid && providerCategory.equals("Data", true)
+            "paket telepon", "paket sms & telepon" -> !postpaid && providerCategory.equals("Paket SMS & Telpon", true)
             "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
+            "aktivasi voucher" -> !postpaid && providerCategory.equals("Aktivasi Voucher", true)
+            "aktivasi perdana" -> !postpaid && providerCategory.equals("Aktivasi Perdana", true)
             "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && walletProviderName(p).equals(args.brandFilter, true)
-            "token pln" -> !postpaid && (providerCategory.contains("pln") || listOf("token","pln").any(haystack::contains))
+            "token pln" -> !postpaid && providerCategory.equals("PLN", true)
             "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
-            "pln pascabayar" -> postpaid && listOf("pln","listrik").any(haystack::contains)
-            "internet pascabayar" -> postpaid && listOf("internet","indihome","wifi","first media","biznet").any(haystack::contains)
-            "telepon pascabayar" -> postpaid && listOf("telepon","telkom","pascabayar").any(haystack::contains)
-            "pascabayar lainnya" -> postpaid
+            "tv" -> !postpaid && providerCategory.equals("TV", true)
+            "pln pascabayar", "internet pascabayar", "telepon pascabayar", "pascabayar lainnya" -> postpaid && providerCategory.equals("Pascabayar", true)
             else -> if (categoryKey.startsWith("pascabayar:")) {
                 postpaid && providerCategory.equals(args.category.substringAfter(":", "").trim(), true)
             } else false
@@ -155,7 +161,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
             IconButton(onClick = args.onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color(0xFF0B1F3A)) }
             Text(args.category, color = Color(0xFF0B1F3A), fontSize = 19.sp, fontWeight = FontWeight.Bold)
         }
-        if (!args.destinationConfirmed && !mobileCategory && !gameCategory) {
+        if (!args.destinationConfirmed && !mobileCategory && !gameCategory && categoryKey.contains("pascabayar")) {
             Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             if (detectedOperator != null) {
                 Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
@@ -222,12 +228,29 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
             } else if (gameCategory) {
                 Text("Masukkan Player ID / User ID", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 OutlinedTextField(value = args.destination, onValueChange = args.onDestinationChange, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), label = { Text("Player ID / User ID") }, leadingIcon = { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Color(0xFF1677F2)) })
-            } else {
+            } else if (categoryKey.contains("pascabayar")) {
                 Text("Nomor tujuan: ${args.destination}", color = Color(0xFF64748B), fontSize = 12.sp)
-                if (detectedOperator != null) {
-                    Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                }
                 TextButton(onClick = args.onEditDestination) { Text("Ubah nomor tujuan") }
+            } else {
+                Text("Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                OutlinedTextField(
+                    value = args.destination,
+                    onValueChange = args.onDestinationChange,
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    label = { Text("Nomor HP / ID tujuan") },
+                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) }
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv")) {
+                        OutlinedButton(onClick = args.onContact, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Contacts, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Kontak")
+                        }
+                    }
+                    OutlinedButton(onClick = args.onVoice, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Mic, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Suara")
+                    }
+                }
             }
             if (args.productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             if (args.productsError.isNotBlank()) Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
