@@ -51,11 +51,11 @@ export default function OtomaxPanel() {
     finally { setTestingInquiry(false); }
   }
   return <section className="panel" style={{ marginTop: 24 }}>
-    <h3>Integrasi Digiflazz Otomax Buyer</h3>
+    <h3>Pengaturan Otomax Buyer</h3>
     <p className="muted">Katalog produk tetap dari Digiflazz Buyer Price List. Bagian ini menyiapkan kredensial Otomax untuk jalur transaksi. Semua rahasia dienkripsi di backend dan tidak dikirim kembali ke browser.</p>
     <div className="form-grid">
-      <label>ID Mitra Otomax<input value={form.id} onChange={e => setForm({ ...form, id: e.target.value })} autoComplete="off" /></label>
-      <label>User Otomax<input value={form.user} onChange={e => setForm({ ...form, user: e.target.value })} autoComplete="off" /></label>
+      <label>ID Otomax<input value={form.id} onChange={e => setForm({ ...form, id: e.target.value })} autoComplete="off" /></label>
+      <label>Member ID Otomax<input value={form.user} onChange={e => setForm({ ...form, user: e.target.value })} autoComplete="off" /></label>
       <label>Development PIN<input type="password" value={form.developmentPin} onChange={e => setForm({ ...form, developmentPin: e.target.value })} placeholder={devSaved ? 'Tersimpan · isi untuk mengganti' : 'Masukkan Development PIN'} autoComplete="new-password" /></label>
       <label>Development Password<input type="password" value={form.developmentPass} onChange={e => setForm({ ...form, developmentPass: e.target.value })} placeholder={devSaved ? 'Tersimpan · isi untuk mengganti' : 'Masukkan Development Password'} autoComplete="new-password" /></label>
       <label>Production PIN<input type="password" value={form.productionPin} onChange={e => setForm({ ...form, productionPin: e.target.value })} placeholder={prodSaved ? 'Tersimpan · isi untuk mengganti' : 'Masukkan Production PIN'} autoComplete="new-password" /></label>
