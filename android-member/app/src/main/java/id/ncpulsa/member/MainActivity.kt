@@ -236,6 +236,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var productsError by remember { mutableStateOf("") }
     var productRefresh by remember { mutableIntStateOf(0) }
     var productSearch by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
     var selectedProduct by remember { mutableStateOf<JSONObject?>(null) }
     var destination by remember { mutableStateOf("") }
     var inquiry by remember { mutableStateOf<JSONObject?>(null) }
@@ -368,103 +369,110 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 PhotoBanner(R.drawable.banner_deposit)
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Layanan NcPulsa", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
-            OutlinedTextField(
-                value = productSearch, onValueChange = { productSearch = it },
-                modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
-                label = { Text("Cari nominal atau nama produk") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Blue) }
-            )
-            Text("Kategori prabayar", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { productSearch = "pulsa" }
-                CategoryShortcut("Data", Icons.Default.Language) { productSearch = "data" }
-                CategoryShortcut("Token", Icons.Default.Bolt) { productSearch = "token" }
-                CategoryShortcut("Game", Icons.Default.SportsEsports) { productSearch = "game" }
-            }
-            Text("Kategori pascabayar", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CategoryShortcut("Tagihan", Icons.Default.ReceiptLong) { productSearch = "tagihan" }
-                CategoryShortcut("PLN", Icons.Default.Bolt) { productSearch = "pln" }
-                CategoryShortcut("Internet", Icons.Default.Wifi) { productSearch = "internet" }
-                CategoryShortcut("Semua", Icons.Default.MoreHoriz) { productSearch = "" }
-            }
-            Text("Produk ditampilkan langsung di dalam kategori masing-masing.", color = Color(0xFF64748B), fontSize = 11.sp)
-            if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-            if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
-
-            val query = productSearch.trim()
-            val visibleProducts = products.filter { p ->
-                query.isBlank() || (p.optString("name") + " " + p.optString("brand") + " " + p.optString("category") + " " + p.optString("code"))
-                    .contains(query, ignoreCase = true)
-            }
-            val categoryGroups = visibleProducts.groupBy { p ->
-                p.optString("category").ifBlank {
-                    when (p.optString("product_type")) {
-                        "postpaid" -> "Pascabayar"
-                        else -> "Prabayar"
-                    }
+        if (selectedCategory == null) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Pilih Layanan", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
+                Text("Pilih kategori untuk melihat daftar produk.", color = Color(0xFF64748B), fontSize = 12.sp)
+                Text("Prabayar", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { productSearch = ""; selectedCategory = "Pulsa" }
+                    CategoryShortcut("Paket Data", Icons.Default.Language) { productSearch = ""; selectedCategory = "Paket Data" }
+                    CategoryShortcut("Token PLN", Icons.Default.Bolt) { productSearch = ""; selectedCategory = "Token PLN" }
+                    CategoryShortcut("Game", Icons.Default.SportsEsports) { productSearch = ""; selectedCategory = "Game" }
                 }
-            }.toSortedMap()
-            if (!productsLoading && productsError.isBlank() && categoryGroups.isEmpty()) {
-                EmptyHistory("Produk belum tersedia", "Coba kategori atau kata kunci lain.")
+                Text("Pascabayar", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CategoryShortcut("PLN", Icons.Default.Bolt) { productSearch = ""; selectedCategory = "PLN Pascabayar" }
+                    CategoryShortcut("Internet", Icons.Default.Wifi) { productSearch = ""; selectedCategory = "Internet Pascabayar" }
+                    CategoryShortcut("Telepon", Icons.Default.Phone) { productSearch = ""; selectedCategory = "Telepon Pascabayar" }
+                    CategoryShortcut("Lainnya", Icons.Default.MoreHoriz) { productSearch = ""; selectedCategory = "Pascabayar Lainnya" }
+                }
+                if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
             }
-            categoryGroups.forEach { (categoryName, categoryProducts) ->
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(categoryName.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("id", "ID")) else it.toString() },
-                            color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Text("${categoryProducts.size} produk", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { selectedCategory = null; productSearch = "" }) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy)
                     }
-                    categoryProducts.chunked(2).forEach { rowProducts ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            rowProducts.forEach { product ->
-                                val rawName = product.optString("name", "Produk")
-                                val brand = product.optString("brand")
-                                val normalizedBrand = brand.replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
-                                val cleanName = rawName
-                                    .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
-                                    .replace(Regex("\\bREGULER\\b", RegexOption.IGNORE_CASE), "")
-                                    .replace(Regex("(\\d+)\\s*RB\\b", RegexOption.IGNORE_CASE)) { "${it.groupValues[1]}.000" }
-                                    .replace(Regex("\\s+"), " ").trim()
-                                val brandedName = if (normalizedBrand.isNotBlank() && !cleanName.contains(normalizedBrand, true))
-                                    "$normalizedBrand $cleanName" else cleanName
-                                val displayName = if (categoryName.contains("pulsa", true) && !brandedName.startsWith("Pulsa", true))
-                                    "Pulsa $brandedName" else brandedName
-                                Card(
-                                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                                    shape = RoundedCornerShape(16.dp),
-                                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                                    modifier = Modifier.weight(1f).heightIn(min = 142.dp).clickable {
-                                        selectedProduct = product
-                                        destination = ""
-                                        inquiry = null
-                                        purchaseError = ""
-                                        purchaseNotice = ""
+                    Text(selectedCategory!!, color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                }
+                OutlinedTextField(
+                    value = productSearch, onValueChange = { productSearch = it },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
+                    label = { Text("Cari nominal atau produk") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Blue) }
+                )
+                if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
+                val categoryKey = selectedCategory!!.lowercase()
+                val categoryProducts = products.filter { p ->
+                    val name = p.optString("name")
+                    val brand = p.optString("brand")
+                    val category = p.optString("category")
+                    val haystack = "$name $brand $category ${p.optString("code")}".lowercase()
+                    val postpaid = p.optString("product_type") == "postpaid"
+                    val matchesCategory = when (categoryKey) {
+                        "pulsa" -> !postpaid && (haystack.contains("pulsa") || haystack.contains("tsel") || haystack.contains("telkomsel") || haystack.contains("axis") || haystack.contains("xl") || haystack.contains("indosat") || haystack.contains("tri") || haystack.contains("smartfren"))
+                        "paket data" -> !postpaid && (haystack.contains("data") || haystack.contains("internet") || haystack.contains("kuota"))
+                        "token pln" -> !postpaid && (haystack.contains("token") || haystack.contains("pln"))
+                        "game" -> !postpaid && (haystack.contains("game") || haystack.contains("free fire") || haystack.contains("mobile legends") || haystack.contains("mobile legend") || haystack.contains("pubg") || haystack.contains("garena") || haystack.contains("call of duty") || haystack.contains("codm"))
+                        "pln pascabayar" -> postpaid && (haystack.contains("pln") || haystack.contains("listrik"))
+                        "internet pascabayar" -> postpaid && (haystack.contains("internet") || haystack.contains("indihome") || haystack.contains("wifi") || haystack.contains("first media") || haystack.contains("biznet"))
+                        "telepon pascabayar" -> postpaid && (haystack.contains("telepon") || haystack.contains("telkom") || haystack.contains("pascabayar"))
+                        "pascabayar lainnya" -> postpaid
+                        else -> false
+                    }
+                    matchesCategory && (productSearch.isBlank() || haystack.contains(productSearch, true))
+                }
+                if (!productsLoading && productsError.isBlank() && categoryProducts.isEmpty()) {
+                    EmptyHistory("Produk belum tersedia", "Produk kategori ini belum tersedia di katalog.")
+                }
+                categoryProducts.chunked(2).forEach { rowProducts ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        rowProducts.forEach { product ->
+                            val rawName = product.optString("name", "Produk")
+                            val brand = product.optString("brand").replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
+                            val cleanName = rawName
+                                .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
+                                .replace(Regex("\\bREGULER\\b", RegexOption.IGNORE_CASE), "")
+                                .replace(Regex("(\\d+)\\s*RB\\b", RegexOption.IGNORE_CASE)) { "${it.groupValues[1]}.000" }
+                                .replace(Regex("\\s+"), " ").trim()
+                            val displayName = when {
+                                selectedCategory == "Pulsa" && !cleanName.startsWith("Pulsa", true) -> "Pulsa ${if (brand.isNotBlank() && !cleanName.contains(brand, true)) "$brand " else ""}$cleanName"
+                                brand.isNotBlank() && !cleanName.contains(brand, true) -> "$brand $cleanName"
+                                else -> cleanName
+                            }
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                shape = RoundedCornerShape(16.dp),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 142.dp).clickable {
+                                    selectedProduct = product
+                                    destination = ""
+                                    inquiry = null
+                                    purchaseError = ""
+                                    purchaseNotice = ""
+                                }
+                            ) {
+                                Column(Modifier.fillMaxSize()) {
+                                    Box(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Navy, Blue))).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                        Text(displayName.take(30), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
                                     }
-                                ) {
-                                    Column(Modifier.fillMaxSize()) {
-                                        Box(
-                                            Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Navy, Blue)))
-                                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                        ) {
-                                            Text(displayName.take(30), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
-                                        }
-                                        Column(Modifier.weight(1f).fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                            Text(displayName, color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 3)
-                                            Text(if (product.optString("product_type") == "postpaid") "Bayar tagihan" else "Harga jual", color = Color(0xFF64748B), fontSize = 10.sp)
-                                            Spacer(Modifier.weight(1f))
-                                            Text(
-                                                if (product.optString("product_type") == "postpaid") "Cek tagihan" else rupiah(product.optLong("selling_price", 0L)),
-                                                color = Blue, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp
-                                            )
-                                        }
+                                    Column(Modifier.weight(1f).fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Text(displayName, color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 3)
+                                        Text(if (product.optString("product_type") == "postpaid") "Cek tagihan dahulu" else "Harga jual", color = Color(0xFF64748B), fontSize = 10.sp)
+                                        Spacer(Modifier.weight(1f))
+                                        Text(
+                                            if (product.optString("product_type") == "postpaid") "Cek tagihan" else rupiah(product.optLong("selling_price", 0L)),
+                                            color = Blue, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp
+                                        )
                                     }
                                 }
                             }
-                            if (rowProducts.size == 1) Spacer(Modifier.weight(1f))
                         }
+                        if (rowProducts.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
