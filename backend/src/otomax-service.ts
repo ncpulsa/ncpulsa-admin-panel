@@ -1,4 +1,5 @@
 import { decryptSecret } from './security';
+import { sendTransactionPush } from './firebase-push';
 
 const RELAY_TIMEOUT_MS = 30000;
 
@@ -170,7 +171,8 @@ export async function settleOtomaxTransaction(
   status: 'success' | 'failed',
   serialNumber: string | null,
   message: string,
-  source: 'otomax_response' | 'otomax_callback'
+  source: 'otomax_response' | 'otomax_callback',
+  env?: import('./types').Env
 ): Promise<boolean> {
   const now = new Date().toISOString();
   const result = await db.batch([
@@ -189,5 +191,13 @@ export async function settleOtomaxTransaction(
     db.prepare('INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at) SELECT ?,u.upline_id,t.id,CAST(t.profit*COALESCE(rl.commission_rate,0)/100 AS INTEGER),"approved",? FROM transactions t JOIN users u ON u.id=t.user_id LEFT JOIN reseller_levels rl ON rl.name=(SELECT level FROM users WHERE id=u.upline_id) WHERE t.id=? AND t.status="success" AND u.upline_id IS NOT NULL')
       .bind(crypto.randomUUID(), now, transactionId)
   ]);
-  return Number(result[0]?.meta?.changes || 0) === 1;
+  const changed = Number(result[0]?.meta?.changes || 0) === 1;
+  if (changed && env) {
+    const owner = await db.prepare('SELECT user_id FROM transactions WHERE id=?').bind(transactionId).first<{user_id:string}>();
+    if (owner?.user_id) {
+      try { await sendTransactionPush(env, owner.user_id, transactionId, status); }
+      catch (error) { console.error('TRANSACTION_PUSH_ERROR', error instanceof Error ? error.message : String(error)); }
+    }
+  }
+  return changed;
 }
