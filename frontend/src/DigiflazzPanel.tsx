@@ -20,18 +20,18 @@ export default function DigiflazzPanel() {
   const [message, setMessage] = useState('');
 
   async function refresh() {
-    const [credentialData, statusData, webhookData, balanceData, logData] = await Promise.all([
+    const [credentialData, statusData, webhookData, logData] = await Promise.all([
       request('/api/provider/digiflazz/credentials'),
       request('/api/provider/digiflazz/status'),
       request('/api/provider/digiflazz/webhook/status'),
-      request('/api/provider/digiflazz/balance'),
       request('/api/provider/digiflazz/logs')
     ]);
     setCredentials(credentialData);
     setProviderStatus(statusData);
     setWebhook(webhookData);
-    setBalance(balanceData);
     setLogs(logData.items || []);
+    try { setBalance(await request('/api/provider/digiflazz/balance')); }
+    catch (e: any) { setBalance({ balance: null, message: e.message || 'Saldo belum dapat dibaca.' }); }
   }
   useEffect(() => { refresh().catch(e => setMessage(e.message)).finally(() => setLoading(false)); }, []);
   async function loadBalance() {
