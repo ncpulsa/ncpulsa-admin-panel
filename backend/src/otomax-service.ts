@@ -89,25 +89,25 @@ export function parseOtomaxInquiry(raw: string): OtomaxInvoice {
     const adminFee = numericField(text, 'Admin');
     const totalAmount = numericField(text, 'Total Tagihan');
     const providerCost = numericField(text, 'Harga');
-    const details = text.match(/\\bSN:(.*?)(?:\\/Tagihan=)/i)?.[1] || '';
-    const customerName = details.match(/(?:^|\\/)Nama=([^/]+)/i)?.[1]?.trim() || null;
+    const details = text.match(/\bSN:(.*?)(?:\/Tagihan=)/i)?.[1] || '';
+    const customerName = details.match(/(?:^|\/)Nama=([^/]+)/i)?.[1]?.trim() || null;
     if (billAmount === null || adminFee === null || totalAmount === null || providerCost === null || totalAmount < billAmount)
       return { status: 'unknown', customerName, billAmount, adminFee, totalAmount, providerCost, serialNumber: null, message: text.slice(0,1000) || 'Format tagihan Otomax tidak lengkap.' };
     return { status: 'success', customerName, billAmount, adminFee, totalAmount, providerCost, serialNumber: null, message: text.slice(0,1000) };
   }
-  if (/\\bGAGAL\\b/i.test(text)) return { status: 'failed', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: text.slice(0,1000) };
-  if (/\\b(PROSES|DIPROSES|PENDING)\\b/i.test(text)) return { status: 'pending', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: text.slice(0,1000) };
+  if (/\bGAGAL\b/i.test(text)) return { status: 'failed', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: text.slice(0,1000) };
+  if (/\b(PROSES|DIPROSES|PENDING)\b/i.test(text)) return { status: 'pending', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: text.slice(0,1000) };
   return { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: text.slice(0,1000) || 'Respons inquiry Otomax kosong.' };
 }
 
 export function parseOtomaxPayment(raw: string): { status: OtomaxState; serialNumber: string | null; message: string } {
   const text = String(raw || '').trim();
   if (/bayar Tagihan SUKSES/i.test(text)) {
-    const sn = text.match(/\\bSN:(.*?)(?:\\/Tagihan=)/i)?.[1]?.trim() || null;
+    const sn = text.match(/\bSN:(.*?)(?:\/Tagihan=)/i)?.[1]?.trim() || null;
     return { status: 'success', serialNumber: sn, message: text.slice(0,1000) };
   }
-  if (/\\bGAGAL\\b/i.test(text)) return { status: 'failed', serialNumber: null, message: text.slice(0,1000) };
-  if (/\\b(PROSES|DIPROSES|PENDING)\\b/i.test(text)) return { status: 'pending', serialNumber: null, message: text.slice(0,1000) };
+  if (/\bGAGAL\b/i.test(text)) return { status: 'failed', serialNumber: null, message: text.slice(0,1000) };
+  if (/\b(PROSES|DIPROSES|PENDING)\b/i.test(text)) return { status: 'pending', serialNumber: null, message: text.slice(0,1000) };
   return { status: 'unknown', serialNumber: null, message: text.slice(0,1000) || 'Respons pembayaran Otomax kosong.' };
 }
 
