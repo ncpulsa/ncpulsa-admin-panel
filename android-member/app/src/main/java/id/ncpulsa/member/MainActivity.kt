@@ -1,10 +1,14 @@
 package id.ncpulsa.member
 
 import android.os.Bundle
+import android.app.Activity
+import android.provider.ContactsContract
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -233,6 +237,25 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var purchaseError by remember { mutableStateOf("") }
     var purchaseNotice by remember { mutableStateOf("") }
     val purchaseScope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == Activity.RESULT_OK && uri != null) {
+            try {
+                context.contentResolver.query(
+                    uri,
+                    arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+                    null, null, null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        destination = cursor.getString(0).orEmpty().filter { ch -> ch.isDigit() || ch == '+' || ch == ',' || ch == '-' }
+                    }
+                }
+            } catch (_: Exception) {
+                purchaseError = "Nomor kontak tidak dapat dibaca."
+            }
+        }
+    }
     LaunchedEffect(token, productRefresh) {
         productsLoading = true
         productsError = ""
@@ -379,7 +402,12 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         onValueChange = { destination = it.filter { ch -> ch.isLetterOrDigit() || ch == ',' || ch == '.' || ch == '-' }.take(80); inquiry = null; purchaseError = "" },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text(if (postpaid) "Nomor pelanggan" else "Nomor tujuan") }
+                        label = { Text(if (postpaid) "Nomor pelanggan" else "Nomor tujuan") },
+                        trailingIcon = {
+                            IconButton(onClick = {
+                                contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
+                            }) { Icon(Icons.Default.Person, contentDescription = "Pilih dari kontak") }
+                        }
                     )
                     if (inquiry != null) {
                         val bill = inquiry!!
