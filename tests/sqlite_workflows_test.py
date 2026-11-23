@@ -45,6 +45,29 @@ class WorkflowTests(unittest.TestCase):
         self.db.execute('INSERT INTO wallets(id,user_id,balance,updated_at) SELECT ?,?,?,? WHERE changes()=1 ON CONFLICT(user_id) DO UPDATE SET balance=wallets.balance+excluded.balance,updated_at=excluded.updated_at',('wallet-new2','u1',5000,now))
         self.assertEqual(self.db.execute("SELECT balance FROM wallets WHERE user_id='u1'").fetchone()[0],55000)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wallet_ledger WHERE reference_type='deposit' AND reference_id='d1'").fetchone()[0],1)
+
+    def test_member_deposit_code_schema_and_full_transfer_amount(self):
+        now='2026-11-22T00:06:00.000Z'
+        expires='2026-11-23T00:06:00.000Z'
+        self.db.execute(
+            "INSERT INTO deposits(id,user_id,amount,method,reference_code,status,created_at,updated_at,base_amount,unique_code,expires_at) VALUES(?,?,?,?,?,'pending',?,?,?,?,?)",
+            ('dep-code','u1',100123,'bank_transfer','DEP-TEST-123',now,now,100000,'123',expires)
+        )
+        row=self.db.execute(
+            "SELECT base_amount,unique_code,amount,expires_at FROM deposits WHERE id='dep-code'"
+        ).fetchone()
+        self.assertEqual(row,(100000,'123',100123,expires))
+        self.db.execute("UPDATE deposits SET status='approved' WHERE id='dep-code' AND status='pending'")
+        self.db.execute(
+            "INSERT INTO wallets(id,user_id,balance,updated_at) SELECT ?,?,?,? WHERE changes()=1 ON CONFLICT(user_id) DO UPDATE SET balance=wallets.balance+excluded.balance,updated_at=excluded.updated_at",
+            ('wallet-dep-code','u1',100123,now)
+        )
+        self.db.execute(
+            "INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,'credit','deposit',?,?,? WHERE changes()=1",
+            ('ledger-dep-code','u1',100123,'dep-code','Deposit dengan kode unik',now)
+        )
+        self.assertEqual(self.db.execute("SELECT balance FROM wallets WHERE user_id='u1'").fetchone()[0],150123)
+        self.assertEqual(self.db.execute("SELECT amount FROM wallet_ledger WHERE reference_type='deposit' AND reference_id='dep-code'").fetchone()[0],100123)
     def test_price_history_tracks_cost_and_selling_types(self):
         now='2026-11-22T00:05:00.000Z'
         self.db.execute("INSERT INTO price_history(id,product_id,old_price,new_price,source,created_at,price_kind) VALUES('h1','p1',9000,9500,'provider_cost_sync',?,'cost')",(now,))
