@@ -296,6 +296,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 26.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
+        if (selectedCategory == null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AppMark()
             Spacer(Modifier.width(12.dp))
@@ -368,6 +369,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 PhotoBanner(R.drawable.banner_pln)
                 PhotoBanner(R.drawable.banner_deposit)
             }
+        }
         }
         if (selectedCategory == null) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
