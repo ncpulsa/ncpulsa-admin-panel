@@ -96,22 +96,24 @@ router.get('/callback', async c => {
     .bind(String(q.clientid)).first<any>();
   if (!tx) return c.text('UNKNOWN TRANSACTION', 404);
   if (String(q.kp) !== String(tx.provider_sku) || String(q.msisdn) !== String(tx.destination)) return c.text('CALLBACK MISMATCH', 409);
-  const now = new Date().toISOString();
-  const payload = {
-    serverid: q.serverid, clientid: q.clientid, statuscode: q.statuscode,
-    kp: q.kp, msisdn: q.msisdn, sn: q.sn, msg: q.msg
-  };
-  const inserted = await c.env.DB.prepare(
-    'INSERT OR IGNORE INTO provider_callbacks(id,serverid,clientid,statuscode,kp,msisdn,sn,msg,payload,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)'
-  ).bind(crypto.randomUUID(), String(q.serverid), String(q.clientid), String(q.statuscode),
-    String(q.kp), String(q.msisdn), String(q.sn), String(q.msg), JSON.stringify(payload).slice(0, 8000), now).run();
-  if (!inserted.meta.changes) return c.text('OK');
+  // Settle before recording the callback. If settlement fails, the provider can retry
+  // and the retry will not be discarded as a duplicate callback.
   if (tx.status === 'pending') {
     await settleOtomaxTransaction(
       c.env.DB, String(tx.id), q.statuscode === '1' ? 'success' : 'failed',
       String(q.sn || '') || null, String(q.msg || ''), 'otomax_callback', c.env
     );
   }
+
+  const now = new Date().toISOString();
+  const payload = {
+    serverid: q.serverid, clientid: q.clientid, statuscode: q.statuscode,
+    kp: q.kp, msisdn: q.msisdn, sn: q.sn, msg: q.msg
+  };
+  await c.env.DB.prepare(
+    'INSERT OR IGNORE INTO provider_callbacks(id,serverid,clientid,statuscode,kp,msisdn,sn,msg,payload,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)'
+  ).bind(crypto.randomUUID(), String(q.serverid), String(q.clientid), String(q.statuscode),
+    String(q.kp), String(q.msisdn), String(q.sn), String(q.msg), JSON.stringify(payload).slice(0, 8000), now).run();
   return c.text('OK');
 });
 
