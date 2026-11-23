@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseOtomaxInquiry, parseOtomaxPayment, jakartaDayExpiry } from '../src/otomax-service';
+import { parseOtomaxInquiry, parseOtomaxPayment, parseOtomaxResponse, jakartaDayExpiry } from '../src/otomax-service';
 
 describe('Otomax postpaid v2 parser', () => {
   it('parses a successful PLN inquiry and invoice amounts', () => {
@@ -27,5 +27,16 @@ describe('Otomax postpaid v2 parser', () => {
   it('expires inquiry at the end of the same Jakarta calendar day', () => {
     const date = new Date('2026-11-23T02:00:00.000Z');
     expect(jakartaDayExpiry(date)).toBe('2026-11-23T17:00:00.000Z');
+  });
+});
+
+describe('Otomax prepaid response parser', () => {
+  it('parses official success, failure, and pending response shapes', () => {
+    expect(parseOtomaxResponse('TRX S1.087800001230 BERHASIL, HRG:10000 SN:1234567890. SISA SALDO:990000 CLIENTID=12345678.'))
+      .toMatchObject({ status: 'success', serialNumber: '1234567890' });
+    expect(parseOtomaxResponse('TRX S1.087800001232 GAGAL, Nomor tujuan salah. SISA SALDO 1000000 CLIENTID=12345678.'))
+      .toMatchObject({ status: 'failed' });
+    expect(parseOtomaxResponse('Request S1 ke 087800001233 segera diproses Saldo=990000 CLIENTID=12345678.'))
+      .toMatchObject({ status: 'pending' });
   });
 });
