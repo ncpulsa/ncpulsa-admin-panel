@@ -120,6 +120,9 @@ router.get('/callback', async c => {
   const expected = String(c.env.OTOMAX_CALLBACK_TOKEN || '');
   const supplied = String(c.req.query('token') || '');
   if (!expected) return c.text('CALLBACK NOT CONFIGURED', 503);
+  const allowedIps = String(c.env.OTOMAX_CALLBACK_IPS || '').split(',').map((value: string) => value.trim()).filter(Boolean);
+  const sourceIp = String(c.req.header('CF-Connecting-IP') || '');
+  if (allowedIps.length && !allowedIps.includes(sourceIp)) return c.text('FORBIDDEN SOURCE', 403);
   if (supplied.length !== expected.length) return c.text('UNAUTHORIZED', 401);
   let diff = 0;
   for (let i = 0; i < supplied.length; i++) diff |= supplied.charCodeAt(i) ^ expected.charCodeAt(i);
