@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { audit, decryptSecret, encryptSecret } from './security';
 import type { Env } from './types';
-import { settleOtomaxTransaction } from './otomax-service';
+import { settleOtomaxTransaction, requestOtomaxPostpaid, parseOtomaxInquiry } from './otomax-service';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const PROVIDER = 'otomax';
@@ -115,6 +115,41 @@ router.post('/test', async c => {
   }, 200);
 });
 
+
+
+router.post('/test-postpaid-inquiry', async c => {
+  const cfg = await readConfig(c.env.DB, c.env.SESSION_SECRET);
+  if (!cfg.id || !cfg.user || !cfg.developmentPin || !cfg.developmentPass)
+    return c.json({ error: 'Simpan ID, User, Development PIN, dan Development Password Otomax terlebih dahulu.' }, 400);
+  const idtrx = 'NCPINQTEST' + Date.now().toString(36).toUpperCase();
+  const started = Date.now();
+  let response: { httpStatus: number; raw: string };
+  try {
+    response = await requestOtomaxPostpaid(
+      { id: cfg.id, user: cfg.user, pin: cfg.developmentPin, pass: cfg.developmentPass },
+      'pln', '530000000001', idtrx, 5
+    );
+  } catch {
+    return c.json({ ok: false, error: 'Tidak dapat menghubungi endpoint Otomax untuk inquiry pascabayar.' }, 502);
+  }
+  const parsed = parseOtomaxInquiry(response.raw);
+  await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
+    .bind(crypto.randomUUID(), 'digiflazz-otomax', 'development', idtrx, response.httpStatus,
+      response.raw.slice(0, 2000), Date.now() - started, new Date().toISOString()).run();
+  await audit(c, 'provider.otomax.postpaid_inquiry_tested', 'provider', PROVIDER, {
+    httpStatus: response.httpStatus, status: parsed.status, product: 'pln'
+  });
+  return c.json({
+    ok: response.httpStatus >= 200 && response.httpStatus < 300 && parsed.status === 'success',
+    mode: 'development', http_status: response.httpStatus, status: parsed.status, idtrx,
+    invoice: {
+      customer_name: parsed.customerName, bill_amount: parsed.billAmount,
+      admin_fee: parsed.adminFee, total_amount: parsed.totalAmount, provider_cost: parsed.providerCost
+    },
+    message: parsed.message,
+    note: 'Inquiry PLN memakai testing=true, jenis=5, version=2, dan nomor uji resmi. Tidak melakukan pembayaran.'
+  });
+});
 
 router.get('/callback', async c => {
   const expected = String(c.env.OTOMAX_CALLBACK_TOKEN || '');
