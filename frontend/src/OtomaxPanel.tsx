@@ -61,7 +61,8 @@ export default function OtomaxPanel() {
       const data = await request('/api/provider/otomax/credentials', form);
       setProdSaved(!!data.productionConfigured);
       setForm(old => ({ ...old, productionPin: '', productionPass: '' }));
-      setMessage('Kredensial Otomax Production tersimpan terenkripsi. Nilai rahasia tidak ditampilkan kembali.');\n      await loadProviderStatus();
+      setMessage('Kredensial Otomax Production tersimpan terenkripsi. Nilai rahasia tidak ditampilkan kembali.');
+      await loadProviderStatus();
     } catch (e: any) { setMessage(e.message); }
     finally { setSaving(false); }
   }
