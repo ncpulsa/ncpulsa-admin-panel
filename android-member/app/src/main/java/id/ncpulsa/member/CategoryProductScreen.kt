@@ -234,7 +234,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                     leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) }
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv")) {
+                    if (categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "token pln")) {
                         OutlinedButton(onClick = args.onContact, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.Contacts, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Kontak")
                         }
