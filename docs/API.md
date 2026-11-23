@@ -10,7 +10,7 @@ Semua route menggunakan base `/api`. Kecuali login/bootstrap dan callback Otomax
 | PATCH/DELETE | `/products/:id` | Ubah/arsip produk lokal |
 | GET/POST | `/categories` | Daftar/tambah kategori |
 | PATCH | `/categories/:id` | Ubah kategori |
-| GET | `/provider/otomax/credentials` | Status kredensial Otomax Production (tanpa nilai rahasia) |
+| GET/POST | `/provider/catalog/credentials` | Status dan simpan username/API Key katalog Production terenkripsi (hanya price-list) |\n| POST | `/provider/catalog/sync` | Impor katalog prabayar dan pascabayar dari API price-list Production ke D1 |\n| GET | `/provider/catalog/logs` | Riwayat sinkronisasi katalog |\n| GET | `/provider/otomax/credentials` | Status kredensial Otomax Production (tanpa nilai rahasia) |
 | POST | `/provider/otomax/credentials` | Simpan ID, User, PIN dan Password Otomax Production |
 | GET | `/provider/otomax/balance` | Saldo terakhir yang dilaporkan dalam respons Otomax; bukan live balance |
 | GET | `/provider/otomax/logs` | Log request Otomax |
@@ -23,9 +23,9 @@ Semua route menggunakan base `/api`. Kecuali login/bootstrap dan callback Otomax
 
 ## Provider tunggal
 
-NcPulsa memakai Otomax Buyer Production untuk seluruh transaksi. Tidak ada lagi route, kredensial, sinkronisasi, webhook, atau modul Digiflazz Buyer API langsung.
+NcPulsa memakai Otomax Buyer Production untuk seluruh transaksi. Digiflazz Buyer API langsung hanya digunakan untuk membaca katalog melalui endpoint Price List Production. Tidak ada endpoint saldo atau transaksi Digiflazz langsung; seluruh transaksi pelanggan tetap Otomax.
 
-Katalog disajikan dari database lokal NcPulsa. Dokumentasi Otomax Buyer tidak menyediakan endpoint daftar harga/katalog. Produk perlu dimasukkan atau diimpor dari file/data katalog yang disediakan sistem Otomax milik akun Anda. `provider_sku` harus sama persis dengan kode produk Otomax.
+Katalog disajikan dari database lokal NcPulsa. Dokumentasi Otomax Buyer tidak menyediakan endpoint daftar harga/katalog. Admin dapat menjalankan sinkronisasi katalog prabayar dan pascabayar melalui `/provider/catalog/sync`. Sinkronisasi memakai username/API Key Buyer Production, mengenkripsi API Key, dan memetakan `buyer_sku_code` ke `provider_sku`. Pastikan SKU katalog sama dengan kode produk Otomax agar transaksi tetap diproses melalui Otomax. Sinkronisasi dibatasi maksimal sekali setiap 5 menit.
 
 Saldo provider ditampilkan dari field saldo yang disertakan pada respons transaksi atau inquiry terakhir. Otomax Buyer tidak mendokumentasikan endpoint cek saldo mandiri, sehingga UI tidak boleh menyebut saldo tersebut sebagai pemeriksaan live.
 
