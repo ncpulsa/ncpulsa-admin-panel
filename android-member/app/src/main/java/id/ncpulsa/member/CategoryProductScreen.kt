@@ -295,6 +295,24 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
                             )
+                            val description = product.optString("description").trim()
+                            if (description.isNotBlank()) {
+                                Text(
+                                    text = description,
+                                    color = Color(0xFF64748B),
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp,
+                                    maxLines = 3
+                                )
+                            } else if (args.category == "Paket Data") {
+                                Text(
+                                    text = "Masa aktif belum dicantumkan oleh penyedia.",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 10.sp,
+                                    lineHeight = 14.sp,
+                                    maxLines = 2
+                                )
+                            }
                         }
                         Text(
                             text = "›",
