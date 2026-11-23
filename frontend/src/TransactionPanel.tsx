@@ -68,7 +68,7 @@ export default function TransactionPanel({ request }: Props) {
       <button className="mini-action" disabled={loading || offset + limit >= total} onClick={() => changePage(offset + limit)}>Berikutnya</button>
     </div>
     {selected && <div className="secret-help" style={{marginTop:18}}>
-      <div className="panel-head"><b>Detail transaksi · {selected.id}</b><span className="pill">{selected.status.toUpperCase()}</span></div>
+      <div className="panel-head"><b>Detail transaksi · {selected.provider_ref}</b><span className="pill">{selected.status.toUpperCase()}</span></div>
       <div className="form-grid">
         <div><small className="muted">Referensi provider</small><b>{selected.provider_ref}</b></div>
         <div><small className="muted">Harga modal</small><b>{money(selected.cost_price)}</b></div>
