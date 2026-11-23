@@ -126,7 +126,7 @@ export default function ProductPanel() {
       <div className="empty">Belum ada produk yang cocok. Atur kredensial katalog Production di Pengaturan Provider, lalu impor katalog.</div> :
       <div className="table-wrap"><table><thead><tr><th>No. Produk</th><th>Produk / SKU</th><th>ID Kategori</th><th>Kategori</th><th>Brand</th><th>Tipe</th><th>Harga modal</th><th>Harga jual</th><th>Margin</th><th>Status</th><th>Aksi</th></tr></thead>
         <tbody>{visible.map(p => <tr key={p.id}>
-          <td><b>{p.name}</b><small style={{ display: 'block' }}>{p.provider_sku || 'SKU manual'}</small></td>
+          <td>{productNumbers.get(p.id) || '—'}</td><td><b>{p.name}</b><small style={{ display: 'block' }}>{p.provider_sku || 'SKU manual'}</small></td>
           <td>{categoryNumbers.get(p.category_id) ? `#${categoryNumbers.get(p.category_id)}` : '—'}</td><td>{categoryNames.get(p.category_id) || '—'}</td><td>{p.brand || '—'}</td>
           <td>{p.product_type === 'postpaid' ? 'Pascabayar' : 'Prabayar'}</td>
           <td>{rupiah(p.cost_price)}</td><td>{rupiah(p.selling_price)}<small style={{ display: 'block' }}>{p.pricing_mode === 'manual' ? 'Manual' : 'Otomatis'}</small></td>
