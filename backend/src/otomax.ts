@@ -23,6 +23,37 @@ async function readConfig(db: D1Database, secret: string) {
   };
 }
 
+router.get('/status', async c => {
+  const cfg = await readConfig(c.env.DB, c.env.SESSION_SECRET);
+  const relayUrl = String(c.env.NCPULSA_RELAY_URL || '').trim();
+  let relayHttps = false;
+  try { relayHttps = new URL(relayUrl).protocol === 'https:'; } catch {}
+  const allowedIps = String(c.env.OTOMAX_CALLBACK_IPS || '').split(',').map(value => value.trim()).filter(Boolean);
+  const callbackReady = String(c.env.OTOMAX_CALLBACK_TOKEN || '').length >= 32 || allowedIps.length > 0;
+  const checks = {
+    workerProductionGate: c.env.OTOMAX_PRODUCTION_ENABLED === 'true',
+    partnerIdAndUser: !!(cfg.id && cfg.user),
+    productionCredentials: cfg.productionConfigured,
+    relayHttpsUrl: relayHttps,
+    relaySharedSecret: !!String(c.env.NCPULSA_RELAY_SECRET || ''),
+    callbackSecurity: callbackReady
+  };
+  const allWorkerChecksReady = Object.values(checks).every(Boolean);
+  return c.json({
+    ok: true,
+    provider: 'Otomax Buyer Production',
+    state: allWorkerChecksReady ? 'manual_relay_verification' : 'not_ready',
+    primaryRouteActive: false,
+    workerChecksReady: allWorkerChecksReady,
+    checks,
+    relayPhpGate: 'not_verifiable_from_worker',
+    message: allWorkerChecksReady
+      ? 'Konfigurasi Worker lengkap. Pengunci Production pada PHP relay tetap harus diverifikasi di server relay.'
+      : 'Jalur provider belum siap. Periksa komponen yang berstatus belum siap.',
+    checkedAt: new Date().toISOString()
+  });
+});
+
 router.get('/credentials', async c => {
   const cfg = await readConfig(c.env.DB, c.env.SESSION_SECRET);
   return c.json({
