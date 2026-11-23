@@ -19,6 +19,5 @@ crons = ["*/15 * * * *"]
 
 [vars]
 APP_ORIGIN = "https://ncpulsa-admin-panel.pages.dev"
-OTOMAX_PRODUCTION_ENABLED = "true"
-NCPULSA_RELAY_URL = "https://ncpulsa.my.id/otomax-relay.php"
+DIGIFLAZZ_PRODUCTION_ENABLED = "true"
 SESSION_TTL_SECONDS = "28800"
