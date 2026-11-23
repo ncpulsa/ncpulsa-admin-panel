@@ -439,36 +439,42 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             title = { Text(currentProduct.optString("name", "Pembelian"), color = Navy, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(if (postpaid) "Masukkan nomor pelanggan untuk mengecek tagihan." else "Masukkan nomor tujuan pembelian.", color = Color.Gray, fontSize = 13.sp)
-                    OutlinedTextField(
-                        value = destination,
-                        onValueChange = { destination = it.filter { ch -> ch.isLetterOrDigit() || ch == '+' || ch == ',' || ch == '.' || ch == '-' }.take(80); inquiry = null; purchaseError = "" },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text(if (postpaid) "Nomor pelanggan / ID" else "Nomor tujuan / Player ID") },
-                        leadingIcon = { Icon(if (postpaid) Icons.Default.ReceiptLong else Icons.Default.Phone, contentDescription = null) }
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
-                        }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text("Kontak", fontSize = 12.sp)
-                        }
-                        OutlinedButton(onClick = {
-                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
-                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan nomor tujuan atau Player ID")
+                    val mobilePurchase = selectedCategory == "Pulsa" || selectedCategory == "Paket Data"
+                    if (mobilePurchase) {
+                        Text("Nomor tujuan: $destination", color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Pastikan nomor sudah benar sebelum melanjutkan pembelian.", color = Color.Gray, fontSize = 11.sp)
+                    } else {
+                        Text(if (postpaid) "Masukkan nomor pelanggan untuk mengecek tagihan." else "Masukkan nomor tujuan pembelian.", color = Color.Gray, fontSize = 13.sp)
+                        OutlinedTextField(
+                            value = destination,
+                            onValueChange = { destination = it.filter { ch -> ch.isLetterOrDigit() || ch == '+' || ch == ',' || ch == '.' || ch == '-' }.take(80); inquiry = null; purchaseError = "" },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text(if (postpaid) "Nomor pelanggan / ID" else "Nomor tujuan / Player ID") },
+                            leadingIcon = { Icon(if (postpaid) Icons.Default.ReceiptLong else Icons.Default.Phone, contentDescription = null) }
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
+                            }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Kontak", fontSize = 12.sp)
                             }
-                            try { speechPicker.launch(intent) } catch (_: Exception) {
-                                purchaseError = "Fitur suara tidak tersedia di perangkat ini."
+                            OutlinedButton(onClick = {
+                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+                                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan nomor tujuan atau Player ID")
+                                }
+                                try { speechPicker.launch(intent) } catch (_: Exception) {
+                                    purchaseError = "Fitur suara tidak tersedia di perangkat ini."
+                                }
+                            }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Suara", fontSize = 12.sp)
                             }
-                        }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text("Suara", fontSize = 12.sp)
                         }
                     }
                     if (inquiry != null) {
