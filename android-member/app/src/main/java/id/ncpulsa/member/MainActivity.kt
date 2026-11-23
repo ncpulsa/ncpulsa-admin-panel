@@ -1,9 +1,6 @@
 package id.ncpulsa.member
 
 import android.os.Bundle
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import android.app.Activity
 import android.Manifest
 import android.content.pm.PackageManager
