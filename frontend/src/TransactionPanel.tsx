@@ -42,7 +42,7 @@ export default function TransactionPanel({ request }: Props) {
 
   return <div className="panel">
     <div className="panel-head">
-      <div><h3>Riwayat Transaksi</h3><p className="muted tiny">Detail status, nomor tujuan, SKU provider, harga modal, harga jual, dan pesan Otomax.</p></div>
+      <div><h3>Riwayat Transaksi</h3><p className="muted tiny">Detail status, nomor tujuan, SKU provider, harga modal, harga jual, dan pesan Digiflazz API.</p></div>
       <button className="mini-action" onClick={() => refresh()} disabled={loading}>{loading ? 'Memuat…' : 'Muat ulang'}</button>
     </div>
     <div className="form-grid">
