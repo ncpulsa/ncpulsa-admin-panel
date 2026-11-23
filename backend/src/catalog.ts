@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { audit, decryptSecret, encryptSecret } from './security';
 import type { Env } from './types';
+import { requestDigiflazzPriceList } from './digiflazz-service';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const PROVIDER = 'digiflazz-catalog';
@@ -67,21 +68,8 @@ router.post('/credentials', async c => {
   return c.json({ ok: true, username, configured: true, mode: MODE });
 });
 
-async function fetchPriceList(username: string, apiKey: string, cmd: 'prepaid' | 'pasca') {
-  const response = await fetch(ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-    body: JSON.stringify({ cmd, username, sign: md5(username + apiKey + 'pricelist') }),
-    signal: AbortSignal.timeout(30000)
-  });
-  const raw = await response.text();
-  let parsed: any = null;
-  try { parsed = JSON.parse(raw); } catch {}
-  if (!response.ok || !parsed || !Array.isArray(parsed.data)) {
-    const message = String(parsed?.data?.message || parsed?.message || 'Respons daftar harga tidak valid.');
-    throw new Error('Gagal mengambil katalog ' + cmd + ' (HTTP ' + response.status + '): ' + message.slice(0, 250));
-  }
-  return parsed.data as any[];
+async function fetchPriceList(username: string, apiKey: string, cmd: 'prepaid' | 'pasca', env: Env) {
+  return requestDigiflazzPriceList({ username, apiKey }, cmd, env);
 }
 
 function safeName(value: unknown, max = 120) {
@@ -105,8 +93,8 @@ router.post('/sync', async c => {
     .bind(syncId, PROVIDER, MODE, 'running', started, started).run();
   try {
     const [prepaid, postpaid] = await Promise.all([
-      fetchPriceList(cfg.username, cfg.apiKey, 'prepaid'),
-      fetchPriceList(cfg.username, cfg.apiKey, 'pasca')
+      fetchPriceList(cfg.username, cfg.apiKey, 'prepaid', c.env),
+      fetchPriceList(cfg.username, cfg.apiKey, 'pasca', c.env)
     ]);
     const rows = [
       ...prepaid.map(p => ({ ...p, _type: 'prepaid' })),
