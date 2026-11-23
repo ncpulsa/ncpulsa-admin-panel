@@ -113,7 +113,7 @@ private fun NcPulsaApp() {
                 }
             ) { padding ->
                 when (selectedTab) {
-                    0 -> HomeScreen(memberName, balance, loading, error, Modifier.padding(padding), onRefresh = {
+                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), onRefresh = {
                         scope.launch {
                             loading = true
                             try {
@@ -190,7 +190,23 @@ private fun AuthScreen(
 }
 
 @Composable
-private fun HomeScreen(name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, onRefresh: () -> Unit) {
+private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, onRefresh: () -> Unit) {
+    var products by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var productsLoading by remember { mutableStateOf(true) }
+    var productsError by remember { mutableStateOf("") }
+    var productRefresh by remember { mutableIntStateOf(0) }
+    var productSearch by remember { mutableStateOf("") }
+    LaunchedEffect(token, productRefresh) {
+        productsLoading = true
+        productsError = ""
+        try {
+            val response = NcPulsaApi.products(token)
+            val rows = response.optJSONArray("items")
+            products = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+        } catch (e: Exception) {
+            productsError = e.message ?: "Katalog produk gagal dimuat."
+        } finally { productsLoading = false }
+    }
     val rupiah = remember(balance) { NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(balance).replace(",00", "") }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 22.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -209,20 +225,40 @@ private fun HomeScreen(name: String, balance: Long, loading: Boolean, error: Str
             }
         }
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
-        Text("Layanan", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
-        val services = listOf("Pulsa", "Paket Data", "Token PLN", "E-Wallet", "Voucher Game", "Tagihan")
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            services.chunked(3).forEach { group ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    group.forEach { service ->
-                        Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
-                            Box(Modifier.fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) { Text(service, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
-                        }
-                    }
-                    repeat(3 - group.size) { Spacer(Modifier.weight(1f)) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Katalog produk", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.weight(1f))
+            IconButton(onClick = { productRefresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang produk") }
+        }
+        OutlinedTextField(
+            value = productSearch,
+            onValueChange = { productSearch = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Cari produk atau kategori") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
+        )
+        Text("Harga dan daftar produk dibaca dari server. Pembelian belum diaktifkan.", color = Color.Gray, fontSize = 12.sp)
+        if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp))
+        if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
+        val visibleProducts = products.filter {
+            val q = productSearch.trim().lowercase()
+            q.isBlank() || it.optString("name").lowercase().contains(q) ||
+                it.optString("brand").lowercase().contains(q) ||
+                it.optString("category").lowercase().contains(q)
+        }.take(30)
+        if (!productsLoading && productsError.isBlank() && visibleProducts.isEmpty()) {
+            EmptyHistory("Produk belum tersedia", "Coba kata kunci lain atau muat ulang katalog.")
+        }
+        visibleProducts.forEach { product ->
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(product.optString("name", "Produk"), color = Navy, fontWeight = FontWeight.Bold)
+                    Text(listOf(product.optString("brand"), product.optString("category")).filter { it.isNotBlank() }.joinToString(" • "), color = Color.Gray, fontSize = 11.sp)
+                    Text(rupiah(product.optLong("selling_price", 0L)), color = Blue, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 }
             }
         }
+        if (visibleProducts.size == 30) Text("Menampilkan 30 hasil pertama. Persempit pencarian untuk hasil lainnya.", color = Color.Gray, fontSize = 11.sp)
         Text("Aktivitas terbaru", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
