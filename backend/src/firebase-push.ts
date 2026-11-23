@@ -61,9 +61,11 @@ export async function sendTransactionPush(
   if (!tokens.results.length || !tx) return;
   const access = await accessToken(env);
   const title = status === 'success' ? 'Transaksi berhasil' : 'Transaksi gagal';
+  const destination = String(tx.destination || '');
+  const masked = destination.length > 4 ? destination.slice(0, 2) + '••••' + destination.slice(-2) : '••••';
   const body = status === 'success'
-    ? `${tx.product_name} untuk ${tx.destination} berhasil diproses.`
-    : `${tx.product_name} untuk ${tx.destination} gagal. Saldo dikembalikan.`;
+    ? `${tx.product_name} untuk ${masked} berhasil diproses.`
+    : `${tx.product_name} untuk ${masked} gagal. Saldo dikembalikan.`;
   const expired: string[] = [];
   await Promise.all(tokens.results.map(async row => {
     const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/messages:send`, {
