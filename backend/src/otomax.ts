@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { audit, decryptSecret, encryptSecret } from './security';
 import type { Env } from './types';
-import { settleOtomaxTransaction, requestOtomaxPostpaid, parseOtomaxInquiry } from './otomax-service';
+import { settleOtomaxTransaction, requestOtomax, requestOtomaxPostpaid, parseOtomaxInquiry } from './otomax-service';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const PROVIDER = 'otomax';
@@ -87,17 +87,13 @@ router.post('/test', async c => {
   let raw = '';
   let httpStatus = 0;
   try {
-    const response = await fetch(String(c.env.NCPULSA_RELAY_URL || ''), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-NcPulsa-Relay-Key': String(c.env.NCPULSA_RELAY_SECRET || '') },
-      body: JSON.stringify({ action: 'otomax', id: cfg.id, pin: cfg.developmentPin, user: cfg.user, pass: cfg.developmentPass, kodeproduk: 'S1', tujuan: '087800001230', idtrx, testing: 'true' }),
-      signal: AbortSignal.timeout(30000)
-    });
-    const payload = await response.json().catch(() => null) as any;
-    if (!response.ok || !payload || typeof payload.response !== 'string' || !Number.isInteger(Number(payload.http_status)))
-      throw new Error('Relay response invalid');
-    raw = payload.response;
-    httpStatus = Number(payload.http_status);
+    const outcome = await requestOtomax(
+      c.env,
+      { id: cfg.id, user: cfg.user, pin: cfg.developmentPin, pass: cfg.developmentPass },
+      'S1', '087800001230', idtrx
+    );
+    raw = outcome.raw;
+    httpStatus = outcome.httpStatus;
   } catch {
     return c.json({ ok: false, status: 'unknown', error: 'Relay IndoWebsite belum dapat dihubungi atau responsnya tidak valid. Periksa URL dan secret relay.' }, 502);
   }
