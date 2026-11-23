@@ -379,6 +379,53 @@ routes.get('/postpaid/inquiries/:id', async c => {
   return c.json({ inquiry });
 });
 
+
+routes.post('/postpaid/inquiries/:id/check', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const inquiry = await c.env.DB.prepare('SELECT * FROM postpaid_inquiries WHERE id=? AND user_id=?')
+    .bind(c.req.param('id'), member.id).first<any>();
+  if (!inquiry) return c.json({ error: 'Data inquiry tidak ditemukan.' }, 404);
+  if (inquiry.status === 'success' || inquiry.status === 'paid' || inquiry.status === 'failed')
+    return c.json({ ok: true, inquiry: {
+      id: inquiry.id, status: inquiry.status, customer_name: inquiry.customer_name,
+      bill_amount: inquiry.bill_amount, admin_fee: inquiry.admin_fee, total_amount: inquiry.total_amount,
+      customer_amount: inquiry.customer_amount, expires_at: inquiry.expires_at
+    }});
+  const age = Date.now() - Date.parse(inquiry.created_at);
+  if (!Number.isFinite(age) || age > 90 * 86400000)
+    return c.json({ error: 'Pengecekan inquiry lebih dari 90 hari dibatalkan.' }, 410);
+  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider=? AND request_ref=? ORDER BY created_at DESC LIMIT 1')
+    .bind('digiflazz-otomax', inquiry.inquiry_ref).first<any>();
+  if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
+    return c.json({ error: 'Tunggu minimal 1 menit sebelum mengecek ulang tagihan.' }, 429);
+  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
+    return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
+  const started = Date.now();
+  let raw = '', httpStatus = 0;
+  let parsed: ReturnType<typeof parseOtomaxInquiry>;
+  try {
+    const response = await requestOtomaxPostpaid(credentials, String(inquiry.provider_sku), String(inquiry.destination), String(inquiry.inquiry_ref), 5);
+    raw = response.raw; httpStatus = response.httpStatus; parsed = parseOtomaxInquiry(raw);
+  } catch (e) {
+    raw = 'INQUIRY_CHECK_NETWORK_ERROR: ' + (e instanceof Error ? e.message : 'Network error');
+    parsed = { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: raw };
+  }
+  await logOtomaxRequest(c.env.DB, String(inquiry.inquiry_ref), httpStatus, raw, Date.now() - started);
+  const markup = Math.max(0, Number(inquiry.customer_amount || 0) - Number(inquiry.total_amount || 0));
+  const customerAmount = parsed.status === 'success' && parsed.totalAmount !== null
+    ? parsed.totalAmount + markup : null;
+  const expiresAt = parsed.status === 'success' ? jakartaDayExpiry(new Date()) : null;
+  await c.env.DB.prepare(`UPDATE postpaid_inquiries SET status=?,customer_name=?,bill_amount=?,admin_fee=?,total_amount=?,provider_cost=?,customer_amount=?,raw_response=?,expires_at=?,updated_at=?
+    WHERE id=? AND user_id=? AND status IN ('pending','unknown') AND paid_transaction_id IS NULL`)
+    .bind(parsed.status, parsed.customerName, parsed.billAmount, parsed.adminFee, parsed.totalAmount,
+      parsed.providerCost, customerAmount, raw.slice(0,4000), expiresAt, new Date().toISOString(), inquiry.id, member.id).run();
+  const latest = await c.env.DB.prepare('SELECT id,status,customer_name,bill_amount,admin_fee,total_amount,customer_amount,expires_at,created_at FROM postpaid_inquiries WHERE id=?')
+    .bind(inquiry.id).first<any>();
+  return c.json({ ok: latest?.status === 'success', inquiry: latest });
+});
+
 routes.post('/postpaid/inquiries/:id/pay', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
