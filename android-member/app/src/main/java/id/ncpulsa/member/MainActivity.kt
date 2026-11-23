@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.Settings
 import android.provider.ContactsContract
 import android.content.Intent
+import android.speech.RecognizerIntent
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -246,6 +247,16 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var showNotifications by remember { mutableStateOf(false) }
     val purchaseScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val speechPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            if (spoken.isNotBlank()) {
+                destination = spoken.filter { it.isLetterOrDigit() || it == '+' }.take(80)
+                inquiry = null
+                purchaseError = ""
+            }
+        }
+    }
     val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         if (result.resultCode == Activity.RESULT_OK && uri != null) {
@@ -392,26 +403,34 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             if (!productsLoading && productsError.isBlank() && visibleProducts.isEmpty()) {
                 EmptyHistory("Produk belum tersedia", "Coba kata kunci lain atau muat ulang katalog.")
             }
-            visibleProducts.forEach { product ->
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().clickable {
-                    selectedProduct = product
-                    destination = ""
-                    inquiry = null
-                    purchaseError = ""
-                    purchaseNotice = ""
-                }) {
-                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(42.dp).background(Color(0xFFEAF2FF), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = Blue)
+            visibleProducts.chunked(2).forEach { rowProducts ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    rowProducts.forEach { product ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFCF8)),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 142.dp).clickable {
+                                selectedProduct = product
+                                destination = ""
+                                inquiry = null
+                                purchaseError = ""
+                                purchaseNotice = ""
+                            }
+                        ) {
+                            Column(Modifier.fillMaxSize()) {
+                                Box(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF83C98D), Color(0xFFE5F0DF)))).padding(horizontal = 12.dp, vertical = 7.dp)) {
+                                    Text(product.optString("code").ifBlank { product.optString("brand", "PRODUK") }.take(16), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                }
+                                Column(Modifier.weight(1f).fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(product.optString("name", "Produk"), color = Color(0xFF292929), fontWeight = FontWeight.Medium, fontSize = 13.sp, maxLines = 3)
+                                    Text(product.optString("brand").ifBlank { product.optString("category") }, color = Color(0xFFB42318), fontSize = 10.sp, maxLines = 1)
+                                    Spacer(Modifier.weight(1f))
+                                    Text(if (product.optString("product_type") == "postpaid") "Cek tagihan" else rupiah(product.optLong("selling_price", 0L)), color = Color(0xFF292929), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                                }
+                            }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(product.optString("name", "Produk"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text(listOf(product.optString("brand"), product.optString("category")).filter { it.isNotBlank() }.joinToString(" • "), color = Color.Gray, fontSize = 10.sp)
-                            Text(if (product.optString("product_type") == "postpaid") "Cek tagihan sebelum bayar" else rupiah(product.optLong("selling_price", 0L)), color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        }
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFF94A3B8))
                     }
+                    if (rowProducts.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
             if (visibleProducts.size == 30) Text("Menampilkan 30 hasil pertama. Persempit pencarian untuk hasil lainnya.", color = Color.Gray, fontSize = 11.sp)
@@ -429,16 +448,35 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     Text(if (postpaid) "Masukkan nomor pelanggan untuk mengecek tagihan." else "Masukkan nomor tujuan pembelian.", color = Color.Gray, fontSize = 13.sp)
                     OutlinedTextField(
                         value = destination,
-                        onValueChange = { destination = it.filter { ch -> ch.isLetterOrDigit() || ch == ',' || ch == '.' || ch == '-' }.take(80); inquiry = null; purchaseError = "" },
+                        onValueChange = { destination = it.filter { ch -> ch.isLetterOrDigit() || ch == '+' || ch == ',' || ch == '.' || ch == '-' }.take(80); inquiry = null; purchaseError = "" },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text(if (postpaid) "Nomor pelanggan" else "Nomor tujuan") },
-                        trailingIcon = {
-                            IconButton(onClick = {
-                                contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
-                            }) { Icon(Icons.Default.Person, contentDescription = "Pilih dari kontak") }
-                        }
+                        label = { Text(if (postpaid) "Nomor pelanggan / ID" else "Nomor tujuan / Player ID") },
+                        leadingIcon = { Icon(if (postpaid) Icons.Default.ReceiptLong else Icons.Default.Phone, contentDescription = null) }
                     )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
+                        }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("Kontak", fontSize = 12.sp)
+                        }
+                        OutlinedButton(onClick = {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan nomor tujuan atau Player ID")
+                            }
+                            try { speechPicker.launch(intent) } catch (_: Exception) {
+                                purchaseError = "Fitur suara tidak tersedia di perangkat ini."
+                            }
+                        }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("Suara", fontSize = 12.sp)
+                        }
+                    }
                     if (inquiry != null) {
                         val bill = inquiry!!
                         Divider()
