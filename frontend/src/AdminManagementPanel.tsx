@@ -91,7 +91,7 @@ export default function AdminManagementPanel({ kind, request }: Props) {
     {message && <div className="alert">{message}</div>}
     {loading ? <div className="center">Memuat data…</div> : !visible.length ? <div className="empty">Data tidak ditemukan.</div> :
       <div className="table-wrap"><table><thead><tr>
-        <th>No.</th>{isCategory ? <><th>Nama kategori</th><th>Slug</th><th>Ikon</th><th>Urutan</th></> : <><th>Username</th><th>Nama</th><th>Email / HP</th><th>Level</th></>}
+        <th>{isCategory ? 'ID Kategori' : 'ID Member'}</th>{isCategory ? <><th>Nama kategori</th><th>Slug</th><th>Ikon</th><th>Urutan</th></> : <><th>Username</th><th>Nama</th><th>Email / HP</th><th>Level</th></>}
         <th>Status</th><th>Aksi</th>
       </tr></thead><tbody>{visible.map((row, index) => <tr key={row.id}>
         <td>{index + 1}</td>
