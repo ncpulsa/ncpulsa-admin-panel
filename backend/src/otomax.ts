@@ -78,15 +78,20 @@ router.post('/credentials', async c => {
 router.get('/callback', async c => {
   const expected = String(c.env.OTOMAX_CALLBACK_TOKEN || '');
   const supplied = String(c.req.query('token') || '');
-  // Require a sufficiently strong shared secret; never accept an empty/short token.
-  if (expected.length < 32) return c.text('CALLBACK NOT CONFIGURED', 503);
+  const tokenEnabled = expected.length >= 32;
   const allowedIps = String(c.env.OTOMAX_CALLBACK_IPS || '').split(',').map((value: string) => value.trim()).filter(Boolean);
   const sourceIp = String(c.req.header('CF-Connecting-IP') || '');
-  if (allowedIps.length && !allowedIps.includes(sourceIp)) return c.text('FORBIDDEN SOURCE', 403);
-  if (supplied.length !== expected.length) return c.text('UNAUTHORIZED', 401);
-  let diff = 0;
-  for (let i = 0; i < supplied.length; i++) diff |= supplied.charCodeAt(i) ^ expected.charCodeAt(i);
-  if (diff !== 0) return c.text('UNAUTHORIZED', 401);
+
+  // Provider-compatible base URL mode: without a token, a verified source-IP
+  // allowlist is mandatory. If both controls are configured, both must pass.
+  if (!tokenEnabled && allowedIps.length === 0) return c.text('CALLBACK NOT CONFIGURED', 503);
+  if (allowedIps.length && (!sourceIp || !allowedIps.includes(sourceIp))) return c.text('FORBIDDEN SOURCE', 403);
+  if (tokenEnabled) {
+    if (supplied.length !== expected.length) return c.text('UNAUTHORIZED', 401);
+    let diff = 0;
+    for (let i = 0; i < supplied.length; i++) diff |= supplied.charCodeAt(i) ^ expected.charCodeAt(i);
+    if (diff !== 0) return c.text('UNAUTHORIZED', 401);
+  }
 
   const q = c.req.query();
   const required = ['serverid', 'clientid', 'statuscode', 'kp', 'msisdn', 'msg'];
@@ -135,6 +140,8 @@ router.get('/callback/status', async c => {
     tokenConfigured,
     tokenLengthValid: tokenConfigured,
     ipWhitelistEnabled: allowedIps.length > 0,
+    callbackReady: tokenConfigured || allowedIps.length > 0,
+    authMode: tokenConfigured && allowedIps.length ? 'token+ip' : tokenConfigured ? 'token' : allowedIps.length ? 'ip_allowlist' : 'not_configured',
     allowedIpCount: allowedIps.length,
     recent: recent.results || [],
     last24Hours: {
