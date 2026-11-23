@@ -2,7 +2,7 @@
 
 ## Satu jalur provider
 
-NcPulsa memakai Otomax Buyer Production untuk transaksi prabayar, inquiry pascabayar, pembayaran pascabayar, pemeriksaan status, dan callback. Modul Digiflazz Buyer API langsung telah dihapus dari aplikasi.
+NcPulsa memakai Otomax Buyer Production untuk transaksi prabayar, inquiry pascabayar, pembayaran pascabayar, pemeriksaan status, dan callback. Digiflazz Buyer API tidak digunakan untuk transaksi pelanggan. Satu pengecualian yang dibatasi adalah endpoint Price List Production untuk impor katalog; endpoint transaksi, saldo, dan inquiry Digiflazz langsung tidak digunakan.
 
 Endpoint transaksi Otomax Buyer yang didokumentasikan provider:
 
