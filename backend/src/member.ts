@@ -343,7 +343,7 @@ routes.post('/transactions/:id/check', async c => {
     return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
   const started = Date.now();
   try {
-    const outcome = await requestOtomax(credentials, String(tx.provider_sku || ''), String(tx.destination), String(tx.provider_ref));
+    const outcome = await requestOtomax(c.env, credentials, String(tx.provider_sku || ''), String(tx.destination), String(tx.provider_ref));
     await logOtomaxRequest(c.env.DB, String(tx.provider_ref), outcome.httpStatus, outcome.raw, Date.now() - started);
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed')
       await settleOtomaxTransaction(c.env.DB, tx.id, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response');
@@ -459,7 +459,7 @@ routes.post('/postpaid/inquiries/:id/check', async c => {
   let raw = '', httpStatus = 0;
   let parsed: ReturnType<typeof parseOtomaxInquiry>;
   try {
-    const response = await requestOtomaxPostpaid(credentials, String(inquiry.provider_sku), String(inquiry.destination), String(inquiry.inquiry_ref), 5);
+    const response = await requestOtomaxPostpaid(c.env, credentials, String(inquiry.provider_sku), String(inquiry.destination), String(inquiry.inquiry_ref), 5);
     raw = response.raw; httpStatus = response.httpStatus; parsed = confirmedOtomaxInquiry(httpStatus, raw);
   } catch (e) {
     raw = 'INQUIRY_CHECK_NETWORK_ERROR: ' + (e instanceof Error ? e.message : 'Network error');
