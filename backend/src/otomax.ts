@@ -33,7 +33,7 @@ router.get('/credentials', async c => {
     developmentConfigured: cfg.developmentConfigured,
     productionConfigured: cfg.productionConfigured,
     endpoint: ENDPOINT,
-    mode: 'development'
+    mode: 'production'
   });
 });
 
@@ -78,79 +78,11 @@ router.post('/credentials', async c => {
   });
 });
 
-router.post('/test', async c => {
-  const cfg = await readConfig(c.env.DB, c.env.SESSION_SECRET);
-  if (!cfg.id || !cfg.user || !cfg.developmentPin || !cfg.developmentPass)
-    return c.json({ error: 'Simpan ID, User, Development PIN, dan Development Password Otomax terlebih dahulu.' }, 400);
-  const idtrx = 'NCPTEST' + Date.now().toString(36).toUpperCase();
-  const started = Date.now();
-  let raw = '';
-  let httpStatus = 0;
-  try {
-    const outcome = await requestOtomax(
-      c.env,
-      { id: cfg.id, user: cfg.user, pin: cfg.developmentPin, pass: cfg.developmentPass },
-      'S1', '087800001230', idtrx
-    );
-    raw = outcome.raw;
-    httpStatus = outcome.httpStatus;
-  } catch {
-    return c.json({ ok: false, status: 'unknown', error: 'Relay IndoWebsite belum dapat dihubungi atau responsnya tidak valid. Periksa URL dan secret relay.' }, 502);
-  }
-  const normalized = raw.toLowerCase();
-  const status = /berhasil|sukses/.test(normalized) ? 'success' :
-    /gagal|failed/.test(normalized) ? 'failed' :
-    /pending|proses|diproses|request/.test(normalized) ? 'pending' : 'unknown';
-  await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
-    .bind(crypto.randomUUID(), 'digiflazz-otomax', 'development', idtrx, httpStatus, raw.slice(0, 2000), Date.now() - started, new Date().toISOString()).run();
-  await audit(c, 'provider.otomax.connection_tested', 'provider', PROVIDER, { httpStatus, status });
-  return c.json({
-    ok: httpStatus >= 200 && httpStatus < 300 && status !== 'unknown',
-    mode: 'development',
-    http_status: httpStatus,
-    status,
-    idtrx,
-    message: raw.slice(0, 1000) || 'Respons Otomax kosong',
-    note: 'Pengujian memakai testing=true dan nomor uji resmi Digiflazz; tidak mengirim transaksi production.'
-  }, 200);
-});
+router.post('/test', async c => c.json({ error: 'Mode testing dinonaktifkan. Gunakan pemeriksaan saldo Production; tidak ada transaksi uji yang dikirim.' }, 410));
 
 
 
-router.post('/test-postpaid-inquiry', async c => {
-  const cfg = await readConfig(c.env.DB, c.env.SESSION_SECRET);
-  if (!cfg.id || !cfg.user || !cfg.developmentPin || !cfg.developmentPass)
-    return c.json({ error: 'Simpan ID, User, Development PIN, dan Development Password Otomax terlebih dahulu.' }, 400);
-  const idtrx = 'NCPINQTEST' + Date.now().toString(36).toUpperCase();
-  const started = Date.now();
-  let response: { httpStatus: number; raw: string };
-  try {
-    response = await requestOtomaxPostpaid(
-      c.env,
-      { id: cfg.id, user: cfg.user, pin: cfg.developmentPin, pass: cfg.developmentPass },
-      'pln', '530000000001', idtrx, 5
-    );
-  } catch {
-    return c.json({ ok: false, error: 'Tidak dapat menghubungi endpoint Otomax untuk inquiry pascabayar.' }, 502);
-  }
-  const parsed = response.httpStatus >= 200 && response.httpStatus < 300 ? parseOtomaxInquiry(response.raw) : { status: 'unknown' as const, customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: 'HTTP provider ' + response.httpStatus + ': ' + response.raw.slice(0, 900) };
-  await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
-    .bind(crypto.randomUUID(), 'digiflazz-otomax', 'development', idtrx, response.httpStatus,
-      response.raw.slice(0, 2000), Date.now() - started, new Date().toISOString()).run();
-  await audit(c, 'provider.otomax.postpaid_inquiry_tested', 'provider', PROVIDER, {
-    httpStatus: response.httpStatus, status: parsed.status, product: 'pln'
-  });
-  return c.json({
-    ok: response.httpStatus >= 200 && response.httpStatus < 300 && parsed.status === 'success',
-    mode: 'development', http_status: response.httpStatus, status: parsed.status, idtrx,
-    invoice: {
-      customer_name: parsed.customerName, bill_amount: parsed.billAmount,
-      admin_fee: parsed.adminFee, total_amount: parsed.totalAmount, provider_cost: parsed.providerCost
-    },
-    message: parsed.message,
-    note: 'Inquiry PLN memakai testing=true, jenis=5, version=2, dan nomor uji resmi. Tidak melakukan pembayaran.'
-  });
-});
+router.post('/test-postpaid-inquiry', async c => c.json({ error: 'Inquiry uji dinonaktifkan. Inquiry hanya dijalankan untuk tagihan pelanggan yang sebenarnya.' }, 410));
 
 router.get('/callback', async c => {
   const expected = String(c.env.OTOMAX_CALLBACK_TOKEN || '');
