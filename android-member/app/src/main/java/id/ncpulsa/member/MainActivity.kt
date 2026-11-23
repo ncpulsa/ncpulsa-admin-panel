@@ -2,6 +2,10 @@ package id.ncpulsa.member
 
 import android.os.Bundle
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
 import android.provider.ContactsContract
 import android.content.Intent
 import android.net.Uri
@@ -9,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -536,7 +541,24 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
     var refresh by remember { mutableIntStateOf(0) }
     var checkingId by remember { mutableStateOf("") }
     var checkMessage by remember { mutableStateOf("") }
+    var printerForTx by remember { mutableStateOf<JSONObject?>(null) }
+    var pairedPrinters by remember { mutableStateOf(emptyList<PairedPrinter>()) }
+    var printerError by remember { mutableStateOf("") }
+    var printingAddress by remember { mutableStateOf("") }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    fun loadPairedPrinters() {
+        try {
+            pairedPrinters = BluetoothReceiptPrinter.pairedDevices(context)
+            printerError = if (pairedPrinters.isEmpty()) "Belum ada printer yang dipasangkan. Pair printer melalui pengaturan Bluetooth." else ""
+        } catch (e: Exception) {
+            printerError = e.message ?: "Gagal membaca perangkat Bluetooth."
+            pairedPrinters = emptyList()
+        }
+    }
+    val bluetoothPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) loadPairedPrinters() else printerError = "Izin Bluetooth diperlukan untuk mencetak struk."
+    }
     LaunchedEffect(token, refresh) {
         loading = true
         error = ""
@@ -571,6 +593,19 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
                     if (item.optString("serial_number").isNotBlank()) Text("SN: " + item.optString("serial_number"), color = Color.Gray, fontSize = 12.sp)
                     if (item.optString("provider_message").isNotBlank()) Text(item.optString("provider_message"), color = Color.Gray, fontSize = 12.sp)
                     Text(item.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
+                    if (status == "success") {
+                        OutlinedButton(
+                            onClick = {
+                                printerForTx = item
+                                printerError = ""
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+                                ) bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                                else loadPairedPrinters()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Icon(Icons.Default.Print, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Cetak struk") }
+                    }
                     if (status == "pending") {
                         Button(
                             onClick = {
@@ -600,7 +635,63 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
             }
         }
     }
-}
+
+    val receiptTx = printerForTx
+    if (receiptTx != null) {
+        AlertDialog(
+            onDismissRequest = { if (printingAddress.isBlank()) printerForTx = null },
+            title = { Text("Pilih printer Bluetooth", color = Navy, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Pilih printer thermal yang sudah dipasangkan ke HP.", color = Color.Gray, fontSize = 12.sp)
+                    if (printerError.isNotBlank()) Text(printerError, color = Color(0xFFB42318), fontSize = 12.sp)
+                    pairedPrinters.forEach { printer ->
+                        OutlinedButton(
+                            onClick = {
+                                printingAddress = printer.address
+                                val receipt = buildString {
+                                    appendLine("NC PULSA")
+                                    appendLine("STRUK TRANSAKSI")
+                                    appendLine("--------------------------------")
+                                    appendLine("Produk : " + receiptTx.optString("product_name"))
+                                    appendLine("Tujuan : " + receiptTx.optString("destination"))
+                                    appendLine("Total  : " + rupiah(receiptTx.optLong("selling_price")))
+                                    appendLine("Status : BERHASIL")
+                                    if (receiptTx.optString("serial_number").isNotBlank()) {
+                                        appendLine("SN     :")
+                                        appendLine(receiptTx.optString("serial_number"))
+                                    }
+                                    appendLine("Waktu  : " + receiptTx.optString("created_at"))
+                                    appendLine("--------------------------------")
+                                    appendLine("Terima kasih telah menggunakan")
+                                    appendLine("layanan NcPulsa")
+                                }
+                                scope.launch {
+                                    try {
+                                        BluetoothReceiptPrinter.print(context, printer.address, receipt)
+                                        printerError = "Struk berhasil dikirim ke " + printer.name
+                                    } catch (e: Exception) {
+                                        printerError = e.message ?: "Gagal mencetak struk."
+                                    } finally { printingAddress = "" }
+                                }
+                            },
+                            enabled = printingAddress.isBlank(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (printingAddress == printer.address) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            else Text(printer.name + " · " + printer.address.takeLast(5))
+                        }
+                    }
+                    TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) {
+                        Text("Buka pengaturan Bluetooth")
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { printerForTx = null }, enabled = printingAddress.isBlank()) { Text("Tutup") },
+            containerColor = Color.White
+        )
+    }
+ }
 
 @Composable
 private fun WalletHistoryScreen(token: String, modifier: Modifier = Modifier) {
