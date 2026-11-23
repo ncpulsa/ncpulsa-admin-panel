@@ -487,35 +487,70 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     .filter { it.optString("product_type").equals("postpaid", true) }
                     .map { it.optString("category").trim() }
                     .filter { it.isNotBlank() }
-                    .distinctBy { it.lowercase() }
-                    .sortedBy { it.lowercase() }
+                    .groupBy { it.lowercase() }
+                    .map { (_, rows) -> rows.first() to rows.size }
+                    .sortedBy { it.first.lowercase() }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { selectedCategory = null; destination = "" }) {
+                        IconButton(onClick = { selectedCategory = null; destination = ""; destinationConfirmed = false }) {
                             Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy)
                         }
-                        Text("Kategori Pascabayar Lainnya", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Pilih Kategori Pascabayar", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text("Kategori dari katalog aktif NcPulsa", color = Color(0xFF64748B), fontSize = 11.sp)
+                        }
                     }
-                    Text("Pilih jenis layanan terlebih dahulu. Nomor pelanggan baru diminta setelah kategori dipilih agar tidak salah layanan.", color = Color(0xFF64748B), fontSize = 12.sp)
-                    if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)), shape = RoundedCornerShape(14.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Info, contentDescription = null, tint = Blue)
+                            Spacer(Modifier.width(9.dp))
+                            Text("Pilih layanan seperti PLN, IndiHome, PDAM, atau layanan lain yang memang tersedia. Nomor pelanggan diminta setelah kategori dipilih.", color = Navy, fontSize = 11.sp, lineHeight = 16.sp)
+                        }
+                    }
+                    if (productsLoading) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(9.dp))
+                            Text("Memuat kategori katalog...", color = Color(0xFF64748B), fontSize = 12.sp)
+                        }
+                    }
                     if (postpaidCategories.isEmpty() && !productsLoading) {
-                        EmptyHistory("Kategori belum tersedia", "Belum ada kategori pascabayar lain pada katalog aktif.")
+                        EmptyHistory("Kategori belum tersedia", "Belum ada layanan pascabayar aktif pada katalog saat ini.")
                     }
-                    postpaidCategories.forEach { category ->
+                    postpaidCategories.forEach { (category, count) ->
                         Card(
                             modifier = Modifier.fillMaxWidth().clickable {
                                 selectedCategory = "Pascabayar: $category"
                                 destination = ""
                                 destinationConfirmed = false
+                                inquiry = null
+                                purchaseError = ""
                             },
                             colors = CardDefaults.cardColors(containerColor = Color.White),
-                            shape = RoundedCornerShape(14.dp)
+                            shape = RoundedCornerShape(16.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
-                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Blue)
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(12.dp)) {
+                                    Icon(
+                                        when {
+                                            category.contains("pln", true) || category.contains("listrik", true) -> Icons.Default.Bolt
+                                            category.contains("internet", true) || category.contains("wifi", true) || category.contains("indihome", true) -> Icons.Default.Wifi
+                                            category.contains("air", true) || category.contains("pdam", true) -> Icons.Default.WaterDrop
+                                            category.contains("telepon", true) || category.contains("telkom", true) -> Icons.Default.PhoneInTalk
+                                            else -> Icons.Default.ReceiptLong
+                                        },
+                                        contentDescription = null,
+                                        tint = Blue,
+                                        modifier = Modifier.padding(11.dp).size(22.dp)
+                                    )
+                                }
                                 Spacer(Modifier.width(12.dp))
-                                Text(category, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(category, color = Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("$count produk tersedia", color = Color(0xFF64748B), fontSize = 11.sp)
+                                }
+                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Blue)
                             }
                         }
                     }
@@ -558,9 +593,9 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             title = { Text(currentProduct.optString("name", "Pembelian"), color = Navy, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (mobilePurchase) {
-                        Text("Nomor tujuan: $destination", color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text("Pastikan nomor sudah benar sebelum melanjutkan pembelian.", color = Color.Gray, fontSize = 11.sp)
+                    if (mobilePurchase || postpaid) {
+                        Text(if (postpaid) "Nomor pelanggan: $destination" else "Nomor tujuan: $destination", color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(if (postpaid) "Pastikan ID pelanggan sesuai dengan kategori layanan yang dipilih." else "Pastikan nomor sudah benar sebelum melanjutkan pembelian.", color = Color.Gray, fontSize = 11.sp)
                     } else {
                         Text(if (postpaid) "Masukkan nomor pelanggan untuk mengecek tagihan." else "Masukkan nomor tujuan pembelian.", color = Color.Gray, fontSize = 13.sp)
                         OutlinedTextField(
