@@ -1257,39 +1257,190 @@ private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout
         finally { loading = false }
     }
 
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    val data = profile
+    val displayName = data?.optString("name").orEmpty().ifBlank { "Member NcPulsa" }
+    val username = data?.optString("username").orEmpty().ifBlank { "-" }
+    val level = data?.optString("level").orEmpty().ifBlank { "Member" }
+    val status = data?.optString("status").orEmpty().ifBlank { "Aktif" }
+    val initials = displayName.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        .take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifBlank { "N" }
+
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp).padding(top = 16.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Akun saya", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang profil") }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Profil & Akun", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Kelola informasi akun NcPulsa Anda", color = Color(0xFF64748B), fontSize = 12.sp)
+            }
+            IconButton(onClick = { refresh++ }, enabled = !loading) {
+                Icon(Icons.Default.Refresh, contentDescription = "Muat ulang profil", tint = Blue)
+            }
         }
-        Text("Informasi akun yang tersimpan di server NcPulsa.", color = Color.Gray, fontSize = 13.sp)
-        if (loading) CircularProgressIndicator()
-        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
-        profile?.let { data ->
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    ProfileRow("Nama lengkap", data.optString("name").ifBlank { "-" })
-                    ProfileRow("Username", data.optString("username").ifBlank { "-" })
-                    ProfileRow("Nomor HP", data.optString("phone").ifBlank { "-" })
-                    ProfileRow("Email", data.optString("email").ifBlank { "Belum diisi" })
-                    ProfileRow("Level akun", data.optString("level").ifBlank { "Member" })
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(
+                Modifier.fillMaxWidth()
+                    .background(Brush.linearGradient(listOf(Color(0xFF092B55), Color(0xFF1677F2), Color(0xFF36A5F8))))
+                    .padding(20.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color.White.copy(alpha = 0.18f),
+                            modifier = Modifier.size(58.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(initials, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                        Spacer(Modifier.width(13.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(displayName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("@$username", color = Color(0xFFDCEBFF), fontSize = 12.sp)
+                        }
+                        Icon(Icons.Default.VerifiedUser, contentDescription = "Akun NcPulsa", tint = Color.White, modifier = Modifier.size(23.dp))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(color = Color.White.copy(alpha = 0.17f), shape = RoundedCornerShape(30.dp)) {
+                            Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFFFD76A), modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(level, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Surface(color = Color(0x3328C781), shape = RoundedCornerShape(30.dp)) {
+                            Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(7.dp).background(Color(0xFF64E6A5), RoundedCornerShape(50)))
+                                Spacer(Modifier.width(6.dp))
+                                Text(status.replaceFirstChar { it.uppercase() }, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
                 }
             }
         }
-        Text("Pengubahan data profil akan ditambahkan setelah endpoint pembaruan akun tersedia.", color = Color.Gray, fontSize = 12.sp)
-        OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-            Icon(Icons.Default.Logout, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Keluar akun")
+
+        if (loading && data == null) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Blue)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Memuat informasi akun...", color = Color(0xFF64748B), fontSize = 13.sp)
+                }
+            }
         }
+        if (error.isNotBlank()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1F0)), shape = RoundedCornerShape(14.dp)) {
+                Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFFB42318))
+                    Spacer(Modifier.width(9.dp))
+                    Text(error, color = Color(0xFFB42318), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { refresh++ }) { Text("Coba lagi") }
+                }
+            }
+        }
+
+        Text("INFORMASI PRIBADI", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) {
+                ProfileDetailRow(Icons.Default.Person, "Nama lengkap", data?.optString("name").orEmpty().ifBlank { "Belum tersedia" })
+                HorizontalDivider(color = Color(0xFFF0F3F8))
+                ProfileDetailRow(Icons.Default.Badge, "Username", username)
+                HorizontalDivider(color = Color(0xFFF0F3F8))
+                ProfileDetailRow(Icons.Default.Phone, "Nomor HP", data?.optString("phone").orEmpty().ifBlank { "Belum diisi" })
+                HorizontalDivider(color = Color(0xFFF0F3F8))
+                ProfileDetailRow(Icons.Default.Email, "Email", data?.optString("email").orEmpty().ifBlank { "Belum diisi" })
+            }
+        }
+
+        Text("PREFERENSI & KEAMANAN", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(11.dp)) {
+                        Icon(Icons.Default.Shield, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp))
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Keamanan akun", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Jangan bagikan kata sandi dan kode OTP Anda", color = Color(0xFF64748B), fontSize = 11.sp)
+                    }
+                    Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
+                }
+                HorizontalDivider(color = Color(0xFFF0F3F8))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(11.dp)) {
+                        Icon(Icons.Default.Info, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp))
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Informasi aplikasi", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("NcPulsa · Layanan transaksi digital", color = Color(0xFF64748B), fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)),
+            shape = RoundedCornerShape(15.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
+                Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Blue, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(9.dp))
+                Text(
+                    "Pastikan nomor HP dan email akun selalu benar agar informasi transaksi dapat diterima dengan lancar.",
+                    color = Navy, fontSize = 11.sp, lineHeight = 16.sp
+                )
+            }
+        }
+
+        OutlinedButton(
+            onClick = onLogout,
+            modifier = Modifier.fillMaxWidth().height(51.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB42318)),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF2C7C4))
+        ) {
+            Icon(Icons.Default.Logout, contentDescription = null)
+            Spacer(Modifier.width(9.dp))
+            Text("Keluar dari akun", fontWeight = FontWeight.Bold)
+        }
+        Text("NcPulsa • Akun Anda dilindungi", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
 @Composable
-private fun ProfileRow(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(label, color = Color.Gray, fontSize = 11.sp)
-        Text(value, color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+private fun ProfileDetailRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(color = Color(0xFFF1F6FF), shape = RoundedCornerShape(11.dp)) {
+            Icon(icon, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp).size(18.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, color = Color(0xFF8491A5), fontSize = 10.sp)
+            Text(value, color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
