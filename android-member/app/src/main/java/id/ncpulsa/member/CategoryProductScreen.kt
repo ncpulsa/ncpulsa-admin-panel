@@ -56,9 +56,8 @@ private fun detectIndonesianOperator(rawNumber: String): DetectedOperator? {
 @Composable
 internal fun CategoryProductScreen(args: CategoryScreenArgs) {
     val categoryKey = args.category.lowercase()
-    val detectedOperator = if (categoryKey == "pulsa" || categoryKey == "paket data") {
-        detectIndonesianOperator(args.destination)
-    } else null
+    val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data"
+    val detectedOperator = if (mobileCategory) detectIndonesianOperator(args.destination) else null
     val categoryProducts = args.products.filter { p ->
         val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
         val postpaid = p.optString("product_type") == "postpaid"
@@ -80,7 +79,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
             IconButton(onClick = args.onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color(0xFF0B1F3A)) }
             Text(args.category, color = Color(0xFF0B1F3A), fontSize = 19.sp, fontWeight = FontWeight.Bold)
         }
-        if (!args.destinationConfirmed) {
+        if (!args.destinationConfirmed && !mobileCategory) {
             Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             if (detectedOperator != null) {
                 Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
@@ -103,15 +102,36 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 }
             }
             if (args.purchaseError.isNotBlank()) Text(args.purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
-            Button(onClick = args.onContinue, enabled = args.destination.isNotBlank(), modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1677F2))) {
-                Text("Lanjut Pilih Produk")
-            }
         } else {
-            Text("Nomor tujuan: ${args.destination}", color = Color(0xFF64748B), fontSize = 12.sp)
-            if (detectedOperator != null) {
-                Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            if (mobileCategory) {
+                Text("Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                OutlinedTextField(
+                    value = args.destination,
+                    onValueChange = args.onDestinationChange,
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Nomor HP tujuan") },
+                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) }
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = args.onContact, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Contacts, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Kontak")
+                    }
+                    OutlinedButton(onClick = args.onVoice, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Mic, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Suara")
+                    }
+                }
+                if (detectedOperator == null) {
+                    Text("Masukkan minimal 4 digit awal nomor untuk menampilkan produk sesuai operator.", color = Color(0xFF64748B), fontSize = 12.sp)
+                } else {
+                    Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                }
+            } else {
+                Text("Nomor tujuan: ${args.destination}", color = Color(0xFF64748B), fontSize = 12.sp)
+                if (detectedOperator != null) {
+                    Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                }
+                TextButton(onClick = args.onEditDestination) { Text("Ubah nomor tujuan") }
             }
-            TextButton(onClick = args.onEditDestination) { Text("Ubah nomor tujuan") }
             if (args.productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             if (args.productsError.isNotBlank()) Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
             if (!args.productsLoading && args.productsError.isBlank() && categoryProducts.isEmpty()) {
