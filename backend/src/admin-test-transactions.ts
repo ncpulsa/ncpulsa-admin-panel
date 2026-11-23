@@ -90,7 +90,7 @@ router.post('/submit', async c => {
 
   currentStage = 'kirim_langsung_ke_digiflazz_api_production';
   const started = Date.now();
-  let outcome: any = null, relayError: string | null = null;
+  let outcome: any = null, providerError: string | null = null;
   try {
     outcome = await requestDigiflazzPrepaid(credentials, String(product.provider_sku), destination, idtrx);
     currentStage = 'catat_log_provider';
@@ -99,21 +99,21 @@ router.post('/submit', async c => {
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed')
       await settleTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'digiflazz_response', c.env);
   } catch (e) {
-    relayError = e instanceof Error ? e.message : 'Network error';
-    try { await logDigiflazzRequest(c.env.DB, idtrx, 0, 'NETWORK_OR_TIMEOUT: ' + relayError, Date.now() - started); } catch {}
+    providerError = e instanceof Error ? e.message : 'Network error';
+    try { await logDigiflazzRequest(c.env.DB, idtrx, 0, 'NETWORK_OR_TIMEOUT: ' + providerError, Date.now() - started); } catch {}
   }
 
   const saved = await c.env.DB.prepare('SELECT id,status,provider_ref,destination,cost_price,selling_price,serial_number,provider_message,created_at,updated_at FROM transactions WHERE id=?').bind(transactionId).first<any>();
   const wallet = await c.env.DB.prepare('SELECT balance FROM wallets WHERE user_id=?').bind(memberId).first<any>();
   const diagnostics = {
     mode: 'production',
-    stage: relayError ? 'api_atau_network' : currentStage,
+    stage: providerError ? 'api_atau_network' : currentStage,
     workerProductionGate: true,
-    providerRequest: relayError ? 'error' : outcome ? 'response_received' : 'unknown',
+    providerRequest: providerError ? 'error' : outcome ? 'response_received' : 'unknown',
     httpStatus: outcome?.httpStatus ?? 0,
     providerStatus: outcome?.parsed?.status || 'unknown',
     providerRaw: outcome?.raw || null,
-    relayError,
+    providerError,
     transactionId: idtrx,
     transactionStatus: saved?.status || 'unknown',
     walletBalanceAfter: money(wallet?.balance)
@@ -137,17 +137,17 @@ router.post('/pln-inquiry', async c => {
   const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.configured) return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap.' }, 503);
   const idrx = String(Date.now()) + String(Math.floor(Math.random() * 900 + 100));
-  let httpStatus = 0, raw = '', relayError: string | null = null;
+  let httpStatus = 0, raw = '', providerError: string | null = null;
   try {
     const response = await requestDigiflazzPostpaid(credentials, sku, destination, idrx, 'inq-pasca');
     httpStatus = response.httpStatus; raw = response.raw;
-  } catch (error) { relayError = error instanceof Error ? error.message : 'Network error'; }
-  try { await logDigiflazzRequest(c.env.DB, idrx, httpStatus, relayError ? 'RELAY_ERROR: ' + relayError : raw, Date.now() - started); }
+  } catch (error) { providerError = error instanceof Error ? error.message : 'Network error'; }
+  try { await logDigiflazzRequest(c.env.DB, idrx, httpStatus, providerError ? 'API_ERROR: ' + providerError : raw, Date.now() - started); }
   catch (error) { console.error('PLN_INQUIRY_LOG_ERROR', error instanceof Error ? error.message : String(error)); }
   const parsed = parseDigiflazzInquiry(httpStatus, raw);
-  try { await audit(c, 'admin.pln_postpaid_inquiry', 'provider_request', idrx, { sku, destination, httpStatus, inquiryStatus: parsed.status, relayError }); }
+  try { await audit(c, 'admin.pln_postpaid_inquiry', 'provider_request', idrx, { sku, destination, httpStatus, inquiryStatus: parsed.status, providerError }); }
   catch (error) { console.error('PLN_INQUIRY_AUDIT_ERROR', error instanceof Error ? error.message : String(error)); }
-  return c.json({ ok: !relayError && httpStatus >= 200 && httpStatus < 300 && parsed.status === 'success', mode: 'production', action: 'pln_postpaid_inquiry', idrx, product: product.name, httpStatus, relayError, parsed, providerRaw: raw || null, walletChanged: false, transactionCreated: false });
+  return c.json({ ok: !providerError && httpStatus >= 200 && httpStatus < 300 && parsed.status === 'success', mode: 'production', action: 'pln_postpaid_inquiry', idrx, product: product.name, httpStatus, providerError, parsed, providerRaw: raw || null, walletChanged: false, transactionCreated: false });
 });
 
 export default router;
