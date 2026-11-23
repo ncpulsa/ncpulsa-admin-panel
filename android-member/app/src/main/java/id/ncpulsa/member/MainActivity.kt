@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -225,6 +226,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var productsError by remember { mutableStateOf("") }
     var productRefresh by remember { mutableIntStateOf(0) }
     var productSearch by remember { mutableStateOf("") }
+    var selectedProduct by remember { mutableStateOf<JSONObject?>(null) }
+    var destination by remember { mutableStateOf("") }
+    var inquiry by remember { mutableStateOf<JSONObject?>(null) }
+    var purchaseBusy by remember { mutableStateOf(false) }
+    var purchaseError by remember { mutableStateOf("") }
+    var purchaseNotice by remember { mutableStateOf("") }
+    val purchaseScope = rememberCoroutineScope()
     LaunchedEffect(token, productRefresh) {
         productsLoading = true
         productsError = ""
@@ -332,7 +340,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 EmptyHistory("Produk belum tersedia", "Coba kata kunci lain atau muat ulang katalog.")
             }
             visibleProducts.forEach { product ->
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().clickable {
+                    selectedProduct = product
+                    destination = ""
+                    inquiry = null
+                    purchaseError = ""
+                    purchaseNotice = ""
+                }) {
                     Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(42.dp).background(Color(0xFFEAF2FF), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
                             Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = Blue)
@@ -341,7 +355,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(product.optString("name", "Produk"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Text(listOf(product.optString("brand"), product.optString("category")).filter { it.isNotBlank() }.joinToString(" • "), color = Color.Gray, fontSize = 10.sp)
-                            Text(rupiah(product.optLong("selling_price", 0L)), color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(if (product.optString("product_type") == "postpaid") "Cek tagihan sebelum bayar" else rupiah(product.optLong("selling_price", 0L)), color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFF94A3B8))
                     }
@@ -349,6 +363,82 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
             if (visibleProducts.size == 30) Text("Menampilkan 30 hasil pertama. Persempit pencarian untuk hasil lainnya.", color = Color.Gray, fontSize = 11.sp)
         }
+    }
+
+    val currentProduct = selectedProduct
+    if (currentProduct != null) {
+        val postpaid = currentProduct.optString("product_type") == "postpaid"
+        AlertDialog(
+            onDismissRequest = { if (!purchaseBusy) selectedProduct = null },
+            title = { Text(currentProduct.optString("name", "Pembelian"), color = Navy, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(if (postpaid) "Masukkan nomor pelanggan untuk mengecek tagihan." else "Masukkan nomor tujuan pembelian.", color = Color.Gray, fontSize = 13.sp)
+                    OutlinedTextField(
+                        value = destination,
+                        onValueChange = { destination = it.filter { ch -> ch.isLetterOrDigit() || ch == ',' || ch == '.' || ch == '-' }.take(80); inquiry = null; purchaseError = "" },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text(if (postpaid) "Nomor pelanggan" else "Nomor tujuan") }
+                    )
+                    if (inquiry != null) {
+                        val bill = inquiry!!
+                        Divider()
+                        Text("Rincian tagihan", color = Navy, fontWeight = FontWeight.Bold)
+                        Text("Nama: " + bill.optString("customer_name", "-"), color = Navy, fontSize = 13.sp)
+                        Text("Tagihan: " + rupiah(bill.optLong("bill_amount")), color = Color.DarkGray, fontSize = 13.sp)
+                        Text("Biaya admin: " + rupiah(bill.optLong("admin_fee")), color = Color.DarkGray, fontSize = 13.sp)
+                        Text("Total tagihan: " + rupiah(bill.optLong("total_amount")), color = Color.DarkGray, fontSize = 13.sp)
+                        Text("Total bayar NcPulsa: " + rupiah(bill.optLong("customer_amount")), color = Blue, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        Text("Berlaku sampai: " + bill.optString("expires_at"), color = Color.Gray, fontSize = 10.sp)
+                    }
+                    if (purchaseNotice.isNotBlank()) Text(purchaseNotice, color = Color(0xFF16803C), fontSize = 12.sp)
+                    if (purchaseError.isNotBlank()) Text(purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
+                    Text("Transaksi dikirim ke server dan status hanya berubah setelah dikonfirmasi provider.", color = Color.Gray, fontSize = 10.sp)
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !purchaseBusy && destination.isNotBlank(),
+                    onClick = {
+                        purchaseScope.launch {
+                            purchaseBusy = true
+                            purchaseError = ""
+                            purchaseNotice = ""
+                            try {
+                                if (postpaid && inquiry == null) {
+                                    val response = NcPulsaApi.postpaidInquiry(currentProduct.optString("id"), destination.trim(), token)
+                                    val saved = response.optJSONObject("inquiry")
+                                    if (saved?.optString("status") == "success") inquiry = saved
+                                    else purchaseError = "Tagihan belum berhasil diverifikasi. Jangan melakukan pembayaran."
+                                } else {
+                                    val response = if (postpaid) NcPulsaApi.payPostpaid(inquiry!!.optString("id"), token)
+                                        else NcPulsaApi.buyPrepaid(currentProduct.optString("id"), destination.trim(), token)
+                                    val tx = response.optJSONObject("transaction")
+                                    val status = tx?.optString("status", "pending") ?: "pending"
+                                    purchaseNotice = when (status) {
+                                        "success" -> "Transaksi berhasil dikonfirmasi."
+                                        "failed" -> "Transaksi gagal. Saldo dikembalikan."
+                                        else -> "Transaksi masih diproses. Periksa kembali melalui Riwayat."
+                                    }
+                                    selectedProduct = null
+                                    onRefresh()
+                                }
+                            } catch (e: Exception) {
+                                purchaseError = e.message ?: "Permintaan transaksi gagal."
+                            } finally { purchaseBusy = false }
+                        }
+                    }
+                ) {
+                    if (purchaseBusy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    else Text(if (postpaid && inquiry == null) "Cek tagihan" else if (postpaid) "Bayar tagihan" else "Beli sekarang")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedProduct = null; inquiry = null }, enabled = !purchaseBusy) { Text("Tutup") }
+            },
+            containerColor = Color.White
+        )
     }
 }
 
