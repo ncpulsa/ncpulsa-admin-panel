@@ -115,6 +115,29 @@ router.get('/callback', async c => {
   return c.text('OK');
 });
 
+router.get('/callback/status', async c => {
+  const tokenConfigured = !!String(c.env.OTOMAX_CALLBACK_TOKEN || '').trim();
+  const allowedIps = String(c.env.OTOMAX_CALLBACK_IPS || '').split(',').map(value => value.trim()).filter(Boolean);
+  const [recent, totals] = await Promise.all([
+    c.env.DB.prepare('SELECT id,serverid,clientid,statuscode,kp,msisdn,sn,msg,created_at FROM provider_callbacks ORDER BY created_at DESC LIMIT 25').all<any>(),
+    c.env.DB.prepare("SELECT COUNT(*) total, SUM(CASE WHEN statuscode='1' THEN 1 ELSE 0 END) success, SUM(CASE WHEN statuscode='2' THEN 1 ELSE 0 END) failed, MAX(created_at) last_received FROM provider_callbacks WHERE created_at >= ?").bind(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()).first<any>()
+  ]);
+  return c.json({
+    ok: true,
+    endpoint: new URL('/api/provider/otomax/callback', c.req.url).toString(),
+    tokenConfigured,
+    ipWhitelistEnabled: allowedIps.length > 0,
+    allowedIpCount: allowedIps.length,
+    recent: recent.results || [],
+    last24Hours: {
+      total: Number(totals?.total || 0),
+      success: Number(totals?.success || 0),
+      failed: Number(totals?.failed || 0),
+      lastReceived: totals?.last_received || null
+    }
+  });
+});
+
 router.get('/balance', async c => {
   const rows = await c.env.DB.prepare('SELECT response_body,created_at FROM provider_request_logs WHERE provider IN (?,?) ORDER BY created_at DESC LIMIT 100')
     .bind('otomax', 'digiflazz-otomax').all<any>();
