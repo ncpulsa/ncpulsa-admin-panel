@@ -335,7 +335,7 @@ routes.post('/transactions', async c => {
     outcome = await requestOtomax(c.env, credentials, String(quote.product.provider_sku), destination, idtrx);
     await logOtomaxRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed') {
-      await settleOtomaxTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response');
+      await settleOtomaxTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response', c.env);
     }
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Network error';
@@ -375,7 +375,7 @@ routes.post('/transactions/:id/check', async c => {
     const outcome = await requestOtomax(c.env, credentials, String(tx.provider_sku || ''), String(tx.destination), String(tx.provider_ref));
     await logOtomaxRequest(c.env.DB, String(tx.provider_ref), outcome.httpStatus, outcome.raw, Date.now() - started);
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed')
-      await settleOtomaxTransaction(c.env.DB, tx.id, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response');
+      await settleOtomaxTransaction(c.env.DB, tx.id, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response', c.env);
   } catch (e) {
     await logOtomaxRequest(c.env.DB, String(tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
     return c.json({ ok: false, status: 'pending', message: 'Pengecekan gagal dijangkau. Saldo tetap ditahan sampai status terverifikasi.' }, 502);
@@ -577,7 +577,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
   }
   await logOtomaxRequest(c.env.DB, payRef, httpStatus, raw, Date.now() - started);
   if (payment.status === 'success' || payment.status === 'failed')
-    await settleOtomaxTransaction(c.env.DB, txId, payment.status, payment.serialNumber, payment.message, 'otomax_response');
+    await settleOtomaxTransaction(c.env.DB, txId, payment.status, payment.serialNumber, payment.message, 'otomax_response', c.env);
   const saved = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
     .bind(txId).first<any>();
   return c.json({
@@ -610,7 +610,7 @@ routes.post('/postpaid/transactions/:id/check', async c => {
     await logOtomaxRequest(c.env.DB, String(tx.provider_ref), response.httpStatus, response.raw, Date.now() - started);
     const parsed = confirmedOtomaxPayment(response.httpStatus, response.raw);
     if (parsed.status === 'success' || parsed.status === 'failed')
-      await settleOtomaxTransaction(c.env.DB, tx.id, parsed.status, parsed.serialNumber, parsed.message, 'otomax_response');
+      await settleOtomaxTransaction(c.env.DB, tx.id, parsed.status, parsed.serialNumber, parsed.message, 'otomax_response', c.env);
   } catch (e) {
     await logOtomaxRequest(c.env.DB, String(tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
     return c.json({ ok: false, status: 'pending', message: 'Status belum dapat diverifikasi. Saldo tetap ditahan.' }, 502);
