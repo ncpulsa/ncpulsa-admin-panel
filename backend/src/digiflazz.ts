@@ -14,6 +14,9 @@ router.post('/webhook', async c => {
 
   let payload: any;
   try { payload = JSON.parse(raw); } catch { return c.text('INVALID JSON', 400); }
+  // Digiflazz sends a non-transaction ping event when a webhook is configured.
+  // It has no transaction side effects and is acknowledged separately.
+  if (payload?.sed && payload?.hook_id) return c.text('OK');
   const data = payload?.data;
   if (!data || typeof data !== 'object') return c.text('INVALID PAYLOAD', 400);
   const refId = String(data.ref_id || '').trim();
