@@ -58,7 +58,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
     val categoryKey = args.category.lowercase()
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data"
     val detectedOperator = if (mobileCategory) detectIndonesianOperator(args.destination) else null
-    val categoryProducts = args.products.filter { p ->
+    val categoryProducts = if (mobileCategory && detectedOperator == null) emptyList() else args.products.filter { p ->
         val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
         val postpaid = p.optString("product_type") == "postpaid"
         val matchesCategory = when (categoryKey) {
