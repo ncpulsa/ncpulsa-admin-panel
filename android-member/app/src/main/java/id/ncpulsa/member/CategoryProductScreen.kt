@@ -46,7 +46,11 @@ internal fun walletProviderName(product: JSONObject): String {
     val compact = source.replace(Regex("[^a-z0-9]"), "")
     if (nonWalletBrands.any { Regex("(^|[^a-z0-9])" + Regex.escape(it) + "([^a-z0-9]|$)").containsMatchIn(source) }) return ""
     return walletProviders.firstOrNull { compact.contains(it.lowercase().replace(Regex("[^a-z0-9]"), "")) }
-        ?: brand.takeIf { it.isNotBlank() && listOf("e-money", "emoney", "e-wallet", "ewallet", "uang elektronik").any(product.optString("category").lowercase()::contains) }.orEmpty()
+        ?: brand.takeIf {
+            it.isNotBlank() &&
+                !listOf("e-money", "emoney", "e-wallet", "ewallet", "uang elektronik").any { generic -> it.equals(generic, true) } &&
+                listOf("e-money", "emoney", "e-wallet", "ewallet", "uang elektronik").any(product.optString("category").lowercase()::contains)
+        }.orEmpty()
 }
 
 internal fun isEWalletCatalogProduct(product: JSONObject): Boolean = walletProviderName(product).isNotBlank()
