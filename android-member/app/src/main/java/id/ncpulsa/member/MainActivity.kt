@@ -376,6 +376,29 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 CategoryShortcut("Token PLN", Icons.Default.Bolt) { productSearch = "token" }
                 CategoryShortcut("Game", Icons.Default.SportsEsports) { productSearch = "game" }
             }
+            val popularGames = listOf("Free Fire", "Mobile Legends", "Call of Duty", "Garena", "PUBG")
+                .filter { game -> products.any { p ->
+                    (p.optString("name") + " " + p.optString("brand") + " " + p.optString("category")).contains(game, true)
+                } }
+            if (popularGames.isNotEmpty()) {
+                Text("Game populer", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Navy)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    popularGames.forEach { game ->
+                        Surface(color = Color.White, shape = RoundedCornerShape(14.dp), modifier = Modifier.width(112.dp).clickable { productSearch = game }) {
+                            Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(when (game) {
+                                    "Free Fire" -> "🔥"
+                                    "Mobile Legends" -> "⚔️"
+                                    "Call of Duty" -> "🎯"
+                                    "Garena" -> "🐉"
+                                    else -> "🎮"
+                                }, fontSize = 26.sp)
+                                Text(game, color = Navy, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            }
             Text("Kategori Pascabayar", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 CategoryShortcut("Tagihan", Icons.Default.ReceiptLong) { productSearch = "tagihan" }
