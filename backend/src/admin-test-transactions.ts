@@ -6,7 +6,7 @@ import { getOtomaxCredentials, requestOtomax, requestOtomaxPlnInquiry, parseOtom
 import { settleOtomaxTransaction } from './otomax-service';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
-const productionGate = (env: Env) => env.OTOMAX_PRODUCTION_ENABLED === 'true';
+const productionGate = (env: Env) => env.DIGIFLAZZ_PRODUCTION_ENABLED === 'true';
 const money = (v: unknown) => Number(v || 0);
 
 router.get('/options', async c => {
