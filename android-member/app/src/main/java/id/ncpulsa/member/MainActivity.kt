@@ -1,0 +1,447 @@
+package id.ncpulsa.member
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.text.NumberFormat
+import java.util.Locale
+
+private val Navy = Color(0xFF0B1F3A)
+private val Blue = Color(0xFF1677F2)
+private val Page = Color(0xFFF4F7FB)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { NcPulsaApp() }
+    }
+}
+
+@Composable
+private fun NcPulsaApp() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("ncpulsa_member", 0) }
+    var token by remember { mutableStateOf(prefs.getString("session_token", null)) }
+    var memberName by remember { mutableStateOf("") }
+    var balance by remember { mutableLongStateOf(0L) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(token) {
+        if (!token.isNullOrBlank()) {
+            loading = true
+            try {
+                val data = NcPulsaApi.dashboard(token!!)
+                memberName = data.optJSONObject("member")?.optString("name").orEmpty()
+                balance = data.optLong("balance", 0L)
+                error = ""
+            } catch (e: Exception) {
+                error = e.message ?: "Gagal memuat data akun."
+                if (error.contains("Sesi member", true) || error.contains("Autentikasi", true)) {
+                    prefs.edit().remove("session_token").apply()
+                    token = null
+                }
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    MaterialTheme(colorScheme = lightColorScheme(primary = Blue, secondary = Color(0xFF36BFFA), background = Page, surface = Color.White)) {
+        if (token.isNullOrBlank()) {
+            AuthScreen(
+                onLogin = { username, password ->
+                    scope.launch {
+                        loading = true
+                        error = ""
+                        try {
+                            val result = NcPulsaApi.login(username, password)
+                            val newToken = result.getString("token")
+                            prefs.edit().putString("session_token", newToken).apply()
+                            token = newToken
+                        } catch (e: Exception) { error = e.message ?: "Login gagal." }
+                        finally { loading = false }
+                    }
+                },
+                onRegister = { username, name, phone, email, password ->
+                    scope.launch {
+                        loading = true
+                        error = ""
+                        try {
+                            val result = NcPulsaApi.register(username, name, phone, email, password)
+                            val newToken = result.getString("token")
+                            prefs.edit().putString("session_token", newToken).apply()
+                            token = newToken
+                        } catch (e: Exception) { error = e.message ?: "Registrasi gagal." }
+                        finally { loading = false }
+                    }
+                },
+                loading = loading,
+                error = error
+            )
+        } else {
+            Scaffold(
+                containerColor = Page,
+                bottomBar = {
+                    NavigationBar(containerColor = Color.White) {
+                        val tabs = listOf(Icons.Default.Home to "Beranda", Icons.Default.ReceiptLong to "Transaksi", Icons.Default.AccountBalanceWallet to "Deposit", Icons.Default.Person to "Akun")
+                        tabs.forEachIndexed { index, item ->
+                            NavigationBarItem(selected = selectedTab == index, onClick = { selectedTab = index }, icon = { Icon(item.first, contentDescription = item.second) }, label = { Text(item.second) })
+                        }
+                    }
+                }
+            ) { padding ->
+                when (selectedTab) {
+                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), onRefresh = {
+                        scope.launch {
+                            loading = true
+                            try {
+                                val data = NcPulsaApi.dashboard(token!!)
+                                memberName = data.optJSONObject("member")?.optString("name").orEmpty()
+                                balance = data.optLong("balance", 0L)
+                                error = ""
+                            } catch (e: Exception) { error = e.message ?: "Gagal memuat saldo." }
+                            finally { loading = false }
+                        }
+                    })
+                    1 -> TransactionsScreen(token!!, Modifier.padding(padding))
+                    2 -> WalletHistoryScreen(token!!, Modifier.padding(padding))
+                    else -> ProfileScreen(token!!, Modifier.padding(padding), onLogout = {
+                        prefs.edit().remove("session_token").apply()
+                        token = null
+                        selectedTab = 0
+                    })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthScreen(
+    onLogin: (String, String) -> Unit,
+    onRegister: (String, String, String, String, String) -> Unit,
+    loading: Boolean,
+    error: String
+) {
+    var registerMode by remember { mutableStateOf(false) }
+    var username by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    Column(
+        Modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text("NcPulsa", color = Blue, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Solusi transaksi digital Anda", color = Color.Gray, fontSize = 13.sp)
+        Spacer(Modifier.height(28.dp))
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(if (registerMode) "Buat akun Member" else "Selamat datang kembali", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Navy)
+                Text(if (registerMode) "Daftar untuk mulai menggunakan NcPulsa." else "Masuk ke akun NcPulsa Anda.", color = Color.Gray, fontSize = 13.sp)
+                if (registerMode) {
+                    OutlinedTextField(name, { name = it }, label = { Text("Nama lengkap") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(phone, { phone = it }, label = { Text("Nomor HP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(email, { email = it }, label = { Text("Email (opsional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                }
+                OutlinedTextField(username, { username = it }, label = { Text(if (registerMode) "Username" else "Username / Nomor HP / Email") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
+                Button(
+                    onClick = { if (registerMode) onRegister(username.trim(), name.trim(), phone.trim(), email.trim(), password) else onLogin(username.trim(), password) },
+                    enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank())),
+                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                ) {
+                    if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                    else Text(if (registerMode) "Daftar sekarang" else "Masuk")
+                }
+                TextButton(onClick = { registerMode = !registerMode }) {
+                    Text(if (registerMode) "Sudah punya akun? Masuk" else "Belum punya akun? Daftar")
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("Koneksi aman ke server NcPulsa", color = Color.Gray, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, onRefresh: () -> Unit) {
+    var products by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var productsLoading by remember { mutableStateOf(true) }
+    var productsError by remember { mutableStateOf("") }
+    var productRefresh by remember { mutableIntStateOf(0) }
+    var productSearch by remember { mutableStateOf("") }
+    LaunchedEffect(token, productRefresh) {
+        productsLoading = true
+        productsError = ""
+        try {
+            val response = NcPulsaApi.products(token)
+            val rows = response.optJSONArray("items")
+            products = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+        } catch (e: Exception) {
+            productsError = e.message ?: "Katalog produk gagal dimuat."
+        } finally { productsLoading = false }
+    }
+    val rupiah = remember(balance) { NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(balance).replace(",00", "") }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 22.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("NcPulsa", color = Blue, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Halo, $name", color = Color(0xFF718096), fontSize = 13.sp)
+            }
+            IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Navy) }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("SALDO MEMBER", color = Color(0xFFB9CBE2), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                if (loading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
+                else Text(rupiah, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text("Saldo ditampilkan langsung dari server", color = Color(0xFFB9CBE2), fontSize = 11.sp)
+            }
+        }
+        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Katalog produk", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.weight(1f))
+            IconButton(onClick = { productRefresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang produk") }
+        }
+        OutlinedTextField(
+            value = productSearch,
+            onValueChange = { productSearch = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("Cari produk atau kategori") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
+        )
+        Text("Harga dan daftar produk dibaca dari server. Pembelian belum diaktifkan.", color = Color.Gray, fontSize = 12.sp)
+        if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp))
+        if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
+        val visibleProducts = products.filter {
+            val q = productSearch.trim().lowercase()
+            q.isBlank() || it.optString("name").lowercase().contains(q) ||
+                it.optString("brand").lowercase().contains(q) ||
+                it.optString("category").lowercase().contains(q)
+        }.take(30)
+        if (!productsLoading && productsError.isBlank() && visibleProducts.isEmpty()) {
+            EmptyHistory("Produk belum tersedia", "Coba kata kunci lain atau muat ulang katalog.")
+        }
+        visibleProducts.forEach { product ->
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(product.optString("name", "Produk"), color = Navy, fontWeight = FontWeight.Bold)
+                    Text(listOf(product.optString("brand"), product.optString("category")).filter { it.isNotBlank() }.joinToString(" • "), color = Color.Gray, fontSize = 11.sp)
+                    Text(rupiah(product.optLong("selling_price", 0L)), color = Blue, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+            }
+        }
+        if (visibleProducts.size == 30) Text("Menampilkan 30 hasil pertama. Persempit pencarian untuk hasil lainnya.", color = Color.Gray, fontSize = 11.sp)
+        Text("Aktivitas terbaru", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.History, contentDescription = null, tint = Blue)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Belum ada aktivitas ditampilkan", fontWeight = FontWeight.SemiBold, color = Navy)
+                    Text("Riwayat akan dimuat pada tahap berikutnya", fontSize = 12.sp, color = Color.Gray)
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
+    var items by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    var refresh by remember { mutableIntStateOf(0) }
+    LaunchedEffect(token, refresh) {
+        loading = true
+        error = ""
+        try {
+            val response = NcPulsaApi.transactions(token)
+            val rows = response.optJSONArray("items")
+            items = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+        } catch (e: Exception) {
+            error = e.message ?: "Riwayat transaksi gagal dimuat."
+        } finally { loading = false }
+    }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Riwayat transaksi", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
+        }
+        Text("Data transaksi akun Anda dari server NcPulsa.", color = Color.Gray, fontSize = 13.sp)
+        if (loading) CircularProgressIndicator()
+        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
+        if (!loading && error.isBlank() && items.isEmpty()) EmptyHistory("Belum ada transaksi", "Transaksi yang sudah dibuat akan muncul di sini.")
+        items.forEach { item ->
+            val status = item.optString("status", "pending").lowercase()
+            val statusColor = when (status) { "success" -> Color(0xFF16803C); "failed" -> Color(0xFFB42318); else -> Color(0xFFB7791F) }
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(item.optString("product_name", "Transaksi"), color = Navy, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(status.uppercase(), color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Tujuan: " + item.optString("destination", "-"), color = Color.DarkGray, fontSize = 13.sp)
+                    Text("Nominal: " + rupiah(item.optLong("selling_price", 0L)), color = Navy, fontWeight = FontWeight.SemiBold)
+                    if (item.optString("serial_number").isNotBlank()) Text("SN: " + item.optString("serial_number"), color = Color.Gray, fontSize = 12.sp)
+                    if (item.optString("provider_message").isNotBlank()) Text(item.optString("provider_message"), color = Color.Gray, fontSize = 12.sp)
+                    Text(item.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WalletHistoryScreen(token: String, modifier: Modifier = Modifier) {
+    var items by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    var refresh by remember { mutableIntStateOf(0) }
+    LaunchedEffect(token, refresh) {
+        loading = true
+        error = ""
+        try {
+            val response = NcPulsaApi.walletLedger(token)
+            val rows = response.optJSONArray("items")
+            items = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+        } catch (e: Exception) {
+            error = e.message ?: "Mutasi saldo gagal dimuat."
+        } finally { loading = false }
+    }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Saldo & mutasi", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
+        }
+        Text("Riwayat perubahan saldo yang tercatat di server.", color = Color.Gray, fontSize = 13.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)), shape = RoundedCornerShape(14.dp)) {
+            Text("Pengajuan deposit belum diaktifkan. Jangan transfer sebelum permintaan deposit tersedia di aplikasi.", Modifier.padding(14.dp), color = Navy, fontSize = 12.sp)
+        }
+        if (loading) CircularProgressIndicator()
+        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
+        if (!loading && error.isBlank() && items.isEmpty()) EmptyHistory("Belum ada mutasi saldo", "Penambahan dan pemakaian saldo akan tercatat di sini.")
+        items.forEach { item ->
+            val positive = item.optString("direction", "").equals("credit", true)
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (positive) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward, contentDescription = null, tint = if (positive) Color(0xFF16803C) else Color(0xFFB42318))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(item.optString("description", "Mutasi saldo"), color = Navy, fontWeight = FontWeight.SemiBold)
+                        Text(item.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
+                    }
+                    Text((if (positive) "+" else "-") + rupiah(kotlin.math.abs(item.optLong("amount", 0L))), color = if (positive) Color(0xFF16803C) else Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout: () -> Unit) {
+    var profile by remember { mutableStateOf<JSONObject?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    var refresh by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(token, refresh) {
+        loading = true
+        error = ""
+        try { profile = NcPulsaApi.me(token).optJSONObject("member") }
+        catch (e: Exception) { error = e.message ?: "Profil gagal dimuat." }
+        finally { loading = false }
+    }
+
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Akun saya", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang profil") }
+        }
+        Text("Informasi akun yang tersimpan di server NcPulsa.", color = Color.Gray, fontSize = 13.sp)
+        if (loading) CircularProgressIndicator()
+        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
+        profile?.let { data ->
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    ProfileRow("Nama lengkap", data.optString("name").ifBlank { "-" })
+                    ProfileRow("Username", data.optString("username").ifBlank { "-" })
+                    ProfileRow("Nomor HP", data.optString("phone").ifBlank { "-" })
+                    ProfileRow("Email", data.optString("email").ifBlank { "Belum diisi" })
+                    ProfileRow("Level akun", data.optString("level").ifBlank { "Member" })
+                }
+            }
+        }
+        Text("Pengubahan data profil akan ditambahkan setelah endpoint pembaruan akun tersedia.", color = Color.Gray, fontSize = 12.sp)
+        OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+            Icon(Icons.Default.Logout, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Keluar akun")
+        }
+    }
+}
+
+@Composable
+private fun ProfileRow(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, color = Color.Gray, fontSize = 11.sp)
+        Text(value, color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+    }
+}
+
+@Composable
+private fun EmptyHistory(title: String, description: String) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Default.History, contentDescription = null, tint = Blue, modifier = Modifier.size(32.dp))
+            Text(title, color = Navy, fontWeight = FontWeight.Bold)
+            Text(description, color = Color.Gray, fontSize = 12.sp)
+        }
+    }
+}
+
+private fun rupiah(amount: Long): String =
+    NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(amount).replace(",00", "")
+
+@Composable
+private fun InfoScreen(title: String, description: String, modifier: Modifier = Modifier, onLogout: (() -> Unit)? = null) {
+    Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Icons.Default.Construction, contentDescription = null, tint = Blue, modifier = Modifier.size(48.dp))
+        Spacer(Modifier.height(16.dp))
+        Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
+        Spacer(Modifier.height(8.dp))
+        Text(description, color = Color.Gray)
+        if (onLogout != null) {
+            Spacer(Modifier.height(24.dp))
+            OutlinedButton(onClick = onLogout) { Text("Keluar akun") }
+        }
+    }
+}
