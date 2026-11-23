@@ -80,7 +80,7 @@ export async function settleOtomaxTransaction(
     db.prepare('INSERT INTO notifications(id,user_id,title,message,channel,status,created_at) SELECT ?,user_id,?,?, "in_app","queued",? FROM transactions WHERE id=? AND status=? AND updated_at=? AND changes()=1')
       .bind(crypto.randomUUID(), status === 'success' ? 'Transaksi berhasil' : 'Transaksi gagal',
         status === 'success' ? 'Pesanan berhasil diproses.' : 'Pesanan gagal. Saldo dikembalikan ke wallet.',
-        now, transactionId, status),
+        now, transactionId, status, now),
     db.prepare('UPDATE wallets SET balance=balance+(SELECT selling_price FROM transactions WHERE id=?),updated_at=? WHERE user_id=(SELECT user_id FROM transactions WHERE id=?) AND ?="failed" AND EXISTS(SELECT 1 FROM transaction_status_history WHERE transaction_id=? AND new_status="failed" AND created_at=?) AND NOT EXISTS(SELECT 1 FROM wallet_ledger WHERE reference_type="transaction_refund" AND reference_id=?)')
       .bind(transactionId, now, transactionId, status, transactionId, now, transactionId),
     db.prepare('INSERT OR IGNORE INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,user_id,selling_price,"credit","transaction_refund",?,"Refund transaksi Otomax gagal",? FROM transactions WHERE id=? AND status="failed" AND updated_at=? AND NOT EXISTS(SELECT 1 FROM wallet_ledger WHERE reference_type="transaction_refund" AND reference_id=?) AND changes()=1')
