@@ -126,8 +126,8 @@ router.get('/balance', async c => {
 });
 
 router.get('/logs', async c => {
-  const rows = await c.env.DB.prepare('SELECT id,mode,request_ref,http_status,response_body,duration_ms,created_at FROM provider_request_logs WHERE provider=? ORDER BY created_at DESC LIMIT 50')
-    .bind('otomax').all();
+  const rows = await c.env.DB.prepare('SELECT id,mode,request_ref,http_status,response_body,duration_ms,created_at FROM provider_request_logs WHERE provider IN (?,?) ORDER BY created_at DESC LIMIT 50')
+    .bind('otomax', 'digiflazz-otomax').all();
   return c.json({ items: rows.results });
 });
 
