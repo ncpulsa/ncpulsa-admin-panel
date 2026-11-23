@@ -78,4 +78,29 @@ class WorkflowTests(unittest.TestCase):
         self.db.execute("INSERT INTO commissions(id,user_id,transaction_id,amount,status,created_at) VALUES('c1','u2','tx1',100,'approved',?)",(now,))
         self.db.execute("INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at) VALUES('c2','u2','tx1',100,'approved',?)",(now,))
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM commissions WHERE transaction_id='tx1'").fetchone()[0],1)
+
+    def test_postpaid_inquiry_snapshot_is_unique_and_keeps_bill_amounts(self):
+        now='2026-11-23T02:00:00.000Z'
+        expires='2026-11-23T16:59:59.999Z'
+        self.db.execute(
+            """INSERT INTO postpaid_inquiries(
+              id,user_id,product_id,provider_sku,destination,idempotency_key,inquiry_ref,status,
+              customer_name,bill_amount,admin_fee,total_amount,provider_cost,customer_amount,
+              raw_response,expires_at,created_at,updated_at
+            ) VALUES(?,?,?,?,?,?,?,'success',?,?,?,?,?,?,?,?,?,?)""",
+            ('inq1','u1','p1','PLN','530000000001','inq_key_123','NCI001',
+             'SUBSCRIBER',300000,2750,302750,300950,304750,'raw',expires,now,now)
+        )
+        row=self.db.execute(
+            "SELECT status,bill_amount,admin_fee,total_amount,provider_cost,customer_amount FROM postpaid_inquiries WHERE id='inq1'"
+        ).fetchone()
+        self.assertEqual(row,('success',300000,2750,302750,300950,304750))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO postpaid_inquiries(
+                  id,user_id,product_id,provider_sku,destination,idempotency_key,inquiry_ref,status,created_at,updated_at
+                ) VALUES('inq2','u1','p1','PLN','530000000001','inq_key_123','NCI002','success',?,?)""",
+                (now,now)
+            )
+
 if __name__=='__main__': unittest.main(verbosity=2)
