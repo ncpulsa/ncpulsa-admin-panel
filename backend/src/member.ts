@@ -3,6 +3,8 @@ import type { Env } from './types';
 import { hashPassword, verifyPassword, createSession, readSession } from './security';
 import { getOtomaxCredentials, requestOtomax, logOtomaxRequest, settleOtomaxTransaction } from './otomax-service';
 
+function productionGate(env: Env): boolean { return env.OTOMAX_PRODUCTION_ENABLED === 'true'; }
+
 const routes = new Hono<{ Bindings: Env }>();
 type Member = { id: string; username: string; name: string; phone: string | null; email: string | null; level: string; status: string };
 async function memberAuth(c: any): Promise<Member | null> {
@@ -252,6 +254,7 @@ async function memberQuote(db: D1Database, userId: string, productId: string) {
 routes.post('/transactions', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  if (!productionGate(c.env)) return c.json({ error: 'Pembelian Production belum dibuka. Saldo provider dan pengunci relay harus siap terlebih dahulu.' }, 503);
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const productId = String(body.product_id || '').trim();
   const destination = String(body.destination || '').trim();
@@ -282,7 +285,7 @@ routes.post('/transactions', async c => {
     reserved = await c.env.DB.batch([
       c.env.DB.prepare('UPDATE wallets SET balance=balance-?,updated_at=? WHERE user_id=? AND balance>=? AND NOT EXISTS(SELECT 1 FROM transactions WHERE user_id=? AND idempotency_key=?)')
         .bind(quote.selling, now, member.id, quote.selling, member.id, idempotencyKey),
-      c.env.DB.prepare('INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at,idempotency_key,provider_mode) SELECT ?,?,?,?,?,?,?,?,\'pending\',?,?,?,\'development\' WHERE changes()=1')
+      c.env.DB.prepare('INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at,idempotency_key,provider_mode) SELECT ?,?,?,?,?,?,?,?,\'pending\',?,?,?,\'production\' WHERE changes()=1')
         .bind(transactionId, member.id, productId, idtrx, destination, quote.cost, quote.selling, quote.selling - quote.cost, now, now, idempotencyKey),
       c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,"debit","transaction_purchase",?,"Pembelian produk melalui Otomax",? WHERE changes()=1')
         .bind(debitId, member.id, -quote.selling, transactionId, now)
@@ -362,6 +365,7 @@ import { requestOtomaxPostpaid, parseOtomaxInquiry, parseOtomaxPayment, jakartaD
 routes.post('/postpaid/inquiry', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  if (!productionGate(c.env)) return c.json({ error: 'Inquiry Production belum dibuka. Saldo provider dan pengunci relay harus siap terlebih dahulu.' }, 503);
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
   const productId = String(body.product_id || '').trim();
   const destination = String(body.destination || '').trim();
@@ -483,6 +487,7 @@ routes.post('/postpaid/inquiries/:id/check', async c => {
 routes.post('/postpaid/inquiries/:id/pay', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  if (!productionGate(c.env)) return c.json({ error: 'Pembayaran Production belum dibuka. Saldo provider dan pengunci relay harus siap terlebih dahulu.' }, 503);
   const inquiry = await c.env.DB.prepare('SELECT * FROM postpaid_inquiries WHERE id=? AND user_id=?')
     .bind(c.req.param('id'), member.id).first<any>();
   if (!inquiry) return c.json({ error: 'Data inquiry tidak ditemukan.' }, 404);
