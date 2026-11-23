@@ -391,125 +391,42 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { selectedCategory = null; destinationConfirmed = false; destination = "" }) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy)
+            val categoryArgs = CategoryScreenArgs(
+                category = selectedCategory!!,
+                destination = destination,
+                destinationConfirmed = destinationConfirmed,
+                products = products,
+                productsLoading = productsLoading,
+                productsError = productsError,
+                purchaseError = purchaseError,
+                onBack = { selectedCategory = null; destinationConfirmed = false; destination = "" },
+                onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
+                onContact = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },
+                onVoice = {
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan nomor tujuan atau Player ID")
                     }
-                    Text(selectedCategory!!, color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    try { speechPicker.launch(intent) } catch (_: Exception) { purchaseError = "Input suara tidak tersedia." }
+                },
+                onContinue = { destinationConfirmed = true },
+                onEditDestination = { destinationConfirmed = false },
+                onSelectProduct = { product ->
+                    selectedProduct = product
+                    inquiry = null
+                    purchaseError = ""
+                    purchaseNotice = ""
                 }
-                if (!destinationConfirmed) {
-                    Text(if (selectedCategory == "Game") "Masukkan Player ID" else if (selectedCategory!!.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    OutlinedTextField(
-                        value = destination,
-                        onValueChange = { destination = it.filter { ch -> ch.isLetterOrDigit() || ch == '+' }.take(80); inquiry = null; purchaseError = "" },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text(if (selectedCategory == "Game") "Player ID / User ID" else if (selectedCategory!!.contains("Pascabayar")) "ID pelanggan / nomor meter" else "Nomor HP tujuan") },
-                        leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Blue) }
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (selectedCategory == "Pulsa" || selectedCategory == "Paket Data") {
-                            OutlinedButton(onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Default.Contacts, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Kontak")
-                            }
-                        }
-                        OutlinedButton(onClick = {
-                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
-                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan nomor tujuan atau Player ID")
-                            }
-                            try { speechPicker.launch(intent) } catch (_: Exception) { purchaseError = "Input suara tidak tersedia." }
-                        }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.Mic, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Suara")
-                        }
-                    }
-                    if (purchaseError.isNotBlank()) Text(purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
-                    Button(
-                        onClick = { if (destination.isNotBlank()) destinationConfirmed = true else purchaseError = "Masukkan nomor tujuan terlebih dahulu." },
-                        enabled = destination.isNotBlank(), modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Blue)
-                    ) { Text("Lanjut Pilih Produk") }
-                } else {
-                    Text("Nomor tujuan: $destination", color = Color(0xFF64748B), fontSize = 12.sp)
-                    TextButton(onClick = { destinationConfirmed = false }) { Text("Ubah nomor tujuan") }
-                }
-                if (destinationConfirmed) {
-                if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
-                val categoryKey = selectedCategory!!.lowercase()
-                val categoryProducts = products.filter { p ->
-                    val name = p.optString("name")
-                    val brand = p.optString("brand")
-                    val category = p.optString("category")
-                    val haystack = "$name $brand $category ${p.optString("code")}".lowercase()
-                    val postpaid = p.optString("product_type") == "postpaid"
-                    val matchesCategory = when (categoryKey) {
-                        "pulsa" -> !postpaid && (haystack.contains("pulsa") || haystack.contains("tsel") || haystack.contains("telkomsel") || haystack.contains("axis") || haystack.contains("xl") || haystack.contains("indosat") || haystack.contains("tri") || haystack.contains("smartfren"))
-                        "paket data" -> !postpaid && (haystack.contains("data") || haystack.contains("internet") || haystack.contains("kuota"))
-                        "token pln" -> !postpaid && (haystack.contains("token") || haystack.contains("pln"))
-                        "game" -> !postpaid && (haystack.contains("game") || haystack.contains("free fire") || haystack.contains("mobile legends") || haystack.contains("mobile legend") || haystack.contains("pubg") || haystack.contains("garena") || haystack.contains("call of duty") || haystack.contains("codm"))
-                        "pln pascabayar" -> postpaid && (haystack.contains("pln") || haystack.contains("listrik"))
-                        "internet pascabayar" -> postpaid && (haystack.contains("internet") || haystack.contains("indihome") || haystack.contains("wifi") || haystack.contains("first media") || haystack.contains("biznet"))
-                        "telepon pascabayar" -> postpaid && (haystack.contains("telepon") || haystack.contains("telkom") || haystack.contains("pascabayar"))
-                        "pascabayar lainnya" -> postpaid
-                        else -> false
-                    }
-                    matchesCategory
-                }
-                if (!productsLoading && productsError.isBlank() && categoryProducts.isEmpty()) {
-                    EmptyHistory("Produk belum tersedia", "Produk kategori ini belum tersedia di katalog.")
-                }
-                categoryProducts.chunked(2).forEach { rowProducts ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        rowProducts.forEach { product ->
-                            val rawName = product.optString("name", "Produk")
-                            val brand = product.optString("brand").replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
-                            val cleanName = rawName
-                                .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
-                                .replace(Regex("\\bREGULER\\b", RegexOption.IGNORE_CASE), "")
-                                .replace(Regex("(\\d+)\\s*RB\\b", RegexOption.IGNORE_CASE)) { "${it.groupValues[1]}.000" }
-                                .replace(Regex("\\s+"), " ").trim()
-                            val displayName = when {
-                                selectedCategory == "Pulsa" && !cleanName.startsWith("Pulsa", true) -> "Pulsa ${if (brand.isNotBlank() && !cleanName.contains(brand, true)) "$brand " else ""}$cleanName"
-                                brand.isNotBlank() && !cleanName.contains(brand, true) -> "$brand $cleanName"
-                                else -> cleanName
-                            }
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = Color.White),
-                                shape = RoundedCornerShape(16.dp),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                                modifier = Modifier.weight(1f).heightIn(min = 142.dp).clickable {
-                                    selectedProduct = product
-                                    destination = ""
-                                    inquiry = null
-                                    purchaseError = ""
-                                    purchaseNotice = ""
-                                }
-                            ) {
-                                Column(Modifier.fillMaxSize()) {
-                                    Box(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Navy, Blue))).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                        Text(displayName.take(30), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
-                                    }
-                                    Column(Modifier.weight(1f).fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                        Text(displayName, color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 3)
-                                        Text(if (product.optString("product_type") == "postpaid") "Cek tagihan dahulu" else "Harga jual", color = Color(0xFF64748B), fontSize = 10.sp)
-                                        Spacer(Modifier.weight(1f))
-                                        Text(
-                                            if (product.optString("product_type") == "postpaid") "Cek tagihan" else rupiah(product.optLong("selling_price", 0L)),
-                                            color = Blue, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        if (rowProducts.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-                }
+            )
+            when (selectedCategory) {
+                "Pulsa" -> PulsaScreen(categoryArgs)
+                "Paket Data" -> PaketDataScreen(categoryArgs)
+                "Game" -> GameScreen(categoryArgs)
+                "Token PLN" -> TokenPlnScreen(categoryArgs)
+                else -> PascabayarScreen(categoryArgs)
             }
         }
-    }
 
     val currentProduct = selectedProduct
     if (currentProduct != null) {
