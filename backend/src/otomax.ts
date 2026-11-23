@@ -130,6 +130,7 @@ router.post('/test-postpaid-inquiry', async c => {
   let response: { httpStatus: number; raw: string };
   try {
     response = await requestOtomaxPostpaid(
+      c.env,
       { id: cfg.id, user: cfg.user, pin: cfg.developmentPin, pass: cfg.developmentPass },
       'pln', '530000000001', idtrx, 5
     );
