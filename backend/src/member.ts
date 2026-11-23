@@ -608,7 +608,7 @@ routes.post('/postpaid/transactions/:id/check', async c => {
   const age = Date.now() - Date.parse(tx.created_at);
   if (!Number.isFinite(age) || age > 90 * 86400000) return c.json({ error: 'Cek status lebih dari 90 hari dibatalkan.' }, 410);
   const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider IN (?,?) AND request_ref=? ORDER BY created_at DESC LIMIT 1')
-    .bind('digiflazz-api', 'digiflazz-api', tx.provider_ref).first<any>();
+    .bind('digiflazz-api', 'digiflazz-api', String(tx.inquiry_ref || tx.provider_ref)).first<any>();
   if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
     return c.json({ error: 'Tunggu minimal 1 menit sebelum cek status pembayaran.' }, 429);
   const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
