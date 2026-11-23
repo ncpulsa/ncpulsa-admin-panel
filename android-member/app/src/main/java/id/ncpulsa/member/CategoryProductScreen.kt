@@ -37,17 +37,35 @@ internal data class CategoryScreenArgs(
     val onSelectProduct: (JSONObject) -> Unit
 )
 
-internal fun isEWalletCatalogProduct(product: JSONObject): Boolean {
-    val category = product.optString("category").lowercase()
-    val brand = product.optString("brand").lowercase()
-    val name = product.optString("name").lowercase()
-    val categoryMatch = listOf("e-money", "emoney", "e-wallet", "ewallet", "uang elektronik").any(category::contains)
-    val walletBrandMatch = listOf("dana", "ovo", "gopay", "go pay", "shopeepay", "linkaja", "isaku", "sakuku", "doku").any {
-        brand.contains(it) || name.contains(it)
-    }
-    return categoryMatch || walletBrandMatch
+private val walletProviders = listOf("DANA", "OVO", "GoPay", "ShopeePay", "LinkAja", "i.saku", "Sakuku", "DOKU")
+private val nonWalletBrands = listOf("axis", "xl", "indosat", "im3", "telkomsel", "tsel", "tri", "smartfren", "by.u", "byu")
+
+internal fun walletProviderName(product: JSONObject): String {
+    val brand = product.optString("brand").trim()
+    val source = "$brand ${product.optString("name")}".lowercase()
+    val compact = source.replace(Regex("[^a-z0-9]"), "")
+    if (nonWalletBrands.any { compact.contains(it.replace(Regex("[^a-z0-9]"), "")) }) return ""
+    return walletProviders.firstOrNull { compact.contains(it.lowercase().replace(Regex("[^a-z0-9]"), "")) }
+        ?: brand.takeIf { it.isNotBlank() && listOf("e-money", "emoney", "e-wallet", "ewallet", "uang elektronik").any(product.optString("category").lowercase()::contains) }.orEmpty()
 }
 
+internal fun isEWalletCatalogProduct(product: JSONObject): Boolean = walletProviderName(product).isNotBlank()
+
+private val knownGameProviders = listOf("Mobile Legends", "Free Fire", "PUBG Mobile", "Call of Duty Mobile", "Valorant", "Roblox", "Genshin Impact", "Honkai Star Rail", "Garena Shell", "Steam Wallet", "Riot Points")
+
+internal fun gameProviderName(product: JSONObject): String {
+    val source = "${product.optString("brand")} ${product.optString("name")} ${product.optString("category")}".lowercase()
+    return knownGameProviders.firstOrNull { provider ->
+        val key = provider.lowercase()
+        source.contains(key) || (key == "mobile legends" && source.contains("mobile legend")) || (key == "call of duty mobile" && source.contains("codm"))
+    } ?: product.optString("brand").trim().takeIf { it.isNotBlank() }.orEmpty()
+}
+
+internal fun isGameCatalogProduct(product: JSONObject): Boolean {
+    val category = product.optString("category").lowercase()
+    val source = "${product.optString("name")} ${product.optString("brand")} ${product.optString("code")}".lowercase()
+    return category.contains("game") || knownGameProviders.any { source.contains(it.lowercase()) } || source.contains("mobile legend") || source.contains("codm")
+}
 private fun productNominal(product: JSONObject): Double? {
     val explicit = listOf("nominal", "amount", "denomination", "product_nominal")
         .firstNotNullOfOrNull { key ->
@@ -92,8 +110,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "e-wallet"
     val walletCategory = categoryKey == "e-wallet"
     val detectedOperator = if (mobileCategory && !walletCategory) detectIndonesianOperator(args.destination) else null
-    val walletNumberReady = args.destination.filter(Char::isDigit).length >= 4
-    val categoryProducts = (if ((mobileCategory && !walletCategory && detectedOperator == null) || (walletCategory && !walletNumberReady)) emptyList() else args.products.filter { p ->
+    val categoryProducts = (if ((mobileCategory && !walletCategory && detectedOperator == null)) emptyList() else args.products.filter { p ->
         val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
         val postpaid = p.optString("product_type") == "postpaid"
         val providerCategory = p.optString("category").lowercase()
@@ -102,9 +119,9 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
             "paket data" -> !postpaid && (providerCategory.contains("data") || providerCategory.contains("internet") || listOf("kuota","paket data").any(haystack::contains))
             "paket telepon" -> !postpaid && (listOf("telpon","telepon","sms & tel","sms dan tel","voice").any(providerCategory::contains) || listOf("telpon","telepon","nelpon","voice","combo").any(haystack::contains))
             "voucher" -> !postpaid && (providerCategory.contains("voucher") || listOf("voucher","steam wallet","google play","itunes","garena shell").any(haystack::contains))
-            "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || p.optString("brand").equals(args.brandFilter, true))
+            "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && walletProviderName(p).equals(args.brandFilter, true)
             "token pln" -> !postpaid && (providerCategory.contains("pln") || listOf("token","pln").any(haystack::contains))
-            "game" -> !postpaid && (providerCategory.contains("game") || listOf("game","free fire","mobile legends","mobile legend","pubg","garena","call of duty","codm").any(haystack::contains))
+            "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
             "pln pascabayar" -> postpaid && listOf("pln","listrik").any(haystack::contains)
             "internet pascabayar" -> postpaid && listOf("internet","indihome","wifi","first media","biznet").any(haystack::contains)
             "telepon pascabayar" -> postpaid && listOf("telepon","telkom","pascabayar").any(haystack::contains)
@@ -176,8 +193,8 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
             if (args.productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             if (args.productsError.isNotBlank()) Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
             if (!args.productsLoading && args.productsError.isBlank() && categoryProducts.isEmpty()) {
-                if (walletCategory && !walletNumberReady) {
-                    Text("Masukkan minimal 4 digit nomor akun ${args.brandFilter} untuk menampilkan produk.", color = Color(0xFF64748B), fontSize = 12.sp)
+                if (walletCategory) {
+                    Text("Produk untuk ${args.brandFilter} belum tersedia di katalog aktif.", color = Color(0xFF64748B), fontSize = 12.sp)
                 } else {
                     EmptyHistory("Produk belum tersedia", "Produk kategori ini belum tersedia di katalog.")
                 }
