@@ -399,7 +399,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             },
             confirmButton = {
                 Button(
-                    enabled = !purchaseBusy && destination.isNotBlank(),
+                    enabled = !purchaseBusy && destination.isNotBlank() && (!postpaid || inquiry == null || inquiry?.optString("status") == "success" || inquiry?.optString("status") == "pending" || inquiry?.optString("status") == "unknown"),
                     onClick = {
                         purchaseScope.launch {
                             purchaseBusy = true
