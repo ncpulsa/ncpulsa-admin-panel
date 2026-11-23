@@ -241,6 +241,9 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var purchaseBusy by remember { mutableStateOf(false) }
     var purchaseError by remember { mutableStateOf("") }
     var purchaseNotice by remember { mutableStateOf("") }
+    var notifications by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var notificationsLoading by remember { mutableStateOf(false) }
+    var showNotifications by remember { mutableStateOf(false) }
     val purchaseScope = rememberCoroutineScope()
     val context = LocalContext.current
     val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -282,6 +285,23 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("NcPulsa", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Halo, " + name.ifBlank { "Member" }, color = Color(0xFF64748B), fontSize = 12.sp)
+            }
+            IconButton(onClick = {
+                showNotifications = true
+                purchaseScope.launch {
+                    notificationsLoading = true
+                    try {
+                        val response = NcPulsaApi.notifications(token)
+                        val rows = response.optJSONArray("items")
+                        notifications = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+                    } catch (e: Exception) { purchaseError = e.message ?: "Notifikasi gagal dimuat." }
+                    finally { notificationsLoading = false }
+                }
+            }) {
+                BadgedBox(badge = {
+                    val unread = notifications.count { it.optString("read_at").isBlank() }
+                    if (unread > 0) Badge { Text(if (unread > 9) "9+" else unread.toString()) }
+                }) { Icon(Icons.Default.Notifications, contentDescription = "Notifikasi", tint = Navy) }
             }
             IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Navy) }
         }
@@ -484,7 +504,47 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             containerColor = Color.White
         )
     }
-}
+
+    if (showNotifications) {
+        AlertDialog(
+            onDismissRequest = { showNotifications = false },
+            title = { Text("Notifikasi NcPulsa", color = Navy, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (notificationsLoading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                    if (!notificationsLoading && notifications.isEmpty())
+                        Text("Belum ada notifikasi transaksi.", color = Color.Gray, fontSize = 13.sp)
+                    notifications.forEach { note ->
+                        Card(colors = CardDefaults.cardColors(containerColor = if (note.optString("read_at").isBlank()) Color(0xFFEAF2FF) else Color(0xFFF8FAFC))) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(note.optString("title"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(note.optString("message"), color = Color.DarkGray, fontSize = 12.sp)
+                                Text(note.optString("created_at"), color = Color.Gray, fontSize = 10.sp)
+                                if (note.optString("read_at").isBlank()) {
+                                    TextButton(onClick = {
+                                        purchaseScope.launch {
+                                            try {
+                                                NcPulsaApi.markNotificationRead(note.optString("id"), token)
+                                                val response = NcPulsaApi.notifications(token)
+                                                val rows = response.optJSONArray("items")
+                                                notifications = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+                                            } catch (e: Exception) { purchaseError = e.message ?: "Notifikasi gagal diperbarui." }
+                                        }
+                                    }) { Text("Tandai sudah dibaca") }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showNotifications = false }) { Text("Tutup") } },
+            containerColor = Color.White
+        )
+    }
+ }
 
 @Composable
 private fun AppMark() {
