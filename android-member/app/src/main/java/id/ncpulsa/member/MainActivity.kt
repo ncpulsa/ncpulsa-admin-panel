@@ -125,8 +125,8 @@ private fun NcPulsaApp() {
                             finally { loading = false }
                         }
                     })
-                    1 -> InfoScreen("Riwayat transaksi", "Riwayat transaksi akan ditampilkan dari server setelah fitur ini disambungkan.", Modifier.padding(padding))
-                    2 -> InfoScreen("Deposit saldo", "Pengajuan deposit dengan nominal kode unik sedang disiapkan. Saldo belum dapat ditambah dari aplikasi pada tahap ini.", Modifier.padding(padding))
+                    1 -> TransactionsScreen(token!!, Modifier.padding(padding))
+                    2 -> WalletHistoryScreen(token!!, Modifier.padding(padding))
                     else -> InfoScreen("Akun saya", "Masuk sebagai $memberName", Modifier.padding(padding), onLogout = {
                         prefs.edit().remove("session_token").apply()
                         token = null
@@ -236,6 +236,113 @@ private fun HomeScreen(name: String, balance: Long, loading: Boolean, error: Str
         }
     }
 }
+
+
+@Composable
+private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
+    var items by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    var refresh by remember { mutableIntStateOf(0) }
+    LaunchedEffect(token, refresh) {
+        loading = true
+        error = ""
+        try {
+            val response = NcPulsaApi.transactions(token)
+            val rows = response.optJSONArray("items")
+            items = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+        } catch (e: Exception) {
+            error = e.message ?: "Riwayat transaksi gagal dimuat."
+        } finally { loading = false }
+    }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Riwayat transaksi", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
+        }
+        Text("Data transaksi akun Anda dari server NcPulsa.", color = Color.Gray, fontSize = 13.sp)
+        if (loading) CircularProgressIndicator()
+        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
+        if (!loading && error.isBlank() && items.isEmpty()) EmptyHistory("Belum ada transaksi", "Transaksi yang sudah dibuat akan muncul di sini.")
+        items.forEach { item ->
+            val status = item.optString("status", "pending").lowercase()
+            val statusColor = when (status) { "success" -> Color(0xFF16803C); "failed" -> Color(0xFFB42318); else -> Color(0xFFB7791F) }
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(item.optString("product_name", "Transaksi"), color = Navy, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(status.uppercase(), color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Tujuan: " + item.optString("destination", "-"), color = Color.DarkGray, fontSize = 13.sp)
+                    Text("Nominal: " + rupiah(item.optLong("selling_price", 0L)), color = Navy, fontWeight = FontWeight.SemiBold)
+                    if (item.optString("serial_number").isNotBlank()) Text("SN: " + item.optString("serial_number"), color = Color.Gray, fontSize = 12.sp)
+                    if (item.optString("provider_message").isNotBlank()) Text(item.optString("provider_message"), color = Color.Gray, fontSize = 12.sp)
+                    Text(item.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WalletHistoryScreen(token: String, modifier: Modifier = Modifier) {
+    var items by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    var refresh by remember { mutableIntStateOf(0) }
+    LaunchedEffect(token, refresh) {
+        loading = true
+        error = ""
+        try {
+            val response = NcPulsaApi.walletLedger(token)
+            val rows = response.optJSONArray("items")
+            items = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+        } catch (e: Exception) {
+            error = e.message ?: "Mutasi saldo gagal dimuat."
+        } finally { loading = false }
+    }
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Saldo & mutasi", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
+        }
+        Text("Riwayat perubahan saldo yang tercatat di server.", color = Color.Gray, fontSize = 13.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)), shape = RoundedCornerShape(14.dp)) {
+            Text("Pengajuan deposit belum diaktifkan. Jangan transfer sebelum permintaan deposit tersedia di aplikasi.", Modifier.padding(14.dp), color = Navy, fontSize = 12.sp)
+        }
+        if (loading) CircularProgressIndicator()
+        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
+        if (!loading && error.isBlank() && items.isEmpty()) EmptyHistory("Belum ada mutasi saldo", "Penambahan dan pemakaian saldo akan tercatat di sini.")
+        items.forEach { item ->
+            val positive = item.optString("direction", "").equals("credit", true)
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (positive) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward, contentDescription = null, tint = if (positive) Color(0xFF16803C) else Color(0xFFB42318))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(item.optString("description", "Mutasi saldo"), color = Navy, fontWeight = FontWeight.SemiBold)
+                        Text(item.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
+                    }
+                    Text((if (positive) "+" else "-") + rupiah(kotlin.math.abs(item.optLong("amount", 0L))), color = if (positive) Color(0xFF16803C) else Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyHistory(title: String, description: String) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Default.History, contentDescription = null, tint = Blue, modifier = Modifier.size(32.dp))
+            Text(title, color = Navy, fontWeight = FontWeight.Bold)
+            Text(description, color = Color.Gray, fontSize = 12.sp)
+        }
+    }
+}
+
+private fun rupiah(amount: Long): String =
+    NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(amount).replace(",00", "")
 
 @Composable
 private fun InfoScreen(title: String, description: String, modifier: Modifier = Modifier, onLogout: (() -> Unit)? = null) {
