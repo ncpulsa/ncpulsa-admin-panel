@@ -881,6 +881,7 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
                         Text(item.optString("product_name", "Transaksi"), color = Navy, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         Text(status.uppercase(), color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
+                    Text("ID transaksi: " + item.optString("provider_ref", "-"), color = Color(0xFF1D4ED8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Text("Tujuan: " + item.optString("destination", "-"), color = Color.DarkGray, fontSize = 13.sp)
                     Text("Nominal: " + rupiah(item.optLong("selling_price", 0L)), color = Navy, fontWeight = FontWeight.SemiBold)
                     if (item.optString("serial_number").isNotBlank()) Text("SN: " + item.optString("serial_number"), color = Color.Gray, fontSize = 12.sp)
@@ -951,6 +952,7 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
                                     appendLine("NC PULSA".padStart((paperColumns + 8) / 2))
                                     appendLine("STRUK TRANSAKSI")
                                     appendLine(separator)
+                                    appendLine("ID     : " + receiptTx.optString("provider_ref"))
                                     appendLine("Produk : " + receiptTx.optString("product_name").take(paperColumns - 9))
                                     appendLine("Tujuan : " + receiptTx.optString("destination").take(paperColumns - 9))
                                     appendLine("Total  : " + rupiah(receiptTx.optLong("selling_price")))
