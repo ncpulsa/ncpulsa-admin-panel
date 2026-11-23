@@ -164,13 +164,14 @@ router.get('/callback', async c => {
   if (diff !== 0) return c.text('UNAUTHORIZED', 401);
 
   const q = c.req.query();
-  const required = ['serverid', 'clientid', 'statuscode', 'kp', 'msisdn', 'sn', 'msg'];
-  if (required.some(key => q[key] === undefined || q[key] === '')) return c.text('INVALID', 400);
+  const required = ['serverid', 'clientid', 'statuscode', 'kp', 'msisdn', 'msg'];
+  if (required.some(key => q[key] === undefined || q[key] === '') || q.sn === undefined) return c.text('INVALID', 400);
   if (q.statuscode !== '1' && q.statuscode !== '2') return c.text('INVALID STATUS', 400);
 
-  const tx = await c.env.DB.prepare('SELECT id,status FROM transactions WHERE provider_ref=?')
+  const tx = await c.env.DB.prepare('SELECT t.id,t.status,t.destination,p.provider_sku FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.provider_ref=?')
     .bind(String(q.clientid)).first<any>();
   if (!tx) return c.text('UNKNOWN TRANSACTION', 404);
+  if (String(q.kp) !== String(tx.provider_sku) || String(q.msisdn) !== String(tx.destination)) return c.text('CALLBACK MISMATCH', 409);
   const now = new Date().toISOString();
   const payload = {
     serverid: q.serverid, clientid: q.clientid, statuscode: q.statuscode,
