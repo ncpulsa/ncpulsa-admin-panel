@@ -220,7 +220,7 @@ export async function requestDigiflazzBalance(credentials: DigiflazzCredentials,
     httpStatus: response.httpStatus,
     raw: response.raw,
     balance: Number.isFinite(balance) && balance >= 0 ? balance : null,
-    message: String(data?.message || json?.message || 'Respons cek saldo tidak dikenali.')
+    message: String(data?.message || json?.message || json?.relay_error || (response.httpStatus >= 400 ? ('Relay/Digiflazz mengembalikan HTTP ' + response.httpStatus) : 'Respons cek saldo tidak dikenali.')).slice(0, 1000)
   };
 }
 
