@@ -1,6 +1,8 @@
 package id.ncpulsa.member
 
 import android.os.Bundle
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.Activity
 import android.Manifest
 import android.content.pm.PackageManager
@@ -8,9 +10,11 @@ import android.os.Build
 import android.provider.Settings
 import android.provider.ContactsContract
 import android.content.Intent
+import android.speech.RecognizerIntent
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -40,6 +44,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
@@ -51,6 +56,17 @@ private val Page = Color(0xFFF4F7FB)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                "ncpulsa_transaction_updates",
+                "Status Transaksi",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply { description = "Pemberitahuan transaksi berhasil atau gagal" }
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
+        }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7001)
+        }
         setContent { NcPulsaApp() }
     }
 }
@@ -65,7 +81,22 @@ private fun NcPulsaApp() {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(0) }
+    var homeNavigationRequest by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(token) {
+        val sessionToken = token
+        if (!sessionToken.isNullOrBlank()) {
+            FirebaseMessaging.getInstance().token
+                .addOnSuccessListener { fcmToken ->
+                    if (fcmToken.isNotBlank()) {
+                        scope.launch {
+                            try { NcPulsaApi.registerFcmToken(fcmToken, sessionToken) } catch (_: Exception) { }
+                        }
+                    }
+                }
+        }
+    }
 
     LaunchedEffect(token) {
         if (!token.isNullOrBlank()) {
@@ -132,6 +163,7 @@ private fun NcPulsaApp() {
                                     if (index == 2) {
                                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
                                     } else {
+                                        if (index == 0 && selectedTab == 0) homeNavigationRequest++
                                         selectedTab = index
                                     }
                                 },
@@ -150,7 +182,7 @@ private fun NcPulsaApp() {
                 }
             ) { padding ->
                 when (selectedTab) {
-                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), onDeposit = { selectedTab = 4 }, onRefresh = {
+                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onDeposit = { selectedTab = 4 }, onRefresh = {
                         scope.launch {
                             loading = true
                             try {
@@ -168,7 +200,7 @@ private fun NcPulsaApp() {
                         token = null
                         selectedTab = 0
                     })
-                    4 -> WalletHistoryScreen(token!!, Modifier.padding(padding))
+                    4 -> WalletHistoryScreen(token!!, balance, Modifier.padding(padding))
                 }
             }
         }
@@ -229,14 +261,35 @@ private fun AuthScreen(
 }
 
 @Composable
-private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, onDeposit: () -> Unit, onRefresh: () -> Unit) {
+private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, homeNavigationRequest: Int, onDeposit: () -> Unit, onRefresh: () -> Unit) {
     var products by remember { mutableStateOf(emptyList<JSONObject>()) }
     var productsLoading by remember { mutableStateOf(true) }
     var productsError by remember { mutableStateOf("") }
     var productRefresh by remember { mutableIntStateOf(0) }
-    var productSearch by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var selectedWalletBrand by remember { mutableStateOf("") }
+    var selectedGameBrand by remember { mutableStateOf("") }
+    var selectedVoucherBrand by remember { mutableStateOf("") }
+    var destinationConfirmed by remember { mutableStateOf(false) }
     var selectedProduct by remember { mutableStateOf<JSONObject?>(null) }
     var destination by remember { mutableStateOf("") }
+    BackHandler(enabled = selectedCategory != null && selectedProduct == null) {
+        if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
+        else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = ""
+        else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = ""
+        else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; selectedVoucherBrand = ""; destinationConfirmed = false; destination = ""; selectedProduct = null }
+    }
+    LaunchedEffect(homeNavigationRequest) {
+        if (homeNavigationRequest > 0) {
+            selectedCategory = null
+            selectedWalletBrand = ""
+            selectedGameBrand = ""
+            selectedVoucherBrand = ""
+            destinationConfirmed = false
+            destination = ""
+            selectedProduct = null
+        }
+    }
     var inquiry by remember { mutableStateOf<JSONObject?>(null) }
     var purchaseBusy by remember { mutableStateOf(false) }
     var purchaseError by remember { mutableStateOf("") }
@@ -246,6 +299,16 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var showNotifications by remember { mutableStateOf(false) }
     val purchaseScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val speechPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+            if (spoken.isNotBlank()) {
+                destination = spoken.filter { it.isLetterOrDigit() || it == '+' }.take(80)
+                inquiry = null
+                purchaseError = ""
+            }
+        }
+    }
     val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         if (result.resultCode == Activity.RESULT_OK && uri != null) {
@@ -256,7 +319,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     null, null, null
                 )?.use { cursor ->
                     if (cursor.moveToFirst()) {
-                        destination = cursor.getString(0).orEmpty().filter { ch -> ch.isDigit() || ch == '+' || ch == ',' || ch == '-' }
+                        val rawNumber = cursor.getString(0).orEmpty()
+                        val digits = rawNumber.filter(Char::isDigit)
+                        destination = when {
+                            digits.startsWith("62") -> "0" + digits.drop(2)
+                            digits.startsWith("8") -> "0" + digits
+                            else -> digits
+                        }
                     }
                 }
             } catch (_: Exception) {
@@ -284,6 +353,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 26.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
+        if (selectedCategory == null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AppMark()
             Spacer(Modifier.width(12.dp))
@@ -357,88 +427,245 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 PhotoBanner(R.drawable.banner_deposit)
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Kategori Prabayar", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { productSearch = "pulsa" }
-                CategoryShortcut("Paket Data", Icons.Default.Language) { productSearch = "data" }
-                CategoryShortcut("Token PLN", Icons.Default.Bolt) { productSearch = "token" }
-                CategoryShortcut("Game", Icons.Default.SportsEsports) { productSearch = "game" }
-            }
-            Text("Kategori Pascabayar", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                CategoryShortcut("Tagihan", Icons.Default.ReceiptLong) { productSearch = "tagihan" }
-                CategoryShortcut("Telkomsel", Icons.Default.PhoneIphone) { productSearch = "pascabayar" }
-                CategoryShortcut("IndiHome", Icons.Default.Wifi) { productSearch = "indihome" }
-                CategoryShortcut("Lainnya", Icons.Default.MoreHoriz) { productSearch = "" }
-            }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Daftar produk", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
-            OutlinedTextField(
-                value = productSearch, onValueChange = { productSearch = it },
-                modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
-                label = { Text("Cari produk atau kategori") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
-            )
-            Text("Harga dan daftar produk diperbarui dari server.", color = Color(0xFF64748B), fontSize = 11.sp)
-            if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-            if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
-            val visibleProducts = products.filter {
-                val q = productSearch.trim().lowercase()
-                q.isBlank() || it.optString("name").lowercase().contains(q) ||
-                    it.optString("brand").lowercase().contains(q) || it.optString("category").lowercase().contains(q)
-            }.take(30)
-            if (!productsLoading && productsError.isBlank() && visibleProducts.isEmpty()) {
-                EmptyHistory("Produk belum tersedia", "Coba kata kunci lain atau muat ulang katalog.")
+        if (selectedCategory == null) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Pilih Layanan", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
+                Text("Pilih kategori untuk melihat daftar produk.", color = Color(0xFF64748B), fontSize = 12.sp)
+                Text("PRABAYAR", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Pulsa dan paket komunikasi", color = Color(0xFF64748B), fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
+                    CategoryShortcut("Paket Data", Icons.Default.Language) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
+                    CategoryShortcut("SMS & Telepon", Icons.Default.PhoneInTalk) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket SMS & Telepon" }
+                }
+                Divider(color = Color(0xFFE5EAF2), thickness = 1.dp)
+                Text("DIGITAL & HIBURAN", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Isi saldo, game, voucher, dan layanan digital", color = Color(0xFF64748B), fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    CategoryShortcut("E-Wallet", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = ""; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                    CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
+                    CategoryShortcut("Voucher", Icons.Default.ConfirmationNumber) { destination = ""; selectedVoucherBrand = ""; destinationConfirmed = false; selectedCategory = "Voucher" }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    CategoryShortcut("Aktivasi Voucher", Icons.Default.SimCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" }
+                    CategoryShortcut("Aktivasi Perdana", Icons.Default.AddCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" }
+                    CategoryShortcut("TV", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
+                }
+                Divider(color = Color(0xFFE5EAF2), thickness = 1.dp)
+                Text("TAGIHAN & TOKEN", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Layanan listrik prabayar dan pascabayar", color = Color(0xFF64748B), fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    CategoryShortcut("Token PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "Token PLN" }
+                    CategoryShortcut("PLN", Icons.Default.ReceiptLong) { destination = ""; destinationConfirmed = false; selectedCategory = "PLN Pascabayar" }
+                    Spacer(Modifier.width(76.dp))
+                }
+                Text("PASCABAYAR", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Cek tagihan sebelum melakukan pembayaran", color = Color(0xFF64748B), fontSize = 11.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    CategoryShortcut("Internet", Icons.Default.Wifi) { destination = ""; destinationConfirmed = false; selectedCategory = "Internet Pascabayar" }
+                    CategoryShortcut("Telepon", Icons.Default.Phone) { destination = ""; destinationConfirmed = false; selectedCategory = "Telepon Pascabayar" }
+                    CategoryShortcut("Lainnya", Icons.Default.MoreHoriz) { destination = ""; destinationConfirmed = false; selectedCategory = "Pascabayar Lainnya" }
+                }
+                if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
             }
-            visibleProducts.forEach { product ->
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().clickable {
+        } else {
+            val categoryArgs = CategoryScreenArgs(
+                category = selectedCategory!!,
+                brandFilter = when (selectedCategory) { "Game" -> selectedGameBrand; "Voucher" -> selectedVoucherBrand; else -> selectedWalletBrand },
+                destination = destination,
+                destinationConfirmed = destinationConfirmed,
+                products = products,
+                productsLoading = productsLoading,
+                productsError = productsError,
+                purchaseError = purchaseError,
+                onBack = { if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = "" else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = "" else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = "" else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; selectedVoucherBrand = ""; destinationConfirmed = false; destination = "" } },
+                onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
+                onContact = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },
+                onVoice = {
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan nomor tujuan atau Player ID")
+                    }
+                    try { speechPicker.launch(intent) } catch (_: Exception) { purchaseError = "Input suara tidak tersedia." }
+                },
+                onContinue = { destinationConfirmed = true },
+                onEditDestination = { destinationConfirmed = false },
+                onSelectProduct = { product ->
                     selectedProduct = product
-                    destination = ""
                     inquiry = null
                     purchaseError = ""
                     purchaseNotice = ""
-                }) {
-                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(42.dp).background(Color(0xFFEAF2FF), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = Blue)
+                }
+            )
+            if (selectedCategory == "Pascabayar Lainnya") {
+                val postpaidCategories = products
+                    .filter { it.optString("product_type").equals("postpaid", true) }
+                    .map { it.optString("category").trim() }
+                    .filter { it.isNotBlank() }
+                    .groupBy { it.lowercase() }
+                    .map { (_, rows) -> rows.first() to rows.size }
+                    .sortedBy { it.first.lowercase() }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { selectedCategory = null; destination = ""; destinationConfirmed = false }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy)
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(product.optString("name", "Produk"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text(listOf(product.optString("brand"), product.optString("category")).filter { it.isNotBlank() }.joinToString(" • "), color = Color.Gray, fontSize = 10.sp)
-                            Text(if (product.optString("product_type") == "postpaid") "Cek tagihan sebelum bayar" else rupiah(product.optLong("selling_price", 0L)), color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Pilih Layanan Pascabayar", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Pilih penyedia layanan terlebih dahulu, seperti saat memilih game. Setelah dipilih, masukkan nomor pelanggan.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    if (postpaidCategories.isEmpty() && !productsLoading) {
+                        EmptyHistory("Layanan belum tersedia", "Belum ada kategori pascabayar aktif pada katalog.")
+                    }
+                    postpaidCategories.forEach { (category, count) ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                selectedCategory = "Pascabayar: $category"
+                                destination = ""
+                                destinationConfirmed = false
+                                inquiry = null
+                                purchaseError = ""
+                            },
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    when {
+                                        category.contains("pln", true) || category.contains("listrik", true) -> Icons.Default.Bolt
+                                        category.contains("internet", true) || category.contains("wifi", true) || category.contains("indihome", true) -> Icons.Default.Wifi
+                                        category.contains("air", true) || category.contains("pdam", true) -> Icons.Default.WaterDrop
+                                        category.contains("telepon", true) || category.contains("telkom", true) -> Icons.Default.PhoneInTalk
+                                        else -> Icons.Default.ReceiptLong
+                                    },
+                                    contentDescription = null,
+                                    tint = Blue,
+                                    modifier = Modifier.size(25.dp)
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(category, color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                    Text("$count produk tersedia", color = Color(0xFF64748B), fontSize = 11.sp)
+                                }
+                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+                            }
                         }
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFF94A3B8))
                     }
                 }
+                        } else if (selectedCategory == "Voucher" && selectedVoucherBrand.isBlank()) {
+                val voucherBrands = products
+                    .filter { isVoucherCatalogProduct(it) }
+                    .map { voucherProviderName(it) }
+                    .filter { it.isNotBlank() }
+                    .distinctBy { it.lowercase() }
+                    .sortedBy { it }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { selectedCategory = null; selectedVoucherBrand = "" }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy)
+                        }
+                        Text("Pilih Voucher", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Pilih penyedia voucher terlebih dahulu, seperti saat memilih game.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    if (voucherBrands.isEmpty() && !productsLoading) EmptyHistory("Voucher belum tersedia", "Produk voucher belum aktif di katalog.")
+                    voucherBrands.forEach { brand ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                selectedVoucherBrand = brand
+                                destination = ""
+                                destinationConfirmed = false
+                            },
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.ConfirmationNumber, contentDescription = null, tint = Blue)
+                                Spacer(Modifier.width(12.dp))
+                                Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+                            }
+                        }
+                    }
+                }
+                        } else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isBlank()) {
+                val walletBrands = products.filter { isEWalletCatalogProduct(it) }.map { walletProviderName(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = { selectedCategory = null; selectedWalletBrand = "" }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }; Text("Pilih E-Wallet", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+                    Text("Pilih penyedia e-wallet terlebih dahulu.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    if (walletBrands.isEmpty() && !productsLoading) EmptyHistory("E-Wallet belum tersedia", "Produk DANA/OVO atau e-wallet lain belum aktif di katalog.")
+                    walletBrands.forEach { brand -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedWalletBrand = brand; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
+                }
+            } else if (selectedCategory == "Game" && selectedGameBrand.isBlank()) {
+                val gameBrands = products.filter { isGameCatalogProduct(it) }.map { gameProviderName(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = { selectedCategory = null; selectedGameBrand = "" }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }; Text("Pilih Game", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+                    Text("Pilih game terlebih dahulu, lalu masukkan User ID / Player ID.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    if (gameBrands.isEmpty() && !productsLoading) EmptyHistory("Game belum tersedia", "Produk game belum aktif di katalog.")
+                    gameBrands.forEach { brand -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedGameBrand = brand; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
+                }
+            } else when (selectedCategory) {
+                "Pulsa" -> PulsaScreen(categoryArgs)
+                "Paket Data" -> PaketDataScreen(categoryArgs)
+                "Game" -> GameScreen(categoryArgs)
+                "Token PLN" -> TokenPlnScreen(categoryArgs)
+                else -> CategoryProductScreen(categoryArgs)
             }
-            if (visibleProducts.size == 30) Text("Menampilkan 30 hasil pertama. Persempit pencarian untuk hasil lainnya.", color = Color.Gray, fontSize = 11.sp)
         }
     }
 
     val currentProduct = selectedProduct
     if (currentProduct != null) {
         val postpaid = currentProduct.optString("product_type") == "postpaid"
+        val mobilePurchase = selectedCategory == "Pulsa" || selectedCategory == "Paket Data" || selectedCategory == "Paket Telepon" || selectedCategory == "Paket SMS & Telepon" || selectedCategory == "E-Wallet"
+        val mobileNumberValid = destination.filter(Char::isDigit).length in 10..13
         AlertDialog(
             onDismissRequest = { if (!purchaseBusy) selectedProduct = null },
             title = { Text(currentProduct.optString("name", "Pembelian"), color = Navy, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(if (postpaid) "Masukkan nomor pelanggan untuk mengecek tagihan." else "Masukkan nomor tujuan pembelian.", color = Color.Gray, fontSize = 13.sp)
-                    OutlinedTextField(
-                        value = destination,
-                        onValueChange = { destination = it.filter { ch -> ch.isLetterOrDigit() || ch == ',' || ch == '.' || ch == '-' }.take(80); inquiry = null; purchaseError = "" },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text(if (postpaid) "Nomor pelanggan" else "Nomor tujuan") },
-                        trailingIcon = {
-                            IconButton(onClick = {
+                    if (mobilePurchase || postpaid) {
+                        Text(if (postpaid) "Nomor pelanggan: $destination" else "Nomor tujuan: $destination", color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(if (postpaid) "Pastikan ID pelanggan sesuai dengan kategori layanan yang dipilih." else "Pastikan nomor sudah benar sebelum melanjutkan pembelian.", color = Color.Gray, fontSize = 11.sp)
+                    } else {
+                        Text(if (postpaid) "Masukkan nomor pelanggan untuk mengecek tagihan." else "Masukkan nomor tujuan pembelian.", color = Color.Gray, fontSize = 13.sp)
+                        OutlinedTextField(
+                            value = destination,
+                            onValueChange = { destination = it.filter { ch -> ch.isLetterOrDigit() || ch == '+' || ch == ',' || ch == '.' || ch == '-' }.take(80); inquiry = null; purchaseError = "" },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text(if (postpaid) "Nomor pelanggan / ID" else "Nomor tujuan / Player ID") },
+                            leadingIcon = { Icon(if (postpaid) Icons.Default.ReceiptLong else Icons.Default.Phone, contentDescription = null) }
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
                                 contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
-                            }) { Icon(Icons.Default.Person, contentDescription = "Pilih dari kontak") }
+                            }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Kontak", fontSize = 12.sp)
+                            }
+                            OutlinedButton(onClick = {
+                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+                                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan nomor tujuan atau Player ID")
+                                }
+                                try { speechPicker.launch(intent) } catch (_: Exception) {
+                                    purchaseError = "Fitur suara tidak tersedia di perangkat ini."
+                                }
+                            }, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Suara", fontSize = 12.sp)
+                            }
                         }
-                    )
+                    }
                     if (inquiry != null) {
                         val bill = inquiry!!
                         Divider()
@@ -457,7 +684,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             },
             confirmButton = {
                 Button(
-                    enabled = !purchaseBusy && destination.isNotBlank() && (!postpaid || inquiry == null || inquiry?.optString("status") == "success" || inquiry?.optString("status") == "pending" || inquiry?.optString("status") == "unknown"),
+                    enabled = !purchaseBusy && (if (mobilePurchase) mobileNumberValid else destination.isNotBlank()) && (!postpaid || inquiry == null || inquiry?.optString("status") == "success" || inquiry?.optString("status") == "pending" || inquiry?.optString("status") == "unknown"),
                     onClick = {
                         purchaseScope.launch {
                             purchaseBusy = true
@@ -765,19 +992,24 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
  }
 
 @Composable
-private fun WalletHistoryScreen(token: String, modifier: Modifier = Modifier) {
+private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier = Modifier) {
     var items by remember { mutableStateOf(emptyList<JSONObject>()) }
     var deposits by remember { mutableStateOf(emptyList<JSONObject>()) }
     var bankAccounts by remember { mutableStateOf(emptyList<JSONObject>()) }
     var bankError by remember { mutableStateOf("") }
     val clipboard = LocalClipboardManager.current
-    var amountText by remember { mutableStateOf("100000") }
+    var amountText by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var creating by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
+    var activeDeposit by remember { mutableStateOf<JSONObject?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
+    var showHistory by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val quickAmounts = listOf(25000L, 50000L, 100000L, 200000L, 500000L, 1000000L)
+
+    BackHandler(enabled = showHistory) { showHistory = false }
 
     LaunchedEffect(token, refresh) {
         loading = true
@@ -789,164 +1021,295 @@ private fun WalletHistoryScreen(token: String, modifier: Modifier = Modifier) {
             val depositResponse = NcPulsaApi.deposits(token)
             val depositRows = depositResponse.optJSONArray("items")
             deposits = (0 until (depositRows?.length() ?: 0)).mapNotNull { depositRows?.optJSONObject(it) }
+            if (activeDeposit == null) activeDeposit = deposits.firstOrNull { it.optString("status", "pending").equals("pending", true) }
             bankAccounts = try {
                 val bankResponse = NcPulsaApi.bankAccounts(token)
                 val bankRows = bankResponse.optJSONArray("items")
                 bankError = ""
                 (0 until (bankRows?.length() ?: 0)).mapNotNull { bankRows?.optJSONObject(it) }
             } catch (e: Exception) {
-                bankError = e.message ?: "Gagal mengambil rekening dari server."
+                bankError = e.message ?: "Gagal mengambil metode pembayaran."
                 emptyList()
             }
         } catch (e: Exception) {
-            error = e.message ?: "Data deposit dan mutasi saldo gagal dimuat."
+            error = e.message ?: "Data deposit gagal dimuat."
         } finally { loading = false }
     }
 
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Deposit & saldo", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
-        }
-        Text("Buat permintaan deposit tanpa mengunggah foto bukti transfer.", color = Color.Gray, fontSize = 13.sp)
-        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Rekening resmi NcPulsa", color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                if (bankAccounts.isEmpty()) {
-                    Text(
-                        if (bankError.isNotBlank()) "Rekening gagal dimuat: $bankError" else "Rekening aktif belum tersedia. Jangan melakukan transfer sebelum rekening resmi ditampilkan.",
-                        color = Color(0xFFB42318), fontSize = 13.sp, fontWeight = FontWeight.SemiBold
-                    )
-                } else {
-                    bankAccounts.forEach { bank ->
-                        Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(bank.optString("bank_name"), color = Navy, fontWeight = FontWeight.Bold)
+    if (showHistory) {
+        Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { showHistory = false }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }
+                Text("Riwayat Deposit", color = Navy, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
+            }
+            Text("Pantau status seluruh permintaan deposit dan perubahan saldo akun.", color = Color.Gray, fontSize = 13.sp)
+            if (loading) CircularProgressIndicator()
+            if (!loading && deposits.isEmpty()) EmptyHistory("Belum ada deposit", "Permintaan deposit yang dibuat akan tampil di halaman ini.")
+            deposits.forEach { item ->
+                val code = item.optString("unique_code")
+                val status = item.optString("status", "pending").lowercase()
+                val statusLabel = when (status) {
+                    "approved" -> "BERHASIL"
+                    "rejected" -> "DITOLAK"
+                    "expired" -> "KEDALUWARSA"
+                    else -> "MENUNGGU"
+                }
+                val statusColor = when (status) {
+                    "approved" -> Color(0xFF16803C)
+                    "rejected", "expired" -> Color(0xFFB42318)
+                    else -> Color(0xFFB7791F)
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Deposit saldo", color = Navy, fontWeight = FontWeight.Bold)
+                                Text(item.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
+                            }
+                            Surface(color = statusColor.copy(alpha = 0.10f), shape = RoundedCornerShape(20.dp)) {
+                                Text(statusLabel, color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                            }
+                        }
+                        HorizontalDivider(color = Page)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Nominal deposit", color = Color.Gray, fontSize = 11.sp)
+                                Text(rupiah(item.optLong("base_amount")), color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            }
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Total transfer", color = Color.Gray, fontSize = 11.sp)
+                                Text(rupiah(item.optLong("transfer_amount")), color = Blue, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                            }
+                        }
+                        if (code.isNotBlank()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(bank.optString("account_number"), color = Blue, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                                TextButton(onClick = { clipboard.setText(AnnotatedString(bank.optString("account_number"))) }) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Salin")
+                                Text("Kode unik: $code", color = Color(0xFF64748B), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { clipboard.setText(AnnotatedString(item.optLong("transfer_amount").toString())) }) {
+                                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(4.dp)); Text("Salin nominal")
                                 }
                             }
-                            Text("a.n. " + bank.optString("account_name"), color = Color.DarkGray, fontSize = 12.sp)
                         }
+                        if (item.optString("expires_at").isNotBlank() && status == "pending") {
+                            Text("Batas pembayaran: " + item.optString("expires_at"), color = Color.Gray, fontSize = 11.sp)
+                        }
+                        if (item.optString("admin_note").isNotBlank()) Text("Catatan: " + item.optString("admin_note"), color = Color.Gray, fontSize = 12.sp)
                     }
-                    Text("Pastikan nama bank, nomor rekening, dan pemilik rekening cocok sebelum transfer.", color = Color.Gray, fontSize = 11.sp)
+                }
+            }
+            Text("Mutasi saldo", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            if (!loading && items.isEmpty()) EmptyHistory("Belum ada mutasi saldo", "Penambahan dan pemakaian saldo akan tercatat di sini.")
+            items.forEach { item ->
+                val positive = item.optString("direction", "").equals("credit", true)
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (positive) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward, contentDescription = null, tint = if (positive) Color(0xFF16803C) else Color(0xFFB42318))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(item.optString("description", "Mutasi saldo"), color = Navy, fontWeight = FontWeight.SemiBold)
+                            Text(item.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
+                        }
+                        Text((if (positive) "+" else "-") + rupiah(kotlin.math.abs(item.optLong("amount", 0L))), color = if (positive) Color(0xFF16803C) else Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
                 }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)), shape = RoundedCornerShape(14.dp)) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Cara kerja kode unik", color = Navy, fontWeight = FontWeight.Bold)
-                Text("Kode 3 digit ditambahkan otomatis ke nominal transfer. Masa berlaku permintaan 24 jam. Saldo masuk setelah admin memverifikasi dana diterima.", color = Navy, fontSize = 12.sp)
-                Text("Transfer hanya ke rekening resmi NcPulsa. Jangan transfer jika informasi rekening resmi belum diberikan.", color = Color(0xFF9A3412), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        return
+    }
+
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Deposit", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("Isi saldo NcPulsa dengan mudah dan aman", color = Color.Gray, fontSize = 12.sp)
+            }
+            IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF0B3975), Color(0xFF1677F2)))).padding(20.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color.White)
+                        Spacer(Modifier.width(8.dp))
+                        Text("SALDO TERSEDIA", color = Color(0xFFDCEBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(rupiah(balance), color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Saldo akan bertambah setelah pembayaran terverifikasi.", color = Color(0xFFDCEBFF), fontSize = 11.sp)
+                }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Buat permintaan deposit", color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Pilih nominal deposit", color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("IDR", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    quickAmounts.chunked(2).forEach { rowAmounts ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
+                            rowAmounts.forEach { value ->
+                                val selected = amountText.toLongOrNull() == value
+                                Surface(
+                                    onClick = { amountText = value.toString(); error = ""; notice = "" },
+                                    color = if (selected) Color(0xFFEAF2FF) else Page,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Blue else Color(0xFFE5EAF2)),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Column(Modifier.padding(vertical = 13.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(rupiah(value), color = if (selected) Blue else Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        if (selected) Text("Dipilih", color = Blue, fontSize = 10.sp)
+                                    }
+                                }
+                            }
+                            if (rowAmounts.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = amountText,
-                    onValueChange = { amountText = it.filter { ch -> ch.isDigit() }.take(9); error = ""; notice = "" },
+                    onValueChange = { amountText = it.filter(Char::isDigit).take(9); error = ""; notice = "" },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Nominal dasar (Rp)") },
-                    placeholder = { Text("Contoh: 100000") }
+                    label = { Text("Atau masukkan nominal sendiri") },
+                    placeholder = { Text("Contoh: 75000") },
+                    leadingIcon = { Text("Rp", color = Blue, fontWeight = FontWeight.Bold) }
                 )
-                Text("Minimal Rp1.000 · Maksimal Rp100.000.000 · Kode unik ditambahkan otomatis", color = Color.Gray, fontSize = 11.sp)
-                Button(
-                    onClick = {
-                        val amount = amountText.toLongOrNull()
-                        if (amount == null || amount < 1000L || amount > 100000000L) {
-                            error = "Masukkan nominal antara Rp1.000 sampai Rp100.000.000."
-                        } else {
-                            creating = true
-                            error = ""
-                            notice = ""
-                            scope.launch {
-                                try {
-                                    val response = NcPulsaApi.createDeposit(amount, token)
-                                    notice = "Permintaan berhasil dibuat. Total transfer: " + rupiah(response.optLong("transfer_amount"))
-                                    amountText = ""
-                                    refresh++
-                                } catch (e: Exception) {
-                                    error = e.message ?: "Permintaan deposit gagal dibuat."
-                                } finally { creating = false }
+                Text("Minimal Rp1.000 · Maksimal Rp100.000.000", color = Color.Gray, fontSize = 11.sp)
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
+                Icon(Icons.Default.Info, contentDescription = null, tint = Blue)
+                Spacer(Modifier.width(9.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Cara pembayaran", color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Masukkan nominal lalu buat permintaan deposit. Informasi bank dan nomor rekening akan ditampilkan setelah permintaan berhasil dibuat.", color = Navy, fontSize = 11.sp)
+                }
+            }
+        }
+
+        Button(
+            onClick = {
+                val amount = amountText.toLongOrNull()
+                if (amount == null || amount < 1000L || amount > 100000000L) {
+                    error = "Masukkan nominal antara Rp1.000 sampai Rp100.000.000."
+                } else if (bankAccounts.isEmpty()) {
+                    error = "Metode pembayaran belum tersedia. Hubungi admin NcPulsa."
+                } else {
+                    creating = true
+                    error = ""
+                    notice = ""
+                    scope.launch {
+                        try {
+                            val response = NcPulsaApi.createDeposit(amount, token)
+                            activeDeposit = response
+                            notice = "Permintaan deposit berhasil dibuat. Silakan transfer sesuai detail rekening di bawah ini."
+                            amountText = ""
+                            refresh++
+                        } catch (e: Exception) {
+                            error = e.message ?: "Permintaan deposit gagal dibuat."
+                        } finally { creating = false }
+                    }
+                }
+            },
+            enabled = !creating && !loading && bankAccounts.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            if (creating) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+            else Text("Buat permintaan deposit", fontWeight = FontWeight.Bold)
+        }
+        if (notice.isNotBlank()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F7EE)), shape = RoundedCornerShape(12.dp)) {
+                Text(notice, color = Color(0xFF16803C), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(13.dp))
+            }
+        }
+        if (activeDeposit != null) {
+            val deposit = activeDeposit!!
+            val transferAmount = deposit.optLong("transfer_amount")
+            val baseAmount = deposit.optLong("base_amount")
+            val status = deposit.optString("status", "pending").lowercase()
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(color = Color(0xFFE8F7EE), shape = RoundedCornerShape(12.dp)) {
+                            Icon(Icons.Default.AccountBalance, contentDescription = null, tint = Color(0xFF16803C), modifier = Modifier.padding(10.dp))
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Instruksi pembayaran", color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            Text("Permintaan deposit berhasil dibuat", color = Color(0xFF16803C), fontSize = 11.sp)
+                        }
+                        Surface(color = Color(0xFFFFF4DB), shape = RoundedCornerShape(20.dp)) {
+                            Text(if (status == "pending") "MENUNGGU" else status.uppercase(), color = Color(0xFF9A6700), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                        }
+                    }
+                    HorizontalDivider(color = Page)
+                    Text("TRANSFER TEPAT SEJUMLAH", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(rupiah(transferAmount), color = Blue, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Nominal deposit " + rupiah(baseAmount), color = Color.Gray, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { clipboard.setText(AnnotatedString(transferAmount.toString())) }) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp)); Text("Salin nominal")
+                        }
+                    }
+                    HorizontalDivider(color = Page)
+                    Text("TRANSFER KE REKENING RESMI", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    if (bankAccounts.isEmpty()) {
+                        Text(if (bankError.isNotBlank()) bankError else "Rekening pembayaran belum tersedia. Hubungi admin NcPulsa.", color = Color(0xFFB42318), fontSize = 12.sp)
+                    } else {
+                        bankAccounts.forEach { bank ->
+                            Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text(bank.optString("bank_name", "Transfer bank"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(bank.optString("account_number"), color = Blue, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { clipboard.setText(AnnotatedString(bank.optString("account_number"))) }) {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(3.dp)); Text("Salin")
+                                    }
+                                }
+                                Text("Atas nama " + bank.optString("account_name"), color = Color.DarkGray, fontSize = 12.sp)
                             }
                         }
-                    },
-                    enabled = !creating && bankAccounts.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    if (creating) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                    else Text("Buat permintaan deposit")
+                    }
+                    if (deposit.optString("expires_at").isNotBlank()) {
+                        Text("Batas pembayaran: " + deposit.optString("expires_at"), color = Color(0xFF9A6700), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text("Saldo akan masuk setelah pembayaran diterima dan diverifikasi admin. Jangan transfer ke rekening selain yang tertera di aplikasi.", color = Color.Gray, fontSize = 11.sp)
                 }
-                if (notice.isNotBlank()) Text(notice, color = Color(0xFF16803C), fontSize = 12.sp)
-                if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
             }
         }
+        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
 
-        Text("Riwayat permintaan deposit", color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        if (loading) CircularProgressIndicator()
-        if (!loading && deposits.isEmpty()) EmptyHistory("Belum ada permintaan deposit", "Permintaan yang dibuat akan muncul di sini.")
-        deposits.forEach { item ->
-            val code = item.optString("unique_code")
-            val status = item.optString("status", "pending").lowercase()
-            val statusLabel = when (status) {
-                "approved" -> "DISETUJUI"
-                "rejected" -> "DITOLAK"
-                else -> "MENUNGGU"
-            }
-            val statusColor = when (status) {
-                "approved" -> Color(0xFF16803C)
-                "rejected" -> Color(0xFFB42318)
-                else -> Color(0xFFB7791F)
-            }
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Deposit", color = Navy, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Text(statusLabel, color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Text("Nominal dasar: " + rupiah(item.optLong("base_amount")), color = Color.DarkGray, fontSize = 12.sp)
-                    if (code.isNotBlank()) {
-                        Text("KODE UNIK", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                        Text(code, color = Blue, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("TOTAL TRANSFER", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Text(rupiah(item.optLong("transfer_amount")), color = Navy, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                        }
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(item.optLong("transfer_amount").toString())) }) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Salin nominal")
-                        }
-                    }
-                    Text("Berlaku sampai: " + item.optString("expires_at", "-"), color = Color.Gray, fontSize = 11.sp)
-                    if (item.optString("admin_note").isNotBlank()) Text("Catatan admin: " + item.optString("admin_note"), color = Color.Gray, fontSize = 11.sp)
+        Card(
+            onClick = { showHistory = true },
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(12.dp)) {
+                    Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Blue, modifier = Modifier.padding(11.dp))
                 }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Riwayat deposit", color = Navy, fontWeight = FontWeight.Bold)
+                    Text("Lihat status dan detail permintaan deposit", color = Color.Gray, fontSize = 11.sp)
+                }
+                Text("›", color = Blue, fontSize = 26.sp)
             }
         }
-
-        Text("Mutasi saldo", color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        if (!loading && items.isEmpty()) EmptyHistory("Belum ada mutasi saldo", "Penambahan dan pemakaian saldo akan tercatat di sini.")
-        items.forEach { item ->
-            val positive = item.optString("direction", "").equals("credit", true)
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (positive) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward, contentDescription = null, tint = if (positive) Color(0xFF16803C) else Color(0xFFB42318))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(item.optString("description", "Mutasi saldo"), color = Navy, fontWeight = FontWeight.SemiBold)
-                        Text(item.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
-                    }
-                    Text((if (positive) "+" else "-") + rupiah(kotlin.math.abs(item.optLong("amount", 0L))), color = if (positive) Color(0xFF16803C) else Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
-            }
-        }
+        if (error.isNotBlank() && loading) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
     }
 }
 
@@ -965,44 +1328,195 @@ private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout
         finally { loading = false }
     }
 
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    val data = profile
+    val displayName = data?.optString("name").orEmpty().ifBlank { "Member NcPulsa" }
+    val username = data?.optString("username").orEmpty().ifBlank { "-" }
+    val level = data?.optString("level").orEmpty().ifBlank { "Member" }
+    val status = data?.optString("status").orEmpty().ifBlank { "Aktif" }
+    val initials = displayName.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        .take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifBlank { "N" }
+
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp).padding(top = 16.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Akun saya", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang profil") }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Profil & Akun", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Kelola informasi akun NcPulsa Anda", color = Color(0xFF64748B), fontSize = 12.sp)
+            }
+            IconButton(onClick = { refresh++ }, enabled = !loading) {
+                Icon(Icons.Default.Refresh, contentDescription = "Muat ulang profil", tint = Blue)
+            }
         }
-        Text("Informasi akun yang tersimpan di server NcPulsa.", color = Color.Gray, fontSize = 13.sp)
-        if (loading) CircularProgressIndicator()
-        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
-        profile?.let { data ->
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    ProfileRow("Nama lengkap", data.optString("name").ifBlank { "-" })
-                    ProfileRow("Username", data.optString("username").ifBlank { "-" })
-                    ProfileRow("Nomor HP", data.optString("phone").ifBlank { "-" })
-                    ProfileRow("Email", data.optString("email").ifBlank { "Belum diisi" })
-                    ProfileRow("Level akun", data.optString("level").ifBlank { "Member" })
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(
+                Modifier.fillMaxWidth()
+                    .background(Brush.linearGradient(listOf(Color(0xFF092B55), Color(0xFF1677F2), Color(0xFF36A5F8))))
+                    .padding(20.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color.White.copy(alpha = 0.18f),
+                            modifier = Modifier.size(58.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(initials, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                        Spacer(Modifier.width(13.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(displayName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("@$username", color = Color(0xFFDCEBFF), fontSize = 12.sp)
+                        }
+                        Icon(Icons.Default.VerifiedUser, contentDescription = "Akun NcPulsa", tint = Color.White, modifier = Modifier.size(23.dp))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(color = Color.White.copy(alpha = 0.17f), shape = RoundedCornerShape(30.dp)) {
+                            Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFFFD76A), modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(level, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Surface(color = Color(0x3328C781), shape = RoundedCornerShape(30.dp)) {
+                            Row(Modifier.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(7.dp).background(Color(0xFF64E6A5), RoundedCornerShape(50)))
+                                Spacer(Modifier.width(6.dp))
+                                Text(status.replaceFirstChar { it.uppercase() }, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
                 }
             }
         }
-        Text("Pengubahan data profil akan ditambahkan setelah endpoint pembaruan akun tersedia.", color = Color.Gray, fontSize = 12.sp)
-        OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+
+        if (loading && data == null) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Blue)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Memuat informasi akun...", color = Color(0xFF64748B), fontSize = 13.sp)
+                }
+            }
+        }
+        if (error.isNotBlank()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1F0)), shape = RoundedCornerShape(14.dp)) {
+                Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFFB42318))
+                    Spacer(Modifier.width(9.dp))
+                    Text(error, color = Color(0xFFB42318), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { refresh++ }) { Text("Coba lagi") }
+                }
+            }
+        }
+
+        Text("INFORMASI PRIBADI", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) {
+                ProfileDetailRow(Icons.Default.Person, "Nama lengkap", data?.optString("name").orEmpty().ifBlank { "Belum tersedia" })
+                HorizontalDivider(color = Color(0xFFF0F3F8))
+                ProfileDetailRow(Icons.Default.Badge, "Username", username)
+                HorizontalDivider(color = Color(0xFFF0F3F8))
+                ProfileDetailRow(Icons.Default.Phone, "Nomor HP", data?.optString("phone").orEmpty().ifBlank { "Belum diisi" })
+                HorizontalDivider(color = Color(0xFFF0F3F8))
+                ProfileDetailRow(Icons.Default.Email, "Email", data?.optString("email").orEmpty().ifBlank { "Belum diisi" })
+            }
+        }
+
+        Text("PREFERENSI & KEAMANAN", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(11.dp)) {
+                        Icon(Icons.Default.Shield, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp))
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Keamanan akun", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Jangan bagikan kata sandi dan kode OTP Anda", color = Color(0xFF64748B), fontSize = 11.sp)
+                    }
+                    Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
+                }
+                HorizontalDivider(color = Color(0xFFF0F3F8))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(11.dp)) {
+                        Icon(Icons.Default.Info, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp))
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Informasi aplikasi", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("NcPulsa · Layanan transaksi digital", color = Color(0xFF64748B), fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)),
+            shape = RoundedCornerShape(15.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
+                Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Blue, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(9.dp))
+                Text(
+                    "Pastikan nomor HP dan email akun selalu benar agar informasi transaksi dapat diterima dengan lancar.",
+                    color = Navy, fontSize = 11.sp, lineHeight = 16.sp
+                )
+            }
+        }
+
+        OutlinedButton(
+            onClick = onLogout,
+            modifier = Modifier.fillMaxWidth().height(51.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB42318)),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF2C7C4))
+        ) {
             Icon(Icons.Default.Logout, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Keluar akun")
+            Spacer(Modifier.width(9.dp))
+            Text("Keluar dari akun", fontWeight = FontWeight.Bold)
+        }
+        Text("NcPulsa • Akun Anda dilindungi", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+@Composable
+private fun ProfileDetailRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(color = Color(0xFFF1F6FF), shape = RoundedCornerShape(11.dp)) {
+            Icon(icon, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp).size(18.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(label, color = Color(0xFF8491A5), fontSize = 10.sp)
+            Text(value, color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
 @Composable
-private fun ProfileRow(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(label, color = Color.Gray, fontSize = 11.sp)
-        Text(value, color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-    }
-}
-
-@Composable
-private fun EmptyHistory(title: String, description: String) {
+internal fun EmptyHistory(title: String, description: String) {
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Default.History, contentDescription = null, tint = Blue, modifier = Modifier.size(32.dp))
@@ -1012,7 +1526,7 @@ private fun EmptyHistory(title: String, description: String) {
     }
 }
 
-private fun rupiah(amount: Long): String =
+internal fun rupiah(amount: Long): String =
     NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(amount).replace(",00", "")
 
 @Composable

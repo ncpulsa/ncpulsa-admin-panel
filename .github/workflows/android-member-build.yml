@@ -1,4 +1,5 @@
 name: Android Member Build
+# Rebuild after fixing missing Compose icon imports
 
 on:
   pull_request:
@@ -42,7 +43,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ncpulsa-member-debug
+          name: ncpulsa-member-v0.4.3-debug
           path: android-member/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 

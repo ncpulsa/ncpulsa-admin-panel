@@ -84,6 +84,32 @@ routes.get('/dashboard', async c => {
 });
 
 
+
+routes.post('/push-token', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const token = String(body.token || '').trim();
+  const platform = String(body.platform || 'android');
+  if (token.length < 20 || token.length > 4096 || !['android'].includes(platform))
+    return c.json({ error: 'Token perangkat tidak valid.' }, 400);
+  const now = new Date().toISOString();
+  await c.env.DB.prepare(`INSERT INTO member_push_tokens(id,user_id,token,platform,created_at,updated_at)
+    VALUES(?,?,?,?,?,?) ON CONFLICT(token) DO UPDATE SET user_id=excluded.user_id,platform=excluded.platform,updated_at=excluded.updated_at`)
+    .bind(crypto.randomUUID(), member.id, token, platform, now, now).run();
+  return c.json({ ok: true });
+});
+
+routes.delete('/push-token', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const token = String(body.token || '').trim();
+  if (!token) return c.json({ error: 'Token perangkat wajib diisi.' }, 400);
+  await c.env.DB.prepare('DELETE FROM member_push_tokens WHERE user_id=? AND token=?').bind(member.id, token).run();
+  return c.json({ ok: true });
+});
+
 routes.get('/notifications', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
@@ -104,7 +130,7 @@ routes.post('/notifications/:id/read', async c => {
 routes.get('/products', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const rows = await c.env.DB.prepare(`SELECT p.id,p.name,p.brand,
+  const rows = await c.env.DB.prepare(`SELECT p.id,p.name,p.brand,p.provider_description AS description,
     COALESCE(up.selling_price,
       CASE pr.markup_type
         WHEN 'fixed' THEN p.cost_price + pr.markup_value
@@ -309,7 +335,7 @@ routes.post('/transactions', async c => {
     outcome = await requestOtomax(c.env, credentials, String(quote.product.provider_sku), destination, idtrx);
     await logOtomaxRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed') {
-      await settleOtomaxTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response');
+      await settleOtomaxTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response', c.env);
     }
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Network error';
@@ -349,7 +375,7 @@ routes.post('/transactions/:id/check', async c => {
     const outcome = await requestOtomax(c.env, credentials, String(tx.provider_sku || ''), String(tx.destination), String(tx.provider_ref));
     await logOtomaxRequest(c.env.DB, String(tx.provider_ref), outcome.httpStatus, outcome.raw, Date.now() - started);
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed')
-      await settleOtomaxTransaction(c.env.DB, tx.id, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response');
+      await settleOtomaxTransaction(c.env.DB, tx.id, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response', c.env);
   } catch (e) {
     await logOtomaxRequest(c.env.DB, String(tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
     return c.json({ ok: false, status: 'pending', message: 'Pengecekan gagal dijangkau. Saldo tetap ditahan sampai status terverifikasi.' }, 502);
@@ -551,7 +577,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
   }
   await logOtomaxRequest(c.env.DB, payRef, httpStatus, raw, Date.now() - started);
   if (payment.status === 'success' || payment.status === 'failed')
-    await settleOtomaxTransaction(c.env.DB, txId, payment.status, payment.serialNumber, payment.message, 'otomax_response');
+    await settleOtomaxTransaction(c.env.DB, txId, payment.status, payment.serialNumber, payment.message, 'otomax_response', c.env);
   const saved = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
     .bind(txId).first<any>();
   return c.json({
@@ -584,7 +610,7 @@ routes.post('/postpaid/transactions/:id/check', async c => {
     await logOtomaxRequest(c.env.DB, String(tx.provider_ref), response.httpStatus, response.raw, Date.now() - started);
     const parsed = confirmedOtomaxPayment(response.httpStatus, response.raw);
     if (parsed.status === 'success' || parsed.status === 'failed')
-      await settleOtomaxTransaction(c.env.DB, tx.id, parsed.status, parsed.serialNumber, parsed.message, 'otomax_response');
+      await settleOtomaxTransaction(c.env.DB, tx.id, parsed.status, parsed.serialNumber, parsed.message, 'otomax_response', c.env);
   } catch (e) {
     await logOtomaxRequest(c.env.DB, String(tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
     return c.json({ ok: false, status: 'pending', message: 'Status belum dapat diverifikasi. Saldo tetap ditahan.' }, 502);

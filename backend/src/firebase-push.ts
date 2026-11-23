@@ -1,0 +1,94 @@
+import type { Env } from './types';
+
+function base64Url(input: Uint8Array | string): string {
+  const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : input;
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+async function accessToken(env: Env): Promise<string> {
+  const email = String(env.FCM_CLIENT_EMAIL || '').trim();
+  const pem = String(env.FCM_PRIVATE_KEY || '').replace(/\\n/g, '\n');
+  if (!email || !pem) throw new Error('FCM service account is not configured');
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = base64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' })) + '.' +
+    base64Url(JSON.stringify({
+      iss: email,
+      scope: 'https://www.googleapis.com/auth/firebase.messaging',
+      aud: 'https://oauth2.googleapis.com/token',
+      iat: now,
+      exp: now + 3600
+    }));
+  const keyBytes = Uint8Array.from(
+    atob(pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, '')),
+    ch => ch.charCodeAt(0)
+  );
+  const key = await crypto.subtle.importKey(
+    'pkcs8', keyBytes, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']
+  );
+  const signature = await crypto.subtle.sign(
+    'RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned)
+  );
+  const assertion = unsigned + '.' + base64Url(new Uint8Array(signature));
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion
+    })
+  });
+  if (!response.ok) throw new Error('FCM OAuth token request failed: ' + response.status);
+  const result = await response.json() as { access_token?: string };
+  if (!result.access_token) throw new Error('FCM OAuth token missing');
+  return result.access_token;
+}
+
+export async function sendTransactionPush(
+  env: Env,
+  userId: string,
+  transactionId: string,
+  status: 'success' | 'failed'
+): Promise<void> {
+  const projectId = String(env.FCM_PROJECT_ID || '').trim();
+  if (!projectId || !env.FCM_CLIENT_EMAIL || !env.FCM_PRIVATE_KEY) return;
+  const [tokens, tx] = await Promise.all([
+    env.DB.prepare('SELECT token FROM member_push_tokens WHERE user_id=?').bind(userId).all<{ token: string }>(),
+    env.DB.prepare('SELECT t.destination,t.selling_price,p.name product_name FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.id=? AND t.user_id=?')
+      .bind(transactionId, userId).first<any>()
+  ]);
+  if (!tokens.results.length || !tx) return;
+  const access = await accessToken(env);
+  const title = status === 'success' ? 'Transaksi berhasil' : 'Transaksi gagal';
+  const destination = String(tx.destination || '');
+  const masked = destination.length > 4 ? destination.slice(0, 2) + '••••' + destination.slice(-2) : '••••';
+  const body = status === 'success'
+    ? `${tx.product_name} untuk ${masked} berhasil diproses.`
+    : `${tx.product_name} untuk ${masked} gagal. Saldo dikembalikan.`;
+  const expired: string[] = [];
+  await Promise.all(tokens.results.map(async row => {
+    const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/messages:send`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: {
+          token: row.token,
+          notification: { title, body },
+          data: { title, body, transaction_id: transactionId, status },
+          android: { priority: 'HIGH', notification: { channel_id: 'ncpulsa_transaction_updates' } }
+        }
+      })
+    });
+    if (!response.ok) {
+      const detail = await response.text();
+      if (response.status === 404 || response.status === 400 && /UNREGISTERED|registration-token-not-registered/i.test(detail))
+        expired.push(row.token);
+      else console.error('FCM_SEND_FAILED', response.status, detail.slice(0, 500));
+    }
+  }));
+  if (expired.length) {
+    for (const token of expired)
+      await env.DB.prepare('DELETE FROM member_push_tokens WHERE token=?').bind(token).run();
+  }
+}

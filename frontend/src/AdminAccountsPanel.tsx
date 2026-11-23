@@ -1,0 +1,23 @@
+import { useEffect, useState } from 'react';
+type Props={request:(path:string,options?:RequestInit)=>Promise<any>};
+type Admin={id:string;username:string;email:string|null;display_name:string;status:string;role_id:string;role_name:string;last_login_at:string|null};
+export default function AdminAccountsPanel({request}:Props){
+ const [admins,setAdmins]=useState<Admin[]>([]),[roles,setRoles]=useState<any[]>([]),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [form,setForm]=useState({username:'',display_name:'',email:'',password:'',role_id:''});
+ async function refresh(){setLoading(true);setError('');try{const d=await request('/api/admin-management');setAdmins(d.admins||[]);setRoles(d.roles||[]);setForm(v=>({...v,role_id:v.role_id||d.roles?.[0]?.id||''}));}catch(e:any){setError(e.message||'Gagal memuat admin');}finally{setLoading(false);}}
+ useEffect(()=>{refresh();},[]);
+ async function create(){setSaving(true);setError('');setNotice('');try{await request('/api/admin-management',{method:'POST',body:JSON.stringify(form)});setForm({username:'',display_name:'',email:'',password:'',role_id:roles[0]?.id||''});setNotice('Akun admin berhasil dibuat. Sampaikan password awal melalui saluran aman.');await refresh();}catch(e:any){setError(e.message||'Gagal membuat admin');}finally{setSaving(false);}}
+ async function update(id:string,patch:any){setSaving(true);setError('');setNotice('');try{await request('/api/admin-management/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify(patch)});setNotice('Perubahan akun admin tersimpan.');await refresh();}catch(e:any){setError(e.message||'Gagal memperbarui admin');}finally{setSaving(false);}}
+ return <div className="panel"><div className="panel-head"><div><h3>Manajemen Akun Admin</h3><p className="muted tiny">Buat akun staf, tetapkan role, dan nonaktifkan akses. Password tidak pernah ditampilkan kembali.</p></div><button className="mini-action" onClick={refresh} disabled={loading}>Muat ulang</button></div>
+ {error&&<div className="alert error">{error}</div>}{notice&&<div className="alert success">{notice}</div>}
+ <div className="secret-help"><h4>Tambah admin baru</h4><div className="form-grid">
+ <label>Username<input value={form.username} onChange={e=>setForm({...form,username:e.target.value})} placeholder="username.admin"/></label>
+ <label>Nama tampilan<input value={form.display_name} onChange={e=>setForm({...form,display_name:e.target.value})} placeholder="Nama staf"/></label>
+ <label>Email<input type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label>
+ <label>Role<select value={form.role_id} onChange={e=>setForm({...form,role_id:e.target.value})}>{roles.filter(r=>r.name!=='Super Admin').map(r=><option key={r.id} value={r.id}>{r.name} — {r.description}</option>)}</select></label>
+ <label>Password awal (minimal 12 karakter)<input type="password" autoComplete="new-password" value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label>
+ </div><button className="primary" disabled={saving||form.username.length<3||form.display_name.trim().length<2||form.password.length<12||!form.role_id} onClick={create}>{saving?'Menyimpan…':'Buat akun admin'}</button></div>
+ <h4>Daftar akun admin</h4>{loading?<div className="center">Memuat…</div>:<div className="table-wrap"><table><thead><tr><th>Admin</th><th>Role</th><th>Status</th><th>Login terakhir</th><th>Aksi</th></tr></thead><tbody>{admins.map(a=><tr key={a.id}><td><b>{a.display_name}</b><small className="muted" style={{display:'block'}}>{a.username} · {a.email||'Tanpa email'}</small></td><td><select disabled={saving||a.role_name==='Super Admin'} value={a.role_id||''} onChange={e=>update(a.id,{role_id:e.target.value})}>{roles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></td><td><span className="pill">{a.status}</span></td><td>{a.last_login_at?new Date(a.last_login_at).toLocaleString('id-ID'):'Belum pernah'}</td><td><button className="mini-action" disabled={saving||a.role_name==='Super Admin'} onClick={()=>update(a.id,{status:a.status==='active'?'inactive':'active'})}>{a.status==='active'?'Nonaktifkan':'Aktifkan'}</button></td></tr>)}</tbody></table></div>}
+ <p className="muted tiny">Role yang tersedia: Super Admin, Admin produk, Admin transaksi, Admin deposit, Admin pelanggan, dan Admin laporan. Satu-satunya Super Admin aktif tidak dapat dinonaktifkan atau diturunkan rolenya.</p>
+ </div>;
+}
