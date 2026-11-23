@@ -88,11 +88,11 @@ router.post('/submit', async c => {
   const idtrx = String(allocated?.provider_ref || '');
   if (!idtrx) return c.json({ error: 'ID transaksi tidak berhasil dialokasikan. Jangan mengulang otomatis.', stage: currentStage, transaction_id: transactionId }, 503);
 
-  currentStage = 'kirim_langsung_ke_digiflazz_api_production';
+  currentStage = 'kirim_ke_digiflazz_melalui_php_relay_production';
   const started = Date.now();
   let outcome: any = null, providerError: string | null = null;
   try {
-    outcome = await requestDigiflazzPrepaid(credentials, String(product.provider_sku), destination, idtrx);
+    outcome = await requestDigiflazzPrepaid(credentials, String(product.provider_sku), destination, idtrx, c.env);
     currentStage = 'catat_log_provider';
     await logDigiflazzRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
     currentStage = 'settlement_status_provider';
@@ -147,7 +147,7 @@ router.post('/pln-inquiry', async c => {
   const idrx = String(Date.now()) + String(Math.floor(Math.random() * 900 + 100));
   let httpStatus = 0, raw = '', providerError: string | null = null;
   try {
-    const response = await requestDigiflazzPostpaid(credentials, sku, destination, idrx, 'inq-pasca');
+    const response = await requestDigiflazzPostpaid(credentials, sku, destination, idrx, 'inq-pasca', c.env);
     httpStatus = response.httpStatus; raw = response.raw;
   } catch (error) { providerError = error instanceof Error ? error.message : 'Network error'; }
   try { await logDigiflazzRequest(c.env.DB, idrx, httpStatus, providerError ? 'API_ERROR: ' + providerError : raw, Date.now() - started); }
