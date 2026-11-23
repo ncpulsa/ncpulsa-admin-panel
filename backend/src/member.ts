@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
 import { hashPassword, verifyPassword, createSession, readSession } from './security';
-import { getOtomaxCredentials, requestOtomax, logOtomaxRequest, requestOtomaxPostpaid, parseOtomaxInquiry, parseOtomaxPayment, jakartaDayExpiry, requestDigiflazzPostpaidStatus } from './digiflazz-service';
-import { settleOtomaxTransaction } from './otomax-service';
+import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus } from './digiflazz-service';
+import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
 
 function productionGate(env: Env): boolean { return env.DIGIFLAZZ_PRODUCTION_ENABLED === 'true'; }
 
@@ -241,13 +241,14 @@ routes.get('/deposits', async c => {
 
 
 
-function confirmedOtomaxInquiry(httpStatus: number, raw: string): ReturnType<typeof parseOtomaxInquiry> {
-  if (httpStatus >= 200 && httpStatus < 300) return parseOtomaxInquiry(raw);
-  return { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: 'HTTP provider ' + httpStatus + ': ' + String(raw || '').slice(0, 900) };
+function confirmedDigiflazzInquiry(httpStatus: number, raw: string): ReturnType<typeof parseDigiflazzInquiry> {
+  if (httpStatus >= 200 && httpStatus < 300) return parseDigiflazzInquiry(httpStatus, raw);
+  return { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null,
+    providerCost: null, serialNumber: null, message: 'HTTP provider ' + httpStatus + ': ' + String(raw || '').slice(0, 900), data: null };
 }
-function confirmedOtomaxPayment(httpStatus: number, raw: string): ReturnType<typeof parseOtomaxPayment> {
-  if (httpStatus >= 200 && httpStatus < 300) return parseOtomaxPayment(raw);
-  return { status: 'unknown', serialNumber: null, message: 'HTTP provider ' + httpStatus + ': ' + String(raw || '').slice(0, 900) };
+function confirmedDigiflazzPayment(httpStatus: number, raw: string): ReturnType<typeof parseDigiflazzPayment> {
+  if (httpStatus >= 200 && httpStatus < 300) return parseDigiflazzPayment(httpStatus, raw);
+  return { status: 'unknown', serialNumber: null, message: 'HTTP provider ' + httpStatus + ': ' + String(raw || '').slice(0, 900), data: null };
 }
 
 function safeIdempotencyKey(value: unknown): string {
@@ -299,8 +300,8 @@ routes.post('/transactions', async c => {
   if (String(quote.product.product_type || 'prepaid') !== 'prepaid')
     return c.json({ error: 'Produk pascabayar harus melalui alur inquiry dan pembayaran. Endpoint ini hanya untuk prabayar.' }, 400);
 
-  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
-  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
+  const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.configured)
     return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap.' }, 503);
 
   const transactionId = crypto.randomUUID();
@@ -337,14 +338,14 @@ routes.post('/transactions', async c => {
   const started = Date.now();
   let outcome: any = null;
   try {
-    outcome = await requestOtomax(c.env, credentials, String(quote.product.provider_sku), destination, idtrx);
-    await logOtomaxRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
+    outcome = await requestDigiflazzPrepaid(c.env, credentials, String(quote.product.provider_sku), destination, idtrx);
+    await logDigiflazzRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed') {
-      await settleOtomaxTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'digiflazz_response', c.env);
+      await settleTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'digiflazz_response', c.env);
     }
   } catch (e) {
     const message = e instanceof Error ? e.message : 'Network error';
-    await logOtomaxRequest(c.env.DB, idtrx, 0, 'NETWORK_OR_TIMEOUT: ' + message, Date.now() - started);
+    await logDigiflazzRequest(c.env.DB, idtrx, 0, 'NETWORK_OR_TIMEOUT: ' + message, Date.now() - started);
   }
   const saved = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
     .bind(transactionId).first<any>();
@@ -372,17 +373,17 @@ routes.post('/transactions/:id/check', async c => {
     .bind('digiflazz-api', 'digiflazz-api', tx.provider_ref).first<any>();
   if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
     return c.json({ error: 'Tunggu minimal 1 menit sebelum mengecek status transaksi yang sama.' }, 429);
-  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
-  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
+  const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.configured)
     return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap.' }, 503);
   const started = Date.now();
   try {
-    const outcome = await requestOtomax(c.env, credentials, String(tx.provider_sku || ''), String(tx.destination), String(tx.provider_ref));
-    await logOtomaxRequest(c.env.DB, String(tx.provider_ref), outcome.httpStatus, outcome.raw, Date.now() - started);
+    const outcome = await requestDigiflazzPrepaid(c.env, credentials, String(tx.provider_sku || ''), String(tx.destination), String(tx.provider_ref));
+    await logDigiflazzRequest(c.env.DB, String(tx.provider_ref), outcome.httpStatus, outcome.raw, Date.now() - started);
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed')
-      await settleOtomaxTransaction(c.env.DB, tx.id, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'digiflazz_response', c.env);
+      await settleTransaction(c.env.DB, tx.id, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'digiflazz_response', c.env);
   } catch (e) {
-    await logOtomaxRequest(c.env.DB, String(tx.inquiry_ref || tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
+    await logDigiflazzRequest(c.env.DB, String(tx.inquiry_ref || tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
     return c.json({ ok: false, status: 'pending', message: 'Pengecekan API gagal dijangkau. Saldo tetap ditahan sampai status terverifikasi.' }, 502);
   }
   const latest = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
@@ -415,25 +416,25 @@ routes.post('/postpaid/inquiry', async c => {
   if (String(quote.product.product_type || '') !== 'postpaid')
     return c.json({ error: 'Produk ini bukan produk pascabayar.' }, 400);
 
-  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
-  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
+  const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.configured)
     return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap.' }, 503);
 
   const inquiryId = crypto.randomUUID();
   const inquiryRef = 'NCI' + crypto.randomUUID().replaceAll('-', '').toUpperCase();
   const nowDate = new Date(), now = nowDate.toISOString(), expiresAt = jakartaDayExpiry(nowDate);
   const started = Date.now();
-  let raw = '', parsed: ReturnType<typeof parseOtomaxInquiry>;
+  let raw = '', parsed: ReturnType<typeof parseDigiflazzInquiry>;
   let httpStatus = 0;
   try {
-    const response = await requestOtomaxPostpaid(c.env, credentials, String(quote.product.provider_sku), destination, inquiryRef, 5);
+    const response = await requestDigiflazzPostpaid(credentials, String(quote.product.provider_sku), destination, inquiryRef, 'inq-pasca');
     raw = response.raw; httpStatus = response.httpStatus;
-    parsed = confirmedOtomaxInquiry(httpStatus, raw);
+    parsed = confirmedDigiflazzInquiry(httpStatus, raw);
   } catch (e) {
     raw = 'NETWORK_OR_TIMEOUT: ' + (e instanceof Error ? e.message : 'Network error');
     parsed = { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: raw };
   }
-  await logOtomaxRequest(c.env.DB, inquiryRef, httpStatus, raw, Date.now() - started);
+  await logDigiflazzRequest(c.env.DB, inquiryRef, httpStatus, raw, Date.now() - started);
   const markup = Math.max(0, Number(quote.selling) - Number(quote.cost));
   const customerAmount = parsed.status === 'success' && parsed.providerCost !== null && parsed.totalAmount !== null
     ? parsed.totalAmount + markup : null;
@@ -487,20 +488,20 @@ routes.post('/postpaid/inquiries/:id/check', async c => {
     .bind('digiflazz-api', 'digiflazz-api', inquiry.inquiry_ref).first<any>();
   if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
     return c.json({ error: 'Tunggu minimal 1 menit sebelum mengecek ulang tagihan.' }, 429);
-  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
-  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
+  const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.configured)
     return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap.' }, 503);
   const started = Date.now();
   let raw = '', httpStatus = 0;
-  let parsed: ReturnType<typeof parseOtomaxInquiry>;
+  let parsed: ReturnType<typeof parseDigiflazzInquiry>;
   try {
-    const response = await requestOtomaxPostpaid(c.env, credentials, String(inquiry.provider_sku), String(inquiry.destination), String(inquiry.inquiry_ref), 5);
-    raw = response.raw; httpStatus = response.httpStatus; parsed = confirmedOtomaxInquiry(httpStatus, raw);
+    const response = await requestDigiflazzPostpaid(credentials, String(inquiry.provider_sku), String(inquiry.destination), String(inquiry.inquiry_ref), 'inq-pasca');
+    raw = response.raw; httpStatus = response.httpStatus; parsed = confirmedDigiflazzInquiry(httpStatus, raw);
   } catch (e) {
     raw = 'INQUIRY_CHECK_NETWORK_ERROR: ' + (e instanceof Error ? e.message : 'Network error');
     parsed = { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: raw };
   }
-  await logOtomaxRequest(c.env.DB, String(inquiry.inquiry_ref), httpStatus, raw, Date.now() - started);
+  await logDigiflazzRequest(c.env.DB, String(inquiry.inquiry_ref), httpStatus, raw, Date.now() - started);
   let markup = 0;
   try { const quote = await memberQuote(c.env.DB, member.id, String(inquiry.product_id)); markup = Math.max(0, Number(quote.selling) - Number(quote.cost)); } catch {}
   const customerAmount = parsed.status === 'success' && parsed.totalAmount !== null
@@ -529,8 +530,8 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
   }
   if (inquiry.status !== 'success' || !inquiry.expires_at || Date.parse(inquiry.expires_at) <= Date.now())
     return c.json({ error: 'Tagihan belum valid atau sudah kedaluwarsa. Silakan lakukan inquiry ulang.' }, 409);
-  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
-  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
+  const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.configured)
     return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap.' }, 503);
 
   const txId = crypto.randomUUID();
@@ -576,18 +577,18 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
 
   const started = Date.now();
   let raw = '', httpStatus = 0;
-  let payment: ReturnType<typeof parseOtomaxPayment> = { status: 'unknown', serialNumber: null, message: 'Pembayaran belum terkonfirmasi.' };
+  let payment: ReturnType<typeof parseDigiflazzPayment> = { status: 'unknown', serialNumber: null, message: 'Pembayaran belum terkonfirmasi.' };
   try {
-    const response = await requestOtomaxPostpaid(c.env, credentials, String(inquiry.provider_sku), String(inquiry.destination), String(inquiry.inquiry_ref), 6);
+    const response = await requestDigiflazzPostpaid(credentials, String(inquiry.provider_sku), String(inquiry.destination), String(inquiry.inquiry_ref), 'pay-pasca');
     raw = response.raw; httpStatus = response.httpStatus;
-    payment = confirmedOtomaxPayment(httpStatus, raw);
+    payment = confirmedDigiflazzPayment(httpStatus, raw);
   } catch (e) {
     raw = 'NETWORK_OR_TIMEOUT: ' + (e instanceof Error ? e.message : 'Network error');
     payment = { status: 'unknown', serialNumber: null, message: raw };
   }
-  await logOtomaxRequest(c.env.DB, String(inquiry.inquiry_ref), httpStatus, raw, Date.now() - started);
+  await logDigiflazzRequest(c.env.DB, String(inquiry.inquiry_ref), httpStatus, raw, Date.now() - started);
   if (payment.status === 'success' || payment.status === 'failed')
-    await settleOtomaxTransaction(c.env.DB, txId, payment.status, payment.serialNumber, payment.message, 'digiflazz_response', c.env);
+    await settleTransaction(c.env.DB, txId, payment.status, payment.serialNumber, payment.message, 'digiflazz_response', c.env);
   const saved = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
     .bind(txId).first<any>();
   return c.json({
@@ -611,18 +612,18 @@ routes.post('/postpaid/transactions/:id/check', async c => {
     .bind('digiflazz-api', 'digiflazz-api', String(tx.inquiry_ref || tx.provider_ref)).first<any>();
   if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
     return c.json({ error: 'Tunggu minimal 1 menit sebelum cek status pembayaran.' }, 429);
-  const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
-  if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
+  const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.configured)
     return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap.' }, 503);
   const started = Date.now();
   try {
     const response = await requestDigiflazzPostpaidStatus(credentials, String(tx.provider_sku), String(tx.destination), String(tx.inquiry_ref || tx.provider_ref));
-    await logOtomaxRequest(c.env.DB, String(tx.inquiry_ref || tx.provider_ref), response.httpStatus, response.raw, Date.now() - started);
-    const parsed = confirmedOtomaxPayment(response.httpStatus, response.raw);
+    await logDigiflazzRequest(c.env.DB, String(tx.inquiry_ref || tx.provider_ref), response.httpStatus, response.raw, Date.now() - started);
+    const parsed = confirmedDigiflazzPayment(response.httpStatus, response.raw);
     if (parsed.status === 'success' || parsed.status === 'failed')
-      await settleOtomaxTransaction(c.env.DB, tx.id, parsed.status, parsed.serialNumber, parsed.message, 'digiflazz_response', c.env);
+      await settleTransaction(c.env.DB, tx.id, parsed.status, parsed.serialNumber, parsed.message, 'digiflazz_response', c.env);
   } catch (e) {
-    await logOtomaxRequest(c.env.DB, String(tx.inquiry_ref || tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
+    await logDigiflazzRequest(c.env.DB, String(tx.inquiry_ref || tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
     return c.json({ ok: false, status: 'pending', message: 'Status belum dapat diverifikasi. Saldo tetap ditahan.' }, 502);
   }
   const latest = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
