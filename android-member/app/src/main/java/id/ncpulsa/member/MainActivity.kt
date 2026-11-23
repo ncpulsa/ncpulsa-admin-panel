@@ -409,8 +409,19 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                 if (postpaid && inquiry == null) {
                                     val response = NcPulsaApi.postpaidInquiry(currentProduct.optString("id"), destination.trim(), token)
                                     val saved = response.optJSONObject("inquiry")
-                                    if (saved?.optString("status") == "success") inquiry = saved
-                                    else purchaseError = "Tagihan belum berhasil diverifikasi. Jangan melakukan pembayaran."
+                                    if (saved != null) {
+                                        inquiry = saved
+                                        if (saved.optString("status") != "success")
+                                            purchaseError = "Tagihan belum terkonfirmasi. Gunakan cek ulang sebelum membayar."
+                                    } else purchaseError = "Data tagihan belum diterima dari server."
+                                } else if (postpaid && inquiry?.optString("status") in listOf("pending", "unknown")) {
+                                    val response = NcPulsaApi.checkPostpaidInquiry(inquiry!!.optString("id"), token)
+                                    val saved = response.optJSONObject("inquiry")
+                                    if (saved != null) {
+                                        inquiry = saved
+                                        if (saved.optString("status") != "success")
+                                            purchaseError = "Tagihan masih belum terkonfirmasi. Jangan membayar dahulu."
+                                    }
                                 } else {
                                     val response = if (postpaid) NcPulsaApi.payPostpaid(inquiry!!.optString("id"), token)
                                         else NcPulsaApi.buyPrepaid(currentProduct.optString("id"), destination.trim(), token)
@@ -431,7 +442,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 ) {
                     if (purchaseBusy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                    else Text(if (postpaid && inquiry == null) "Cek tagihan" else if (postpaid) "Bayar tagihan" else "Beli sekarang")
+                    else Text(if (postpaid && inquiry == null) "Cek tagihan" else if (postpaid && inquiry?.optString("status") in listOf("pending", "unknown")) "Cek ulang tagihan" else if (postpaid) "Bayar tagihan" else "Beli sekarang")
                 }
             },
             dismissButton = {
