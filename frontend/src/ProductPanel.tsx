@@ -87,6 +87,18 @@ export default function ProductPanel() {
     } catch (e: any) { setMessage(e.message); }
     finally { setSaving(false); }
   }
+  async function toggleProductStatus(product: Product) {
+    const next = product.status === 'active' ? 'inactive' : 'active';
+    if (!window.confirm((next === 'active' ? 'Aktifkan' : 'Nonaktifkan') + ' produk ' + product.name + '?')) return;
+    try {
+      await request('/api/products/' + encodeURIComponent(product.id), {
+        method: 'PATCH', body: JSON.stringify({ status: next })
+      });
+      setMessage('Status produk berhasil diperbarui.');
+      await refresh();
+    } catch (e: any) { setMessage(e.message); }
+  }
+
   async function syncCatalog() {
     if (!configured) {
       setMessage('Kredensial katalog Production belum disimpan. Buka Pengaturan Provider untuk mengisinya terlebih dahulu.');
@@ -132,7 +144,7 @@ export default function ProductPanel() {
           <td>{rupiah(p.cost_price)}</td><td>{rupiah(p.selling_price)}<small style={{ display: 'block' }}>{p.pricing_mode === 'manual' ? 'Manual' : 'Otomatis'}</small></td>
           <td>{rupiah(Number(p.selling_price) - Number(p.cost_price))}</td>
           <td><span className="pill">{p.status === 'active' ? 'Aktif' : 'Nonaktif'}</span></td>
-          <td><button className="mini-action" onClick={() => openEdit(p)}>Edit</button></td>
+          <td><div className="heading-actions" style={{ gap: 6, flexWrap: 'wrap' }}><button className="mini-action" onClick={() => openEdit(p)}>Edit</button><button className="mini-action" onClick={() => toggleProductStatus(p)}>{p.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button></div></td>
         </tr>)}</tbody></table></div>}
     <p className="muted tiny">Menampilkan {visible.length} dari {products.length} produk. Harga modal mengikuti sinkronisasi katalog; harga jual manual dipertahankan, sedangkan margin harga otomatis dipertahankan ketika modal berubah. Pembelian pelanggan tetap melalui Otomax Buyer.</p>
     {editing && <div className="panel" style={{ marginTop: 20 }}>
