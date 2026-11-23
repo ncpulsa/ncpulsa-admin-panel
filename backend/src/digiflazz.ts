@@ -12,7 +12,7 @@ async function credentials(db: D1Database, secret: string) {
   let cfg: any = {};
   try { cfg = JSON.parse(String(row?.config_json || '{}')); } catch {}
   const username = typeof cfg.username === 'string' ? cfg.username.trim() : '';
-  const key = cfg.developmentKeyEncrypted ? await decryptSecret(String(cfg.developmentKeyEncrypted), secret) : '';
+  const key = cfg.productionKeyEncrypted ? await decryptSecret(String(cfg.productionKeyEncrypted), secret) : '';
   return { username, key };
 }
 
@@ -49,7 +49,7 @@ function validText(value: unknown, max = 120) {
   const text = String(value ?? '').trim();
   return text.length > 0 && text.length <= max ? text : '';
 }
-async function logRequest(c: any, ref: string, status: number, raw: string, started: number, mode = 'development') {
+async function logRequest(c: any, ref: string, status: number, raw: string, started: number, mode = 'production') {
   await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
     .bind(crypto.randomUUID(), 'digiflazz-api', mode, ref.slice(0,120), status, raw.slice(0,8000), Date.now() - started, new Date().toISOString()).run();
 }
@@ -78,7 +78,7 @@ async function send(c: any, endpoint: string, payload: any, ref: string) {
 }
 async function ready(c: any): Promise<{ error: string | null; cfg: { username: string; key: string } | null }> {
   const cfg = await credentials(c.env.DB, c.env.SESSION_SECRET);
-  if (!cfg.username || !cfg.key) return { error: 'Username dan Development Key Digiflazz belum disimpan.', cfg: null };
+  if (!cfg.username || !cfg.key) return { error: 'Username dan Production Key Digiflazz belum disimpan.', cfg: null };
   return { error: null, cfg };
 }
 function sign(cfg: { username: string; key: string }, suffix: string) {
@@ -116,8 +116,8 @@ router.post('/balance', async c => {
   const { cfg } = r;
   const result = await send(c, '/cek-saldo', { cmd: 'deposit', username: cfg.username, sign: sign(cfg, 'depo') }, 'balance');
   if (!result.ok) return c.json({ ok: false, error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
-  await audit(c, 'provider.digiflazz.balance_checked', 'provider', 'digiflazz', { mode: 'development' });
-  return c.json({ ok: true, mode: 'development', deposit: result.data.deposit, message: result.data.message || 'Saldo berhasil dibaca', rc: result.rc });
+  await audit(c, 'provider.digiflazz.balance_checked', 'provider', 'digiflazz', { mode: 'production' });
+  return c.json({ ok: true, mode: 'production', deposit: result.data.deposit, message: result.data.message || 'Saldo berhasil dibaca', rc: result.rc });
 });
 
 router.post('/price-list', async c => {
@@ -144,11 +144,11 @@ router.post('/prepaid', async c => {
   const sku = validText(b.buyer_sku_code, 100), customer = validText(b.customer_no, 100), ref = safeRef(b.ref_id);
   if (!sku || !customer || !ref) return c.json({ error: 'Kode produk, nomor tujuan, dan Ref ID valid wajib diisi.' }, 400);
   const dup = await duplicateGuard(c, ref); if (dup) return dup;
-  const payload = { username: r.cfg.username, buyer_sku_code: sku, customer_no: customer, ref_id: ref, sign: sign(r.cfg, ref), testing: true };
+  const payload = { username: r.cfg.username, buyer_sku_code: sku, customer_no: customer, ref_id: ref, sign: sign(r.cfg, ref) };
   const result = await send(c, '/transaction', payload, ref);
   if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
-  await audit(c, 'provider.digiflazz.prepaid_submitted', 'provider', ref, { sku, mode: 'development', status: result.data?.status });
-  return c.json({ ok: true, mode: 'development', data: result.data });
+  await audit(c, 'provider.digiflazz.prepaid_submitted', 'provider', ref, { sku, mode: 'production', status: result.data?.status });
+  return c.json({ ok: true, mode: 'production', data: result.data });
 });
 
 router.post('/prepaid/status', async c => {
@@ -164,9 +164,9 @@ router.post('/prepaid/status', async c => {
   const sku = validText(b.buyer_sku_code || previous?.request?.buyer_sku_code, 100);
   const customer = validText(b.customer_no || previous?.request?.customer_no, 100);
   if (!sku || !customer) return c.json({ error: 'Data SKU/nomor untuk pengecekan tidak tersedia. Periksa transaksi.' }, 400);
-  const result = await send(c, '/transaction', { username: r.cfg.username, buyer_sku_code: sku, customer_no: customer, ref_id: ref, sign: sign(r.cfg, ref), testing: true }, ref);
+  const result = await send(c, '/transaction', { username: r.cfg.username, buyer_sku_code: sku, customer_no: customer, ref_id: ref, sign: sign(r.cfg, ref) }, ref);
   if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
-  return c.json({ ok: true, mode: 'development', data: result.data });
+  return c.json({ ok: true, mode: 'production', data: result.data });
 });
 
 router.post('/postpaid/inquiry', async c => {
@@ -175,10 +175,10 @@ router.post('/postpaid/inquiry', async c => {
   const sku = validText(b.buyer_sku_code, 100), customer = validText(b.customer_no, 120), ref = safeRef(b.ref_id);
   if (!sku || !customer || !ref) return c.json({ error: 'Kode produk, nomor pelanggan, dan Ref ID valid wajib diisi.' }, 400);
   const dup = await duplicateGuard(c, 'inq:' + ref); if (dup) return dup;
-  const payload = { commands: 'inq-pasca', username: r.cfg.username, buyer_sku_code: sku, customer_no: customer, ref_id: ref, sign: sign(r.cfg, ref), testing: true };
+  const payload = { commands: 'inq-pasca', username: r.cfg.username, buyer_sku_code: sku, customer_no: customer, ref_id: ref, sign: sign(r.cfg, ref) };
   const result = await send(c, '/transaction', payload, 'inq:' + ref);
   if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
-  return c.json({ ok: true, mode: 'development', data: result.data });
+  return c.json({ ok: true, mode: 'production', data: result.data });
 });
 
 router.post('/postpaid/pay', async c => {
@@ -195,11 +195,11 @@ router.post('/postpaid/pay', async c => {
   if (age > 24 * 60 * 60 * 1000 || new Date(inquiry.created_at).toDateString() !== new Date().toDateString())
     return c.json({ error: 'Tagihan hanya dapat dibayar pada tanggal yang sama dengan tanggal inquiry. Silakan cek tagihan ulang.' }, 409);
   const dup = await duplicateGuard(c, 'pay:' + ref); if (dup) return dup;
-  const payload = { commands: 'pay-pasca', username: r.cfg.username, buyer_sku_code: sku, customer_no: customer, ref_id: ref, sign: sign(r.cfg, ref), testing: true };
+  const payload = { commands: 'pay-pasca', username: r.cfg.username, buyer_sku_code: sku, customer_no: customer, ref_id: ref, sign: sign(r.cfg, ref) };
   const result = await send(c, '/transaction', payload, 'pay:' + ref);
   if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
-  await audit(c, 'provider.digiflazz.postpaid_paid', 'provider', ref, { mode: 'development', status: result.data?.status });
-  return c.json({ ok: true, mode: 'development', data: result.data });
+  await audit(c, 'provider.digiflazz.postpaid_paid', 'provider', ref, { mode: 'production', status: result.data?.status });
+  return c.json({ ok: true, mode: 'production', data: result.data });
 });
 
 router.post('/postpaid/status', async c => {
@@ -212,9 +212,9 @@ router.post('/postpaid/status', async c => {
   const age = Date.now() - new Date(old.created_at).getTime();
   if (age > 90 * 86400000) return c.json({ error: 'Cek status pascabayar lebih dari 90 hari tidak tersedia.' }, 410);
   if (age < 60000) return c.json({ error: 'Tunggu minimal 1 menit sebelum cek status transaksi yang sama.' }, 429);
-  const result = await send(c, '/transaction', { commands: 'status-pasca', username: r.cfg.username, buyer_sku_code: sku, customer_no: customer, ref_id: ref, sign: sign(r.cfg, ref), testing: true }, 'status:' + ref);
+  const result = await send(c, '/transaction', { commands: 'status-pasca', username: r.cfg.username, buyer_sku_code: sku, customer_no: customer, ref_id: ref, sign: sign(r.cfg, ref) }, 'status:' + ref);
   if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
-  return c.json({ ok: true, mode: 'development', data: result.data });
+  return c.json({ ok: true, mode: 'production', data: result.data });
 });
 
 router.post('/deposit', async c => {
@@ -227,7 +227,7 @@ router.post('/deposit', async c => {
   const result = await send(c, '/deposit', { username: r.cfg.username, amount, Bank: bank, owner_name: owner, sign: sign(r.cfg, 'deposit') }, 'deposit:' + ref);
   if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
   await audit(c, 'provider.digiflazz.deposit_ticket_created', 'provider', ref, { amount, bank });
-  return c.json({ ok: true, mode: 'development', data: result.data });
+  return c.json({ ok: true, mode: 'production', data: result.data });
 });
 
 router.get('/logs', async c => {
