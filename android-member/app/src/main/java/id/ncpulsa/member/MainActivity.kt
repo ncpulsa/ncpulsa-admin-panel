@@ -271,6 +271,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             val response = NcPulsaApi.products(token)
             val rows = response.optJSONArray("items")
             products = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+            try {
+                val noticeResponse = NcPulsaApi.notifications(token)
+                val noticeRows = noticeResponse.optJSONArray("items")
+                notifications = (0 until (noticeRows?.length() ?: 0)).mapNotNull { noticeRows?.optJSONObject(it) }
+            } catch (_: Exception) {}
         } catch (e: Exception) {
             productsError = e.message ?: "Katalog produk gagal dimuat."
         } finally { productsLoading = false }
