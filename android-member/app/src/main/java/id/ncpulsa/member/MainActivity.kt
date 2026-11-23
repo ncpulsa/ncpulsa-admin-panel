@@ -368,95 +368,89 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 PhotoBanner(R.drawable.banner_deposit)
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Kategori Prabayar", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { productSearch = "pulsa" }
-                CategoryShortcut("Paket Data", Icons.Default.Language) { productSearch = "data" }
-                CategoryShortcut("Token PLN", Icons.Default.Bolt) { productSearch = "token" }
-                CategoryShortcut("Game", Icons.Default.SportsEsports) { productSearch = "game" }
-            }
-            val popularGames = listOf("Free Fire", "Mobile Legends", "Call of Duty", "Garena", "PUBG")
-                .filter { game -> products.any { p ->
-                    (p.optString("name") + " " + p.optString("brand") + " " + p.optString("category")).contains(game, true)
-                } }
-            if (popularGames.isNotEmpty()) {
-                Text("Game populer", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Navy)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    popularGames.forEach { game ->
-                        Surface(color = Color.White, shape = RoundedCornerShape(14.dp), modifier = Modifier.width(112.dp).clickable { productSearch = game }) {
-                            Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(when (game) {
-                                    "Free Fire" -> "🔥"
-                                    "Mobile Legends" -> "⚔️"
-                                    "Call of Duty" -> "🎯"
-                                    "Garena" -> "🐉"
-                                    else -> "🎮"
-                                }, fontSize = 26.sp)
-                                Text(game, color = Navy, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-                }
-            }
-            Text("Kategori Pascabayar", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                CategoryShortcut("Tagihan", Icons.Default.ReceiptLong) { productSearch = "tagihan" }
-                CategoryShortcut("Telkomsel", Icons.Default.PhoneIphone) { productSearch = "pascabayar" }
-                CategoryShortcut("IndiHome", Icons.Default.Wifi) { productSearch = "indihome" }
-                CategoryShortcut("Lainnya", Icons.Default.MoreHoriz) { productSearch = "" }
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Daftar produk", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Layanan NcPulsa", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
             OutlinedTextField(
                 value = productSearch, onValueChange = { productSearch = it },
                 modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
-                label = { Text("Cari produk atau kategori") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
+                label = { Text("Cari nominal atau nama produk") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Blue) }
             )
-            Text("Harga dan daftar produk diperbarui dari server.", color = Color(0xFF64748B), fontSize = 11.sp)
+            Text("Pilih kategori untuk melihat produk yang tersedia.", color = Color(0xFF64748B), fontSize = 11.sp)
             if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
-            val visibleProducts = products.filter {
-                val q = productSearch.trim().lowercase()
-                q.isBlank() || it.optString("name").lowercase().contains(q) ||
-                    it.optString("brand").lowercase().contains(q) || it.optString("category").lowercase().contains(q)
-            }.take(30)
-            if (!productsLoading && productsError.isBlank() && visibleProducts.isEmpty()) {
-                EmptyHistory("Produk belum tersedia", "Coba kata kunci lain atau muat ulang katalog.")
+
+            val query = productSearch.trim()
+            val visibleProducts = products.filter { p ->
+                query.isBlank() || (p.optString("name") + " " + p.optString("brand") + " " + p.optString("category") + " " + p.optString("code"))
+                    .contains(query, ignoreCase = true)
             }
-            visibleProducts.chunked(2).forEach { rowProducts ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    rowProducts.forEach { product ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFCF8)),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.weight(1f).heightIn(min = 142.dp).clickable {
-                                selectedProduct = product
-                                destination = ""
-                                inquiry = null
-                                purchaseError = ""
-                                purchaseNotice = ""
-                            }
-                        ) {
-                            Column(Modifier.fillMaxSize()) {
-                                Box(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF83C98D), Color(0xFFE5F0DF)))).padding(horizontal = 12.dp, vertical = 7.dp)) {
-                                    Text(product.optString("code").ifBlank { product.optString("brand", "PRODUK") }.take(16), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            val categoryGroups = visibleProducts.groupBy { p ->
+                p.optString("category").ifBlank {
+                    when (p.optString("product_type")) {
+                        "postpaid" -> "Pascabayar"
+                        else -> "Prabayar"
+                    }
+                }
+            }.toSortedMap()
+            if (!productsLoading && productsError.isBlank() && categoryGroups.isEmpty()) {
+                EmptyHistory("Produk belum tersedia", "Coba kategori atau kata kunci lain.")
+            }
+            categoryGroups.forEach { (categoryName, categoryProducts) ->
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(categoryName.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("id", "ID")) else it.toString() },
+                            color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text("${categoryProducts.size} produk", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    categoryProducts.chunked(2).forEach { rowProducts ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            rowProducts.forEach { product ->
+                                val rawName = product.optString("name", "Produk")
+                                val brand = product.optString("brand")
+                                val cleanName = rawName
+                                    .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
+                                    .replace(Regex("(\\d+)\\s*RB\\b", RegexOption.IGNORE_CASE)) { "${it.groupValues[1]}.000" }
+                                val displayName = when {
+                                    brand.isNotBlank() && !cleanName.contains(brand, true) -> "${brand.replaceFirstChar { it.titlecase(Locale("id", "ID")) }} $cleanName"
+                                    else -> cleanName
                                 }
-                                Column(Modifier.weight(1f).fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(product.optString("name", "Produk"), color = Color(0xFF292929), fontWeight = FontWeight.Medium, fontSize = 13.sp, maxLines = 3)
-                                    Text(product.optString("brand").ifBlank { product.optString("category") }, color = Color(0xFFB42318), fontSize = 10.sp, maxLines = 1)
-                                    Spacer(Modifier.weight(1f))
-                                    Text(if (product.optString("product_type") == "postpaid") "Cek tagihan" else rupiah(product.optLong("selling_price", 0L)), color = Color(0xFF292929), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                                Card(
+                                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                                    shape = RoundedCornerShape(16.dp),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                                    modifier = Modifier.weight(1f).heightIn(min = 142.dp).clickable {
+                                        selectedProduct = product
+                                        destination = ""
+                                        inquiry = null
+                                        purchaseError = ""
+                                        purchaseNotice = ""
+                                    }
+                                ) {
+                                    Column(Modifier.fillMaxSize()) {
+                                        Box(
+                                            Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Navy, Blue)))
+                                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                        ) {
+                                            Text(displayName.take(30), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
+                                        }
+                                        Column(Modifier.weight(1f).fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            Text(displayName, color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 3)
+                                            Text(if (product.optString("product_type") == "postpaid") "Bayar tagihan" else "Harga jual", color = Color(0xFF64748B), fontSize = 10.sp)
+                                            Spacer(Modifier.weight(1f))
+                                            Text(
+                                                if (product.optString("product_type") == "postpaid") "Cek tagihan" else rupiah(product.optLong("selling_price", 0L)),
+                                                color = Blue, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp
+                                            )
+                                        }
+                                    }
                                 }
                             }
+                            if (rowProducts.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
-                    if (rowProducts.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            if (visibleProducts.size == 30) Text("Menampilkan 30 hasil pertama. Persempit pencarian untuk hasil lainnya.", color = Color.Gray, fontSize = 11.sp)
         }
     }
 
