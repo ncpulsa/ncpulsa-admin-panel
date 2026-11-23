@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseOtomaxInquiry, parseOtomaxPayment, parseOtomaxResponse, jakartaDayExpiry } from '../src/otomax-service';
+import { parseOtomaxInquiry, parseOtomaxPayment, parseOtomaxResponse, parseOtomaxReportedBalance, jakartaDayExpiry } from '../src/otomax-service';
 
 describe('Otomax postpaid v2 parser', () => {
   it('parses a successful PLN inquiry and invoice amounts', () => {
@@ -38,5 +38,16 @@ describe('Otomax prepaid response parser', () => {
       .toMatchObject({ status: 'failed' });
     expect(parseOtomaxResponse('Request S1 ke 087800001233 segera diproses Saldo=990000 CLIENTID=12345678.'))
       .toMatchObject({ status: 'pending' });
+  });
+});
+
+describe('Otomax reported balance parser', () => {
+  it('reads balances reported in prepaid and postpaid Otomax responses', () => {
+    expect(parseOtomaxReportedBalance('TRX S1 BERHASIL. SISA SALDO:990000 CLIENTID=1')).toBe(990000);
+    expect(parseOtomaxReportedBalance('Code=pln cek Tagihan SUKSES. Saldo=1.250.000.Harga=300950')).toBe(1250000);
+    expect(parseOtomaxReportedBalance('Code=pln ke 530000000004 GAGAL. Saldo=100000.')).toBe(100000);
+  });
+  it('returns null when an Otomax response does not report a balance', () => {
+    expect(parseOtomaxReportedBalance('PROSES')).toBeNull();
   });
 });

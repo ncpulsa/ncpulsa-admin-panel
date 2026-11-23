@@ -3,6 +3,8 @@ import type { Env } from './types';
 import { hashPassword, verifyPassword, createSession, readSession } from './security';
 import { getOtomaxCredentials, requestOtomax, logOtomaxRequest, settleOtomaxTransaction } from './otomax-service';
 
+function productionGate(env: Env): boolean { return env.OTOMAX_PRODUCTION_ENABLED === 'true'; }
+
 const routes = new Hono<{ Bindings: Env }>();
 type Member = { id: string; username: string; name: string; phone: string | null; email: string | null; level: string; status: string };
 async function memberAuth(c: any): Promise<Member | null> {
@@ -252,6 +254,7 @@ async function memberQuote(db: D1Database, userId: string, productId: string) {
 routes.post('/transactions', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  if (!productionGate(c.env)) return c.json({ error: 'Pembelian Production belum dibuka. Saldo provider dan pengunci relay harus siap terlebih dahulu.' }, 503);
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const productId = String(body.product_id || '').trim();
   const destination = String(body.destination || '').trim();
@@ -271,7 +274,7 @@ routes.post('/transactions', async c => {
 
   const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
-    return c.json({ error: 'Kredensial Development Otomax belum lengkap di Pengaturan Provider.' }, 503);
+    return c.json({ error: 'Kredensial Production Otomax belum lengkap di Pengaturan Provider.' }, 503);
 
   const transactionId = crypto.randomUUID();
   const idtrx = 'NCP' + crypto.randomUUID().replaceAll('-', '').toUpperCase();
@@ -282,7 +285,7 @@ routes.post('/transactions', async c => {
     reserved = await c.env.DB.batch([
       c.env.DB.prepare('UPDATE wallets SET balance=balance-?,updated_at=? WHERE user_id=? AND balance>=? AND NOT EXISTS(SELECT 1 FROM transactions WHERE user_id=? AND idempotency_key=?)')
         .bind(quote.selling, now, member.id, quote.selling, member.id, idempotencyKey),
-      c.env.DB.prepare('INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at,idempotency_key,provider_mode) SELECT ?,?,?,?,?,?,?,?,\'pending\',?,?,?,\'development\' WHERE changes()=1')
+      c.env.DB.prepare('INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at,idempotency_key,provider_mode) SELECT ?,?,?,?,?,?,?,?,\'pending\',?,?,?,\'production\' WHERE changes()=1')
         .bind(transactionId, member.id, productId, idtrx, destination, quote.cost, quote.selling, quote.selling - quote.cost, now, now, idempotencyKey),
       c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,"debit","transaction_purchase",?,"Pembelian produk melalui Otomax",? WHERE changes()=1')
         .bind(debitId, member.id, -quote.selling, transactionId, now)
@@ -334,13 +337,13 @@ routes.post('/transactions/:id/check', async c => {
   const age = Date.now() - Date.parse(tx.created_at);
   if (!Number.isFinite(age) || age > 90 * 86400000)
     return c.json({ error: 'Pengecekan transaksi lebih dari 90 hari dibatalkan untuk mencegah transaksi baru.' }, 410);
-  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider=? AND request_ref=? ORDER BY created_at DESC LIMIT 1')
-    .bind('digiflazz-otomax', tx.provider_ref).first<any>();
+  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider IN (?,?) AND request_ref=? ORDER BY created_at DESC LIMIT 1')
+    .bind('otomax', 'digiflazz-otomax', tx.provider_ref).first<any>();
   if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
     return c.json({ error: 'Tunggu minimal 1 menit sebelum mengecek status transaksi yang sama.' }, 429);
   const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
-    return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
+    return c.json({ error: 'Kredensial Production Otomax belum lengkap.' }, 503);
   const started = Date.now();
   try {
     const outcome = await requestOtomax(c.env, credentials, String(tx.provider_sku || ''), String(tx.destination), String(tx.provider_ref));
@@ -362,6 +365,7 @@ import { requestOtomaxPostpaid, parseOtomaxInquiry, parseOtomaxPayment, jakartaD
 routes.post('/postpaid/inquiry', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  if (!productionGate(c.env)) return c.json({ error: 'Inquiry Production belum dibuka. Saldo provider dan pengunci relay harus siap terlebih dahulu.' }, 503);
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
   const productId = String(body.product_id || '').trim();
   const destination = String(body.destination || '').trim();
@@ -382,7 +386,7 @@ routes.post('/postpaid/inquiry', async c => {
 
   const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
-    return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
+    return c.json({ error: 'Kredensial Production Otomax belum lengkap.' }, 503);
 
   const inquiryId = crypto.randomUUID();
   const inquiryRef = 'NCI' + crypto.randomUUID().replaceAll('-', '').toUpperCase();
@@ -448,13 +452,13 @@ routes.post('/postpaid/inquiries/:id/check', async c => {
   const age = Date.now() - Date.parse(inquiry.created_at);
   if (!Number.isFinite(age) || age > 90 * 86400000)
     return c.json({ error: 'Pengecekan inquiry lebih dari 90 hari dibatalkan.' }, 410);
-  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider=? AND request_ref=? ORDER BY created_at DESC LIMIT 1')
-    .bind('digiflazz-otomax', inquiry.inquiry_ref).first<any>();
+  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider IN (?,?) AND request_ref=? ORDER BY created_at DESC LIMIT 1')
+    .bind('otomax', 'digiflazz-otomax', inquiry.inquiry_ref).first<any>();
   if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
     return c.json({ error: 'Tunggu minimal 1 menit sebelum mengecek ulang tagihan.' }, 429);
   const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
-    return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
+    return c.json({ error: 'Kredensial Production Otomax belum lengkap.' }, 503);
   const started = Date.now();
   let raw = '', httpStatus = 0;
   let parsed: ReturnType<typeof parseOtomaxInquiry>;
@@ -483,6 +487,7 @@ routes.post('/postpaid/inquiries/:id/check', async c => {
 routes.post('/postpaid/inquiries/:id/pay', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  if (!productionGate(c.env)) return c.json({ error: 'Pembayaran Production belum dibuka. Saldo provider dan pengunci relay harus siap terlebih dahulu.' }, 503);
   const inquiry = await c.env.DB.prepare('SELECT * FROM postpaid_inquiries WHERE id=? AND user_id=?')
     .bind(c.req.param('id'), member.id).first<any>();
   if (!inquiry) return c.json({ error: 'Data inquiry tidak ditemukan.' }, 404);
@@ -495,7 +500,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
     return c.json({ error: 'Tagihan belum valid atau sudah kedaluwarsa. Silakan lakukan inquiry ulang.' }, 409);
   const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
-    return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
+    return c.json({ error: 'Kredensial Production Otomax belum lengkap.' }, 503);
 
   const txId = crypto.randomUUID(), payRef = 'NCP' + crypto.randomUUID().replaceAll('-', '').toUpperCase();
   const idempotencyKey = 'POSTPAID_' + inquiry.id.replaceAll('-', '');
@@ -511,7 +516,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
         AND NOT EXISTS(SELECT 1 FROM transactions WHERE idempotency_key=?)`)
         .bind(amount, now, member.id, amount, inquiry.id, member.id, now, idempotencyKey),
       c.env.DB.prepare(`INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at,idempotency_key,provider_mode)
-        SELECT ?,?,?,?,?,?,?,?,'pending',?,?,?,'development' WHERE changes()=1`)
+        SELECT ?,?,?,?,?,?,?,?,'pending',?,?,?,'production' WHERE changes()=1`)
         .bind(txId, member.id, inquiry.product_id, payRef, inquiry.destination, cost, amount, amount - cost, now, now, idempotencyKey),
       c.env.DB.prepare(`INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at)
         SELECT ?,?,?,'debit','transaction_purchase',?,'Pembayaran tagihan pascabayar Otomax',? WHERE changes()=1`)
@@ -561,18 +566,18 @@ routes.post('/postpaid/transactions/:id/check', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
   const tx = await c.env.DB.prepare("SELECT t.*,p.provider_sku FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.id=? AND t.user_id=? AND t.provider_mode=? AND p.product_type='postpaid'")
-    .bind(c.req.param('id'), member.id, 'development').first<any>();
+    .bind(c.req.param('id'), member.id, 'production').first<any>();
   if (!tx) return c.json({ error: 'Transaksi pascabayar tidak ditemukan.' }, 404);
   if (tx.status !== 'pending') return c.json({ ok: true, transaction: tx });
   const age = Date.now() - Date.parse(tx.created_at);
   if (!Number.isFinite(age) || age > 90 * 86400000) return c.json({ error: 'Cek status lebih dari 90 hari dibatalkan.' }, 410);
-  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider=? AND request_ref=? ORDER BY created_at DESC LIMIT 1')
-    .bind('digiflazz-otomax', tx.provider_ref).first<any>();
+  const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider IN (?,?) AND request_ref=? ORDER BY created_at DESC LIMIT 1')
+    .bind('otomax', 'digiflazz-otomax', tx.provider_ref).first<any>();
   if (previous && Date.now() - Date.parse(previous.created_at) < 60000)
     return c.json({ error: 'Tunggu minimal 1 menit sebelum cek status pembayaran.' }, 429);
   const credentials = await getOtomaxCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.id || !credentials.user || !credentials.pin || !credentials.pass)
-    return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
+    return c.json({ error: 'Kredensial Production Otomax belum lengkap.' }, 503);
   const started = Date.now();
   try {
     const response = await requestOtomaxPostpaid(c.env, credentials, String(tx.provider_sku), String(tx.destination), String(tx.provider_ref), 6);

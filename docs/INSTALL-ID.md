@@ -42,15 +42,15 @@
 3. Upload bukti transfer harus memakai Worker, validasi MIME (JPEG/PNG/PDF), ukuran maksimum, nama object acak, dan akses privat. Jangan membuat bucket publik untuk bukti transfer.
 4. Pada rilis ini binding R2 sudah disiapkan, tetapi endpoint upload/deposit dengan signed URL belum diaktifkan.
 
-## F. Digiflazz
-1. Masuk Member Digiflazz → Buyer Area → Connection → Otomax.
-2. Daftarkan IP Development dan Production yang diperlukan sesuai panel provider. Worker Cloudflare memakai egress bersama/dinamis; pastikan kebijakan IP provider mendukung model ini sebelum transaksi live.
-3. Siapkan ID, PIN, User, password Development dan Production dari akun Digiflazz.
-4. Masukkan masing-masing melalui `wrangler secret put DIGIFLAZZ_DEV_ID`, `DIGIFLAZZ_DEV_PIN`, `DIGIFLAZZ_DEV_USER`, `DIGIFLAZZ_DEV_PASS` dan versi `DIGIFLAZZ_PROD_*`.
-5. Endpoint transaksi yang diimplementasikan adalah GET `https://api.digiflazz.com/v1/buyer/otomax/transaction`. Request dikirim oleh Worker, bukan browser.
-6. Endpoint callback aplikasi `/api/provider/digiflazz/callback` menerima field report documented. Periksa panduan `DIGIFLAZZ.md` sebelum memasang callback.
-7. Sinkronisasi katalog belum diaktifkan karena katalog Buyer dan Otomax Buyer adalah integrasi terpisah; gunakan dokumentasi/kredensial katalog yang disediakan akun Anda. API saat ini sengaja mengembalikan 501, bukan data palsu.
-8. Jangan menguji transaksi production sebelum saldo provider, harga, dan nomor tujuan diverifikasi.
+## F. Provider transaksi Otomax + API katalog Production
+1. Masuk Member Digiflazz → Buyer Area → Connection → Otomax. Di halaman ini, ambil ID Mitra, User, Production PIN, dan Production Password.
+2. Pastikan IP Production yang digunakan oleh relay hosting sudah didaftarkan pada pengaturan koneksi Otomax. Worker memanggil relay PHP melalui HTTPS; jangan mengasumsikan IP Cloudflare Worker adalah IP relay.
+3. Pastikan `NCPULSA_RELAY_URL` mengarah ke relay HTTPS NcPulsa dan `NCPULSA_RELAY_SECRET` sama persis dengan secret relay.
+4. Buka menu Pengaturan Provider di NcPulsa, masukkan ID Mitra, User, Production PIN, dan Production Password. Rahasia disimpan terenkripsi di D1.
+5. Callback Otomax diarahkan ke `https://ALAMAT-WORKER.workers.dev/api/provider/otomax/callback?token=TOKEN_RAHASIA`. Atur token dan allowlist IP callback sesuai sumber yang telah dikonfirmasi.
+6. Di panel Pengaturan Provider → API Katalog Produk Production, masukkan Username API Buyer dan API Key Production. API Key disimpan terenkripsi di D1. API ini hanya membaca daftar harga; tidak ada mode Development dan tidak dipakai untuk transaksi atau cek saldo.\n7. Klik **Impor / Sinkronkan Produk** untuk mengambil katalog prabayar dan pascabayar. Batas resmi price-list adalah maksimal satu sinkronisasi seluruh katalog setiap 5 menit. Kode `buyer_sku_code` disimpan sebagai `provider_sku`; pastikan nilainya sama dengan kode produk Otomax. Harga jual manual dan margin otomatis dipertahankan.
+8. Saldo yang ditampilkan di NcPulsa adalah saldo terakhir yang dilaporkan pada respons transaksi/inquiry. Otomax Buyer tidak menyediakan endpoint saldo mandiri yang terdokumentasi.
+9. Pengunci Worker `OTOMAX_PRODUCTION_ENABLED` dan pengunci relay `$NCPULSA_RELAY_ALLOW_PRODUCTION` harus tetap tertutup sampai saldo, kredensial, IP, callback, dan pengujian staging diverifikasi. Jangan kirim transaksi percobaan menggunakan saldo sungguhan.
 
 ## G. Payment gateway
 1. Pilih gateway berizin dan buat akun merchant.

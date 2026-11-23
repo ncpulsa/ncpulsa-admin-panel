@@ -19,7 +19,7 @@ async function requestViaRelay(env: RelayEnv, params: Record<string, string>): P
       'Accept': 'application/json',
       'X-NcPulsa-Relay-Key': secret
     },
-    body: JSON.stringify({ action: 'otomax', ...params, testing: 'true' }),
+    body: JSON.stringify({ action: 'otomax', ...params, testing: 'false' }),
     signal: AbortSignal.timeout(RELAY_TIMEOUT_MS)
   });
   const payload = await response.json().catch(() => null) as any;
@@ -30,6 +30,15 @@ async function requestViaRelay(env: RelayEnv, params: Record<string, string>): P
 
 export type OtomaxState = 'success' | 'failed' | 'pending' | 'unknown';
 
+export function parseOtomaxReportedBalance(raw: string): number | null {
+  const match = String(raw || '').match(/(?:SISA\s+SALDO|SALDO)\s*[:=]?\s*(?:Rp\.?\s*)?([0-9][0-9.,]*)/i);
+  if (!match) return null;
+  const digits = match[1].replace(/[^0-9]/g, '');
+  const value = Number(digits);
+  return Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+
 export async function getOtomaxCredentials(db: D1Database, secret: string) {
   const row = await db.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?')
     .bind('otomax', 'buyer_credentials').first<any>();
@@ -39,8 +48,8 @@ export async function getOtomaxCredentials(db: D1Database, secret: string) {
   return {
     id: String(config.id || ''),
     user: String(config.user || ''),
-    pin: await decrypt(config.developmentPinEncrypted),
-    pass: await decrypt(config.developmentPassEncrypted)
+    pin: await decrypt(config.productionPinEncrypted),
+    pass: await decrypt(config.productionPassEncrypted)
   };
 }
 
@@ -78,7 +87,7 @@ export async function logOtomaxRequest(
 ) {
   await db.prepare(
     'INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)'
-  ).bind(crypto.randomUUID(), 'digiflazz-otomax', 'development', idtrx, httpStatus, raw.slice(0, 4000), durationMs, new Date().toISOString()).run();
+  ).bind(crypto.randomUUID(), 'otomax', 'production', idtrx, httpStatus, raw.slice(0, 4000), durationMs, new Date().toISOString()).run();
 }
 
 
