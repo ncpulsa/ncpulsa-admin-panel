@@ -63,6 +63,82 @@ export async function logOtomaxRequest(
   ).bind(crypto.randomUUID(), 'digiflazz-otomax', 'development', idtrx, httpStatus, raw.slice(0, 4000), durationMs, new Date().toISOString()).run();
 }
 
+
+export type OtomaxInvoice = {
+  status: OtomaxState;
+  customerName: string | null;
+  billAmount: number | null;
+  adminFee: number | null;
+  totalAmount: number | null;
+  providerCost: number | null;
+  serialNumber: string | null;
+  message: string;
+};
+
+function numericField(raw: string, key: string): number | null {
+  const match = raw.match(new RegExp('(?:^|[/ .])' + key + '=(\\d+)(?=[/ .]|$)', 'i'));
+  if (!match) return null;
+  const value = Number(match[1]);
+  return Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+export function parseOtomaxInquiry(raw: string): OtomaxInvoice {
+  const text = String(raw || '').trim();
+  if (/cek Tagihan SUKSES/i.test(text)) {
+    const billAmount = numericField(text, 'Tagihan');
+    const adminFee = numericField(text, 'Admin');
+    const totalAmount = numericField(text, 'Total Tagihan');
+    const providerCost = numericField(text, 'Harga');
+    const details = text.match(/\\bSN:(.*?)(?:\\/Tagihan=)/i)?.[1] || '';
+    const customerName = details.match(/(?:^|\\/)Nama=([^/]+)/i)?.[1]?.trim() || null;
+    if (billAmount === null || adminFee === null || totalAmount === null || providerCost === null || totalAmount < billAmount)
+      return { status: 'unknown', customerName, billAmount, adminFee, totalAmount, providerCost, serialNumber: null, message: text.slice(0,1000) || 'Format tagihan Otomax tidak lengkap.' };
+    return { status: 'success', customerName, billAmount, adminFee, totalAmount, providerCost, serialNumber: null, message: text.slice(0,1000) };
+  }
+  if (/\\bGAGAL\\b/i.test(text)) return { status: 'failed', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: text.slice(0,1000) };
+  if (/\\b(PROSES|DIPROSES|PENDING)\\b/i.test(text)) return { status: 'pending', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: text.slice(0,1000) };
+  return { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: text.slice(0,1000) || 'Respons inquiry Otomax kosong.' };
+}
+
+export function parseOtomaxPayment(raw: string): { status: OtomaxState; serialNumber: string | null; message: string } {
+  const text = String(raw || '').trim();
+  if (/bayar Tagihan SUKSES/i.test(text)) {
+    const sn = text.match(/\\bSN:(.*?)(?:\\/Tagihan=)/i)?.[1]?.trim() || null;
+    return { status: 'success', serialNumber: sn, message: text.slice(0,1000) };
+  }
+  if (/\\bGAGAL\\b/i.test(text)) return { status: 'failed', serialNumber: null, message: text.slice(0,1000) };
+  if (/\\b(PROSES|DIPROSES|PENDING)\\b/i.test(text)) return { status: 'pending', serialNumber: null, message: text.slice(0,1000) };
+  return { status: 'unknown', serialNumber: null, message: text.slice(0,1000) || 'Respons pembayaran Otomax kosong.' };
+}
+
+export async function requestOtomaxPostpaid(
+  credentials: { id: string; user: string; pin: string; pass: string },
+  productCode: string,
+  destination: string,
+  idtrx: string,
+  kind: 5 | 6
+): Promise<{ httpStatus: number; raw: string }> {
+  const params = new URLSearchParams({
+    id: credentials.id, pin: credentials.pin, user: credentials.user, pass: credentials.pass,
+    kodeproduk: productCode, tujuan: destination, idtrx, jenis: String(kind), version: '2', testing: 'true'
+  });
+  const response = await fetch(ENDPOINT + '?' + params.toString(), {
+    method: 'GET', headers: { Accept: 'text/plain' }, signal: AbortSignal.timeout(20000)
+  });
+  return { httpStatus: response.status, raw: await response.text() };
+}
+
+function jakartaDay(date: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+}
+
+export function jakartaDayExpiry(date: Date): string {
+  const day = jakartaDay(date);
+  const [year, month, dayNumber] = day.split('-').map(Number);
+  // Jakarta is UTC+7; the end of the local calendar day is next midnight minus one millisecond.
+  return new Date(Date.UTC(year, month - 1, dayNumber + 1) - 7 * 60 * 60 * 1000).toISOString();
+}
+
 export async function settleOtomaxTransaction(
   db: D1Database,
   transactionId: string,
