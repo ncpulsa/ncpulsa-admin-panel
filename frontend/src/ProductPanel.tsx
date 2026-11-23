@@ -1,0 +1,149 @@
+import { useEffect, useMemo, useState } from 'react';
+
+const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
+async function request(path: string, options: RequestInit = {}) {
+  const response = await fetch(API + path, {
+    ...options, credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
+  });
+  const data = await response.json().catch(() => ({ error: 'Respons server tidak valid' }));
+  if (!response.ok) throw new Error(data.error || 'Permintaan gagal');
+  return data;
+}
+const rupiah = (value: unknown) => 'Rp ' + Number(value || 0).toLocaleString('id-ID');
+
+type Product = {
+  id: string; provider_sku?: string; name: string; category_id: string; brand?: string;
+  cost_price: number; selling_price: number; pricing_mode: string; status: string;
+  product_type: string; last_synced_at?: string;
+};
+
+export default function ProductPanel() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [configured, setConfigured] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [message, setMessage] = useState('');
+  const [summary, setSummary] = useState<any>(null);
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [editForm, setEditForm] = useState({ name: '', brand: '', cost_price: '', selling_price: '', pricing_mode: 'automatic', status: 'active' });
+
+  async function refresh() {
+    setLoading(true); setMessage('');
+    try {
+      const [productPages, categoryData, credentials] = await Promise.all([
+        (async () => {
+          const all: Product[] = [];
+          for (let offset = 0; offset < 10000; offset += 100) {
+            const page = await request('/api/products?limit=100&offset=' + offset);
+            const rows = page.items || [];
+            all.push(...rows);
+            if (rows.length < 100) break;
+          }
+          return all;
+        })(),
+        request('/api/categories?limit=100'),
+        request('/api/provider/catalog/credentials')
+      ]);
+      setProducts(productPages);
+      setCategories(categoryData.items || []);
+      setConfigured(!!credentials.configured);
+    } catch (e: any) { setMessage(e.message); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { refresh(); }, []);
+
+  const categoryNames = useMemo(() => new Map(categories.map(c => [c.id, c.name])), [categories]);
+  const visible = useMemo(() => products.filter(p => {
+    const text = [p.name, p.provider_sku, p.brand, categoryNames.get(p.category_id)].join(' ').toLowerCase();
+    return text.includes(query.toLowerCase()) &&
+      (statusFilter === 'all' || p.status === statusFilter) &&
+      (typeFilter === 'all' || p.product_type === typeFilter);
+  }), [products, query, statusFilter, typeFilter, categoryNames]);
+  const activeCount = products.filter(p => p.status === 'active').length;
+  const openEdit = (p: Product) => {
+    setEditing(p);
+    setEditForm({ name: p.name || '', brand: p.brand || '', cost_price: String(p.cost_price ?? 0),
+      selling_price: String(p.selling_price ?? 0), pricing_mode: p.pricing_mode || 'automatic', status: p.status || 'active' });
+  };
+  async function saveEdit() {
+    if (!editing) return;
+    setSaving(true); setMessage('');
+    try {
+      await request('/api/products/' + encodeURIComponent(editing.id), {
+        method: 'PATCH',
+        body: JSON.stringify({ name: editForm.name.trim(), brand: editForm.brand.trim(),
+          cost_price: Number(editForm.cost_price), selling_price: Number(editForm.selling_price),
+          pricing_mode: editForm.pricing_mode, status: editForm.status })
+      });
+      setEditing(null); setMessage('Perubahan produk berhasil disimpan.'); await refresh();
+    } catch (e: any) { setMessage(e.message); }
+    finally { setSaving(false); }
+  }
+  async function syncCatalog() {
+    if (!configured) {
+      setMessage('Kredensial katalog Production belum disimpan. Buka Pengaturan Provider untuk mengisinya terlebih dahulu.');
+      return;
+    }
+    if (!window.confirm('Sinkronkan katalog Production sekarang? Hanya daftar produk dan harga modal yang diperbarui. Tidak ada transaksi pembelian dan tidak ada pemotongan saldo.')) return;
+    setSyncing(true); setMessage('Mengambil katalog Production…'); setSummary(null);
+    try {
+      const result = await request('/api/provider/catalog/sync', { method: 'POST', body: '{}' });
+      setSummary(result.summary); setMessage('Katalog Production berhasil disinkronkan.'); await refresh();
+    } catch (e: any) { setMessage(e.message); }
+    finally { setSyncing(false); }
+  }
+
+  return <div className="panel">
+    <div className="panel-head">
+      <div><h3>Database Produk · Production</h3><p className="muted tiny">Data langsung dari Cloudflare D1, bukan daftar contoh atau mode testing.</p></div>
+      <div className="heading-actions">
+        <button className="mini-action" disabled={loading || syncing} onClick={refresh}>Muat ulang</button>
+        <button className="primary" disabled={loading || syncing} onClick={syncCatalog}>{syncing ? 'Mengimpor…' : 'Impor Katalog Production'}</button>
+      </div>
+    </div>
+    <div className="stat-grid">
+      <div className="stat"><div className="stat-top"><span>Total produk</span></div><strong>{products.length}</strong><small>Database D1</small></div>
+      <div className="stat"><div className="stat-top"><span>Produk aktif</span></div><strong>{activeCount}</strong><small>Siap ditampilkan di katalog</small></div>
+      <div className="stat"><div className="stat-top"><span>Produk nonaktif</span></div><strong>{products.length - activeCount}</strong><small>Status mengikuti katalog provider</small></div>
+      <div className="stat"><div className="stat-top"><span>Mode katalog</span></div><strong>LIVE</strong><small>{configured ? 'Kredensial Production tersimpan' : 'Kredensial perlu diatur'}</small></div>
+    </div>
+    <div className="heading-actions" style={{ margin: '18px 0', flexWrap: 'wrap' }}>
+      <input aria-label="Cari produk" placeholder="Cari nama, SKU, brand…" value={query} onChange={e => setQuery(e.target.value)} />
+      <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select>
+      <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)}><option value="all">Semua tipe</option><option value="prepaid">Prabayar</option><option value="postpaid">Pascabayar</option></select>
+    </div>
+    {message && <div className="alert">{message}</div>}
+    {summary && <div className="secret-help"><b>Hasil impor Production</b><p className="muted tiny">Total {summary.total} · Baru {summary.inserted} · Diperbarui {summary.updated} · Nonaktif {summary.inactive} · Dilewati {summary.skipped}</p></div>}
+    {loading ? <div className="center">Memuat katalog dari database…</div> : !visible.length ?
+      <div className="empty">Belum ada produk yang cocok. Atur kredensial katalog Production di Pengaturan Provider, lalu impor katalog.</div> :
+      <div className="table-wrap"><table><thead><tr><th>Produk / SKU</th><th>Kategori</th><th>Brand</th><th>Tipe</th><th>Harga modal</th><th>Harga jual</th><th>Margin</th><th>Status</th><th>Aksi</th></tr></thead>
+        <tbody>{visible.map(p => <tr key={p.id}>
+          <td><b>{p.name}</b><small style={{ display: 'block' }}>{p.provider_sku || 'SKU manual'}</small></td>
+          <td>{categoryNames.get(p.category_id) || '—'}</td><td>{p.brand || '—'}</td>
+          <td>{p.product_type === 'postpaid' ? 'Pascabayar' : 'Prabayar'}</td>
+          <td>{rupiah(p.cost_price)}</td><td>{rupiah(p.selling_price)}<small style={{ display: 'block' }}>{p.pricing_mode === 'manual' ? 'Manual' : 'Otomatis'}</small></td>
+          <td>{rupiah(Number(p.selling_price) - Number(p.cost_price))}</td>
+          <td><span className="pill">{p.status === 'active' ? 'Aktif' : 'Nonaktif'}</span></td>
+          <td><button className="mini-action" onClick={() => openEdit(p)}>Edit</button></td>
+        </tr>)}</tbody></table></div>}
+    <p className="muted tiny">Menampilkan {visible.length} dari {products.length} produk. Harga modal mengikuti sinkronisasi katalog; harga jual manual dipertahankan, sedangkan margin harga otomatis dipertahankan ketika modal berubah. Pembelian pelanggan tetap melalui Otomax Buyer.</p>
+    {editing && <div className="panel" style={{ marginTop: 20 }}>
+      <div className="panel-head"><h3>Edit Produk</h3><button className="mini-action" onClick={() => setEditing(null)}>Tutup</button></div>
+      <div className="form-grid">
+        <label>Nama produk<input value={editForm.name} onChange={e => setEditForm({ ...editForm, name: e.target.value })}/></label>
+        <label>Brand<input value={editForm.brand} onChange={e => setEditForm({ ...editForm, brand: e.target.value })}/></label>
+        <label>Harga modal<input type="number" min="0" value={editForm.cost_price} onChange={e => setEditForm({ ...editForm, cost_price: e.target.value })}/></label>
+        <label>Harga jual<input type="number" min="0" value={editForm.selling_price} onChange={e => setEditForm({ ...editForm, selling_price: e.target.value })}/></label>
+        <label>Mode harga<select value={editForm.pricing_mode} onChange={e => setEditForm({ ...editForm, pricing_mode: e.target.value })}><option value="automatic">Otomatis</option><option value="manual">Manual</option></select></label>
+        <label>Status<select value={editForm.status} onChange={e => setEditForm({ ...editForm, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
+      </div>
+      <button className="primary" disabled={saving || !editForm.name.trim()} onClick={saveEdit}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button>
+    </div>}
+  </div>;
+}
