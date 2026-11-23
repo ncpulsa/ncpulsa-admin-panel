@@ -211,72 +211,130 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             productsError = e.message ?: "Katalog produk gagal dimuat."
         } finally { productsLoading = false }
     }
-    val rupiah = remember(balance) { NumberFormat.getCurrencyInstance(Locale("id", "ID")).format(balance).replace(",00", "") }
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 22.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 26.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("NcPulsa", color = Blue, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Halo, $name", color = Color(0xFF718096), fontSize = 13.sp)
+            AppMark()
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("NcPulsa", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Halo, " + name.ifBlank { "Member" }, color = Color(0xFF64748B), fontSize = 12.sp)
             }
             IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Navy) }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("SALDO MEMBER", color = Color(0xFFB9CBE2), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                if (loading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
-                else Text(rupiah, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text("Saldo ditampilkan langsung dari server", color = Color(0xFFB9CBE2), fontSize = 11.sp)
-            }
-        }
-        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Katalog produk", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.weight(1f))
-            IconButton(onClick = { productRefresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang produk") }
-        }
-        OutlinedTextField(
-            value = productSearch,
-            onValueChange = { productSearch = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("Cari produk atau kategori") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
-        )
-        Text("Harga dan daftar produk dibaca dari server. Pembelian belum diaktifkan.", color = Color.Gray, fontSize = 12.sp)
-        if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp))
-        if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
-        val visibleProducts = products.filter {
-            val q = productSearch.trim().lowercase()
-            q.isBlank() || it.optString("name").lowercase().contains(q) ||
-                it.optString("brand").lowercase().contains(q) ||
-                it.optString("category").lowercase().contains(q)
-        }.take(30)
-        if (!productsLoading && productsError.isBlank() && visibleProducts.isEmpty()) {
-            EmptyHistory("Produk belum tersedia", "Coba kata kunci lain atau muat ulang katalog.")
-        }
-        visibleProducts.forEach { product ->
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(product.optString("name", "Produk"), color = Navy, fontWeight = FontWeight.Bold)
-                    Text(listOf(product.optString("brand"), product.optString("category")).filter { it.isNotBlank() }.joinToString(" • "), color = Color.Gray, fontSize = 11.sp)
-                    Text(rupiah(product.optLong("selling_price", 0L)), color = Blue, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF102D55), Color(0xFF1677F2), Color(0xFF35A7F5))))) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color.White.copy(alpha = 0.9f))
+                        Spacer(Modifier.width(8.dp))
+                        Text("TOTAL SALDO", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        Icon(Icons.Default.VerifiedUser, contentDescription = "Akun terlindungi", tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(18.dp))
+                    }
+                    if (loading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(25.dp), strokeWidth = 2.dp)
+                    else Text(rupiah(balance), color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Saldo akun NcPulsa", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp)
                 }
             }
         }
-        if (visibleProducts.size == 30) Text("Menampilkan 30 hasil pertama. Persempit pencarian untuk hasil lainnya.", color = Color.Gray, fontSize = 11.sp)
-        Text("Aktivitas terbaru", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
-        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.History, contentDescription = null, tint = Blue)
+        if (error.isNotBlank()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1F0)), shape = RoundedCornerShape(12.dp)) {
+                Text(error, color = Color(0xFFB42318), fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Layanan NcPulsa", color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("PRAKTIS • AMAN", color = Blue, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PromoBanner("Pulsa & Data", "Kebutuhan digital dalam satu aplikasi", Icons.Default.PhoneAndroid, listOf(Color(0xFF1457C5), Color(0xFF248EF0)))
+                PromoBanner("Deposit Mudah", "Isi saldo melalui rekening resmi", Icons.Default.AccountBalance, listOf(Color(0xFF087E8B), Color(0xFF16B8A6)))
+                PromoBanner("Akun Terjaga", "Pantau saldo dan riwayat transaksi", Icons.Default.Security, listOf(Color(0xFF5437A8), Color(0xFF8B65E8)))
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Katalog produk", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
+            OutlinedTextField(
+                value = productSearch, onValueChange = { productSearch = it },
+                modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
+                label = { Text("Cari produk atau kategori") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
+            )
+            Text("Harga dan daftar produk diperbarui dari server.", color = Color(0xFF64748B), fontSize = 11.sp)
+            if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
+            val visibleProducts = products.filter {
+                val q = productSearch.trim().lowercase()
+                q.isBlank() || it.optString("name").lowercase().contains(q) ||
+                    it.optString("brand").lowercase().contains(q) || it.optString("category").lowercase().contains(q)
+            }.take(30)
+            if (!productsLoading && productsError.isBlank() && visibleProducts.isEmpty()) {
+                EmptyHistory("Produk belum tersedia", "Coba kata kunci lain atau muat ulang katalog.")
+            }
+            visibleProducts.forEach { product ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(42.dp).background(Color(0xFFEAF2FF), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = Blue)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(product.optString("name", "Produk"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(listOf(product.optString("brand"), product.optString("category")).filter { it.isNotBlank() }.joinToString(" • "), color = Color.Gray, fontSize = 10.sp)
+                            Text(rupiah(product.optLong("selling_price", 0L)), color = Blue, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFF94A3B8))
+                    }
+                }
+            }
+            if (visibleProducts.size == 30) Text("Menampilkan 30 hasil pertama. Persempit pencarian untuk hasil lainnya.", color = Color.Gray, fontSize = 11.sp)
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).background(Color(0xFFEAF2FF), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.History, contentDescription = null, tint = Blue)
+                }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Belum ada aktivitas ditampilkan", fontWeight = FontWeight.SemiBold, color = Navy)
-                    Text("Riwayat akan dimuat pada tahap berikutnya", fontSize = 12.sp, color = Color.Gray)
+                    Text("Aktivitas akun", fontWeight = FontWeight.Bold, color = Navy, fontSize = 13.sp)
+                    Text("Lihat detail transaksi dan mutasi saldo melalui menu di bawah.", fontSize = 11.sp, color = Color.Gray)
                 }
             }
         }
     }
 }
 
+@Composable
+private fun AppMark() {
+    Box(
+        Modifier.size(54.dp).background(
+            Brush.linearGradient(listOf(Color(0xFF0B1F3A), Color(0xFF1677F2), Color(0xFF35A7F5))),
+            RoundedCornerShape(17.dp)
+        ),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("N", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
+    }
+}
+
+@Composable
+private fun PromoBanner(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, colors: List<Color>) {
+    Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.width(226.dp).height(126.dp)) {
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(colors)).padding(15.dp)) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(27.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(subtitle, color = Color.White.copy(alpha = 0.88f), fontSize = 10.sp, lineHeight = 14.sp)
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
