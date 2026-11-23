@@ -43,6 +43,8 @@ object NcPulsaApi {
 
     suspend fun dashboard(token: String) = request("/api/member/dashboard", token = token)
 
+    suspend fun me(token: String) = request("/api/member/auth/me", token = token)
+
     suspend fun products(token: String) = request("/api/member/products", token = token)
 
     suspend fun transactions(token: String) = request("/api/member/transactions", token = token)
