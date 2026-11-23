@@ -26,12 +26,12 @@ export default function LiveTransactionTestPanel({ request }: Props) {
     try {
       const data = await request('/api/admin/test-transactions/pln-inquiry', { method: 'POST', body: JSON.stringify({ product_code: code.trim(), destination: destination.trim() }) });
       setResult(data);
-      if (data.relayError) setError(data.relayError);
+      if (data.providerError) setError(data.providerError);
     } catch (e: any) { setError(e.message || 'Inquiry gagal diproses.'); }
     finally { setBusy(false); }
   }
   const parsed = result?.parsed;
-  const status = parsed?.status || (result?.relayError ? 'error' : 'unknown');
+  const status = parsed?.status || (result?.providerError ? 'error' : 'unknown');
   return <div className="panel">
     <div className="panel-head"><div><h3>Testing Live · PLN Pascabayar Inquiry</h3><p className="muted tiny">Cek nama pelanggan dan tagihan melalui Digiflazz Buyer API Production, mengikuti script PHP yang sudah berhasil.</p></div><span className="pill warn">LIVE · PRODUCTION</span></div>
     <div className="alert" style={{borderColor:'var(--border)',background:'var(--surface, #f3f6fb)'}}>Mode hanya inquiry / cek tagihan. Request memakai <b>jenis=5</b>. Tidak melakukan pembayaran, tidak membuat transaksi member, dan tidak memotong wallet.</div>
@@ -60,8 +60,8 @@ export default function LiveTransactionTestPanel({ request }: Props) {
         <div><small className="muted">HTTP status</small><b>{result.httpStatus ?? '—'}</b></div>
         <div><small className="muted">Mode</small><b>{result.mode || '—'}</b></div>
       </div>
-      <p><b>Pesan provider</b></p><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',padding:12,borderRadius:8,background:'var(--surface, #f3f6fb)',maxHeight:220,overflow:'auto'}}>{parsed?.message || result.relayError || 'Tidak ada pesan provider.'}</pre>
-      <p><b>Respons mentah Digiflazz</b></p><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',padding:12,borderRadius:8,background:'var(--surface, #f3f6fb)',maxHeight:280,overflow:'auto'}}>{result.providerRaw || result.relayError || 'Tidak ada respons mentah.'}</pre>
+      <p><b>Pesan provider</b></p><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',padding:12,borderRadius:8,background:'var(--surface, #f3f6fb)',maxHeight:220,overflow:'auto'}}>{parsed?.message || result.providerError || 'Tidak ada pesan provider.'}</pre>
+      <p><b>Respons mentah Digiflazz</b></p><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',padding:12,borderRadius:8,background:'var(--surface, #f3f6fb)',maxHeight:280,overflow:'auto'}}>{result.providerRaw || result.providerError || 'Tidak ada respons mentah.'}</pre>
       <p className="muted tiny">walletChanged={String(result.walletChanged)} · transactionCreated={String(result.transactionCreated)}. Inquiry bukan pembayaran.</p>
     </div>}
   </div>;
