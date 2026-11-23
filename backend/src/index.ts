@@ -6,8 +6,8 @@ async function getDigiflazzApiConfig(db:D1Database,secret:string){
  const decrypt=async(value:string)=>value?decryptSecret(value,secret):'';
  return {username:typeof config.username==='string'?config.username:'',developmentKey:await decrypt(String(config.developmentKeyEncrypted||'')),productionKey:await decrypt(String(config.productionKeyEncrypted||'')),developmentConfigured:!!config.developmentKeyEncrypted,productionConfigured:!!config.productionKeyEncrypted};
 }
-async function getDigiflazzMode(_db:D1Database):Promise<'development'>{
- return 'development';
+async function getDigiflazzMode(_db:D1Database):Promise<'production'>{
+ return 'production';
 }
 
 function isAllowedAppOrigin(origin:string|undefined,configuredOrigin:string):boolean{
@@ -63,7 +63,7 @@ app.get('/api/provider/digiflazz/credentials',async c=>{
 app.post('/api/provider/digiflazz/credentials',async c=>{
  const b=await c.req.json<any>(),username=String(b.username||'').trim();
  if(username.length<3||username.length>80)return c.json({error:'Username Digiflazz wajib 3-80 karakter'},400);
- if(b.developmentKey!==undefined&&(typeof b.developmentKey!=='string'||b.developmentKey.length>256))return c.json({error:'Development Key tidak valid'},400);
+ if(b.developmentKey!==undefined&&(typeof b.developmentKey!=='string'||b.developmentKey.length>256))return c.json({error:'Production Key tidak valid'},400);
  if(b.productionKey!==undefined&&(typeof b.productionKey!=='string'||b.productionKey.length>256))return c.json({error:'Production Key tidak valid'},400);
  const old=await c.env.DB.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?').bind('digiflazz','api_credentials').first<any>();
  let config:any={};try{config=JSON.parse(String(old?.config_json||'{}'));}catch{}
@@ -76,21 +76,21 @@ app.post('/api/provider/digiflazz/credentials',async c=>{
  return c.json({ok:true,username,developmentKeyConfigured:!!config.developmentKeyEncrypted,productionKeyConfigured:!!config.productionKeyEncrypted});
 });
 app.post('/api/provider/digiflazz/test',async c=>{
- const b=await c.req.json<any>().catch(()=>({})),mode=b.mode==='production'?'production':'development';
- if(mode!=='development')return c.json({error:'Pengujian Production dinonaktifkan sampai ada persetujuan khusus. Tidak ada transaksi yang dibuat.'},403);
+ const b=await c.req.json<any>().catch(()=>({})),mode=b.mode==='production'?'production':'production';
+ if(mode!=='production')return c.json({error:'Pengujian Production dinonaktifkan sampai ada persetujuan khusus. Tidak ada transaksi yang dibuat.'},403);
  const config=await getDigiflazzApiConfig(c.env.DB,c.env.SESSION_SECRET);
- if(!config.username||!config.developmentKey)return c.json({error:'Simpan Username dan Development Key terlebih dahulu'},400);
- const payload={cmd:'deposit',username:config.username,sign:md5(config.username+config.developmentKey+'depo')};
+ if(!config.username||!config.productionKey)return c.json({error:'Simpan Username dan Production Key Digiflazz terlebih dahulu'},400);
+ const payload={cmd:'deposit',username:config.username,sign:md5(config.username+config.productionKey+'depo')};
  const started=Date.now();let upstream:Response,raw='';
  try{upstream=await fetch('https://api.digiflazz.com/v1/cek-saldo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});raw=await upstream.text();}
  catch(e){return c.json({error:'Tidak dapat menghubungi Digiflazz API',detail:e instanceof Error?e.message:'Network error'},502);}
  let parsed:any={};try{parsed=JSON.parse(raw);}catch{}
  const data=parsed?.data||{},rc=String(data.rc||parsed.rc||'');
- await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),'digiflazz-api','development','cek-saldo',upstream.status,raw.slice(0,2000),Date.now()-started,new Date().toISOString()).run();
- await audit(c,'provider.digiflazz.connection_tested','provider','digiflazz',{mode:'development',httpStatus:upstream.status,rc:rc||null});
+ await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),'digiflazz-api','production','cek-saldo',upstream.status,raw.slice(0,2000),Date.now()-started,new Date().toISOString()).run();
+ await audit(c,'provider.digiflazz.connection_tested','provider','digiflazz',{mode:'production',httpStatus:upstream.status,rc:rc||null});
  const success=upstream.ok&&data.deposit!==undefined&&(!rc||rc==='00');
- if(!success)return c.json({ok:false,mode:'development',http_status:upstream.status,message:String(data.message||parsed?.message||'Respons Digiflazz tidak valid'),rc:rc||null},502);
- return c.json({ok:true,mode:'development',http_status:upstream.status,rc:rc||null,message:String(data.message||parsed.message||'Koneksi Digiflazz berhasil'),deposit:data.deposit});
+ if(!success)return c.json({ok:false,mode:'production',http_status:upstream.status,message:String(data.message||parsed?.message||'Respons Digiflazz tidak valid'),rc:rc||null},502);
+ return c.json({ok:true,mode:'production',http_status:upstream.status,rc:rc||null,message:String(data.message||parsed.message||'Koneksi Digiflazz berhasil'),deposit:data.deposit});
 });
 function validIPv4(value:string):boolean{
  const parts=value.split('.');
@@ -121,11 +121,11 @@ app.post('/api/provider/digiflazz/whitelist',async c=>{
 });
 app.post('/api/provider/digiflazz/mode',async c=>{
  const b=await c.req.json<any>();
- if(b.mode!=='development')return c.json({error:'Mode Production belum diaktifkan. NcPulsa tetap menggunakan Development.'},403);
+ if(b.mode!=='production')return c.json({error:'Mode Production belum diaktifkan. NcPulsa tetap menggunakan Development.'},403);
  const now=new Date().toISOString();
- await c.env.DB.prepare('INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at').bind('digiflazz-active-mode','digiflazz','active',JSON.stringify({mode:'development'}),now).run();
- await audit(c,'provider.digiflazz.mode_changed','provider','digiflazz',{mode:'development'});
- return c.json({ok:true,mode:'development'});
+ await c.env.DB.prepare('INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at').bind('digiflazz-active-mode','digiflazz','active',JSON.stringify({mode:'production'}),now).run();
+ await audit(c,'provider.digiflazz.mode_changed','provider','digiflazz',{mode:'production'});
+ return c.json({ok:true,mode:'production'});
 });
 app.get('/api/dashboard',async c=>{const db=c.env.DB;const [users,products,tx,deposits,balances,depositTotal,commissionTotal,activity,chart]=await Promise.all([db.prepare('SELECT COUNT(*) total,SUM(CASE WHEN status="active" THEN 1 ELSE 0 END) active,SUM(CASE WHEN level="agen" THEN 1 ELSE 0 END) agents,SUM(CASE WHEN level="reseller" THEN 1 ELSE 0 END) resellers FROM users').first<any>(),db.prepare('SELECT COUNT(*) total FROM products WHERE status="active"').first<any>(),db.prepare('SELECT COUNT(*) total,SUM(CASE WHEN status="success" THEN 1 ELSE 0 END) success,SUM(CASE WHEN status="pending" THEN 1 ELSE 0 END) pending,SUM(CASE WHEN status="failed" THEN 1 ELSE 0 END) failed,COALESCE(SUM(CASE WHEN status="success" THEN selling_price ELSE 0 END),0) revenue,COALESCE(SUM(CASE WHEN status="success" THEN profit ELSE 0 END),0) profit FROM transactions WHERE date(created_at)=date("now")').first<any>(),db.prepare('SELECT COUNT(*) pending,COALESCE(SUM(CASE WHEN status="approved" THEN amount ELSE 0 END),0) approved_total FROM deposits WHERE date(created_at)>=date("now","-30 days")').first<any>(),db.prepare('SELECT COALESCE(SUM(balance),0) total FROM wallets').first<any>(),db.prepare('SELECT COALESCE(SUM(amount),0) total FROM deposits WHERE status="approved"').first<any>(),db.prepare('SELECT COALESCE(SUM(amount),0) total FROM commissions WHERE status="approved"').first<any>(),db.prepare('SELECT id,action,admin_id,created_at FROM admin_logs ORDER BY created_at DESC LIMIT 8').all<any>(),db.prepare('SELECT date(created_at) day,COUNT(*) total,SUM(CASE WHEN status="success" THEN 1 ELSE 0 END) success FROM transactions WHERE date(created_at)>=date("now","-6 days") GROUP BY date(created_at) ORDER BY day').all<any>()]);return c.json({users:users?.total||0,active_users:users?.active||0,agents:users?.agents||0,resellers:users?.resellers||0,products:products?.total||0,transactions_today:tx?.total||0,success_today:tx?.success||0,pending_today:tx?.pending||0,failed_today:tx?.failed||0,deposits_pending:deposits?.pending||0,total_wallet_balance:balances?.total||0,total_deposits:depositTotal?.total||0,total_commissions:commissionTotal?.total||0,revenue_today:tx?.revenue||0,profit_today:tx?.profit||0,recent_activity:activity.results,transactions_by_day:chart.results});});
 const resources=['products','users','categories','deposits','transactions'];for(const resource of resources){app.get(`/api/${resource}`,async c=>{const limit=Math.min(100,Math.max(1,Number(c.req.query('limit')||50))),offset=Math.max(0,Number(c.req.query('offset')||0));const select=resource==='users'?'id,username,email,phone,name,level,status,upline_id,created_at,updated_at':'*';const rows=await c.env.DB.prepare(`SELECT ${select} FROM ${resource} ORDER BY created_at DESC LIMIT ? OFFSET ?`).bind(limit,offset).all();return c.json({items:rows.results,limit,offset});});}
@@ -142,8 +142,8 @@ function md5(input:string){
  return [a0,b0,c0,d0].map(v=>[0,8,16,24].map(n=>((v>>>n)&255).toString(16).padStart(2,'0')).join('')).join('');
 }
 app.post('/api/provider/digiflazz/sync',async c=>{
- const b=await c.req.json<any>(),mode='development',credentials=await getDigiflazzApiConfig(c.env.DB,c.env.SESSION_SECRET),username=credentials.username,apiKey=credentials.developmentKey;
- if(!username||!apiKey)return c.json({error:'Simpan Username dan Development Key Digiflazz terlebih dahulu.'},503);
+ const b=await c.req.json<any>(),mode='production',credentials=await getDigiflazzApiConfig(c.env.DB,c.env.SESSION_SECRET),username=credentials.username,apiKey=credentials.productionKey;
+ if(!username||!apiKey)return c.json({error:'Simpan Username dan Production Key Digiflazz terlebih dahulu.'},503);
  const id=crypto.randomUUID(),started=new Date().toISOString();await c.env.DB.prepare('INSERT INTO sync_logs(id,provider,mode,status,started_at,summary) VALUES(?,?,?,?,?,?)').bind(id,'digiflazz-price-list',mode,'running',started,'Memulai sinkronisasi katalog resmi Buyer Price List').run();
  try{
   const payload={cmd:b.product_type==='postpaid'?'pasca':'prepaid',username,sign:md5(username+apiKey+'pricelist'),...(b.code?{code:String(b.code)}:{}),...(b.category?{category:String(b.category)}:{}),...(b.brand?{brand:String(b.brand)}:{})};
