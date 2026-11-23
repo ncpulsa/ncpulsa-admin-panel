@@ -274,7 +274,7 @@ routes.post('/transactions', async c => {
 routes.post('/transactions/:id/check', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const tx = await c.env.DB.prepare('SELECT * FROM transactions WHERE id=? AND user_id=?')
+  const tx = await c.env.DB.prepare('SELECT t.*,p.provider_sku FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.id=? AND t.user_id=?')
     .bind(c.req.param('id'), member.id).first<any>();
   if (!tx) return c.json({ error: 'Transaksi tidak ditemukan.' }, 404);
   if (tx.status !== 'pending') return c.json({ ok: true, status: tx.status, transaction: tx });
@@ -290,7 +290,7 @@ routes.post('/transactions/:id/check', async c => {
     return c.json({ error: 'Kredensial Development Otomax belum lengkap.' }, 503);
   const started = Date.now();
   try {
-    const outcome = await requestOtomax(credentials, String(tx.provider_sku || tx.product_id), String(tx.destination), String(tx.provider_ref));
+    const outcome = await requestOtomax(credentials, String(tx.provider_sku || ''), String(tx.destination), String(tx.provider_ref));
     await logOtomaxRequest(c.env.DB, String(tx.provider_ref), outcome.httpStatus, outcome.raw, Date.now() - started);
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed')
       await settleOtomaxTransaction(c.env.DB, tx.id, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'otomax_response');
