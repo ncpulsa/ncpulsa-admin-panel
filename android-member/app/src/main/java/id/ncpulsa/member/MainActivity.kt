@@ -376,7 +376,21 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 label = { Text("Cari nominal atau nama produk") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Blue) }
             )
-            Text("Pilih kategori untuk melihat produk yang tersedia.", color = Color(0xFF64748B), fontSize = 11.sp)
+            Text("Kategori prabayar", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { productSearch = "pulsa" }
+                CategoryShortcut("Data", Icons.Default.Language) { productSearch = "data" }
+                CategoryShortcut("Token", Icons.Default.Bolt) { productSearch = "token" }
+                CategoryShortcut("Game", Icons.Default.SportsEsports) { productSearch = "game" }
+            }
+            Text("Kategori pascabayar", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CategoryShortcut("Tagihan", Icons.Default.ReceiptLong) { productSearch = "tagihan" }
+                CategoryShortcut("PLN", Icons.Default.Bolt) { productSearch = "pln" }
+                CategoryShortcut("Internet", Icons.Default.Wifi) { productSearch = "internet" }
+                CategoryShortcut("Semua", Icons.Default.MoreHoriz) { productSearch = "" }
+            }
+            Text("Produk ditampilkan langsung di dalam kategori masing-masing.", color = Color(0xFF64748B), fontSize = 11.sp)
             if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
 
