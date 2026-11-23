@@ -187,7 +187,7 @@ export async function requestDigiflazzBalance(credentials: DigiflazzCredentials)
   return {
     httpStatus: response.status,
     raw: raw.slice(0, 4000),
-    balance: Number.isSafeInteger(balance) && balance >= 0 ? balance : null,
+    balance: Number.isFinite(balance) && balance >= 0 ? balance : null,
     message: String(data?.message || json?.message || 'Respons cek saldo tidak dikenali.')
   };
 }
