@@ -67,7 +67,8 @@ function classify(data: any, httpStatus: number): DigiflazzState {
   const rc = String(data.rc || '');
   if (status === 'sukses' || status === 'success' || rc === '00') return 'success';
   if (status === 'gagal' || status === 'failed' || rc === '02') return 'failed';
-  if (status === 'pending' || rc === '01' || rc === '03') return 'pending';
+  if (status === 'pending' || rc === '03') return 'pending';
+  if (rc === '01') return 'unknown'; // timeout: do not infer that provider accepted the order
   return 'unknown';
 }
 
