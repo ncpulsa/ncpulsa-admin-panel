@@ -132,7 +132,7 @@ router.post('/test-postpaid-inquiry', async c => {
   } catch {
     return c.json({ ok: false, error: 'Tidak dapat menghubungi endpoint Otomax untuk inquiry pascabayar.' }, 502);
   }
-  const parsed = parseOtomaxInquiry(response.raw);
+  const parsed = response.httpStatus >= 200 && response.httpStatus < 300 ? parseOtomaxInquiry(response.raw) : { status: 'unknown' as const, customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: 'HTTP provider ' + response.httpStatus + ': ' + response.raw.slice(0, 900) };
   await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
     .bind(crypto.randomUUID(), 'digiflazz-otomax', 'development', idtrx, response.httpStatus,
       response.raw.slice(0, 2000), Date.now() - started, new Date().toISOString()).run();
