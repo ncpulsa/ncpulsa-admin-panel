@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { audit, decryptSecret, encryptSecret } from './security';
 import type { Env } from './types';
 
-const router = new Hono<{ Bindings: Env }>();
+const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const PROVIDER = 'otomax';
 const MODE = 'buyer_credentials';
 const ENDPOINT = 'https://api.digiflazz.com/v1/buyer/otomax/transaction';
