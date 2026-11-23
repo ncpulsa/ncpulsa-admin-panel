@@ -422,13 +422,16 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             rowProducts.forEach { product ->
                                 val rawName = product.optString("name", "Produk")
                                 val brand = product.optString("brand")
+                                val normalizedBrand = brand.replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
                                 val cleanName = rawName
                                     .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
+                                    .replace(Regex("\\bREGULER\\b", RegexOption.IGNORE_CASE), "")
                                     .replace(Regex("(\\d+)\\s*RB\\b", RegexOption.IGNORE_CASE)) { "${it.groupValues[1]}.000" }
-                                val displayName = when {
-                                    brand.isNotBlank() && !cleanName.contains(brand, true) -> "${brand.replaceFirstChar { it.titlecase(Locale("id", "ID")) }} $cleanName"
-                                    else -> cleanName
-                                }
+                                    .replace(Regex("\\s+"), " ").trim()
+                                val brandedName = if (normalizedBrand.isNotBlank() && !cleanName.contains(normalizedBrand, true))
+                                    "$normalizedBrand $cleanName" else cleanName
+                                val displayName = if (categoryName.contains("pulsa", true) && !brandedName.startsWith("Pulsa", true))
+                                    "Pulsa $brandedName" else brandedName
                                 Card(
                                     colors = CardDefaults.cardColors(containerColor = Color.White),
                                     shape = RoundedCornerShape(16.dp),
