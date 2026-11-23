@@ -1,6 +1,8 @@
 package id.ncpulsa.member
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -18,6 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -109,11 +114,17 @@ private fun NcPulsaApp() {
                 containerColor = Page,
                 bottomBar = {
                     NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
-                        val tabs = listOf(Icons.Default.Home to "Beranda", Icons.Default.ReceiptLong to "Transaksi", Icons.Default.AccountBalanceWallet to "Deposit", Icons.Default.Person to "Akun")
+                        val tabs = listOf(Icons.Default.Home to "Beranda", Icons.Default.History to "Riwayat", Icons.Default.Chat to "Hubungi", Icons.Default.Person to "Akun")
                         tabs.forEachIndexed { index, item ->
                             NavigationBarItem(
                                 selected = selectedTab == index,
-                                onClick = { selectedTab = index },
+                                onClick = {
+                                    if (index == 2) {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
+                                    } else {
+                                        selectedTab = index
+                                    }
+                                },
                                 icon = { Icon(item.first, contentDescription = item.second) },
                                 label = { Text(item.second, fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal) },
                                 colors = NavigationBarItemDefaults.colors(
@@ -129,7 +140,7 @@ private fun NcPulsaApp() {
                 }
             ) { padding ->
                 when (selectedTab) {
-                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), onRefresh = {
+                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), onDeposit = { selectedTab = 4 }, onRefresh = {
                         scope.launch {
                             loading = true
                             try {
@@ -142,12 +153,12 @@ private fun NcPulsaApp() {
                         }
                     })
                     1 -> TransactionsScreen(token!!, Modifier.padding(padding))
-                    2 -> WalletHistoryScreen(token!!, Modifier.padding(padding))
-                    else -> ProfileScreen(token!!, Modifier.padding(padding), onLogout = {
+                    3 -> ProfileScreen(token!!, Modifier.padding(padding), onLogout = {
                         prefs.edit().remove("session_token").apply()
                         token = null
                         selectedTab = 0
                     })
+                    4 -> WalletHistoryScreen(token!!, Modifier.padding(padding))
                 }
             }
         }
@@ -208,7 +219,7 @@ private fun AuthScreen(
 }
 
 @Composable
-private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, onRefresh: () -> Unit) {
+private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, onDeposit: () -> Unit, onRefresh: () -> Unit) {
     var products by remember { mutableStateOf(emptyList<JSONObject>()) }
     var productsLoading by remember { mutableStateOf(true) }
     var productsError by remember { mutableStateOf("") }
@@ -250,7 +261,22 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                     if (loading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(25.dp), strokeWidth = 2.dp)
                     else Text(rupiah(balance), color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Saldo akun NcPulsa", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Saldo akun NcPulsa", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp)
+                            Text("Akun aktif", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Button(
+                            onClick = onDeposit,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy),
+                            shape = RoundedCornerShape(28.dp),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Deposit", fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }
@@ -265,13 +291,29 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 Text("PRAKTIS • AMAN", color = Blue, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PromoBanner("Pulsa & Data", "Kebutuhan digital dalam satu aplikasi", Icons.Default.PhoneAndroid, listOf(Color(0xFF1457C5), Color(0xFF248EF0)))
-                PromoBanner("Deposit Mudah", "Isi saldo melalui rekening resmi", Icons.Default.AccountBalance, listOf(Color(0xFF087E8B), Color(0xFF16B8A6)))
-                PromoBanner("Akun Terjaga", "Pantau saldo dan riwayat transaksi", Icons.Default.Security, listOf(Color(0xFF5437A8), Color(0xFF8B65E8)))
+                PhotoBanner(R.drawable.banner_pulsa)
+                PhotoBanner(R.drawable.banner_pln)
+                PhotoBanner(R.drawable.banner_deposit)
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Katalog produk", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
+            Text("Kategori Prabayar", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { productSearch = "pulsa" }
+                CategoryShortcut("Paket Data", Icons.Default.Language) { productSearch = "data" }
+                CategoryShortcut("Token PLN", Icons.Default.Bolt) { productSearch = "token" }
+                CategoryShortcut("Game", Icons.Default.SportsEsports) { productSearch = "game" }
+            }
+            Text("Kategori Pascabayar", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                CategoryShortcut("Tagihan", Icons.Default.ReceiptLong) { productSearch = "tagihan" }
+                CategoryShortcut("Telkomsel", Icons.Default.PhoneIphone) { productSearch = "pascabayar" }
+                CategoryShortcut("IndiHome", Icons.Default.Wifi) { productSearch = "indihome" }
+                CategoryShortcut("Lainnya", Icons.Default.MoreHoriz) { productSearch = "" }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Daftar produk", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
             OutlinedTextField(
                 value = productSearch, onValueChange = { productSearch = it },
                 modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
@@ -307,18 +349,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
             if (visibleProducts.size == 30) Text("Menampilkan 30 hasil pertama. Persempit pencarian untuk hasil lainnya.", color = Color.Gray, fontSize = 11.sp)
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).background(Color(0xFFEAF2FF), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.History, contentDescription = null, tint = Blue)
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Aktivitas akun", fontWeight = FontWeight.Bold, color = Navy, fontSize = 13.sp)
-                    Text("Lihat detail transaksi dan mutasi saldo melalui menu di bawah.", fontSize = 11.sp, color = Color.Gray)
-                }
-            }
-        }
     }
 }
 
@@ -336,17 +366,36 @@ private fun AppMark() {
 }
 
 @Composable
-private fun PromoBanner(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, colors: List<Color>) {
-    Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.width(226.dp).height(126.dp)) {
-        Box(Modifier.fillMaxSize().background(Brush.linearGradient(colors)).padding(15.dp)) {
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(27.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text(subtitle, color = Color.White.copy(alpha = 0.88f), fontSize = 10.sp, lineHeight = 14.sp)
-                }
+private fun PhotoBanner(imageRes: Int) {
+    Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.width(226.dp).height(126.dp)) {
+        Image(
+            painter = painterResource(imageRes),
+            contentDescription = "Banner promosi NcPulsa",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+@Composable
+private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.width(76.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Surface(
+            onClick = onClick,
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            shadowElevation = 2.dp,
+            modifier = Modifier.size(58.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = label, tint = Blue, modifier = Modifier.size(30.dp))
             }
         }
+        Text(label, color = Navy, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
     }
 }
 
