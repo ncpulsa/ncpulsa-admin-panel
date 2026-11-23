@@ -54,7 +54,7 @@ export default function CatalogPanel() {
   }
   return <section className="panel" style={{ marginTop: 24 }}>
     <h3>API Katalog Produk · Production</h3>
-    <p className="muted">API ini hanya mengambil daftar harga produk dari Digiflazz Buyer. Semua pembelian pelanggan, inquiry, pembayaran, dan cek status menggunakan API Digiflazz langsung. Tidak ada mode Development pada fitur ini.</p>
+    <p className="muted">API ini hanya mengambil daftar harga produk dari Digiflazz Buyer. Semua request Buyer API Production NcPulsa diteruskan melalui PHP relay dengan IP hosting yang di-whitelist. Tidak ada mode Development pada fitur ini.</p>
     <div className="form-grid">
       <label>Username API Buyer<input value={username} onChange={e => setUsername(e.target.value)} autoComplete="off" /></label>
       <label>API Key Production<input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder={configured ? 'Tersimpan · isi hanya jika ingin mengganti' : 'Masukkan API Key Production'} autoComplete="new-password" /></label>
