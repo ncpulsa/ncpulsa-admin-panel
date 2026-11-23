@@ -163,6 +163,22 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                     Icon(Icons.Default.Mic, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Suara")
                 }
             }
+            if (args.category.lowercase().contains("pascabayar")) {
+                Text(
+                    "Isi nomor pelanggan, lalu tekan Cek tagihan untuk memilih layanan yang akan diperiksa.",
+                    color = Color(0xFF64748B),
+                    fontSize = 12.sp
+                )
+                Button(
+                    onClick = args.onContinue,
+                    enabled = args.destination.isNotBlank() && !args.productsLoading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.ReceiptLong, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Cek tagihan")
+                }
+            }
             if (args.purchaseError.isNotBlank()) Text(args.purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
         } else {
             if (mobileCategory) {
