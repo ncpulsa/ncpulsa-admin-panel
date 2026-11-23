@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
 import { getDigiflazzCredentials, verifyDigiflazzWebhook, logDigiflazzRequest } from './digiflazz-service';
-import { settleOtomaxTransaction } from './otomax-service';
+import { settleTransaction } from './transaction-settlement';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 
@@ -44,7 +44,7 @@ router.post('/webhook', async c => {
       : 'pending';
   await logDigiflazzRequest(c.env.DB, refId, 200, raw, 0);
   if (tx.status === 'pending' && (status === 'success' || status === 'failed')) {
-    await settleOtomaxTransaction(
+    await settleTransaction(
       c.env.DB, String(tx.id), status,
       data.sn ? String(data.sn) : null,
       String(data.message || data.status || 'Status diterima melalui webhook Digiflazz'),
