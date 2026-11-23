@@ -22,10 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout reviewed deposit feature
+      - name: Checkout current reviewed main
         uses: actions/checkout@v4
         with:
-          ref: 31d7fcabbcc0c5915c36c100829e35e512f51fa6
+          ref: main
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -60,4 +60,5 @@ jobs:
         run: |
           set -euo pipefail
           npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "PRAGMA table_info(deposits);"
+          npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "PRAGMA table_info(bank_accounts);"
           npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "SELECT id, name, applied_at FROM d1_migrations ORDER BY id;"
