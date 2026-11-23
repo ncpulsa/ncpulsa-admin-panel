@@ -94,8 +94,7 @@ export async function requestDigiflazzPrepaid(credentials: DigiflazzCredentials,
     buyer_sku_code: sku,
     customer_no: customerNo,
     ref_id: refId,
-    sign: signature(credentials, refId),
-    testing: false
+    sign: signature(credentials, refId)
   });
   return { ...response, parsed: parseDigiflazzPrepaid(response.httpStatus, response.raw) };
 }
