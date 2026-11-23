@@ -460,7 +460,7 @@ routes.post('/postpaid/inquiries/:id/check', async c => {
   let parsed: ReturnType<typeof parseOtomaxInquiry>;
   try {
     const response = await requestOtomaxPostpaid(credentials, String(inquiry.provider_sku), String(inquiry.destination), String(inquiry.inquiry_ref), 5);
-    raw = response.raw; httpStatus = response.httpStatus; parsed = parseOtomaxInquiry(raw);
+    raw = response.raw; httpStatus = response.httpStatus; parsed = confirmedOtomaxInquiry(httpStatus, raw);
   } catch (e) {
     raw = 'INQUIRY_CHECK_NETWORK_ERROR: ' + (e instanceof Error ? e.message : 'Network error');
     parsed = { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: raw };
