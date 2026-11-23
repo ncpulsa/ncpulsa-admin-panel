@@ -85,12 +85,13 @@ private fun NcPulsaApp() {
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(token) {
-        if (!token.isNullOrBlank()) {
+        val sessionToken = token
+        if (!sessionToken.isNullOrBlank()) {
             FirebaseMessaging.getInstance().token
                 .addOnSuccessListener { fcmToken ->
                     if (fcmToken.isNotBlank()) {
                         scope.launch {
-                            try { NcPulsaApi.registerFcmToken(fcmToken, token!!) } catch (_: Exception) { }
+                            try { NcPulsaApi.registerFcmToken(fcmToken, sessionToken) } catch (_: Exception) { }
                         }
                     }
                 }
