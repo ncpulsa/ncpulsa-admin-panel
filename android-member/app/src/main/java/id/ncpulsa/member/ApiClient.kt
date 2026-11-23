@@ -66,6 +66,9 @@ object NcPulsaApi {
             JSONObject().put("product_id", productId).put("destination", destination)
                 .put("idempotency_key", "APP_" + java.util.UUID.randomUUID().toString().replace("-", "")), token)
 
+    suspend fun checkPostpaidInquiry(inquiryId: String, token: String) =
+        request("/api/member/postpaid/inquiries/$inquiryId/check", "POST", JSONObject(), token)
+
     suspend fun payPostpaid(inquiryId: String, token: String) =
         request("/api/member/postpaid/inquiries/$inquiryId/pay", "POST", JSONObject(), token)
 
