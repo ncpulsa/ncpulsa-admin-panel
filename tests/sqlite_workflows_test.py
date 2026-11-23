@@ -103,4 +103,50 @@ class WorkflowTests(unittest.TestCase):
                 (now,now)
             )
 
+
+    def test_postpaid_payment_reserves_wallet_and_marks_invoice_once(self):
+        now='2026-11-23T02:00:00.000Z'
+        expires='2026-11-23T17:00:00.000Z'
+        self.db.execute(
+            "INSERT INTO products(id,provider_sku,name,category_id,cost_price,selling_price,pricing_mode,status,product_type,created_at,updated_at) VALUES('p2','PLN','PLN Pascabayar','cat',300950,304750,'automatic','active','postpaid',?,?)",
+            (now,now)
+        )
+        self.db.execute(
+            """INSERT INTO postpaid_inquiries(
+              id,user_id,product_id,provider_sku,destination,idempotency_key,inquiry_ref,status,
+              bill_amount,admin_fee,total_amount,provider_cost,customer_amount,expires_at,created_at,updated_at
+            ) VALUES('inq-pay','u1','p2','PLN','530000000001','inq-pay-key','NCI-PAY','success',
+              300000,2750,302750,300950,304750,?,?,?)""",
+            (expires,now,now)
+        )
+        txid='postpaid-tx'
+        txref='NCP-POSTPAID-01'
+        idem='POSTPAID_inqpay'
+        for attempt in range(2):
+            self.db.execute(
+                """UPDATE wallets SET balance=balance-?,updated_at=? WHERE user_id='u1' AND balance>=?
+                   AND EXISTS(SELECT 1 FROM postpaid_inquiries WHERE id='inq-pay' AND status='success' AND paid_transaction_id IS NULL AND expires_at>?)
+                   AND NOT EXISTS(SELECT 1 FROM transactions WHERE idempotency_key=?)""",
+                (304750,now,304750,now,idem)
+            )
+            self.db.execute(
+                """INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at,idempotency_key,provider_mode)
+                   SELECT ?, 'u1','p2',?,'530000000001',300950,304750,3800,'pending',?,?,?,'development' WHERE changes()=1""",
+                (txid,txref,now,now,idem)
+            )
+            self.db.execute(
+                """INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at)
+                   SELECT ?, 'u1',-304750,'debit','transaction_purchase',?,'postpaid payment',? WHERE changes()=1""",
+                ('ledger-'+str(attempt),txid,now)
+            )
+            self.db.execute(
+                """UPDATE postpaid_inquiries SET status='paid',paid_transaction_id=?,updated_at=?
+                   WHERE id='inq-pay' AND status='success' AND paid_transaction_id IS NULL AND expires_at>? AND changes()=1""",
+                (txid,now,now)
+            )
+        self.assertEqual(self.db.execute("SELECT balance FROM wallets WHERE user_id='u1'").fetchone()[0],195250)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM transactions WHERE idempotency_key=?",(idem,)).fetchone()[0],1)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wallet_ledger WHERE reference_type='transaction_purchase' AND reference_id=?",(txid,)).fetchone()[0],1)
+        self.assertEqual(self.db.execute("SELECT status,paid_transaction_id FROM postpaid_inquiries WHERE id='inq-pay'").fetchone(),('paid',txid))
+
 if __name__=='__main__': unittest.main(verbosity=2)
