@@ -92,7 +92,8 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "e-wallet"
     val walletCategory = categoryKey == "e-wallet"
     val detectedOperator = if (mobileCategory && !walletCategory) detectIndonesianOperator(args.destination) else null
-    val categoryProducts = (if (mobileCategory && !walletCategory && detectedOperator == null) emptyList() else args.products.filter { p ->
+    val walletNumberReady = args.destination.filter(Char::isDigit).length >= 4
+    val categoryProducts = (if ((mobileCategory && !walletCategory && detectedOperator == null) || (walletCategory && !walletNumberReady)) emptyList() else args.products.filter { p ->
         val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
         val postpaid = p.optString("product_type") == "postpaid"
         val providerCategory = p.optString("category").lowercase()
@@ -175,7 +176,11 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
             if (args.productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             if (args.productsError.isNotBlank()) Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
             if (!args.productsLoading && args.productsError.isBlank() && categoryProducts.isEmpty()) {
-                EmptyHistory("Produk belum tersedia", "Produk kategori ini belum tersedia di katalog.")
+                if (walletCategory && !walletNumberReady) {
+                    Text("Masukkan minimal 4 digit nomor akun ${args.brandFilter} untuk menampilkan produk.", color = Color(0xFF64748B), fontSize = 12.sp)
+                } else {
+                    EmptyHistory("Produk belum tersedia", "Produk kategori ini belum tersedia di katalog.")
+                }
             }
             categoryProducts.forEachIndexed { index, product ->
                 val rawName = product.optString("name", "Produk")
