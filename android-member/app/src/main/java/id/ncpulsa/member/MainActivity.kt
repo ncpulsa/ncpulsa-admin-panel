@@ -268,24 +268,20 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var productRefresh by remember { mutableIntStateOf(0) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var selectedWalletBrand by remember { mutableStateOf("") }
+    var selectedGameBrand by remember { mutableStateOf("") }
     var destinationConfirmed by remember { mutableStateOf(false) }
     var selectedProduct by remember { mutableStateOf<JSONObject?>(null) }
     var destination by remember { mutableStateOf("") }
     BackHandler(enabled = selectedCategory != null && selectedProduct == null) {
-        if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) {
-            selectedWalletBrand = ""
-        } else {
-            selectedCategory = null
-            selectedWalletBrand = ""
-            destinationConfirmed = false
-            destination = ""
-            selectedProduct = null
-        }
+        if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
+        else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = ""
+        else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; destinationConfirmed = false; destination = ""; selectedProduct = null }
     }
     LaunchedEffect(homeNavigationRequest) {
         if (homeNavigationRequest > 0) {
             selectedCategory = null
             selectedWalletBrand = ""
+            selectedGameBrand = ""
             destinationConfirmed = false
             destination = ""
             selectedProduct = null
@@ -441,7 +437,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     CategoryShortcut("Token PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "Token PLN" }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; destinationConfirmed = false; selectedCategory = "Game" }
+                    CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
                     CategoryShortcut("Voucher", Icons.Default.ConfirmationNumber) { destination = ""; destinationConfirmed = false; selectedCategory = "Voucher" }
                     CategoryShortcut("E-Wallet", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = ""; destinationConfirmed = false; selectedCategory = "E-Wallet" }
                     Spacer(Modifier.width(76.dp))
@@ -459,14 +455,14 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         } else {
             val categoryArgs = CategoryScreenArgs(
                 category = selectedCategory!!,
-                brandFilter = selectedWalletBrand,
+                brandFilter = if (selectedCategory == "Game") selectedGameBrand else selectedWalletBrand,
                 destination = destination,
                 destinationConfirmed = destinationConfirmed,
                 products = products,
                 productsLoading = productsLoading,
                 productsError = productsError,
                 purchaseError = purchaseError,
-                onBack = { if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = "" else { selectedCategory = null; selectedWalletBrand = ""; destinationConfirmed = false; destination = "" } },
+                onBack = { if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = "" else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = "" else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; destinationConfirmed = false; destination = "" } },
                 onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
                 onContact = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },
                 onVoice = {
@@ -487,41 +483,22 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
             )
             if (selectedCategory == "E-Wallet" && selectedWalletBrand.isBlank()) {
-                val walletBrands = products.filter { isEWalletCatalogProduct(it) }
-                    .map { it.optString("brand").trim() }
-                    .filter { it.isNotBlank() }
-                    .distinctBy { it.lowercase() }
-                    .sortedBy { it }
+                val walletBrands = products.filter { isEWalletCatalogProduct(it) }.map { walletProviderName(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { selectedCategory = null; selectedWalletBrand = "" }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy)
-                        }
-                        Text("Pilih E-Wallet", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = { selectedCategory = null; selectedWalletBrand = "" }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }; Text("Pilih E-Wallet", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
                     Text("Pilih penyedia e-wallet terlebih dahulu.", color = Color(0xFF64748B), fontSize = 12.sp)
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    if (walletBrands.isEmpty() && !productsLoading) {
-                        EmptyHistory("E-Wallet belum tersedia", "Belum ada produk DANA, OVO, atau e-wallet lain yang aktif di katalog.")
-                    }
-                    walletBrands.forEach { brand ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                selectedWalletBrand = brand
-                                destination = ""
-                                destinationConfirmed = false
-                            },
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Blue)
-                                Spacer(Modifier.width(12.dp))
-                                Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
-                            }
-                        }
-                    }
+                    if (walletBrands.isEmpty() && !productsLoading) EmptyHistory("E-Wallet belum tersedia", "Produk DANA/OVO atau e-wallet lain belum aktif di katalog.")
+                    walletBrands.forEach { brand -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedWalletBrand = brand; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
+                }
+            } else if (selectedCategory == "Game" && selectedGameBrand.isBlank()) {
+                val gameBrands = products.filter { isGameCatalogProduct(it) }.map { gameProviderName(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = { selectedCategory = null; selectedGameBrand = "" }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }; Text("Pilih Game", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+                    Text("Pilih game terlebih dahulu, lalu masukkan User ID / Player ID.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    if (gameBrands.isEmpty() && !productsLoading) EmptyHistory("Game belum tersedia", "Produk game belum aktif di katalog.")
+                    gameBrands.forEach { brand -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedGameBrand = brand; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
                 }
             } else when (selectedCategory) {
                 "Pulsa" -> PulsaScreen(categoryArgs)
