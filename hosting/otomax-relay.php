@@ -108,7 +108,9 @@ curl_setopt_array($ch, array(
     ),
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_CONNECTTIMEOUT => 10,
-    CURLOPT_TIMEOUT => 40,
+    // Balance checks must finish before the Worker 30-second request timeout.
+    // Keep transaction timeout unchanged to avoid altering purchase behavior.
+    CURLOPT_TIMEOUT => ($action === 'balance' ? 25 : 40),
     CURLOPT_SSL_VERIFYPEER => true,
     CURLOPT_SSL_VERIFYHOST => 2,
     CURLOPT_FOLLOWLOCATION => false,
