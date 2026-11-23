@@ -109,7 +109,7 @@ router.get('/callback', async c => {
   if (tx.status === 'pending') {
     await settleOtomaxTransaction(
       c.env.DB, String(tx.id), q.statuscode === '1' ? 'success' : 'failed',
-      String(q.sn || '') || null, String(q.msg || ''), 'otomax_callback'
+      String(q.sn || '') || null, String(q.msg || ''), 'otomax_callback', c.env
     );
   }
   return c.text('OK');
