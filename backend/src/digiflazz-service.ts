@@ -105,14 +105,15 @@ export function parseDigiflazzInquiry(httpStatus: number, raw: string) {
   const data = json?.data || null;
   const status = classify(data, httpStatus);
   const detail = Array.isArray(data?.desc?.detail) ? data.desc.detail : [];
-  const billAmount = detail.reduce((sum: number, item: any) => sum + (Number(item?.nilai_tagihan) || 0), 0);
+  const detailTotal = detail.reduce((sum: number, item: any) => sum + (Number(item?.nilai_tagihan) || 0), 0);
   const adminFee = Number(data?.admin ?? 0);
-  const totalAmount = billAmount > 0 ? billAmount + adminFee : Number(data?.selling_price ?? 0);
+  const totalAmount = Number(data?.selling_price ?? (detailTotal > 0 ? detailTotal + adminFee : 0));
+  const billAmount = detailTotal > 0 ? detailTotal : totalAmount - adminFee;
   const providerCost = Number(data?.price);
   const validAmounts = Number.isSafeInteger(billAmount) && billAmount > 0 &&
     Number.isSafeInteger(adminFee) && adminFee >= 0 &&
     Number.isSafeInteger(totalAmount) && totalAmount > 0 &&
-    Number.isSafeInteger(providerCost) && providerCost > 0;
+    Number.isSafeInteger(providerCost) && providerCost > 0 && totalAmount >= billAmount;
   return {
     status: status === 'success' && validAmounts ? 'success' as DigiflazzState : status === 'success' ? 'unknown' as DigiflazzState : status,
     customerName: data?.customer_name ? String(data.customer_name).slice(0, 200) : null,
