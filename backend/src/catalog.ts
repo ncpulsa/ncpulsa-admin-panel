@@ -93,7 +93,7 @@ router.post('/sync', async c => {
   const cfg = await readCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!cfg.configured || !cfg.apiKey) return c.json({ error: 'Username dan API Key katalog Production belum disimpan.' }, 400);
 
-  const previous = await c.env.DB.prepare("SELECT created_at FROM sync_logs WHERE provider=? AND mode=? AND status='success' ORDER BY created_at DESC LIMIT 1")
+  const previous = await c.env.DB.prepare("SELECT created_at FROM sync_logs WHERE provider=? AND mode=? ORDER BY created_at DESC LIMIT 1")
     .bind(PROVIDER, MODE).first<any>();
   if (previous && Date.now() - Date.parse(String(previous.created_at)) < 5 * 60 * 1000) {
     const retryAt = new Date(Date.parse(String(previous.created_at)) + 5 * 60 * 1000).toISOString();
@@ -147,13 +147,13 @@ router.post('/sync', async c => {
     const statements: D1PreparedStatement[] = [];
     for (const p of products) {
       const categoryId = categories.get(p.category.toLocaleLowerCase('id-ID'))!;
-      const existing = await c.env.DB.prepare('SELECT id,selling_price,pricing_mode FROM products WHERE provider_sku=?').bind(p.sku).first<any>();
+      const existing = await c.env.DB.prepare('SELECT id,selling_price,cost_price,pricing_mode FROM products WHERE provider_sku=?').bind(p.sku).first<any>();
       const id = String(existing?.id || crypto.randomUUID());
       const selling = existing ? Number(existing.selling_price) : p.price + 1000;
       const mode = existing?.pricing_mode === 'manual' ? 'manual' : 'automatic';
       statements.push(c.env.DB.prepare(`INSERT INTO products(id,provider_sku,name,category_id,brand,cost_price,selling_price,pricing_mode,status,product_type,last_synced_at,created_at,updated_at)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
-        ON CONFLICT(provider_sku) DO UPDATE SET name=excluded.name,category_id=excluded.category_id,brand=excluded.brand,cost_price=excluded.cost_price,status=excluded.status,product_type=excluded.product_type,last_synced_at=excluded.last_synced_at,updated_at=excluded.updated_at`)
+        ON CONFLICT(provider_sku) DO UPDATE SET name=excluded.name,category_id=excluded.category_id,brand=excluded.brand,cost_price=excluded.cost_price,selling_price=CASE WHEN products.pricing_mode='manual' THEN products.selling_price ELSE excluded.selling_price END,status=excluded.status,product_type=excluded.product_type,last_synced_at=excluded.last_synced_at,updated_at=excluded.updated_at`)
         .bind(id,p.sku,p.name,categoryId,p.brand,p.price,selling,mode,p.active?'active':'inactive',p.type,now,now,now));
       if (existing) updated++; else inserted++;
       if (!p.active) inactive++;
