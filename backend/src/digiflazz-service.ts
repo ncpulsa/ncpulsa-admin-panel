@@ -63,12 +63,16 @@ async function post(payload: Record<string, unknown>): Promise<{ httpStatus: num
 
 function classify(data: any, httpStatus: number): DigiflazzState {
   if (httpStatus < 200 || httpStatus >= 300 || !data) return 'unknown';
-  const status = String(data.status || '').toLowerCase();
-  const rc = String(data.rc || '');
-  if (status === 'sukses' || status === 'success' || rc === '00') return 'success';
-  if (status === 'gagal' || status === 'failed' || rc === '02') return 'failed';
-  if (status === 'pending' || rc === '03') return 'pending';
-  if (rc === '01') return 'unknown'; // timeout: do not infer that provider accepted the order
+  const status = String(data.status || '').trim().toLowerCase();
+  const rc = String(data.rc || '').trim();
+  // Explicit provider status wins; response code is only a fallback when status is absent.
+  if (status === 'sukses' || status === 'success') return 'success';
+  if (status === 'gagal' || status === 'failed') return 'failed';
+  if (status === 'pending' || status === 'proses' || status === 'process') return 'pending';
+  if (!status && rc === '00') return 'success';
+  if (!status && rc === '02') return 'failed';
+  if (!status && rc === '03') return 'pending';
+  // RC 01 means timeout; it does not prove that Digiflazz accepted the order.
   return 'unknown';
 }
 
