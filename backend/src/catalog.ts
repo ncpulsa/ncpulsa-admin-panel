@@ -123,7 +123,7 @@ router.post('/sync', async c => {
       const rawPrice = p._type === 'prepaid' ? p.price : p.admin;
       const price = Number(rawPrice);
       if (!Number.isSafeInteger(price) || price < 0) continue;
-      unique.set(p._type + ':' + sku, { sku, name, category, brand, price,
+      unique.set(sku, { sku, name, category, brand, price,
         active: p.buyer_product_status === true && p.seller_product_status === true,
         type: p._type });
     }
