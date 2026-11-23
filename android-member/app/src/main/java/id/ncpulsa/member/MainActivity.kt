@@ -427,6 +427,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 else -> PascabayarScreen(categoryArgs)
             }
         }
+    }
 
     val currentProduct = selectedProduct
     if (currentProduct != null) {
