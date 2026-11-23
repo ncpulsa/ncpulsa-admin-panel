@@ -19,7 +19,7 @@ async function requestViaRelay(env: RelayEnv, params: Record<string, string>): P
       'Accept': 'application/json',
       'X-NcPulsa-Relay-Key': secret
     },
-    body: JSON.stringify({ action: 'otomax', ...params, testing: 'true' }),
+    body: JSON.stringify({ action: 'otomax', ...params, testing: 'false' }),
     signal: AbortSignal.timeout(RELAY_TIMEOUT_MS)
   });
   const payload = await response.json().catch(() => null) as any;
@@ -39,8 +39,8 @@ export async function getOtomaxCredentials(db: D1Database, secret: string) {
   return {
     id: String(config.id || ''),
     user: String(config.user || ''),
-    pin: await decrypt(config.developmentPinEncrypted),
-    pass: await decrypt(config.developmentPassEncrypted)
+    pin: await decrypt(config.productionPinEncrypted),
+    pass: await decrypt(config.productionPassEncrypted)
   };
 }
 
@@ -78,7 +78,7 @@ export async function logOtomaxRequest(
 ) {
   await db.prepare(
     'INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)'
-  ).bind(crypto.randomUUID(), 'digiflazz-otomax', 'development', idtrx, httpStatus, raw.slice(0, 4000), durationMs, new Date().toISOString()).run();
+  ).bind(crypto.randomUUID(), 'digiflazz-otomax', 'production', idtrx, httpStatus, raw.slice(0, 4000), durationMs, new Date().toISOString()).run();
 }
 
 
