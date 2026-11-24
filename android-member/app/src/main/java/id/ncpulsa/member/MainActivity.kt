@@ -19,6 +19,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -33,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
@@ -1037,7 +1040,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             Icon(Icons.Default.Settings, contentDescription = "Pengaturan Bluetooth", tint = Blue)
                         }
                     }
-                    Text("∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨", color = Color(0xFFB8B8B8), fontSize = 12.sp, lineHeight = 8.sp)
+                    TornPaperEdge()
                     Card(
                         colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFEFA)),
                         shape = RoundedCornerShape(8.dp),
@@ -1053,7 +1056,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             fontFamily = FontFamily.Monospace
                         )
                     }
-                    Text("∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧", color = Color(0xFFB8B8B8), fontSize = 12.sp, lineHeight = 8.sp)
+                    TornPaperEdge(inverted = true)
                     OutlinedTextField(
                         value = receiptPriceText,
                         onValueChange = { receiptPriceText = it.filter(Char::isDigit).take(12) },
@@ -1139,6 +1142,25 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
 
 
  }
+
+@Composable
+private fun TornPaperEdge(inverted: Boolean = false) {
+    Canvas(Modifier.fillMaxWidth().height(7.dp)) {
+        val path = Path()
+        val step = 8.dp.toPx()
+        val edge = if (inverted) 0f else size.height
+        val opposite = if (inverted) size.height else 0f
+        path.moveTo(0f, edge)
+        var x = 0f
+        var index = 0
+        while (x < size.width) {
+            x = (x + step).coerceAtMost(size.width)
+            path.lineTo(x, if (index % 2 == 0) opposite else edge)
+            index++
+        }
+        drawPath(path, Color(0xFFB8B8B8), style = Stroke(width = 1.dp.toPx()))
+    }
+}
 
 @Composable
 private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier = Modifier) {
