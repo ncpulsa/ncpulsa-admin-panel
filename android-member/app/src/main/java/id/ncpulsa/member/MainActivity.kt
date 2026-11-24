@@ -1252,20 +1252,16 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                         Text("SALDO TERSEDIA", color = Color(0xFFDCEBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                     Text(rupiah(balance), color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Saldo akan bertambah setelah pembayaran terverifikasi.", color = Color(0xFFDCEBF        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text("Saldo akan bertambah setelah pembayaran terverifikasi.", color = Color(0xFFDCEBFF), fontSize = 11.sp)
+                }
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
             listOf("Deposit" to Icons.Default.AccountBalanceWallet, "Request Deposit" to Icons.Default.AddCard).forEach { item ->
                 val selected = depositSection == item.first
-                Card(
-                    onClick = { depositSection = item.first },
-                    colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFFEAF2FF) else Color.White),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.weight(1f).shadow(if (selected) 10.dp else 6.dp, RoundedCornerShape(16.dp))
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(vertical = 15.dp, horizontal = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                Card(onClick = { depositSection = item.first }, colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFFEAF2FF) else Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f).shadow(if (selected) 10.dp else 6.dp, RoundedCornerShape(16.dp))) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 15.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(item.second, contentDescription = item.first, tint = Blue, modifier = Modifier.size(25.dp))
                         Text(item.first, color = if (selected) Blue else Navy, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
@@ -1273,20 +1269,11 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             }
         }
         if (depositSection == "Deposit") {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(18.dp))
-            ) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(18.dp))) {
                 Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Isi saldo NcPulsa", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text("Untuk menambah saldo, buka menu Request Deposit. Pilih nominal, buat permintaan, lalu ikuti instruksi transfer yang tampil.", color = Color(0xFF64748B), fontSize = 12.sp, lineHeight = 18.sp)
-                    Button(
-                        onClick = { depositSection = "Request Deposit" },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 7.dp, pressedElevation = 1.dp)
-                    ) {
+                    Button(onClick = { depositSection = "Request Deposit" }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 7.dp, pressedElevation = 1.dp)) {
                         Icon(Icons.Default.AddCard, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("Request Deposit", fontWeight = FontWeight.Bold)
@@ -1294,11 +1281,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                 }
             }
         } else {
-F), fontSize = 11.sp)
-                }
-            }
-        }
-
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(18.dp))) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1439,10 +1421,10 @@ F), fontSize = 11.sp)
                     if (deposit.optString("expires_at").isNotBlank()) {
                         Text("Batas pembayaran: " + deposit.optString("expires_at"), color = Color(0xFF9A6700), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    Text("Saldo akan masuk setelah pembayaran diterima dan diverifikasi admin. Jangan transfer ke rekening selain yang tertera di aplikasi.", color = Color.G        }
-ray, fontSize = 11.sp)
+                    Text("Saldo akan masuk setelah pembayaran diterima dan diverifikasi admin. Jangan transfer ke rekening selain yang tertera di aplikasi.", color = Color.Gray, fontSize = 11.sp)
                 }
             }
+        }
         }
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
 
