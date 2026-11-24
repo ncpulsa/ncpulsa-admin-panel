@@ -989,7 +989,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
  
 private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: Long, columns: Int): Bitmap {
     val receipt = formatThermalReceipt(shopName, transaction, price, columns)
-    val width = if (columns >= 48) 576 else 384
+    val width = if (columns >= 48) 616 else 424
     val padding = 20f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.BLACK
@@ -1070,6 +1070,9 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     var pngBusyId by remember { mutableStateOf("") }
     var pngMessage by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val storagePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        pngMessage = if (granted) "Izin penyimpanan diberikan. Tekan Simpan PNG atau Bagikan PNG sekali lagi." else "Izin penyimpanan diperlukan untuk membuat gambar PNG."
+    }
     val printerPrefs = remember { context.getSharedPreferences("ncpulsa_printer", 0) }
     val savedPrinterAddress = printerPrefs.getString("printer_address", null)
     val paperColumns = printerPrefs.getInt("paper_columns", 32).coerceIn(32, 48)
@@ -1140,13 +1143,17 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             Spacer(Modifier.width(8.dp))
                             Text("Cetak struk")
                         }
-                    }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
                                 onClick = {
-                                    pngBusyId = item.optString("id")
-                                    pngMessage = ""
-                                    scope.launch {
+                                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                                    } else {
+                                        pngBusyId = item.optString("id")
+                                        pngMessage = ""
+                                        scope.launch {
                                         try {
                                             val uri = withContext(Dispatchers.IO) {
                                                 val bitmap = renderReceiptPng(shopName, item, item.optLong("selling_price", 0L), paperColumns)
@@ -1157,6 +1164,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                                         } catch (e: Exception) {
                                             pngMessage = e.message ?: "Gagal menyimpan PNG."
                                         } finally { pngBusyId = "" }
+                                        }
                                     }
                                 },
                                 modifier = Modifier.weight(1f),
@@ -1168,9 +1176,14 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             }
                             OutlinedButton(
                                 onClick = {
-                                    pngBusyId = item.optString("id")
-                                    pngMessage = ""
-                                    scope.launch {
+                                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                                    } else {
+                                        pngBusyId = item.optString("id")
+                                        pngMessage = ""
+                                        scope.launch {
                                         try {
                                             val uri = withContext(Dispatchers.IO) {
                                                 val bitmap = renderReceiptPng(shopName, item, item.optLong("selling_price", 0L), paperColumns)
@@ -1181,6 +1194,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                                         } catch (e: Exception) {
                                             pngMessage = e.message ?: "Gagal membuat gambar untuk dibagikan."
                                         } finally { pngBusyId = "" }
+                                        }
                                     }
                                 },
                                 modifier = Modifier.weight(1f),
@@ -1200,7 +1214,8 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         }
                     }
                     if (printerError.isNotBlank()) Text(printerError, color = if (printerError.contains("berhasil")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 11.sp)
-                    if (pngMessage.isNotBlank()) Text(pngMessage, color = if (pngMessage.contains("berhasil") || pngMessage.contains("siap")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 11.sp)
+                    }
+                    if (pngMessage.isNotBlank()) Text(pngMessage, color = if (pngMessage.contains("berhasil") || pngMessage.contains("siap") || pngMessage.contains("diberikan")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 11.sp)
                     if (status == "pending") {
                         Button(
                             onClick = {
