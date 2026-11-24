@@ -16,6 +16,8 @@ export default function DigiflazzPanel() {
   const [switchLoading, setSwitchLoading] = useState(false);
   const [balance, setBalance] = useState<any>(null);
   const [webhook, setWebhook] = useState<any>(null);
+  const [webhookIdInput, setWebhookIdInput] = useState('');
+  const [webhookSaving, setWebhookSaving] = useState(false);
   const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [balanceLoading, setBalanceLoading] = useState(false);
@@ -38,6 +40,7 @@ export default function DigiflazzPanel() {
     setProviderStatus(statusData);
     setProductionEnabled(Boolean(controlData.productionEnabled));
     setWebhook(webhookData);
+    setWebhookIdInput(webhookData.webhookId || '');
     setLogs(logData.items || []);
     try { setBalance(await request('/api/provider/digiflazz/balance')); }
     catch (e: any) { setBalance({ balance: null, message: e.message || 'Saldo belum dapat dibaca.' }); }
@@ -67,6 +70,18 @@ export default function DigiflazzPanel() {
     } finally {
       setSwitchLoading(false);
     }
+  }
+
+  async function saveWebhookId() {
+    const id = webhookIdInput.trim();
+    if (id.length < 4 || id.length > 128) { setMessage('ID webhook wajib 4–128 karakter.'); return; }
+    setWebhookSaving(true); setMessage('');
+    try {
+      await request('/api/provider/digiflazz/webhook/config', { method: 'PATCH', body: JSON.stringify({ webhookId: id }) });
+      await refresh();
+      setMessage('ID webhook berhasil disimpan di panel NcPulsa.');
+    } catch (e: any) { setMessage(e.message || 'Gagal menyimpan ID webhook.'); }
+    finally { setWebhookSaving(false); }
   }
 
   async function loadBalance() {
@@ -130,7 +145,12 @@ export default function DigiflazzPanel() {
       <b>Webhook status transaksi Digiflazz</b>
       <p className="muted tiny">URL yang didaftarkan pada menu Atur Koneksi → API → Webhook:</p>
       <code style={{ display: 'block', overflowWrap: 'anywhere', padding: 10, borderRadius: 8, background: 'var(--surface, #f3f6fb)' }}>{webhook?.endpoint || API + '/api/provider/digiflazz/webhook'}</code>
-      <p className="muted tiny">Kesiapan webhook: <b>{webhook?.ready ? 'Siap' : 'Belum siap'}</b>. Secret webhook harus sama persis dengan nilai Cloudflare Worker <code>DIGIFLAZZ_WEBHOOK_SECRET</code>. Signature HMAC-SHA1 diverifikasi sebelum status transaksi diproses.</p>
+      <p className="muted tiny">Secret webhook HMAC-SHA1: <b>{webhook?.webhookSecretConfigured ? 'Siap' : 'Belum siap'}</b>. Secret tetap diverifikasi oleh Worker dan tidak perlu dimasukkan ulang di sini.</p>
+      <label style={{display:'block',marginTop:12}}>ID webhook terdaftar
+        <input value={webhookIdInput} onChange={e=>setWebhookIdInput(e.target.value)} placeholder="Masukkan ID webhook Digiflazz" maxLength={128} />
+      </label>
+      <button className="primary" style={{marginTop:10}} disabled={webhookSaving || webhookIdInput.trim().length < 4} onClick={saveWebhookId}>{webhookSaving ? 'Menyimpan…' : 'Simpan ID Webhook'}</button>
+      <p className="muted tiny">ID disimpan di database NcPulsa. Tidak perlu membuka Cloudflare untuk mengisi ID. Kesiapan webhook: <b>{webhook?.ready ? 'Siap' : 'Belum siap'}</b>. Signature HMAC-SHA1 diverifikasi sebelum status transaksi diproses.</p>
       <p className="muted tiny">Webhook membantu menerima status sukses/gagal secara realtime. Jika webhook belum dikonfigurasi, status tetap dapat diperiksa melalui endpoint status Digiflazz sesuai batas interval provider.</p>
     </div>
 
