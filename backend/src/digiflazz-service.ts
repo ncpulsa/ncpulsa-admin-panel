@@ -76,14 +76,16 @@ async function post(payload: Record<string, unknown>, env: Env, action: 'transac
     const message = String(envelope?.error || envelope?.message || outerRaw || ('HTTP ' + response.status)).slice(0, 1000);
     return { httpStatus: response.status, raw: JSON.stringify({ relay_error: message, relay_http_status: response.status }).slice(0, 4000), data: null };
   }
-  const providerRaw = envelope.response.slice(0, 4000);
+  // Parse the COMPLETE provider response. Catalog JSON can exceed 4,000 chars.
+  // Truncation is only for stored/displayed logs, never before JSON.parse().
+  const providerRaw = envelope.response;
   let providerJson: any = null;
   try { providerJson = JSON.parse(providerRaw); } catch {}
   const providerStatus = Number(envelope.http_status);
   return {
     httpStatus: Number.isInteger(providerStatus) && providerStatus >= 100 && providerStatus <= 599 ? providerStatus : 502,
-    raw: providerRaw,
-    data: providerJson?.data || null
+    raw: providerRaw.slice(0, 4000),
+    data: Array.isArray(providerJson?.data) ? providerJson.data : null
   };
 }
 
