@@ -44,7 +44,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ncpulsa-member-v0.4.3-debug
+          name: ncpulsa-member-v0.4.4-debug
           path: android-member/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
