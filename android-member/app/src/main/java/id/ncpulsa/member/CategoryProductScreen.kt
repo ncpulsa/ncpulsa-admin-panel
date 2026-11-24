@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.*
@@ -34,6 +35,7 @@ internal data class CategoryScreenArgs(
     val onDestinationChange: (String) -> Unit,
     val onContact: () -> Unit,
     val onVoice: () -> Unit,
+    val onScanQr: () -> Unit,
     val onContinue: () -> Unit,
     val onEditDestination: () -> Unit,
     val onSelectProduct: (JSONObject) -> Unit
@@ -176,6 +178,11 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                     Icon(Icons.Default.Mic, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Suara")
                 }
             }
+            OutlinedButton(onClick = args.onScanQr, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.QrCodeScanner, contentDescription = null)
+                Spacer(Modifier.width(7.dp))
+                Text("Scan QR nomor tujuan / Player ID")
+            }
             if (args.category.lowercase().contains("pascabayar")) {
                 Text(
                     "Isi nomor pelanggan, lalu tekan Cek tagihan untuk memilih layanan yang akan diperiksa.",
@@ -243,6 +250,11 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                         Icon(Icons.Default.Mic, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Suara")
                     }
                 }
+            }
+            OutlinedButton(onClick = args.onScanQr, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.QrCodeScanner, contentDescription = null)
+                Spacer(Modifier.width(7.dp))
+                Text("Scan QR nomor tujuan / Player ID")
             }
             if (args.productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             if (args.productsError.isNotBlank()) Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
