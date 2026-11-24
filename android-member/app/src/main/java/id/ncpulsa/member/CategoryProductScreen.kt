@@ -87,7 +87,7 @@ private fun productNominal(product: JSONObject): Double? {
         }
     val source = explicit ?: product.optString("name").ifBlank { product.optString("code") }
     // Accept grouped values such as 10.000 / 10,000 as well as decimals such as 1.5.
-    val token = Regex("""\\d+(?:[.,]\\d+)*""").find(source)?.value ?: return null
+    val token = Regex("""\d+(?:[.,]\d+)*""").find(source)?.value ?: return null
     val groups = token.split(Regex("[.,]"))
     val normalized = when {
         groups.size > 1 && groups.drop(1).all { it.length == 3 } ->
