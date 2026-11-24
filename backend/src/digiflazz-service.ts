@@ -61,8 +61,14 @@ async function post(payload: Record<string, unknown>, env: Env, action: 'transac
     },
     body: JSON.stringify({ action, payload }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
-    redirect: 'error'
+    // Workers supports only 'follow' or 'manual'; never use the unsupported 'error' mode.
+    // Keep redirects manual so the relay endpoint cannot silently redirect credentials elsewhere.
+    redirect: 'manual'
   });
+  if (response.status >= 300 && response.status < 400) {
+    const location = response.headers.get('Location');
+    throw new Error('PHP relay mengembalikan redirect HTTP ' + response.status + (location ? ' ke lokasi lain' : '') + '. Periksa URL NCPULSA_RELAY_URL; endpoint relay harus merespons langsung tanpa redirect.');
+  }
   const outerRaw = (await response.text()).slice(0, 6000);
   let envelope: any = null;
   try { envelope = JSON.parse(outerRaw); } catch {}
