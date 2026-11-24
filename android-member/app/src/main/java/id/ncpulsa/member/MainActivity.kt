@@ -423,18 +423,17 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         Spacer(Modifier.width(10.dp))
                         Surface(
                             onClick = onDeposit,
-                            shape = RoundedCornerShape(21.dp),
-                            color = Color(0xFFFDFEFF),
-                            shadowElevation = 9.dp,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD9E5F7)),
-                            modifier = Modifier.size(78.dp)
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color.Transparent,
+                            shadowElevation = 0.dp,
+                            modifier = Modifier.size(82.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     Icons.Default.AccountBalanceWallet,
                                     contentDescription = "Deposit",
-                                    tint = Color(0xFF0866D9),
-                                    modifier = Modifier.size(53.dp)
+                                    tint = Color.White,
+                                    modifier = Modifier.size(69.dp)
                                 )
                             }
                         }
