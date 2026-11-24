@@ -545,32 +545,14 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 onBack = { if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = "" else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = "" else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = "" else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; selectedVoucherBrand = ""; destinationConfirmed = false; destination = "" } },
                 onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
                 onContact = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },
-                onVoice = {
-                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
-                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan nomor tujuan atau Player ID")
-                    }
-                    try { speechPicker.launch(intent) } catch (_: Exception) { purchaseError = "Input suara tidak tersedia." }
-                },
+                onVoice = { voicePermission.launch(Manifest.permission.RECORD_AUDIO) },
                 onScanQr = {
-                    qrScanner.startScan()
-                        .addOnSuccessListener { barcode ->
-                            val scanned = barcode.rawValue?.trim().orEmpty()
-                            if (scanned.isNotBlank()) {
-                                destination = scanned.take(80)
-                                destinationConfirmed = false
-                                inquiry = null
-                                purchaseError = ""
-                                purchaseNotice = "QR berhasil dibaca. Periksa nomor tujuan sebelum melanjutkan."
-                            } else {
-                                purchaseError = "QR tidak berisi nomor tujuan atau Player ID."
-                            }
-                        }
-                        .addOnCanceledListener { }
-                        .addOnFailureListener { e ->
-                            purchaseError = e.message ?: "Pemindai QR tidak dapat dijalankan. Periksa Google Play services."
-                        }
+                    qrPicker.launch(
+                        ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                            .setPrompt("Arahkan kamera ke QR nomor tujuan")
+                            .setBeepEnabled(false)
+                            .setOrientationLocked(false)
+                    )
                 },
                 onContinue = { destinationConfirmed = true },
                 onEditDestination = { destinationConfirmed = false },
