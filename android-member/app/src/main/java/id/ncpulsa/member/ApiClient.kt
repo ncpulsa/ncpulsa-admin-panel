@@ -49,11 +49,11 @@ object NcPulsaApi {
         try {
             connection.outputStream.buffered().use { out ->
                 fun write(value: String) { out.write(value.toByteArray(Charsets.UTF_8)) }
-                write("--$boundary\\r\\n")
-                write("Content-Disposition: form-data; name=\"audio\"; filename=\"voice.m4a\"\\r\\n")
-                write("Content-Type: audio/mp4\\r\\n\\r\\n")
+                write("--$boundary\r\n")
+                write("Content-Disposition: form-data; name=\"audio\"; filename=\"voice.m4a\"\r\n")
+                write("Content-Type: audio/mp4\r\n\r\n")
                 audio.inputStream().use { it.copyTo(out) }
-                write("\\r\\n--$boundary--\\r\\n")
+                write("\r\n--$boundary--\r\n")
             }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
