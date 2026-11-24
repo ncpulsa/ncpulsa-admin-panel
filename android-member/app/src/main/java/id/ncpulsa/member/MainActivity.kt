@@ -835,6 +835,46 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
     }
 }
 
+private fun formatThermalReceipt(shopName: String, transaction: JSONObject, price: Long, columns: Int): String {
+    val width = columns.coerceIn(24, 48)
+    val labelWidth = 12
+    val valueWidth = (width - labelWidth - 3).coerceAtLeast(8)
+    val out = StringBuilder()
+    fun centered(value: String) {
+        val text = value.take(width)
+        out.appendLine(" ".repeat(((width - text.length) / 2).coerceAtLeast(0)) + text)
+    }
+    fun field(label: String, rawValue: String) {
+        val prefix = label.padEnd(labelWidth) + " : "
+        var rest = rawValue.ifBlank { "-" }
+        val lines = mutableListOf<String>()
+        while (rest.isNotEmpty()) {
+            if (rest.length <= valueWidth) { lines.add(rest); break }
+            val splitAt = rest.lastIndexOf(' ', valueWidth).let { if (it >= valueWidth / 2) it else valueWidth }
+            lines.add(rest.substring(0, splitAt).trimEnd())
+            rest = rest.substring(splitAt).trimStart()
+        }
+        if (lines.isEmpty()) lines.add("-")
+        out.appendLine(prefix + lines.first())
+        lines.drop(1).forEach { out.appendLine(" ".repeat(prefix.length) + it) }
+    }
+    centered(shopName.ifBlank { "NC PULSA" }.uppercase())
+    centered(transaction.optString("created_at", "-"))
+    centered("STRUK PEMBELIAN")
+    out.appendLine("-".repeat(width))
+    field("NO RESI", transaction.optString("provider_ref", "-"))
+    field("NO TUJUAN", transaction.optString("destination", "-"))
+    field("PRODUK", transaction.optString("product_name", "-"))
+    field("KETERANGAN", transaction.optString("provider_message").ifBlank { "Transaksi berhasil" })
+    field("STATUS", "SUKSES")
+    field("SN", transaction.optString("serial_number", "-"))
+    field("HARGA", rupiah(price))
+    out.appendLine("-".repeat(width))
+    centered("Terima Kasih")
+    centered("Atas Kepercayaan Anda.")
+    return out.toString()
+}
+
 @Composable
 private fun TransactionsScreen(token: String, shopName: String, modifier: Modifier = Modifier) {
     var items by remember { mutableStateOf(emptyList<JSONObject>()) }
@@ -942,22 +982,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     val previewTx = receiptPreviewForTx
     if (previewTx != null) {
         val previewPrice = receiptPriceText.toLongOrNull() ?: previewTx.optLong("selling_price", 0L)
-        val previewReceipt = buildString {
-            appendLine(shopName.ifBlank { "NC PULSA" })
-            appendLine("STRUK PEMBELIAN")
-            appendLine("--------------------------------")
-            appendLine("NO. RESI       : " + previewTx.optString("provider_ref", "-"))
-            appendLine("NO. TUJUAN     : " + previewTx.optString("destination", "-"))
-            appendLine("PRODUK         : " + previewTx.optString("product_name", "-"))
-            appendLine("KETERANGAN     : " + previewTx.optString("provider_message", "Transaksi berhasil"))
-            appendLine("STATUS         : SUKSES")
-            appendLine("SN             : " + previewTx.optString("serial_number", "-"))
-            appendLine("HARGA          : " + rupiah(previewPrice))
-            appendLine("WAKTU          : " + previewTx.optString("created_at", "-"))
-            appendLine("--------------------------------")
-            appendLine("Terima kasih telah menggunakan")
-            appendLine("layanan NcPulsa.")
-        }
+        val previewReceipt = formatThermalReceipt(shopName, previewTx, previewPrice, paperColumns)
         AlertDialog(
             onDismissRequest = { receiptPreviewForTx = null },
             title = { Text("Cetak Struk", color = Navy, fontWeight = FontWeight.Bold) },
@@ -1054,25 +1079,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         OutlinedButton(
                             onClick = {
                                 printingAddress = printer.address
-                                val receipt = buildString {
-                                    val separator = "-".repeat(paperColumns)
-                                    appendLine(shopName.ifBlank { "NC PULSA" }.take(paperColumns).padStart((paperColumns + shopName.length.coerceAtMost(paperColumns)) / 2))
-                                    appendLine("STRUK PEMBELIAN")
-                                    appendLine(separator)
-                                    appendLine("NO. RESI : " + receiptTx.optString("provider_ref"))
-                                    appendLine("NO. TUJUAN: " + receiptTx.optString("destination").take(paperColumns - 12))
-                                    appendLine("PRODUK   : " + receiptTx.optString("product_name").take(paperColumns - 11))
-                                    appendLine("STATUS   : SUKSES")
-                                    if (receiptTx.optString("serial_number").isNotBlank()) {
-                                        appendLine("SN       :")
-                                        appendLine(receiptTx.optString("serial_number"))
-                                    }
-                                    appendLine("HARGA    : " + rupiah(finalReceiptPrice))
-                                    appendLine("WAKTU    : " + receiptTx.optString("created_at"))
-                                    appendLine(separator)
-                                    appendLine("Terima kasih telah menggunakan")
-                                    appendLine("layanan NcPulsa")
-                                }
+                                val receipt = formatThermalReceipt(shopName, receiptTx, finalReceiptPrice, paperColumns)
                                 scope.launch {
                                     try {
                                         BluetoothReceiptPrinter.print(context, printer.address, receipt)
