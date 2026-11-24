@@ -158,12 +158,12 @@ private fun NcPulsaApp() {
                 containerColor = Page,
                 bottomBar = {
                     NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
-                        val tabs = listOf(Icons.Default.Home to "Beranda", Icons.Default.History to "Riwayat", Icons.Default.Chat to "Hubungi", Icons.Default.Person to "Akun")
+                        val tabs = listOf(Icons.Default.Home to "Home", Icons.Default.ReceiptLong to "Transaksi", Icons.Default.Person to "Profil", Icons.Default.HeadsetMic to "Bantuan")
                         tabs.forEachIndexed { index, item ->
                             NavigationBarItem(
                                 selected = selectedTab == index,
                                 onClick = {
-                                    if (index == 2) {
+                                    if (index == 3) {
                                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
                                     } else {
                                         if (index == 0 && selectedTab == 0) homeNavigationRequest++
@@ -198,7 +198,7 @@ private fun NcPulsaApp() {
                         }
                     })
                     1 -> TransactionsScreen(token!!, Modifier.padding(padding))
-                    3 -> ProfileScreen(token!!, Modifier.padding(padding), onLogout = {
+                    2 -> ProfileScreen(token!!, Modifier.padding(padding), onLogout = {
                         prefs.edit().remove("session_token").apply()
                         token = null
                         selectedTab = 0
@@ -270,6 +270,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var productsError by remember { mutableStateOf("") }
     var productRefresh by remember { mutableIntStateOf(0) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var showAllServices by remember { mutableStateOf(false) }
     var selectedWalletBrand by remember { mutableStateOf("") }
     var selectedGameBrand by remember { mutableStateOf("") }
     var selectedVoucherBrand by remember { mutableStateOf("") }
@@ -367,122 +368,136 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         if (selectedCategory == null) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AppMark()
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("NcPulsa", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Halo, " + name.ifBlank { "Member" }, color = Color(0xFF64748B), fontSize = 12.sp)
-            }
-            IconButton(onClick = {
-                showNotifications = true
-                purchaseScope.launch {
-                    notificationsLoading = true
-                    try {
-                        val response = NcPulsaApi.notifications(token)
-                        val rows = response.optJSONArray("items")
-                        notifications = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
-                    } catch (e: Exception) { purchaseError = e.message ?: "Notifikasi gagal dimuat." }
-                    finally { notificationsLoading = false }
-                }
-            }) {
-                BadgedBox(badge = {
-                    val unread = notifications.count { it.optString("read_at").isBlank() }
-                    if (unread > 0) Badge { Text(if (unread > 9) "9+" else unread.toString()) }
-                }) { Icon(Icons.Default.Notifications, contentDescription = "Notifikasi", tint = Navy) }
-            }
-            IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Navy) }
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
-            Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF102D55), Color(0xFF1677F2), Color(0xFF35A7F5))))) {
-                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color.White.copy(alpha = 0.9f))
-                        Spacer(Modifier.width(8.dp))
-                        Text("TOTAL SALDO", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.weight(1f))
-                        Icon(Icons.Default.VerifiedUser, contentDescription = "Akun terlindungi", tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(18.dp))
-                    }
-                    if (loading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(25.dp), strokeWidth = 2.dp)
-                    else Text(rupiah(balance), color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Saldo akun NcPulsa", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp)
-                            Text("Akun aktif", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        Button(
-                            onClick = onDeposit,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy),
-                            shape = RoundedCornerShape(28.dp),
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Deposit", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-        }
-        if (error.isNotBlank()) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1F0)), shape = RoundedCornerShape(12.dp)) {
-                Text(error, color = Color(0xFFB42318), fontSize = 12.sp, modifier = Modifier.padding(12.dp))
-            }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Layanan NcPulsa", color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text("PRAKTIS • AMAN", color = Blue, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                AppMark()
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("NcPulsa", color = Color(0xFF0847A6), fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Digital Payment & PPOB", color = Color(0xFF24558F), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+                IconButton(onClick = {
+                    showNotifications = true
+                    purchaseScope.launch {
+                        notificationsLoading = true
+                        try {
+                            val response = NcPulsaApi.notifications(token)
+                            val rows = response.optJSONArray("items")
+                            notifications = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+                        } catch (e: Exception) { purchaseError = e.message ?: "Notifikasi gagal dimuat." }
+                        finally { notificationsLoading = false }
+                    }
+                }) {
+                    BadgedBox(badge = {
+                        val unread = notifications.count { it.optString("read_at").isBlank() }
+                        if (unread > 0) Badge { Text(if (unread > 9) "9+" else unread.toString()) }
+                    }) { Icon(Icons.Default.Notifications, contentDescription = "Notifikasi", tint = Blue, modifier = Modifier.size(27.dp)) }
+                }
+                IconButton(onClick = onRefresh) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Muat ulang saldo", tint = Blue)
+                }
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PhotoBanner(R.drawable.banner_pulsa)
-                PhotoBanner(R.drawable.banner_pln)
-                PhotoBanner(R.drawable.banner_deposit)
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Blue),
+                shape = RoundedCornerShape(25.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    Modifier
+                        .background(Brush.linearGradient(listOf(Color(0xFF0752C5), Color(0xFF087BFA), Color(0xFF1769D2))))
+                        .fillMaxWidth()
+                        .padding(horizontal = 19.dp, vertical = 18.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text("SALDO MEMBER", color = Color.White.copy(alpha = 0.92f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            if (loading) {
+                                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(25.dp), strokeWidth = 2.dp)
+                            } else {
+                                Text(rupiah(balance), color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                            }
+                            Box(Modifier.fillMaxWidth(0.96f).height(2.dp).background(Color.White.copy(alpha = 0.35f)))
+                            Text("Selamat datang di NcPulsa", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Surface(
+                            onClick = onDeposit,
+                            shape = RoundedCornerShape(21.dp),
+                            color = Color(0xFFFDFEFF),
+                            shadowElevation = 9.dp,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD9E5F7)),
+                            modifier = Modifier.size(78.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Default.AccountBalanceWallet,
+                                    contentDescription = "Deposit",
+                                    tint = Color(0xFF0866D9),
+                                    modifier = Modifier.size(53.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
-        }
-        }
-        if (selectedCategory == null) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Pilih Layanan", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
-                Text("Pilih kategori untuk melihat daftar produk.", color = Color(0xFF64748B), fontSize = 12.sp)
-                Text("PRABAYAR", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text("Pulsa dan paket komunikasi", color = Color(0xFF64748B), fontSize = 11.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
-                    CategoryShortcut("Paket Data", Icons.Default.Language) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
-                    CategoryShortcut("SMS & Telepon", Icons.Default.PhoneInTalk) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket SMS & Telepon" }
+
+            if (error.isNotBlank()) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1F0)), shape = RoundedCornerShape(12.dp)) {
+                    Text(error, color = Color(0xFFB42318), fontSize = 12.sp, modifier = Modifier.padding(12.dp))
                 }
-                Divider(color = Color(0xFFE5EAF2), thickness = 1.dp)
-                Text("DIGITAL & HIBURAN", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text("Isi saldo, game, voucher, dan layanan digital", color = Color(0xFF64748B), fontSize = 11.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    CategoryShortcut("E-Wallet", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = ""; destinationConfirmed = false; selectedCategory = "E-Wallet" }
-                    CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
-                    CategoryShortcut("Voucher", Icons.Default.ConfirmationNumber) { destination = ""; selectedVoucherBrand = ""; destinationConfirmed = false; selectedCategory = "Voucher" }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(5.dp).height(36.dp).background(Blue, RoundedCornerShape(5.dp)))
+                    Spacer(Modifier.width(10.dp))
+                    Text("Menu Transaksi", color = Color(0xFF104A9C), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                    Button(
+                        onClick = { showAllServices = !showAllServices },
+                        shape = RoundedCornerShape(24.dp),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 7.dp, pressedElevation = 1.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF075BCB), contentColor = Color.White),
+                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
+                    ) {
+                        Text(if (showAllServices) "Tutup" else "Lihat Semua", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(3.dp))
+                        Icon(if (showAllServices) Icons.Default.ExpandLess else Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(17.dp))
+                    }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    CategoryShortcut("Aktivasi Voucher", Icons.Default.SimCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" }
-                    CategoryShortcut("Aktivasi Perdana", Icons.Default.AddCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" }
-                    CategoryShortcut("TV", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FloatingMenuTile("Pulsa", Icons.Default.PhoneAndroid, Modifier.weight(1f)) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
+                    FloatingMenuTile("Data", Icons.Default.Language, Modifier.weight(1f)) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
+                    FloatingMenuTile("PLN", Icons.Default.Bolt, Modifier.weight(1f)) { destination = ""; destinationConfirmed = false; selectedCategory = "Token PLN" }
+                    FloatingMenuTile("Game", Icons.Default.SportsEsports, Modifier.weight(1f)) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
                 }
-                Divider(color = Color(0xFFE5EAF2), thickness = 1.dp)
-                Text("TAGIHAN & TOKEN", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text("Layanan listrik prabayar dan pascabayar", color = Color(0xFF64748B), fontSize = 11.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    CategoryShortcut("Token PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "Token PLN" }
-                    CategoryShortcut("PLN", Icons.Default.ReceiptLong) { destination = ""; destinationConfirmed = false; selectedCategory = "PLN Pascabayar" }
-                    Spacer(Modifier.width(76.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FloatingMenuTile("E-Wallet", Icons.Default.AccountBalanceWallet, Modifier.weight(1f)) { destination = ""; selectedWalletBrand = ""; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                    FloatingMenuTile("Tagihan", Icons.Default.ReceiptLong, Modifier.weight(1f)) { destination = ""; destinationConfirmed = false; selectedCategory = "PLN Pascabayar" }
+                    FloatingMenuTile("Internet", Icons.Default.Wifi, Modifier.weight(1f)) { destination = ""; destinationConfirmed = false; selectedCategory = "Internet Pascabayar" }
+                    FloatingMenuTile("Lainnya", Icons.Default.MoreHoriz, Modifier.weight(1f)) { destination = ""; destinationConfirmed = false; selectedCategory = "Pascabayar Lainnya" }
                 }
-                Text("PASCABAYAR", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text("Cek tagihan sebelum melakukan pembayaran", color = Color(0xFF64748B), fontSize = 11.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    CategoryShortcut("Internet", Icons.Default.Wifi) { destination = ""; destinationConfirmed = false; selectedCategory = "Internet Pascabayar" }
-                    CategoryShortcut("Telepon", Icons.Default.Phone) { destination = ""; destinationConfirmed = false; selectedCategory = "Telepon Pascabayar" }
-                    CategoryShortcut("Lainnya", Icons.Default.MoreHoriz) { destination = ""; destinationConfirmed = false; selectedCategory = "Pascabayar Lainnya" }
+
+                if (showAllServices) {
+                    Text("Layanan lainnya", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FloatingMenuTile("SMS & Telp", Icons.Default.PhoneInTalk, Modifier.weight(1f)) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket SMS & Telepon" }
+                        FloatingMenuTile("Voucher", Icons.Default.ConfirmationNumber, Modifier.weight(1f)) { destination = ""; selectedVoucherBrand = ""; destinationConfirmed = false; selectedCategory = "Voucher" }
+                        FloatingMenuTile("Aktivasi", Icons.Default.SimCard, Modifier.weight(1f)) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" }
+                        FloatingMenuTile("Perdana", Icons.Default.AddCard, Modifier.weight(1f)) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FloatingMenuTile("TV", Icons.Default.Tv, Modifier.weight(1f)) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
+                        FloatingMenuTile("Telepon", Icons.Default.Phone, Modifier.weight(1f)) { destination = ""; destinationConfirmed = false; selectedCategory = "Telepon Pascabayar" }
+                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.weight(1f))
+                    }
                 }
                 if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
             }
+        }
         } else {
             val categoryArgs = CategoryScreenArgs(
                 category = selectedCategory!!,
@@ -869,6 +884,43 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
             }
         }
         Text(label, color = Navy, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+    }
+}
+
+@Composable
+private fun FloatingMenuTile(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val tileShape = RoundedCornerShape(20.dp)
+    Surface(
+        onClick = onClick,
+        shape = tileShape,
+        color = Color.White,
+        shadowElevation = 10.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD8E2F0)),
+        modifier = modifier.height(104.dp)
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 3.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Surface(
+                shape = RoundedCornerShape(15.dp),
+                color = Color(0xFFEAF3FF),
+                shadowElevation = 3.dp,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = label, tint = Color(0xFF0872EA), modifier = Modifier.size(31.dp))
+                }
+            }
+            Spacer(Modifier.height(7.dp))
+            Text(label, color = Color(0xFF123D75), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
     }
 }
 
