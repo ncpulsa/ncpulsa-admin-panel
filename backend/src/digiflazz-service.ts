@@ -103,7 +103,7 @@ function classify(data: any, httpStatus: number): DigiflazzState {
   // omits status/rc from its error response. Do not classify generic errors
   // or network failures as failed.
   const providerMessage = String(data?.message || '').trim().toLowerCase();
-  if (!status && /saldo\\s+(tidak\\s+cukup|tidak\\s+mencukupi|kurang)|insufficient\\s+balance|not\\s+enough\\s+balance/.test(providerMessage)) return 'failed';
+  if (!status && /saldo\s+(tidak\s+cukup|tidak\s+mencukupi|kurang)|insufficient\s+balance|not\s+enough\s+balance/.test(providerMessage)) return 'failed';
   if (!status && rc === '00') return 'success';
   if (!status && rc === '02') return 'failed';
   if (!status && rc === '03') return 'pending';
