@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
-async function request(path: string) {
-  const response = await fetch(API + path, { method: 'GET', credentials: 'include', headers: { 'Content-Type': 'application/json' } });
+async function request(path: string, options: RequestInit = {}) {
+  const response = await fetch(API + path, { ...options, method: options.method || 'GET', credentials: 'include', headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
   const data = await response.json().catch(() => ({ error: 'Respons server tidak valid' }));
   if (!response.ok) throw new Error(data.error || data.message || data.detail || `Permintaan gagal (HTTP ${response.status})`);
   return data;
@@ -12,6 +12,8 @@ function rupiah(value: number) { return 'Rp ' + value.toLocaleString('id-ID'); }
 export default function DigiflazzPanel() {
   const [credentials, setCredentials] = useState<any>(null);
   const [providerStatus, setProviderStatus] = useState<any>(null);
+  const [productionEnabled, setProductionEnabled] = useState(false);
+  const [switchLoading, setSwitchLoading] = useState(false);
   const [balance, setBalance] = useState<any>(null);
   const [webhook, setWebhook] = useState<any>(null);
   const [logs, setLogs] = useState<any[]>([]);
@@ -25,14 +27,16 @@ export default function DigiflazzPanel() {
   }
 
   async function refresh() {
-    const [credentialData, statusData, webhookData, logData] = await Promise.all([
+    const [credentialData, statusData, controlData, webhookData, logData] = await Promise.all([
       request('/api/provider/digiflazz/credentials'),
       request('/api/provider/digiflazz/status'),
+      request('/api/provider/digiflazz/control'),
       request('/api/provider/digiflazz/webhook/status'),
       request('/api/provider/digiflazz/logs')
     ]);
     setCredentials(credentialData);
     setProviderStatus(statusData);
+    setProductionEnabled(Boolean(controlData.productionEnabled));
     setWebhook(webhookData);
     setLogs(logData.items || []);
     try { setBalance(await request('/api/provider/digiflazz/balance')); }
@@ -40,6 +44,31 @@ export default function DigiflazzPanel() {
     finally { await refreshLogs().catch(() => undefined); }
   }
   useEffect(() => { refresh().catch(e => setMessage(e.message)).finally(() => setLoading(false)); }, []);
+  async function setProductionMode(enabled: boolean) {
+    if (enabled && !providerStatus?.connectionReady) {
+      setMessage('Production belum bisa diaktifkan. Pastikan seluruh pemeriksaan koneksi Digiflazz berstatus Siap.');
+      return;
+    }
+    const prompt = enabled
+      ? 'Aktifkan Production? Pembelian member akan dikirim sebagai transaksi sungguhan dan dapat memotong saldo Digiflazz.'
+      : 'Matikan Production? Pembelian baru akan langsung ditolak, katalog tetap tersedia.';
+    if (!window.confirm(prompt)) return;
+    setSwitchLoading(true); setMessage('');
+    try {
+      const result = await request('/api/provider/digiflazz/control', {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled })
+      });
+      setProductionEnabled(Boolean(result.productionEnabled));
+      await refresh();
+      setMessage(enabled ? 'Mode Production berhasil diaktifkan.' : 'Mode Production berhasil dimatikan. Katalog tetap berjalan.');
+    } catch (e: any) {
+      setMessage(e.message || 'Gagal mengubah Mode Production.');
+    } finally {
+      setSwitchLoading(false);
+    }
+  }
+
   async function loadBalance() {
     setBalanceLoading(true); setMessage('');
     try { setBalance(await request('/api/provider/digiflazz/balance')); }
@@ -62,6 +91,24 @@ export default function DigiflazzPanel() {
   return <section className="panel" style={{ marginTop: 24 }}>
     <h3>Jalur Transaksi · Digiflazz Buyer API Production</h3>
     <p className="muted">Seluruh request Buyer API Production—katalog, cek saldo, transaksi prabayar, inquiry dan pembayaran pascabayar—dikirim melalui PHP relay NcPulsa. Webhook status masuk langsung ke Cloudflare Worker.</p>
+
+    <div className="secret-help">
+      <div className="panel-head">
+        <b>Kontrol Mode Production</b>
+        <span className={productionEnabled ? 'pill' : 'pill warn'}>{productionEnabled ? 'PRODUCTION AKTIF' : 'PRODUCTION NONAKTIF'}</span>
+      </div>
+      <p className="muted tiny">Pengaturan ini mengontrol transaksi pembelian sungguhan dari aplikasi member. Mode katalog LIVE dan 557 data produk tidak dihapus atau dinonaktifkan saat Production dimatikan.</p>
+      <div className="panel-head">
+        <b>{productionEnabled ? 'Transaksi Production sedang dibuka' : 'Transaksi Production sedang dikunci'}</b>
+        <button className={productionEnabled ? 'mini-action reject' : 'mini-action approve'}
+          disabled={switchLoading || (!productionEnabled && !providerStatus?.connectionReady)}
+          onClick={() => setProductionMode(!productionEnabled)}>
+          {switchLoading ? 'Menyimpan…' : productionEnabled ? 'Matikan Production' : 'Aktifkan Production'}
+        </button>
+      </div>
+      {!productionEnabled && !providerStatus?.connectionReady && <p className="muted tiny">Tombol aktivasi terkunci sampai semua pemeriksaan koneksi, kredensial, relay, dan webhook siap.</p>}
+      <p className="muted tiny">Hanya akun Super Admin atau Developer yang dapat mengubah pengaturan ini. Perubahan dicatat ke Audit Log.</p>
+    </div>
 
     <div className="secret-help">
       <div className="panel-head"><b>Status jalur transaksi utama</b><button className="mini-action" disabled={loading} onClick={() => { setLoading(true); refresh().catch(e => setMessage(e.message)).finally(() => setLoading(false)); }}>{loading ? 'Memeriksa…' : 'Periksa ulang'}</button></div>
