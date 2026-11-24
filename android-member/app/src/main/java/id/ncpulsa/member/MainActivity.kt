@@ -411,6 +411,7 @@ private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
+    var showReferral by remember { mutableStateOf(false) }
 
     LaunchedEffect(token, refresh) {
         loading = true
@@ -418,6 +419,15 @@ private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout
         try { profile = NcPulsaApi.me(token).optJSONObject("member") }
         catch (e: Exception) { error = e.message ?: "Profil gagal dimuat." }
         finally { loading = false }
+    }
+
+    if (showReferral) {
+        ReferralScreen(
+            modifier = modifier,
+            member = profile,
+            onBack = { showReferral = false }
+        )
+        return
     }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -439,11 +449,56 @@ private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout
                 }
             }
         }
-        Text("Pengubahan data profil akan ditambahkan setelah endpoint pembaruan akun tersedia.", color = Color.Gray, fontSize = 12.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.GroupAdd, contentDescription = null, tint = Blue, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Referral Saya", color = Navy, fontWeight = FontWeight.Bold)
+                    Text("Undang teman dan pantau jaringan referral Anda.", color = Color.Gray, fontSize = 11.sp)
+                }
+                IconButton(onClick = { showReferral = true }) {
+                    Icon(Icons.Default.ChevronRight, contentDescription = "Buka Referral", tint = Blue)
+                }
+            }
+        }
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(48.dp)) {
             Icon(Icons.Default.Logout, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Keluar akun")
+        }
+    }
+}
+
+@Composable
+private fun ReferralScreen(
+    modifier: Modifier = Modifier,
+    member: JSONObject?,
+    onBack: () -> Unit
+) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }
+            Text("Referral Saya", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.Groups, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+                Text("Ajak teman bergabung di NcPulsa", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("Bagikan referral Anda untuk membangun jaringan dan mendapatkan komisi sesuai ketentuan NcPulsa.", color = Color(0xFFD7E5F7), fontSize = 12.sp)
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("AKUN REFERRAL", color = Color.Gray, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(member?.optString("username").orEmpty().ifBlank { "-" }, color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Kode undangan, jumlah downline, komisi, dan penarikan akan ditampilkan setelah layanan referral backend diaktifkan.", color = Color.Gray, fontSize = 12.sp)
+            }
+        }
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+            Icon(Icons.Default.ArrowBack, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Kembali ke Akun")
         }
     }
 }
