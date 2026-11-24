@@ -31,6 +31,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -165,19 +166,23 @@ private fun NcPulsaApp() {
                         tonalElevation = 4.dp
                     ) {
                     NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
-                        val tabs = listOf(Icons.Default.Home to "Home", Icons.Default.ReceiptLong to "Riwayat", Icons.Default.Person to "Profile", Icons.Default.HeadsetMic to "Bantuan")
+                        val tabs = listOf(Icons.Default.Home to "Home", Icons.Default.ReceiptLong to "Riwayat", Icons.Default.HeadsetMic to "Bantuan", Icons.Default.Person to "Profil")
                         tabs.forEachIndexed { index, item ->
                             NavigationBarItem(
                                 selected = selectedTab == index,
                                 onClick = {
-                                    if (index == 3) {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
-                                    } else {
-                                        if (index == 0 && selectedTab == 0) homeNavigationRequest++
-                                        selectedTab = index
+                                    if (index == 0 && selectedTab == 0) homeNavigationRequest++
+                                    selectedTab = index
+                                },
+                                icon = {
+                                    Surface(
+                                        color = if (selectedTab == index) Color(0xFFEAF2FF) else Color.White,
+                                        shape = RoundedCornerShape(12.dp),
+                                        shadowElevation = if (selectedTab == index) 6.dp else 2.dp
+                                    ) {
+                                        Icon(item.first, contentDescription = item.second, tint = if (selectedTab == index) Blue else Color(0xFF94A3B8), modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                                     }
                                 },
-                                icon = { Icon(item.first, contentDescription = item.second) },
                                 label = { Text(item.second, fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Blue,
@@ -206,7 +211,8 @@ private fun NcPulsaApp() {
                         }
                     })
                     1 -> TransactionsScreen(token!!, Modifier.padding(padding))
-                    2 -> ProfileScreen(token!!, Modifier.padding(padding), onLogout = {
+                    2 -> SupportScreen(Modifier.padding(padding))
+                    3 -> ProfileScreen(token!!, Modifier.padding(padding), onLogout = {
                         prefs.edit().remove("session_token").apply()
                         token = null
                         selectedTab = 0
@@ -990,7 +996,7 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
         items.forEach { item ->
             val status = item.optString("status", "pending").lowercase()
             val statusColor = when (status) { "success" -> Color(0xFF16803C); "failed" -> Color(0xFFB42318); else -> Color(0xFFB7791F) }
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(16.dp))) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(item.optString("product_name", "Transaksi"), color = Navy, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -1413,6 +1419,87 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
 }
 
 @Composable
+private fun SupportScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val supportUrl = "https://wa.me/6285373821225"
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp).padding(top = 18.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Pusat Bantuan", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Kami siap membantu kebutuhan transaksi Anda.", color = Color(0xFF64748B), fontSize = 12.sp)
+        }
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(22.dp))
+        ) {
+            Box(
+                Modifier.fillMaxWidth()
+                    .background(Brush.linearGradient(listOf(Color(0xFF092B55), Color(0xFF1677F2), Color(0xFF36A5F8))))
+                    .padding(20.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Surface(color = Color.White.copy(alpha = 0.18f), shape = RoundedCornerShape(17.dp), shadowElevation = 5.dp) {
+                        Icon(Icons.Default.HeadsetMic, contentDescription = null, tint = Color.White, modifier = Modifier.padding(15.dp).size(30.dp))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Bantuan NcPulsa", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Hubungi admin untuk kendala akun, saldo, dan transaksi.", color = Color(0xFFDCEBFF), fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        Text("BANTUAN CEPAT", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        val helpItems = listOf(
+            Triple(Icons.Default.ReceiptLong, "Transaksi tertunda", "Periksa status melalui menu Riwayat sebelum mengulangi transaksi."),
+            Triple(Icons.Default.AccountBalanceWallet, "Deposit saldo", "Pastikan transfer sesuai nominal dan rekening yang tampil di aplikasi."),
+            Triple(Icons.Default.Person, "Akun member", "Jangan bagikan password atau kode OTP kepada siapa pun.")
+        )
+        helpItems.forEach { item ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(17.dp),
+                modifier = Modifier.fillMaxWidth().shadow(7.dp, RoundedCornerShape(17.dp))
+            ) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(13.dp), shadowElevation = 3.dp) {
+                        Icon(item.first, contentDescription = null, tint = Blue, modifier = Modifier.padding(11.dp).size(22.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(item.second, color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(item.third, color = Color(0xFF64748B), fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(18.dp))
+        ) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Hubungi Customer Service", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Jika masalah belum selesai, lanjutkan percakapan dengan admin NcPulsa melalui WhatsApp.", color = Color(0xFF64748B), fontSize = 12.sp)
+                Button(
+                    onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(supportUrl))) },
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(15.dp),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 7.dp, pressedElevation = 1.dp)
+                ) {
+                    Icon(Icons.Default.Chat, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Chat Admin WhatsApp", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout: () -> Unit) {
     var profile by remember { mutableStateOf<JSONObject?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -1453,7 +1540,7 @@ private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             shape = RoundedCornerShape(22.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(18.dp))
         ) {
             Box(
                 Modifier.fillMaxWidth()
@@ -1522,7 +1609,7 @@ private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(18.dp))
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 5.dp)) {
                 ProfileDetailRow(Icons.Default.Person, "Nama lengkap", data?.optString("name").orEmpty().ifBlank { "Belum tersedia" })
@@ -1539,7 +1626,7 @@ private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(18.dp))
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1570,7 +1657,7 @@ private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)),
             shape = RoundedCornerShape(15.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(18.dp))
         ) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
                 Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Blue, modifier = Modifier.size(19.dp))
@@ -1584,7 +1671,7 @@ private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout
 
         OutlinedButton(
             onClick = onLogout,
-            modifier = Modifier.fillMaxWidth().height(51.dp),
+            modifier = Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(18.dp)).height(51.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB42318)),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF2C7C4))
@@ -1593,7 +1680,7 @@ private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout
             Spacer(Modifier.width(9.dp))
             Text("Keluar dari akun", fontWeight = FontWeight.Bold)
         }
-        Text("NcPulsa • Akun Anda dilindungi", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text("NcPulsa • Akun Anda dilindungi", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(18.dp)), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
