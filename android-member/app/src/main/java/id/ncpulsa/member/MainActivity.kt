@@ -292,6 +292,7 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
     var error by remember { mutableStateOf("") }
     var printMessage by remember { mutableStateOf("") }
     var printingId by remember { mutableStateOf("") }
+    var showPrinterSettings by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     LaunchedEffect(token, refresh) {
         loading = true; error = ""
@@ -305,9 +306,10 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Riwayat transaksi", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { showPrinterSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Pengaturan printer", tint = Navy) }
             IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
         }
-        Text("Cetak struk memakai printer yang diatur pada menu Akun > Pengaturan.", color = Color.Gray, fontSize = 12.sp)
+        Text("Gunakan ikon pengaturan untuk memilih printer dan ukuran kertas.", color = Color.Gray, fontSize = 12.sp)
         if (printMessage.isNotBlank()) Text(printMessage, color = if (printMessage.startsWith("Gagal")) Color(0xFFB42318) else Blue, fontSize = 12.sp)
         if (loading) CircularProgressIndicator()
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
@@ -347,6 +349,14 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+    if (showPrinterSettings) {
+        AlertDialog(
+            onDismissRequest = { showPrinterSettings = false },
+            title = { Text("Pengaturan printer") },
+            text = { PrinterSettingsSection() },
+            confirmButton = { TextButton(onClick = { showPrinterSettings = false }) { Text("Selesai") } }
+        )
     }
 }
 @Composable
@@ -430,7 +440,6 @@ private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout
             }
         }
         Text("Pengubahan data profil akan ditambahkan setelah endpoint pembaruan akun tersedia.", color = Color.Gray, fontSize = 12.sp)
-        PrinterSettingsSection()
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(48.dp)) {
             Icon(Icons.Default.Logout, contentDescription = null)
             Spacer(Modifier.width(8.dp))
