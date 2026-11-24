@@ -172,7 +172,23 @@ private fun NcPulsaApp() {
                                         selectedTab = index
                                     }
                                 },
-                                icon = { Icon(item.first, contentDescription = item.second) },
+                                icon = {
+                                    Surface(
+                                        shape = RoundedCornerShape(11.dp),
+                                        color = if (selectedTab == index) Color(0xFFE6F1FF) else Color(0xFFF5F7FB),
+                                        shadowElevation = if (selectedTab == index) 4.dp else 1.dp,
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                item.first,
+                                                contentDescription = item.second,
+                                                tint = if (selectedTab == index) Blue else Color(0xFF64748B),
+                                                modifier = Modifier.size(21.dp)
+                                            )
+                                        }
+                                    }
+                                },
                                 label = { Text(item.second, fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Blue,
