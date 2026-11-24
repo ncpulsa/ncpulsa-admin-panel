@@ -177,6 +177,34 @@ private fun NcPulsaApp() {
         } else {
             Scaffold(
                 containerColor = Page,
+                topBar = {
+                    Surface(color = Color.White, shadowElevation = 3.dp) {
+                        Row(
+                            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AppMark()
+                            Spacer(Modifier.width(11.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text("NcPulsa", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    when (selectedTab) {
+                                        0 -> "Beranda member"
+                                        1 -> "Riwayat transaksi"
+                                        4 -> "Saldo & deposit"
+                                        else -> "Akun member"
+                                    },
+                                    color = Color(0xFF64748B),
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(12.dp)) {
+                                Icon(Icons.Default.VerifiedUser, contentDescription = "NcPulsa aman", tint = Blue, modifier = Modifier.padding(9.dp).size(19.dp))
+                            }
+                        }
+                    }
+                },
                 bottomBar = {
                     NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
                         val tabs = listOf(Icons.Default.Home to "Beranda", Icons.Default.History to "Riwayat", Icons.Default.Chat to "Hubungi", Icons.Default.Person to "Akun")
@@ -403,11 +431,9 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     ) {
         if (selectedCategory == null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AppMark()
-            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("NcPulsa", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Halo, " + name.ifBlank { "Member" }, color = Color(0xFF64748B), fontSize = 12.sp)
+                Text("Halo, " + name.ifBlank { "Member" }, color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Selamat datang kembali di NcPulsa", color = Color(0xFF64748B), fontSize = 11.sp)
             }
             IconButton(onClick = {
                 showNotifications = true
