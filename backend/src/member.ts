@@ -24,18 +24,25 @@ routes.post('/voice/transcribe', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
   if (!c.env.OPENAI_API_KEY) return c.json({ error: 'Layanan suara online belum dikonfigurasi di server.' }, 503);
+  const voiceRateKey = 'member-voice:' + member.id;
+  const voiceWindow = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const voiceUsage = await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>?')
+    .bind(voiceRateKey, voiceWindow).first<any>();
+  if (Number(voiceUsage?.n || 0) >= 20) return c.json({ error: 'Batas input suara tercapai. Coba lagi satu jam berikutnya.' }, 429);
+  await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,1,?)')
+    .bind(voiceRateKey, new Date().toISOString()).run();
   let form: FormData;
   try { form = await c.req.formData(); } catch { return c.json({ error: 'Format rekaman tidak valid.' }, 400); }
   const audio = form.get('audio');
   if (!(audio instanceof File)) return c.json({ error: 'File rekaman wajib dikirim.' }, 400);
-  if (audio.size < 1000 || audio.size > 12 * 1024 * 1024) return c.json({ error: 'Ukuran rekaman harus antara 1 KB dan 12 MB.' }, 413);
+  if (audio.size < 1000 || audio.size > 2 * 1024 * 1024) return c.json({ error: 'Ukuran rekaman harus antara 1 KB dan 2 MB.' }, 413);
   const allowed = ['audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/mpeg', 'audio/wav', 'audio/webm', 'application/octet-stream'];
   if (audio.type && !allowed.includes(audio.type)) return c.json({ error: 'Format rekaman tidak didukung.' }, 415);
   const upstream = new FormData();
   upstream.append('file', audio, 'voice.m4a');
   upstream.append('model', 'gpt-transcribe');
   upstream.append('languages[]', 'id');
-  upstream.append('prompt', 'Transkripsikan nomor telepon, nomor pelanggan, dan Player ID. Pertahankan urutan angka dan huruf secara tepat. Jangan menambahkan kata lain.');
+  upstream.append('prompt', 'Transkripsikan ucapan Bahasa Indonesia berupa nomor telepon, nomor pelanggan, atau Player ID. Ubah angka yang diucapkan menjadi digit 0-9, pertahankan huruf dan urutan ID. Jangan menambahkan kata lain.');
   let response: Response;
   try {
     response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
