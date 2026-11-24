@@ -41,10 +41,20 @@ jobs:
       - name: Build debug APK
         working-directory: android-member
         run: gradle assembleDebug --stacktrace
+      - name: Verify APK package version
+        working-directory: android-member
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -n "$AAPT"
+          "$AAPT" dump badging "$APK" | tee /tmp/apk-badging.txt
+          grep -F "package: name='id.ncpulsa.member' versionCode='18' versionName='0.4.5'" /tmp/apk-badging.txt
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ncpulsa-member-v0.4.4-debug
+          name: ncpulsa-member-v0.4.5-debug
           path: android-member/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
