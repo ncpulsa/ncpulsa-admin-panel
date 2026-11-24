@@ -818,17 +818,37 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
     Column(
         modifier = Modifier.width(76.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Surface(
-            onClick = onClick,
-            shape = RoundedCornerShape(16.dp),
-            color = Color.White,
-            shadowElevation = 2.dp,
-            modifier = Modifier.size(58.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = label, tint = Blue, modifier = Modifier.size(30.dp))
+        Box(Modifier.size(58.dp)) {
+            Surface(
+                shape = RoundedCornerShape(17.dp),
+                color = Color(0xFF101828),
+                modifier = Modifier.align(Alignment.BottomCenter).size(54.dp)
+            ) {}
+            Surface(
+                onClick = onClick,
+                shape = RoundedCornerShape(17.dp),
+                color = Color.White,
+                shadowElevation = 7.dp,
+                modifier = Modifier.align(Alignment.TopCenter).size(54.dp)
+            ) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(Brush.linearGradient(listOf(Color.White, Color(0xFFF0F6FF)))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFE5F0FF),
+                        shadowElevation = 2.dp,
+                        modifier = Modifier.size(39.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(icon, contentDescription = label, tint = Color(0xFF1677F2), modifier = Modifier.size(27.dp))
+                        }
+                    }
+                }
             }
         }
         Text(label, color = Navy, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
@@ -868,8 +888,8 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     field("KETERANGAN", transaction.optString("provider_message").ifBlank { "Transaksi berhasil" })
     field("STATUS", "SUKSES")
     val serial = transaction.optString("serial_number", "-").ifBlank { "-" }
-    // SN stays on one row; Bluetooth printer uses condensed font for this marked segment.
-    out.appendLine("SN".padEnd(labelWidth) + " : " + "\u0001" + serial + "\u0002")
+    // Keep the preview/share text clean; the printer selects Font B by the SN row label.
+    out.appendLine("SN".padEnd(labelWidth) + " : " + serial)
     field("HARGA", rupiah(price))
     out.appendLine("-".repeat(width))
     centered("Terima Kasih")
@@ -1011,8 +1031,9 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             previewReceipt,
                             modifier = Modifier.fillMaxWidth().padding(14.dp),
                             color = Color(0xFF344054),
-                            fontSize = 12.sp,
-                            lineHeight = 19.sp,
+                            fontSize = 9.sp,
+                            lineHeight = 13.sp,
+                            softWrap = false,
                             fontFamily = FontFamily.Monospace
                         )
                     }
