@@ -835,6 +835,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(Icons.Default.Mic, contentDescription = null, tint = if (voiceRecording) Blue else Color.Gray, modifier = Modifier.size(48.dp))
                     Text(if (voiceBusy) "Mengirim rekaman ke layanan suara online..." else if (voiceRecording) "Sedang mendengarkan. Ucapkan nomor tujuan atau Player ID." else "Siap merekam.", color = Navy)
+                    Text("Audio diproses online melalui server NcPulsa dan OpenAI. Hasilnya tidak langsung melakukan transaksi.", color = Color.Gray, fontSize = 11.sp)
                     if (voiceError.isNotBlank()) Text(voiceError, color = Color(0xFFB42318), fontSize = 12.sp)
                 }
             },
