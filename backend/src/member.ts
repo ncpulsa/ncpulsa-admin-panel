@@ -35,6 +35,7 @@ routes.post('/auth/register', async c => {
   const phone = String(body.phone || '').trim();
   const email = String(body.email || '').trim().toLowerCase();
   const password = String(body.password || '');
+  const referralCode = String(body.referral_code || '').trim().toUpperCase();
   if (!/^[A-Za-z0-9_.-]{3,40}$/.test(username)) return c.json({ error: 'Username harus 3-40 karakter dan hanya berisi huruf, angka, titik, garis bawah, atau strip.' }, 400);
   if (name.length < 2 || name.length > 100) return c.json({ error: 'Nama wajib 2-100 karakter.' }, 400);
   if (phone.length < 8 || phone.length > 20 || !/^[0-9+ -]+$/.test(phone)) return c.json({ error: 'Nomor HP tidak valid.' }, 400);
@@ -49,9 +50,16 @@ routes.post('/auth/register', async c => {
     .bind('member-register:' + ip, new Date().toISOString()).run();
 
   const id = crypto.randomUUID(), walletId = crypto.randomUUID(), now = new Date().toISOString();
+  let uplineId: string | null = null;
+  if (referralCode) {
+    if (!/^NCP[A-F0-9]{32}$/.test(referralCode)) return c.json({ error: 'Kode referral tidak valid.' }, 400);
+    const referrer = await c.env.DB.prepare("SELECT id FROM users WHERE UPPER(REPLACE(id,'-',''))=? AND status='active'").bind(referralCode.slice(3)).first<{id:string}>();
+    if (!referrer) return c.json({ error: 'Kode referral tidak ditemukan atau akun pengundang tidak aktif.' }, 400);
+    uplineId = referrer.id;
+  }
   try {
     await c.env.DB.batch([
-      c.env.DB.prepare('INSERT INTO users(id,username,email,phone,name,password_hash,level,status,created_at,updated_at) VALUES(?,?,?,?,?,?,"user","active",?,?)').bind(id, username, email || null, phone, name, await hashPassword(password), now, now),
+      c.env.DB.prepare('INSERT INTO users(id,username,email,phone,name,password_hash,level,status,upline_id,created_at,updated_at) VALUES(?,?,?,?,?,?,"user","active",?,?,?)').bind(id, username, email || null, phone, name, await hashPassword(password), uplineId, now, now),
       c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,0,?)').bind(walletId, id, now)
     ]);
   } catch {
@@ -82,6 +90,46 @@ routes.get('/auth/me', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Sesi member tidak valid atau kedaluwarsa.' }, 401);
   return c.json({ member: safeMember(member) });
+});
+
+function memberReferralCode(memberId: string): string {
+  return 'NCP' + memberId.replace(/-/g, '').toUpperCase();
+}
+
+routes.get('/referral', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const [downlines, totals, withdrawals, commissionRows] = await Promise.all([
+    c.env.DB.prepare('SELECT id,username,name,level,created_at FROM users WHERE upline_id=? ORDER BY created_at DESC LIMIT 100').bind(member.id).all<any>(),
+    c.env.DB.prepare('SELECT (SELECT COUNT(*) FROM users WHERE upline_id=?) downline_count,(SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status="approved") commission_total,(SELECT COALESCE(SUM(amount),0) FROM commission_withdrawals WHERE user_id=? AND status<>"rejected") withdrawal_total').bind(member.id,member.id,member.id).first<any>(),
+    c.env.DB.prepare('SELECT id,amount,status,admin_note,created_at,reviewed_at FROM commission_withdrawals WHERE user_id=? ORDER BY created_at DESC LIMIT 30').bind(member.id).all<any>(),
+    c.env.DB.prepare('SELECT cm.id,cm.amount,cm.status,cm.created_at,t.destination,p.name product_name FROM commissions cm LEFT JOIN transactions t ON t.id=cm.transaction_id LEFT JOIN products p ON p.id=t.product_id WHERE cm.user_id=? ORDER BY cm.created_at DESC LIMIT 30').bind(member.id).all<any>()
+  ]);
+  const commissionTotal = Number(totals?.commission_total || 0);
+  const withdrawalTotal = Number(totals?.withdrawal_total || 0);
+  return c.json({
+    code: memberReferralCode(member.id),
+    downline_count: Number(totals?.downline_count || 0),
+    commission_total: commissionTotal,
+    withdrawal_total: withdrawalTotal,
+    available_commission: Math.max(0, commissionTotal - withdrawalTotal),
+    downlines: downlines.results || [],
+    commissions: commissionRows.results || [],
+    withdrawals: withdrawals.results || []
+  });
+});
+
+routes.post('/referral/withdrawals', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const body = await c.req.json<any>().catch(() => ({}));
+  const amount = Math.trunc(Number(body.amount));
+  if (!Number.isSafeInteger(amount) || amount < 10000) return c.json({ error: 'Minimal penarikan komisi Rp10.000.' }, 400);
+  const id = crypto.randomUUID(), now = new Date().toISOString();
+  const created = await c.env.DB.prepare('INSERT INTO commission_withdrawals(id,user_id,amount,status,created_at) SELECT ?,?,?,"pending",? WHERE ? <= (SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status="approved") - (SELECT COALESCE(SUM(amount),0) FROM commission_withdrawals WHERE user_id=? AND status<>"rejected")')
+    .bind(id, member.id, amount, now, amount, member.id, member.id).run();
+  if (!created.meta.changes) return c.json({ error: 'Saldo komisi tidak mencukupi atau permintaan tidak dapat dibuat.' }, 409);
+  return c.json({ id, status: 'pending' }, 201);
 });
 
 routes.get('/dashboard', async c => {
