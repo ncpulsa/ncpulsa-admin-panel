@@ -112,5 +112,5 @@ export async function sendTransactionPush(
   const body = status === 'success'
     ? `${tx.product_name} untuk ${masked} berhasil diproses.`
     : `${tx.product_name} untuk ${masked} gagal. Saldo dikembalikan.`;
-  await notifyMember(env, userId, title, body, { transaction_id: transactionId, status });
+  await sendMemberPush(env, userId, title, body, { transaction_id: transactionId, status });
 }
