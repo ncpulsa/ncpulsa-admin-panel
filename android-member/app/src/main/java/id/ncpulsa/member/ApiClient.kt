@@ -61,9 +61,10 @@ object NcPulsaApi {
     suspend fun createDeposit(amount: Long, token: String) =
         request("/api/member/deposits", "POST", JSONObject().put("amount", amount), token)
 
-    suspend fun buyPrepaid(productId: String, destination: String, token: String) =
+    suspend fun buyPrepaid(productId: String, destination: String, token: String, sellingPrice: Long? = null) =
         request("/api/member/transactions", "POST",
             JSONObject().put("product_id", productId).put("destination", destination)
+                .put("selling_price", sellingPrice)
                 .put("idempotency_key", "APP_" + java.util.UUID.randomUUID().toString().replace("-", "")), token)
 
     suspend fun postpaidInquiry(productId: String, destination: String, token: String) =
