@@ -564,6 +564,40 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
             }
         } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = {
+                    if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
+                    else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = ""
+                    else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = ""
+                    else {
+                        selectedCategory = null
+                        selectedWalletBrand = ""
+                        selectedGameBrand = ""
+                        selectedVoucherBrand = ""
+                        destinationConfirmed = false
+                        destination = ""
+                    }
+                }) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy)
+                }
+                val categoryHeader = when {
+                    selectedCategory == "Token PLN" || selectedCategory == "PLN Pascabayar" -> "PLN"
+                    selectedCategory == "Paket Data" -> "Paket Data"
+                    selectedCategory == "Pascabayar Lainnya" -> "Lainnya"
+                    selectedCategory?.startsWith("Pascabayar:") == true -> selectedCategory!!.substringAfter(":").trim()
+                    selectedCategory == "E-Wallet" -> if (selectedWalletBrand.isBlank()) "E-Wallet" else selectedWalletBrand
+                    selectedCategory == "Game" -> if (selectedGameBrand.isBlank()) "Game" else selectedGameBrand
+                    selectedCategory == "Voucher" -> if (selectedVoucherBrand.isBlank()) "Voucher" else selectedVoucherBrand
+                    else -> selectedCategory ?: ""
+                }
+                Text(categoryHeader, color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = { productRefresh++ }, enabled = !productsLoading) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Muat ulang kategori", tint = Blue)
+                }
+            }
             val categoryArgs = CategoryScreenArgs(
                 category = selectedCategory!!,
                 brandFilter = when (selectedCategory) { "Game" -> selectedGameBrand; "Voucher" -> selectedVoucherBrand; else -> selectedWalletBrand },
