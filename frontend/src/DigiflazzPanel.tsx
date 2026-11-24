@@ -23,7 +23,7 @@ export default function DigiflazzPanel() {
     const [credentialData, statusData, webhookData, logData] = await Promise.all([
       request('/api/provider/digiflazz/credentials'),
       request('/api/provider/digiflazz/status'),
-      request('/api/provider/digiflazz/callback/status'),
+      request('/api/provider/digiflazz/webhook/status'),
       request('/api/provider/digiflazz/logs')
     ]);
     setCredentials(credentialData);
