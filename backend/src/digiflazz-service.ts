@@ -99,6 +99,11 @@ function classify(data: any, httpStatus: number): DigiflazzState {
   if (status === 'sukses' || status === 'success') return 'success';
   if (status === 'gagal' || status === 'failed') return 'failed';
   if (status === 'pending' || status === 'proses' || status === 'process') return 'pending';
+  // A clear provider-side balance rejection is terminal even when Digiflazz
+  // omits status/rc from its error response. Do not classify generic errors
+  // or network failures as failed.
+  const providerMessage = String(data?.message || '').trim().toLowerCase();
+  if (!status && /saldo\\s+(tidak\\s+cukup|tidak\\s+mencukupi|kurang)|insufficient\\s+balance|not\\s+enough\\s+balance/.test(providerMessage)) return 'failed';
   if (!status && rc === '00') return 'success';
   if (!status && rc === '02') return 'failed';
   if (!status && rc === '03') return 'pending';
@@ -114,10 +119,13 @@ export function parseDigiflazzPrepaid(httpStatus: number, raw: string) {
   let json: any = null;
   try { json = JSON.parse(raw); } catch {}
   const data = json?.data || null;
+  const classificationData = data && typeof data === 'object'
+    ? { ...data, message: data.message || json?.message || json?.error || '' }
+    : { message: json?.message || json?.error || '' };
   return {
-    status: classify(data, httpStatus),
+    status: classify(classificationData, httpStatus),
     serialNumber: data?.sn ? String(data.sn).slice(0, 500) : null,
-    message: safeMessage(data, raw),
+    message: safeMessage(data || json, raw),
     data
   };
 }
