@@ -460,17 +460,23 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         Surface(
                             onClick = onDeposit,
                             shape = RoundedCornerShape(18.dp),
-                            color = Color.Transparent,
-                            shadowElevation = 0.dp,
-                            modifier = Modifier.size(82.dp)
+                            color = Color(0xFF2D83F4),
+                            shadowElevation = 9.dp,
+                            modifier = Modifier.width(92.dp).height(88.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(vertical = 9.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
                                 Icon(
                                     Icons.Default.AccountBalanceWallet,
                                     contentDescription = "Deposit",
                                     tint = Color.White,
-                                    modifier = Modifier.size(69.dp)
+                                    modifier = Modifier.size(38.dp)
                                 )
+                                Spacer(Modifier.height(4.dp))
+                                Text("Deposit", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1400,7 +1406,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             onClick = { showHistory = true },
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(16.dp))
         ) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(12.dp)) {
@@ -1669,16 +1675,23 @@ private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout
             }
         }
 
-        OutlinedButton(
+        Surface(
             onClick = onLogout,
-            modifier = Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(18.dp)).height(51.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB42318)),
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            shadowElevation = 9.dp,
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF2C7C4))
         ) {
-            Icon(Icons.Default.Logout, contentDescription = null)
-            Spacer(Modifier.width(9.dp))
-            Text("Keluar dari akun", fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Logout, contentDescription = null, tint = Color(0xFFB42318))
+                Spacer(Modifier.width(9.dp))
+                Text("Keluar dari akun", color = Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
         }
         Text("NcPulsa • Akun Anda dilindungi", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.fillMaxWidth().shadow(9.dp, RoundedCornerShape(18.dp)), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
