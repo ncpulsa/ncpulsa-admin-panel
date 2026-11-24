@@ -984,26 +984,13 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     var refresh by remember { mutableIntStateOf(0) }
     var checkingId by remember { mutableStateOf("") }
     var checkMessage by remember { mutableStateOf("") }
-    var pairedPrinters by remember { mutableStateOf(emptyList<PairedPrinter>()) }
     var printerError by remember { mutableStateOf("") }
     var printingAddress by remember { mutableStateOf("") }
+    val context = LocalContext.current
     val printerPrefs = remember { context.getSharedPreferences("ncpulsa_printer", 0) }
     val savedPrinterAddress = printerPrefs.getString("printer_address", null)
     val paperColumns = printerPrefs.getInt("paper_columns", 32).coerceIn(32, 48)
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    fun loadPairedPrinters() {
-        try {
-            pairedPrinters = BluetoothReceiptPrinter.pairedDevices(context)
-            printerError = if (pairedPrinters.isEmpty()) "Belum ada printer yang dipasangkan. Pair printer melalui pengaturan Bluetooth." else ""
-        } catch (e: Exception) {
-            printerError = e.message ?: "Gagal membaca perangkat Bluetooth."
-            pairedPrinters = emptyList()
-        }
-    }
-    val bluetoothPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) loadPairedPrinters() else printerError = "Izin Bluetooth diperlukan untuk mencetak struk."
-    }
     LaunchedEffect(token, refresh) {
         loading = true
         error = ""
