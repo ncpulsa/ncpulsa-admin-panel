@@ -824,43 +824,50 @@ private fun PhotoBanner(imageRes: Int) {
 
 @Composable
 private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier.width(70.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(22.dp),
+        color = Color.White,
+        shadowElevation = 6.dp,
+        modifier = Modifier.width(70.dp).height(100.dp)
     ) {
-        Box(Modifier.size(58.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.linearGradient(listOf(Color.White, Color(0xFFF7FAFF))))
+                .padding(horizontal = 4.dp, vertical = 9.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+        ) {
             Surface(
-                shape = RoundedCornerShape(17.dp),
-                color = Color(0xFF101828),
-                modifier = Modifier.align(Alignment.BottomCenter).size(54.dp)
-            ) {}
-            Surface(
-                onClick = onClick,
-                shape = RoundedCornerShape(17.dp),
+                shape = RoundedCornerShape(15.dp),
                 color = Color.White,
-                shadowElevation = 7.dp,
-                modifier = Modifier.align(Alignment.TopCenter).size(54.dp)
+                shadowElevation = 3.dp,
+                modifier = Modifier.size(44.dp)
             ) {
                 Box(
-                    Modifier.fillMaxSize()
-                        .background(Brush.linearGradient(listOf(Color.White, Color(0xFFF0F6FF)))),
+                    modifier = Modifier.padding(3.dp)
+                        .background(Color(0xFFE8F2FF), RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFE5F0FF),
-                        shadowElevation = 2.dp,
-                        modifier = Modifier.size(39.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(icon, contentDescription = label, tint = Color(0xFF1677F2), modifier = Modifier.size(27.dp))
-                        }
-                    }
+                    Icon(
+                        icon,
+                        contentDescription = label,
+                        tint = Color(0xFF1677F2),
+                        modifier = Modifier.size(27.dp)
+                    )
                 }
             }
+            Text(
+                label,
+                color = Navy,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                textAlign = TextAlign.Center,
+                lineHeight = 12.sp
+            )
         }
-        Text(label, color = Navy, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
     }
 }
 
