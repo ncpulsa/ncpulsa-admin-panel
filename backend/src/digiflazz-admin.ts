@@ -101,7 +101,7 @@ router.get('/status', async c => {
     relaySecretConfigured: String(c.env.NCPULSA_RELAY_SECRET || '').length >= 32,
     relayHealthy,
     webhookSecret: String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '').length >= 32,
-    webhookId: String(c.env.DIGIFLAZZ_WEBHOOK_ID || '').length >= 4
+    webhookId: (await readWebhookId(c.env.DB)).length >= 4
   };
   const connectionReady = checks.apiBuyerCredentials && checks.relayUrlConfigured && checks.relaySecretConfigured && checks.relayHealthy && checks.webhookSecret && checks.webhookId;
   const ready = productionEnabled && connectionReady;
