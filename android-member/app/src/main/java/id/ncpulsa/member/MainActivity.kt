@@ -272,6 +272,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var selectedVoucherBrand by remember { mutableStateOf("") }
     var destinationConfirmed by remember { mutableStateOf(false) }
     var selectedProduct by remember { mutableStateOf<JSONObject?>(null) }
+    var customSellingPriceText by remember { mutableStateOf("") }
     var destination by remember { mutableStateOf("") }
     BackHandler(enabled = selectedCategory != null && selectedProduct == null) {
         if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
@@ -289,6 +290,9 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             destination = ""
             selectedProduct = null
         }
+    }
+    LaunchedEffect(selectedProduct?.optString("id")) {
+        customSellingPriceText = selectedProduct?.optLong("selling_price")?.takeIf { it > 0L }?.toString().orEmpty()
     }
     var inquiry by remember { mutableStateOf<JSONObject?>(null) }
     var purchaseBusy by remember { mutableStateOf(false) }
@@ -666,6 +670,19 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             }
                         }
                     }
+                    if (!postpaid) {
+                        val suggestedPrice = currentProduct.optLong("selling_price")
+                        OutlinedTextField(
+                            value = customSellingPriceText,
+                            onValueChange = { customSellingPriceText = it.filter(Char::isDigit).take(10); purchaseError = "" },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Harga jual transaksi ini") },
+                            leadingIcon = { Text("Rp", color = Blue, fontWeight = FontWeight.Bold) },
+                            supportingText = { Text("Harga katalog: ${rupiah(suggestedPrice)} · hanya berlaku untuk transaksi ini") },
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number)
+                        )
+                    }
                     if (inquiry != null) {
                         val bill = inquiry!!
                         Divider()
@@ -684,7 +701,9 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             },
             confirmButton = {
                 Button(
-                    enabled = !purchaseBusy && (if (mobilePurchase) mobileNumberValid else destination.isNotBlank()) && (!postpaid || inquiry == null || inquiry?.optString("status") == "success" || inquiry?.optString("status") == "pending" || inquiry?.optString("status") == "unknown"),
+                    enabled = !purchaseBusy && (if (mobilePurchase) mobileNumberValid else destination.isNotBlank()) &&
+                        (postpaid || (customSellingPriceText.toLongOrNull()?.let { it > 0L } == true)) &&
+                        (!postpaid || inquiry == null || inquiry?.optString("status") == "success" || inquiry?.optString("status") == "pending" || inquiry?.optString("status") == "unknown"),
                     onClick = {
                         purchaseScope.launch {
                             purchaseBusy = true
@@ -709,7 +728,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                     }
                                 } else {
                                     val response = if (postpaid) NcPulsaApi.payPostpaid(inquiry!!.optString("id"), token)
-                                        else NcPulsaApi.buyPrepaid(currentProduct.optString("id"), destination.trim(), token)
+                                        else NcPulsaApi.buyPrepaid(currentProduct.optString("id"), destination.trim(), token, customSellingPriceText.toLongOrNull())
                                     val tx = response.optJSONObject("transaction")
                                     val status = tx?.optString("status", "pending") ?: "pending"
                                     purchaseNotice = when (status) {
