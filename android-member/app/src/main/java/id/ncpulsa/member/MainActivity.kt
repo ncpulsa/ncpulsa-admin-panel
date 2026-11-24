@@ -71,9 +71,6 @@ class MainActivity : ComponentActivity() {
             ).apply { description = "Pemberitahuan transaksi berhasil atau gagal" }
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7001)
-        }
         setContent { NcPulsaApp() }
     }
 }
@@ -92,6 +89,13 @@ private fun NcPulsaApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
     var homeNavigationRequest by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) NcPulsaMessagingService.showNotification(
+            context, "Login berhasil", "Anda berhasil masuk ke akun NcPulsa.", null
+        )
+    }
 
     LaunchedEffect(token) {
         val sessionToken = token
@@ -141,6 +145,15 @@ private fun NcPulsaApp() {
                             val newToken = result.getString("token")
                             prefs.edit().putString("session_token", newToken).apply()
                             token = newToken
+                            if (Build.VERSION.SDK_INT >= 33 &&
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                NcPulsaMessagingService.showNotification(
+                                    context, "Login berhasil", "Anda berhasil masuk ke akun NcPulsa.", null
+                                )
+                            }
                         } catch (e: Exception) { error = e.message ?: "Login gagal." }
                         finally { loading = false }
                     }
