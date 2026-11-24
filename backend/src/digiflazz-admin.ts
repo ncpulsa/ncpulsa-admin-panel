@@ -22,11 +22,57 @@ async function probeDigiflazzRelay(env: Env): Promise<boolean> {
   }
 }
 
+async function readProductionSwitch(db: D1Database): Promise<boolean> {
+  try {
+    const row = await db.prepare("SELECT production_enabled FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>();
+    return Number(row?.production_enabled || 0) === 1;
+  } catch {
+    return false;
+  }
+}
+
+router.get('/control', async c => {
+  const enabled = await readProductionSwitch(c.env.DB);
+  const row = await c.env.DB.prepare("SELECT updated_at, updated_by FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>().catch(() => null);
+  return c.json({ ok: true, productionEnabled: enabled, updatedAt: row?.updated_at || null, updatedBy: row?.updated_by || null });
+});
+
+router.patch('/control', async c => {
+  const actor = c.get('admin');
+  if (!['Super Admin', 'Developer'].includes(String(actor?.role || '')))
+    return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengubah Mode Production.' }, 403);
+  const body = await c.req.json<any>();
+  if (typeof body.enabled !== 'boolean') return c.json({ error: 'Nilai enabled harus true atau false.' }, 400);
+  if (body.enabled) {
+    const cfg = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
+    const relayHealthy = await probeDigiflazzRelay(c.env);
+    const checks = {
+      apiBuyerCredentials: cfg.configured,
+      relayUrlConfigured: /^https:\/\/[^/]+\/digiflazz-relay\.php$/i.test(String(c.env.NCPULSA_RELAY_URL || '')),
+      relaySecretConfigured: String(c.env.NCPULSA_RELAY_SECRET || '').length >= 32,
+      relayHealthy,
+      webhookSecret: String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '').length >= 32,
+      webhookId: String(c.env.DIGIFLAZZ_WEBHOOK_ID || '').length >= 4
+    };
+    const failed = Object.entries(checks).filter(([, value]) => !value).map(([key]) => key);
+    if (failed.length) return c.json({ error: 'Production belum dapat diaktifkan. Selesaikan pemeriksaan koneksi terlebih dahulu.', failed }, 409);
+  }
+  const now = new Date().toISOString();
+  await c.env.DB.prepare("INSERT INTO provider_runtime_settings(provider,production_enabled,updated_by,updated_at) VALUES('digiflazz',?,?,?) ON CONFLICT(provider) DO UPDATE SET production_enabled=excluded.production_enabled,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
+    .bind(body.enabled ? 1 : 0, String(actor.id), now).run();
+  await c.env.DB.prepare('INSERT INTO admin_logs(id,admin_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?,?)')
+    .bind(crypto.randomUUID(), String(actor.id), body.enabled ? 'digiflazz.production_enabled' : 'digiflazz.production_disabled', 'provider', 'digiflazz', JSON.stringify({ enabled: body.enabled }), now).run();
+  return c.json({ ok: true, productionEnabled: body.enabled, updatedAt: now });
+});
+
 router.get('/status', async c => {
   const cfg = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
-  const relayHealthy = await probeDigiflazzRelay(c.env);
+  const [relayHealthy, productionEnabled] = await Promise.all([
+    probeDigiflazzRelay(c.env),
+    readProductionSwitch(c.env.DB)
+  ]);
   const checks = {
-    workerProductionGate: c.env.DIGIFLAZZ_PRODUCTION_ENABLED === 'true',
+    workerProductionGate: productionEnabled,
     apiBuyerCredentials: cfg.configured,
     relayUrlConfigured: /^https:\/\/[^/]+\/digiflazz-relay\.php$/i.test(String(c.env.NCPULSA_RELAY_URL || '')),
     relaySecretConfigured: String(c.env.NCPULSA_RELAY_SECRET || '').length >= 32,
@@ -34,19 +80,24 @@ router.get('/status', async c => {
     webhookSecret: String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '').length >= 32,
     webhookId: String(c.env.DIGIFLAZZ_WEBHOOK_ID || '').length >= 4
   };
-  const ready = checks.workerProductionGate && checks.apiBuyerCredentials && checks.relayUrlConfigured && checks.relaySecretConfigured && checks.relayHealthy && checks.webhookSecret && checks.webhookId;
+  const connectionReady = checks.apiBuyerCredentials && checks.relayUrlConfigured && checks.relaySecretConfigured && checks.relayHealthy && checks.webhookSecret && checks.webhookId;
+  const ready = productionEnabled && connectionReady;
   return c.json({
     ok: true,
     provider: 'Digiflazz Buyer API Production',
-    state: ready ? 'ready' : 'not_ready',
+    state: ready ? 'ready' : productionEnabled ? 'not_ready' : 'disabled',
     primaryRouteActive: ready,
     workerChecksReady: ready,
+    connectionReady,
+    productionEnabled,
     checks,
     relayRequired: true,
     otomaxRequired: false,
     message: ready
-      ? 'Transaksi menggunakan Digiflazz Buyer API melalui PHP relay NcPulsa.'
-      : 'Periksa gate Production, kredensial API Buyer, URL/secret dan koneksi relay Digiflazz, serta secret dan ID webhook.',
+      ? 'Mode Production aktif. Transaksi menggunakan Digiflazz Buyer API melalui PHP relay NcPulsa.'
+      : !productionEnabled
+        ? connectionReady ? 'Koneksi siap. Mode Production masih nonaktif; aktifkan melalui panel Developer.' : 'Mode Production nonaktif. Periksa kredensial API Buyer, koneksi relay, serta konfigurasi webhook.'
+        : 'Mode Production aktif, tetapi koneksi belum siap. Transaksi tetap akan ditolak sampai seluruh pemeriksaan lolos.',
     checkedAt: new Date().toISOString()
   });
 });
