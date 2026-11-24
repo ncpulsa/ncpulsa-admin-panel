@@ -44,7 +44,21 @@ object BluetoothReceiptPrinter {
             socket.connect()
             val output = socket.outputStream
             output.write(byteArrayOf(0x1B, 0x40)) // ESC @: initialize printer
-            output.write(receipt.toByteArray(Charset.forName("CP437")))
+            // Marker pair wraps the serial number. Print only that segment in ESC/POS Font B
+            // so long SN values stay on one physical line instead of wrapping below.
+            val startMarker = '\u0001'
+            val endMarker = '\u0002'
+            val start = receipt.indexOf(startMarker)
+            val end = if (start >= 0) receipt.indexOf(endMarker, start + 1) else -1
+            if (start >= 0 && end > start) {
+                output.write(receipt.substring(0, start).toByteArray(Charset.forName("CP437")))
+                output.write(byteArrayOf(0x1B, 0x4D, 0x01)) // ESC M 1: condensed Font B
+                output.write(receipt.substring(start + 1, end).toByteArray(Charset.forName("CP437")))
+                output.write(byteArrayOf(0x1B, 0x4D, 0x00)) // restore Font A
+                output.write(receipt.substring(end + 1).toByteArray(Charset.forName("CP437")))
+            } else {
+                output.write(receipt.toByteArray(Charset.forName("CP437")))
+            }
             output.write(byteArrayOf(0x0A, 0x0A, 0x0A))
             output.write(byteArrayOf(0x1D, 0x56, 0x41, 0x10)) // partial cut
             output.flush()
