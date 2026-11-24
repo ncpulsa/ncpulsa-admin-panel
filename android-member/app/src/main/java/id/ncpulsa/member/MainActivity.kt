@@ -1163,23 +1163,33 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                                     }
                                 }
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            if (printingAddress.isNotBlank()) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
-                            else Icon(Icons.Default.Print, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Cetak struk")
-                        }
-                        IconButton(onClick = {
-                            showPrinterSettings = !showPrinterSettings
-                            if (showPrinterSettings) {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                                    ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-                                ) bluetoothSettingsPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
-                                else scanPairedPrinters()
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                if (printingAddress.isNotBlank()) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
+                                else Icon(Icons.Default.Print, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Cetak struk")
+                                Spacer(Modifier.weight(1f))
+                                IconButton(
+                                    onClick = {
+                                        showPrinterSettings = !showPrinterSettings
+                                        if (showPrinterSettings) {
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                                                ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+                                            ) bluetoothSettingsPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                                            else scanPairedPrinters()
+                                        }
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(Icons.Default.Settings, contentDescription = "Pengaturan printer", tint = Blue)
+                                }
                             }
-                        }) {
-                            Icon(Icons.Default.Settings, contentDescription = "Pengaturan printer", tint = Blue)
                         }
                         }
                         if (showPrinterSettings) {
