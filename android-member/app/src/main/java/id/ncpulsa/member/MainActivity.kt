@@ -867,7 +867,9 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     field("PRODUK", transaction.optString("product_name", "-"))
     field("KETERANGAN", transaction.optString("provider_message").ifBlank { "Transaksi berhasil" })
     field("STATUS", "SUKSES")
-    field("SN", transaction.optString("serial_number", "-"))
+    val serial = transaction.optString("serial_number", "-").ifBlank { "-" }
+    // SN stays on one row; Bluetooth printer uses condensed font for this marked segment.
+    out.appendLine("SN".padEnd(labelWidth) + " : " + "\u0001" + serial + "\u0002")
     field("HARGA", rupiah(price))
     out.appendLine("-".repeat(width))
     centered("Terima Kasih")
