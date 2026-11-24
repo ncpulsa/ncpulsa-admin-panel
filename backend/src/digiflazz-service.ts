@@ -205,9 +205,23 @@ export async function requestDigiflazzPriceList(credentials: DigiflazzCredential
     username: credentials.username,
     sign: md5(credentials.username + credentials.apiKey + 'pricelist')
   }, env, 'price_list');
+
+  // Digiflazz may return HTTP 200 with a provider-level error object instead
+  // of the expected { data: [...] } catalog. Preserve that message and RC so
+  // the admin panel can distinguish rate limits, credential errors and schema issues.
+  let provider: any = null;
+  try { provider = JSON.parse(response.raw); } catch {}
+
   if (response.httpStatus < 200 || response.httpStatus >= 300 || !Array.isArray(response.data)) {
-    const message = String(response.data?.message || 'Respons daftar harga Digiflazz tidak valid.').slice(0, 300);
-    throw new Error('Gagal mengambil katalog ' + command + ' (HTTP ' + response.httpStatus + '): ' + message);
+    const providerMessage = String(
+      provider?.message ||
+      provider?.data?.message ||
+      provider?.error ||
+      'Respons daftar harga Digiflazz tidak berisi array data.'
+    ).slice(0, 300);
+    const rc = provider?.rc != null ? ' (RC ' + String(provider.rc).slice(0, 20) + ')' : '';
+    const status = provider?.status ? ' [status: ' + String(provider.status).slice(0, 40) + ']' : '';
+    throw new Error('Gagal mengambil katalog ' + command + ' (HTTP ' + response.httpStatus + ')' + rc + status + ': ' + providerMessage);
   }
   return response.data;
 }
