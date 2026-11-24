@@ -22,6 +22,13 @@ async function probeDigiflazzRelay(env: Env): Promise<boolean> {
   }
 }
 
+async function readWebhookId(db: D1Database): Promise<string> {
+  try {
+    const row = await db.prepare("SELECT webhook_id FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>();
+    return String(row?.webhook_id || '');
+  } catch { return ''; }
+}
+
 async function readProductionSwitch(db: D1Database): Promise<boolean> {
   try {
     const row = await db.prepare("SELECT production_enabled FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>();
@@ -30,6 +37,22 @@ async function readProductionSwitch(db: D1Database): Promise<boolean> {
     return false;
   }
 }
+
+router.patch('/webhook/config', async c => {
+  const actor = c.get('admin');
+  if (!['Super Admin', 'Developer'].includes(String(actor?.role || '')))
+    return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengubah ID webhook.' }, 403);
+  const body = await c.req.json<any>();
+  const webhookId = String(body.webhookId || '').trim();
+  if (webhookId.length < 4 || webhookId.length > 128 || !/^[A-Za-z0-9_-]+$/.test(webhookId))
+    return c.json({ error: 'ID webhook tidak valid. Gunakan 4–128 karakter huruf, angka, garis bawah, atau tanda hubung.' }, 400);
+  const now = new Date().toISOString();
+  await c.env.DB.prepare("INSERT INTO provider_runtime_settings(provider,production_enabled,webhook_id,updated_by,updated_at) VALUES('digiflazz',0,?,?,?) ON CONFLICT(provider) DO UPDATE SET webhook_id=excluded.webhook_id,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
+    .bind(webhookId, String(actor.id), now).run();
+  await c.env.DB.prepare('INSERT INTO admin_logs(id,admin_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?,?)')
+    .bind(crypto.randomUUID(), String(actor.id), 'digiflazz.webhook_id_updated', 'provider', 'digiflazz', JSON.stringify({ webhookId }), now).run();
+  return c.json({ ok: true, webhookIdConfigured: true, updatedAt: now });
+});
 
 router.get('/control', async c => {
   const enabled = await readProductionSwitch(c.env.DB);
@@ -52,7 +75,7 @@ router.patch('/control', async c => {
       relaySecretConfigured: String(c.env.NCPULSA_RELAY_SECRET || '').length >= 32,
       relayHealthy,
       webhookSecret: String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '').length >= 32,
-      webhookId: String(c.env.DIGIFLAZZ_WEBHOOK_ID || '').length >= 4
+      webhookId: (await readWebhookId(c.env.DB)).length >= 4
     };
     const failed = Object.entries(checks).filter(([, value]) => !value).map(([key]) => key);
     if (failed.length) return c.json({ error: 'Production belum dapat diaktifkan. Selesaikan pemeriksaan koneksi terlebih dahulu.', failed }, 409);
