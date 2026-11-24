@@ -249,11 +249,6 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                     }
                 }
             }
-            OutlinedButton(onClick = args.onScanQr, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.QrCodeScanner, contentDescription = null)
-                Spacer(Modifier.width(7.dp))
-                Text("Scan QR nomor tujuan / Player ID")
-            }
             if (args.purchaseError.isNotBlank()) Text(args.purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
             if (args.productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             if (args.productsError.isNotBlank()) Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
