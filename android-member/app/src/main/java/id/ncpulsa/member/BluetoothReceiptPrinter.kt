@@ -76,7 +76,7 @@ object BluetoothReceiptPrinter {
         val output = socket.outputStream
         output.write(byteArrayOf(0x1B, 0x40)) // ESC @: initialize printer
         val cp437 = Charset.forName("CP437")
-        receipt.split('\\n').forEach { line ->
+        receipt.split('\n').forEach { line ->
             output.write(line.toByteArray(cp437))
             output.write(byteArrayOf(0x0A))
         }
