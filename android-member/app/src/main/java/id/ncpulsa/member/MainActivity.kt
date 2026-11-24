@@ -1193,7 +1193,8 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             val depositResponse = NcPulsaApi.deposits(token)
             val depositRows = depositResponse.optJSONArray("items")
             deposits = (0 until (depositRows?.length() ?: 0)).mapNotNull { depositRows?.optJSONObject(it) }
-            if (activeDeposit == null) activeDeposit = deposits.firstOrNull { it.optString("status", "pending").equals("pending", true) }
+            val pendingDeposit = deposits.firstOrNull { it.optString("status", "").equals("pending", true) }
+            activeDeposit = pendingDeposit
             bankAccounts = try {
                 val bankResponse = NcPulsaApi.bankAccounts(token)
                 val bankRows = bankResponse.optJSONArray("items")
@@ -1370,6 +1371,33 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             }
         }
 
+        val pendingDeposit = deposits.firstOrNull { it.optString("status", "").equals("pending", true) }
+        if (pendingDeposit != null) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF7E6)),
+                shape = RoundedCornerShape(13.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Masih ada deposit yang menunggu pembayaran", color = Color(0xFF8A5200), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(
+                        "Selesaikan atau batalkan deposit sebelumnya sebelum membuat permintaan deposit baru.",
+                        color = Color(0xFF8A5200), fontSize = 11.sp
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            activeDeposit = pendingDeposit
+                            cancelError = ""
+                            showDepositDialog = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Lihat Detail / Batalkan Deposit")
+                    }
+                }
+            }
+        }
+
         Button(
             onClick = {
                 val amount = amountText.toLongOrNull()
@@ -1396,12 +1424,12 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     }
                 }
             },
-            enabled = !creating && !loading && bankAccounts.isNotEmpty(),
+            enabled = !creating && !loading && bankAccounts.isNotEmpty() && pendingDeposit == null,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(14.dp)
         ) {
             if (creating) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-            else Text("Buat permintaan deposit", fontWeight = FontWeight.Bold)
+            else Text(if (pendingDeposit != null) "Batalkan deposit lama terlebih dahulu" else "Buat permintaan deposit", fontWeight = FontWeight.Bold)
         }
         if (notice.isNotBlank()) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F7EE)), shape = RoundedCornerShape(12.dp)) {
@@ -1444,7 +1472,11 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                         if (bankAccounts.isEmpty()) {
                             Text(if (bankError.isNotBlank()) bankError else "Rekening pembayaran belum tersedia. Hubungi admin NcPulsa.", color = Color(0xFFB42318), fontSize = 12.sp)
                         } else {
-                            bankAccounts.forEach { bank ->
+                            Column(
+                                Modifier.fillMaxWidth().heightIn(max = 190.dp).verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                bankAccounts.forEach { bank ->
                                 Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(bank.optString("bank_name", "Transfer bank"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1456,6 +1488,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                         }
                                     }
                                     Text("Atas nama " + bank.optString("account_name"), color = Color.DarkGray, fontSize = 11.sp)
+                                }
                                 }
                             }
                         }
@@ -1483,6 +1516,9 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                         if (id.isBlank()) throw IllegalStateException("ID deposit tidak ditemukan.")
                                         NcPulsaApi.cancelDeposit(id, token)
                                         activeDeposit = JSONObject(deposit.toString()).put("status", "cancelled")
+                                        deposits = deposits.map { row ->
+                                            if (row.optString("id") == id) JSONObject(row.toString()).put("status", "cancelled") else row
+                                        }
                                         notice = "Permintaan deposit berhasil dibatalkan."
                                         showDepositDialog = false
                                         refresh++
