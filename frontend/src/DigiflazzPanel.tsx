@@ -4,7 +4,7 @@ const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.wo
 async function request(path: string) {
   const response = await fetch(API + path, { method: 'GET', credentials: 'include', headers: { 'Content-Type': 'application/json' } });
   const data = await response.json().catch(() => ({ error: 'Respons server tidak valid' }));
-  if (!response.ok) throw new Error(data.error || 'Permintaan gagal');
+  if (!response.ok) throw new Error(data.error || data.message || data.detail || `Permintaan gagal (HTTP ${response.status})`);
   return data;
 }
 function rupiah(value: number) { return 'Rp ' + value.toLocaleString('id-ID'); }
@@ -19,6 +19,11 @@ export default function DigiflazzPanel() {
   const [balanceLoading, setBalanceLoading] = useState(false);
   const [message, setMessage] = useState('');
 
+  async function refreshLogs() {
+    const logData = await request('/api/provider/digiflazz/logs');
+    setLogs(logData.items || []);
+  }
+
   async function refresh() {
     const [credentialData, statusData, webhookData, logData] = await Promise.all([
       request('/api/provider/digiflazz/credentials'),
@@ -32,13 +37,17 @@ export default function DigiflazzPanel() {
     setLogs(logData.items || []);
     try { setBalance(await request('/api/provider/digiflazz/balance')); }
     catch (e: any) { setBalance({ balance: null, message: e.message || 'Saldo belum dapat dibaca.' }); }
+    finally { await refreshLogs().catch(() => undefined); }
   }
   useEffect(() => { refresh().catch(e => setMessage(e.message)).finally(() => setLoading(false)); }, []);
   async function loadBalance() {
     setBalanceLoading(true); setMessage('');
     try { setBalance(await request('/api/provider/digiflazz/balance')); }
-    catch (e: any) { setMessage(e.message); }
-    finally { setBalanceLoading(false); }
+    catch (e: any) { setMessage(e.message); setBalance({ balance: null, message: e.message || 'Saldo belum dapat dibaca.' }); }
+    finally {
+      await refreshLogs().catch(() => undefined);
+      setBalanceLoading(false);
+    }
   }
 
   const checks = [
