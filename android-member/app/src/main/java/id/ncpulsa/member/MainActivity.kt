@@ -1,6 +1,9 @@
 package id.ncpulsa.member
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -32,6 +35,11 @@ private val Page = Color(0xFFF4F7FB)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 4101)
+        }
         setContent { NcPulsaApp() }
     }
 }
@@ -276,6 +284,26 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
 
 @Composable
 private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences(BluetoothThermalPrinter.PREFS_NAME, 0) }
+    val scope = rememberCoroutineScope()
+    var printerMac by remember { mutableStateOf(prefs.getString(BluetoothThermalPrinter.KEY_PRINTER_MAC, null)) }
+    var printerName by remember { mutableStateOf(prefs.getString(BluetoothThermalPrinter.KEY_PRINTER_NAME, null)) }
+    var showPrinterPicker by remember { mutableStateOf(false) }
+    var pairedPrinters by remember { mutableStateOf(emptyList<android.bluetooth.BluetoothDevice>()) }
+    var printerError by remember { mutableStateOf("") }
+    var printMessage by remember { mutableStateOf("") }
+    var printingId by remember { mutableStateOf("") }
+    fun openPrinterPicker() {
+        try {
+            pairedPrinters = BluetoothThermalPrinter.pairedDevices()
+            printerError = if (pairedPrinters.isEmpty()) "Belum ada printer yang dipasangkan. Pasangkan printer melalui pengaturan Bluetooth HP terlebih dahulu." else ""
+            showPrinterPicker = true
+        } catch (e: Exception) {
+            printerError = e.message ?: "Tidak dapat membaca perangkat Bluetooth."
+            showPrinterPicker = true
+        }
+    }
     var items by remember { mutableStateOf(emptyList<JSONObject>()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -294,9 +322,16 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Riwayat transaksi", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = ::openPrinterPicker) { Icon(Icons.Default.Print, contentDescription = "Pilih printer") }
             IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
         }
-        Text("Data transaksi akun Anda dari server NcPulsa.", color = Color.Gray, fontSize = 13.sp)
+        Text(
+            if (!printerMac.isNullOrBlank()) "Printer tersimpan: ${printerName ?: printerMac}. Tombol cetak akan langsung menggunakan printer ini."
+            else "Pilih printer Bluetooth satu kali. Pilihan akan disimpan untuk cetak berikutnya.",
+            color = Color.Gray, fontSize = 12.sp
+        )
+        if (printMessage.isNotBlank()) Text(printMessage, color = Blue, fontSize = 12.sp)
+        if (printerError.isNotBlank() && !showPrinterPicker) Text(printerError, color = Color(0xFFB42318), fontSize = 12.sp)
         if (loading) CircularProgressIndicator()
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
         if (!loading && error.isBlank() && items.isEmpty()) EmptyHistory("Belum ada transaksi", "Transaksi yang sudah dibuat akan muncul di sini.")
@@ -314,9 +349,92 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
                     if (item.optString("serial_number").isNotBlank()) Text("SN: " + item.optString("serial_number"), color = Color.Gray, fontSize = 12.sp)
                     if (item.optString("provider_message").isNotBlank()) Text(item.optString("provider_message"), color = Color.Gray, fontSize = 12.sp)
                     Text(item.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Button(
+                        onClick = {
+                            if (printerMac.isNullOrBlank()) {
+                                openPrinterPicker()
+                            } else {
+                                val id = item.optString("ref_id").ifBlank { item.optString("id", "-") }
+                                val paperWidth = prefs.getInt(BluetoothThermalPrinter.KEY_PAPER_WIDTH, 58)
+                                val receipt = BluetoothThermalPrinter.buildReceipt(
+                                    transactionId = id,
+                                    product = item.optString("product_name", "Transaksi"),
+                                    destination = item.optString("destination", "-"),
+                                    amount = rupiah(item.optLong("selling_price", 0L)),
+                                    status = status,
+                                    serialNumber = item.optString("serial_number"),
+                                    createdAt = item.optString("created_at"),
+                                    paperWidth = paperWidth
+                                )
+                                printingId = id
+                                printMessage = ""
+                                scope.launch {
+                                    try {
+                                        BluetoothThermalPrinter.print(context, printerMac!!, receipt)
+                                        printMessage = "Struk berhasil dikirim ke ${printerName ?: "printer Bluetooth"}."
+                                    } catch (e: Exception) {
+                                        printMessage = "Gagal mencetak: ${e.message ?: "Periksa printer dan koneksi Bluetooth."}"
+                                    } finally {
+                                        printingId = ""
+                                    }
+                                }
+                            }
+                        },
+                        enabled = printingId.isBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (printingId.isNotBlank()) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                        else Icon(Icons.Default.Print, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (printingId == item.optString("ref_id").ifBlank { item.optString("id", "-") }) "Mengirim..." else "Cetak / Cetak ulang struk")
+                    }
                 }
             }
         }
+    }
+    if (showPrinterPicker) {
+        AlertDialog(
+            onDismissRequest = { showPrinterPicker = false },
+            title = { Text("Pilih printer Bluetooth") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (printerError.isNotBlank()) Text(printerError, color = Color(0xFFB42318), fontSize = 12.sp)
+                    pairedPrinters.forEach { device ->
+                        OutlinedButton(
+                            onClick = {
+                                printerMac = device.address
+                                printerName = device.name ?: "Printer Bluetooth"
+                                prefs.edit()
+                                    .putString(BluetoothThermalPrinter.KEY_PRINTER_MAC, device.address)
+                                    .putString(BluetoothThermalPrinter.KEY_PRINTER_NAME, printerName)
+                                    .apply()
+                                printerError = ""
+                                showPrinterPicker = false
+                                printMessage = "Printer ${printerName} tersimpan. Cetak berikutnya langsung menggunakan printer ini."
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(device.name ?: "Printer Bluetooth", fontWeight = FontWeight.SemiBold)
+                                Text(device.address, fontSize = 10.sp, color = Color.Gray)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPrinterPicker = false }) { Text("Tutup") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    prefs.edit().remove(BluetoothThermalPrinter.KEY_PRINTER_MAC).remove(BluetoothThermalPrinter.KEY_PRINTER_NAME).apply()
+                    printerMac = null
+                    printerName = null
+                    showPrinterPicker = false
+                }) { Text("Lepas printer") }
+            }
+        )
     }
 }
 
