@@ -323,7 +323,7 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
                     }
                     Text("Tujuan: " + item.optString("destination", "-"), color = Color.DarkGray, fontSize = 13.sp)
                     Text("Nominal: " + rupiah(item.optLong("selling_price", 0L)), color = Navy, fontWeight = FontWeight.SemiBold)
-                    if (item.optString("serial_number").isNotBlank()) Text("SN: " + item.optString("serial_number"), color = Color.Gray, fontSize = 12.sp)
+                    if (item.optString("serial_number").isNotBlank()) Text("SN: " + item.optString("serial_number"), color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     if (item.optString("provider_message").isNotBlank()) Text(item.optString("provider_message"), color = Color.Gray, fontSize = 12.sp)
                     Text(item.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
                     Button(onClick = {
