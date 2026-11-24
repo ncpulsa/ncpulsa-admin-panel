@@ -10,7 +10,6 @@ import android.os.Build
 import android.provider.Settings
 import android.provider.ContactsContract
 import android.content.Intent
-import android.speech.RecognizerIntent
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -44,10 +43,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import android.media.MediaRecorder
+import java.io.File
 import com.google.firebase.messaging.FirebaseMessaging
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.journeyapps.barcodescanner.ScanIntentResult
+import com.journeyapps.barcodescanner.ScanOptions
+import com.journeyapps.barcodescanner.ScanContract
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
@@ -157,8 +158,15 @@ private fun NcPulsaApp() {
             Scaffold(
                 containerColor = Page,
                 bottomBar = {
-                    NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
-                        val tabs = listOf(Icons.Default.Home to "Home", Icons.Default.ReceiptLong to "Transaksi", Icons.Default.Person to "Profil", Icons.Default.HeadsetMic to "Bantuan")
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(26.dp),
+                        color = Color.White,
+                        shadowElevation = 18.dp,
+                        tonalElevation = 4.dp
+                    ) {
+                    NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
+                        val tabs = listOf(Icons.Default.Home to "Home", Icons.Default.ReceiptLong to "Riwayat", Icons.Default.Person to "Profile", Icons.Default.HeadsetMic to "Bantuan")
                         tabs.forEachIndexed { index, item ->
                             NavigationBarItem(
                                 selected = selectedTab == index,
@@ -181,6 +189,7 @@ private fun NcPulsaApp() {
                                 )
                             )
                         }
+                    }
                     }
                 }
             ) { padding ->
@@ -307,22 +316,50 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var showNotifications by remember { mutableStateOf(false) }
     val purchaseScope = rememberCoroutineScope()
     val context = LocalContext.current
-    val qrScanner = remember {
-        val options = GmsBarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-            .build()
-        GmsBarcodeScanning.getClient(context, options)
-    }
-    val speechPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
-            if (spoken.isNotBlank()) {
-                destination = spoken.filter { it.isLetterOrDigit() || it == '+' }.take(80)
+    val qrPicker = rememberLauncherForActivityResult(ScanContract()) { result: ScanIntentResult ->
+        val scanned = result.contents?.trim().orEmpty()
+        if (scanned.isNotBlank()) {
+            val candidate = Regex("[A-Za-z0-9.+-]{5,80}").find(scanned)?.value.orEmpty()
+            if (candidate.isNotBlank()) {
+                destination = candidate
                 inquiry = null
                 purchaseError = ""
-            }
+                purchaseNotice = "Nomor tujuan berhasil dibaca. Periksa kembali sebelum transaksi."
+            } else purchaseError = "QR tidak berisi nomor tujuan yang dikenali."
         }
     }
+    var voiceDialog by remember { mutableStateOf(false) }
+    var voiceRecording by remember { mutableStateOf(false) }
+    var voiceBusy by remember { mutableStateOf(false) }
+    var voiceError by remember { mutableStateOf("") }
+    var voiceRecorder by remember { mutableStateOf<MediaRecorder?>(null) }
+    var voiceFile by remember { mutableStateOf<File?>(null) }
+    val startVoiceRecording: () -> Unit = {
+        try {
+            val file = File(context.cacheDir, "ncpulsa_voice_${System.currentTimeMillis()}.m4a")
+            val media = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else MediaRecorder()
+            media.setAudioSource(MediaRecorder.AudioSource.MIC)
+            media.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            media.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            media.setAudioSamplingRate(16000)
+            media.setAudioEncodingBitRate(64000)
+            media.setOutputFile(file.absolutePath)
+            media.prepare()
+            media.start()
+            voiceRecorder = media
+            voiceFile = file
+            voiceRecording = true
+            voiceDialog = true
+            voiceError = ""
+        } catch (e: Exception) {
+            voiceError = e.message ?: "Mikrofon gagal dimulai."
+            purchaseError = voiceError
+        }
+    }
+    val voicePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startVoiceRecording() else purchaseError = "Izin mikrofon diperlukan untuk input suara."
+    }
+    val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
     val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         if (result.resultCode == Activity.RESULT_OK && uri != null) {
@@ -685,7 +722,19 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             label = { Text(if (postpaid) "Nomor pelanggan / ID" else "Nomor tujuan / Player ID") },
-                            leadingIcon = { Icon(if (postpaid) Icons.Default.ReceiptLong else Icons.Default.Phone, contentDescription = null) }
+                            leadingIcon = { Icon(if (postpaid) Icons.Default.ReceiptLong else Icons.Default.Phone, contentDescription = null) },
+                            trailingIcon = {
+                                IconButton(onClick = {
+                                    qrPicker.launch(
+                                        ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                                            .setPrompt("Arahkan kamera ke QR nomor tujuan")
+                                            .setBeepEnabled(false)
+                                            .setOrientationLocked(false)
+                                    )
+                                }) {
+                                    Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = Blue)
+                                }
+                            }
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = {
@@ -696,15 +745,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                 Text("Kontak", fontSize = 12.sp)
                             }
                             OutlinedButton(onClick = {
-                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
-                                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan nomor tujuan atau Player ID")
-                                }
-                                try { speechPicker.launch(intent) } catch (_: Exception) {
-                                    purchaseError = "Fitur suara tidak tersedia di perangkat ini."
-                                }
-                            }, modifier = Modifier.weight(1f)) {
+                                voicePermission.launch(Manifest.permission.RECORD_AUDIO)
+                            }, modifier = Modifier.weight(1f), enabled = !voiceBusy) {
                                 Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(5.dp))
                                 Text("Suara", fontSize = 12.sp)
@@ -792,6 +834,66 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             },
             dismissButton = {
                 TextButton(onClick = { selectedProduct = null; inquiry = null }, enabled = !purchaseBusy) { Text("Tutup") }
+            },
+            containerColor = Color.White
+        )
+    }
+
+    if (voiceDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                try { voiceRecorder?.stop() } catch (_: Exception) {}
+                try { voiceRecorder?.release() } catch (_: Exception) {}
+                voiceRecorder = null
+                voiceRecording = false
+                voiceDialog = false
+                voiceFile?.delete()
+            },
+            title = { Text("Input nomor dengan suara", color = Navy, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(Icons.Default.Mic, contentDescription = null, tint = if (voiceRecording) Blue else Color.Gray, modifier = Modifier.size(48.dp))
+                    Text(if (voiceBusy) "Mengirim rekaman ke layanan suara online..." else if (voiceRecording) "Sedang mendengarkan. Ucapkan nomor tujuan atau Player ID." else "Siap merekam.", color = Navy)
+                    if (voiceError.isNotBlank()) Text(voiceError, color = Color(0xFFB42318), fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                Button(enabled = voiceRecording && !voiceBusy, onClick = {
+                    val media = voiceRecorder
+                    val file = voiceFile
+                    try { media?.stop() } catch (_: Exception) { voiceError = "Rekaman terlalu singkat. Coba bicara sedikit lebih lama." }
+                    try { media?.release() } catch (_: Exception) {}
+                    voiceRecorder = null
+                    voiceRecording = false
+                    if (file != null && file.exists() && file.length() > 1000L) {
+                        voiceBusy = true
+                        purchaseScope.launch {
+                            try {
+                                val text = NcPulsaApi.transcribeVoice(file, token)
+                                val cleaned = text.trim().filter { it.isLetterOrDigit() || it == '+' || it == '-' }.take(80)
+                                if (cleaned.isBlank()) voiceError = "Suara belum menghasilkan nomor. Coba ulangi."
+                                else {
+                                    destination = cleaned
+                                    inquiry = null
+                                    purchaseError = ""
+                                    purchaseNotice = "Hasil suara dimasukkan. Periksa nomor sebelum transaksi."
+                                    voiceDialog = false
+                                }
+                            } catch (e: Exception) { voiceError = e.message ?: "Pengenalan suara online gagal." }
+                            finally { voiceBusy = false; file.delete() }
+                        }
+                    } else if (voiceError.isBlank()) voiceError = "Rekaman kosong. Coba ulangi."
+                }) { Text(if (voiceBusy) "Memproses..." else "Selesai & kenali") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    try { voiceRecorder?.stop() } catch (_: Exception) {}
+                    try { voiceRecorder?.release() } catch (_: Exception) {}
+                    voiceRecorder = null
+                    voiceRecording = false
+                    voiceDialog = false
+                    voiceFile?.delete()
+                }) { Text("Batal") }
             },
             containerColor = Color.White
         )
