@@ -46,6 +46,7 @@ export default function DigiflazzPanel() {
     ['Username + API Key Buyer', providerStatus?.checks?.apiBuyerCredentials],
     ['URL PHP relay HTTPS', providerStatus?.checks?.relayUrlConfigured],
     ['Secret PHP relay', providerStatus?.checks?.relaySecretConfigured],
+    ['Koneksi relay aktif', providerStatus?.checks?.relayHealthy],
     ['Secret webhook HMAC-SHA1', providerStatus?.checks?.webhookSecret],
     ['ID webhook terdaftar', providerStatus?.checks?.webhookId]
   ];
