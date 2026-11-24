@@ -45,27 +45,19 @@ async function accessToken(env: Env): Promise<string> {
   return result.access_token;
 }
 
-export async function sendTransactionPush(
+export async function sendMemberPush(
   env: Env,
   userId: string,
-  transactionId: string,
-  status: 'success' | 'failed'
+  title: string,
+  body: string,
+  data: Record<string, string> = {}
 ): Promise<void> {
   const projectId = String(env.FCM_PROJECT_ID || '').trim();
   if (!projectId || !env.FCM_CLIENT_EMAIL || !env.FCM_PRIVATE_KEY) return;
-  const [tokens, tx] = await Promise.all([
-    env.DB.prepare('SELECT token FROM member_push_tokens WHERE user_id=?').bind(userId).all<{ token: string }>(),
-    env.DB.prepare('SELECT t.destination,t.selling_price,p.name product_name FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.id=? AND t.user_id=?')
-      .bind(transactionId, userId).first<any>()
-  ]);
-  if (!tokens.results.length || !tx) return;
+  const tokens = await env.DB.prepare('SELECT token FROM member_push_tokens WHERE user_id=?')
+    .bind(userId).all<{ token: string }>();
+  if (!tokens.results.length) return;
   const access = await accessToken(env);
-  const title = status === 'success' ? 'Transaksi berhasil' : 'Transaksi gagal';
-  const destination = String(tx.destination || '');
-  const masked = destination.length > 4 ? destination.slice(0, 2) + '••••' + destination.slice(-2) : '••••';
-  const body = status === 'success'
-    ? `${tx.product_name} untuk ${masked} berhasil diproses.`
-    : `${tx.product_name} untuk ${masked} gagal. Saldo dikembalikan.`;
   const expired: string[] = [];
   await Promise.all(tokens.results.map(async row => {
     const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/messages:send`, {
@@ -75,7 +67,7 @@ export async function sendTransactionPush(
         message: {
           token: row.token,
           notification: { title, body },
-          data: { title, body, transaction_id: transactionId, status },
+          data: { title, body, ...data },
           android: { priority: 'HIGH', notification: { channel_id: 'ncpulsa_transaction_updates' } }
         }
       })
@@ -91,4 +83,34 @@ export async function sendTransactionPush(
     for (const token of expired)
       await env.DB.prepare('DELETE FROM member_push_tokens WHERE token=?').bind(token).run();
   }
+}
+
+export async function notifyMember(
+  env: Env,
+  userId: string,
+  title: string,
+  body: string,
+  data: Record<string, string> = {}
+): Promise<void> {
+  await env.DB.prepare('INSERT INTO notifications(id,user_id,title,message,channel,status,created_at) VALUES(?,?,?,?,"push","sent",?)')
+    .bind(crypto.randomUUID(), userId, title, body, new Date().toISOString()).run();
+  await sendMemberPush(env, userId, title, body, data);
+}
+
+export async function sendTransactionPush(
+  env: Env,
+  userId: string,
+  transactionId: string,
+  status: 'success' | 'failed'
+): Promise<void> {
+  const tx = await env.DB.prepare('SELECT t.destination,t.selling_price,p.name product_name FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.id=? AND t.user_id=?')
+    .bind(transactionId, userId).first<any>();
+  if (!tx) return;
+  const title = status === 'success' ? 'Transaksi berhasil' : 'Transaksi gagal';
+  const destination = String(tx.destination || '');
+  const masked = destination.length > 4 ? destination.slice(0, 2) + '••••' + destination.slice(-2) : '••••';
+  const body = status === 'success'
+    ? `${tx.product_name} untuk ${masked} berhasil diproses.`
+    : `${tx.product_name} untuk ${masked} gagal. Saldo dikembalikan.`;
+  await notifyMember(env, userId, title, body, { transaction_id: transactionId, status });
 }
