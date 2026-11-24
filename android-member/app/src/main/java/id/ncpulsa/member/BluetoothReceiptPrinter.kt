@@ -3,6 +3,7 @@ package id.ncpulsa.member
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -15,6 +16,8 @@ import java.util.UUID
 data class PairedPrinter(val name: String, val address: String)
 
 object BluetoothReceiptPrinter {
+    @Volatile private var activeSocket: BluetoothSocket? = null
+    @Volatile private var activeAddress: String? = null
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
 
     private fun requireConnectPermission(context: Context) {
@@ -33,29 +36,52 @@ object BluetoothReceiptPrinter {
             .sortedBy { it.name.lowercase() }
     }
 
-    suspend fun print(context: Context, address: String, receipt: String) = withContext(Dispatchers.IO) {
+    suspend fun connect(context: Context, address: String) = withContext(Dispatchers.IO) {
         requireConnectPermission(context)
         val adapter = BluetoothAdapter.getDefaultAdapter()
             ?: throw IllegalStateException("Perangkat ini tidak mendukung Bluetooth.")
         if (!adapter.isEnabled) throw IllegalStateException("Bluetooth sedang tidak aktif.")
+        val current = activeSocket
+        if (current?.isConnected == true && activeAddress == address) return@withContext
+        disconnect()
         val device: BluetoothDevice = adapter.getRemoteDevice(address)
         val socket = device.createRfcommSocketToServiceRecord(sppUuid)
         try {
             socket.connect()
-            val output = socket.outputStream
-            output.write(byteArrayOf(0x1B, 0x40)) // ESC @: initialize printer
-            // Use the printer's standard Font A for every receipt row, including SN,
-            // so the serial number remains readable at the selected paper width.
-            val cp437 = Charset.forName("CP437")
-            receipt.split('\n').forEach { line ->
-                output.write(line.toByteArray(cp437))
-                output.write(byteArrayOf(0x0A))
-            }
-            output.write(byteArrayOf(0x0A, 0x0A, 0x0A))
-            output.write(byteArrayOf(0x1D, 0x56, 0x41, 0x10)) // partial cut
-            output.flush()
-        } finally {
+            activeSocket = socket
+            activeAddress = address
+        } catch (e: Exception) {
             try { socket.close() } catch (_: Exception) {}
+            throw e
         }
+    }
+
+    suspend fun disconnect() = withContext(Dispatchers.IO) {
+        try { activeSocket?.close() } catch (_: Exception) {}
+        activeSocket = null
+        activeAddress = null
+    }
+
+    fun isConnected(address: String? = null): Boolean {
+        val socket = activeSocket ?: return false
+        return socket.isConnected && (address == null || activeAddress == address)
+    }
+
+    suspend fun print(context: Context, address: String, receipt: String) = withContext(Dispatchers.IO) {
+        requireConnectPermission(context)
+        val socket = activeSocket
+        if (socket == null || !socket.isConnected || activeAddress != address) {
+            throw IllegalStateException("Printer belum terhubung. Pilih printer dan tunggu status Terhubung.")
+        }
+        val output = socket.outputStream
+        output.write(byteArrayOf(0x1B, 0x40)) // ESC @: initialize printer
+        val cp437 = Charset.forName("CP437")
+        receipt.split('\\n').forEach { line ->
+            output.write(line.toByteArray(cp437))
+            output.write(byteArrayOf(0x0A))
+        }
+        output.write(byteArrayOf(0x0A, 0x0A, 0x0A))
+        output.write(byteArrayOf(0x1D, 0x56, 0x41, 0x10)) // partial cut
+        output.flush()
     }
 }
