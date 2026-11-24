@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - "feature/ncpulsa-android-member"
+      - "feature/risestore-input-tools-3d-nav"
     paths:
       - "android-member/**"
       - "backend/**"
