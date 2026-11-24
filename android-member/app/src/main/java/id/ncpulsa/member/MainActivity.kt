@@ -511,7 +511,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 Text(error, color = Color(0xFFB42318), fontSize = 12.sp, modifier = Modifier.padding(12.dp))
             }
         }
-        }
         if (selectedCategory == null) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -546,7 +545,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         CategoryShortcut("Aktivasi Voucher", Icons.Default.SimCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" }
                         CategoryShortcut("Perdana", Icons.Default.AddCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         CategoryShortcut("TV", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
                         CategoryShortcut("Telepon", Icons.Default.Phone) { destination = ""; destinationConfirmed = false; selectedCategory = "Telepon Pascabayar" }
                     }
