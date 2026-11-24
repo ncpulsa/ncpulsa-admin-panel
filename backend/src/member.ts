@@ -20,6 +20,42 @@ function safeMember(row: Member) {
   return { id: row.id, username: row.username, name: row.name, phone: row.phone, email: row.email, level: row.level };
 }
 
+routes.post('/voice/transcribe', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  if (!c.env.OPENAI_API_KEY) return c.json({ error: 'Layanan suara online belum dikonfigurasi di server.' }, 503);
+  let form: FormData;
+  try { form = await c.req.formData(); } catch { return c.json({ error: 'Format rekaman tidak valid.' }, 400); }
+  const audio = form.get('audio');
+  if (!(audio instanceof File)) return c.json({ error: 'File rekaman wajib dikirim.' }, 400);
+  if (audio.size < 1000 || audio.size > 12 * 1024 * 1024) return c.json({ error: 'Ukuran rekaman harus antara 1 KB dan 12 MB.' }, 413);
+  const allowed = ['audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/mpeg', 'audio/wav', 'audio/webm', 'application/octet-stream'];
+  if (audio.type && !allowed.includes(audio.type)) return c.json({ error: 'Format rekaman tidak didukung.' }, 415);
+  const upstream = new FormData();
+  upstream.append('file', audio, 'voice.m4a');
+  upstream.append('model', 'gpt-transcribe');
+  upstream.append('language', 'id');
+  upstream.append('prompt', 'Transkripsikan nomor telepon, nomor pelanggan, dan Player ID. Pertahankan urutan angka dan huruf secara tepat. Jangan menambahkan kata lain.');
+  let response: Response;
+  try {
+    response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + c.env.OPENAI_API_KEY },
+      body: upstream
+    });
+  } catch {
+    return c.json({ error: 'Tidak dapat menghubungi layanan pengenalan suara online.' }, 502);
+  }
+  const result = await response.json().catch(() => ({})) as { text?: string; error?: { message?: string } };
+  if (!response.ok) {
+    console.error('VOICE_TRANSCRIPTION_FAILED', { status: response.status, member_id: member.id });
+    return c.json({ error: 'Layanan suara menolak rekaman. Silakan coba lagi.' }, 502);
+  }
+  const text = String(result.text || '').trim().slice(0, 160);
+  if (!text) return c.json({ error: 'Suara tidak menghasilkan teks.' }, 422);
+  return c.json({ text });
+});
+
 routes.post('/auth/register', async c => {
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const username = String(body.username || '').trim();
