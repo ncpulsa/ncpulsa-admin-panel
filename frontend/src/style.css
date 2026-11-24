@@ -3,3 +3,86 @@
 .heading-actions{display:flex;gap:8px;align-items:center}.heading-actions select,.form-grid select,.form-grid input,.panel>label input{background:#0b1525;border:1px solid #2a3b54;border-radius:8px;padding:10px;color:#e8edf6;font:inherit;font-size:12px}.link-button{text-decoration:none}.mini-action{border:0;border-radius:6px;padding:6px 8px;font-size:10px;font-weight:700}.mini-action.approve{background:#16483d;color:#7de2c3}.mini-action.reject{background:#4b2730;color:#ffabb5}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}.form-grid label,.panel>label{display:flex;flex-direction:column;gap:7px;color:#aab7c9;font-size:11px;margin:12px 0}.form-grid input,.panel>label input{width:100%}.secret-help{display:flex;flex-direction:column;gap:6px;background:#0c1727;border:1px solid #25364e;border-radius:9px;padding:12px;font-size:11px;color:#9eb0c7}.secret-help code{font-size:10px;color:#67d7c4}.quote{display:flex;flex-wrap:wrap;gap:12px;margin:15px 0;padding:14px;background:#132a36;border:1px solid #24505a;border-radius:9px;font-size:12px}.quote small{width:100%;color:#8da4b6}.panel>p.muted{font-size:12px;line-height:1.6;margin:10px 0 18px}@media(max-width:520px){.heading-actions{width:100%;flex-wrap:wrap}.heading-actions select,.heading-actions button{flex:1}.form-grid{grid-template-columns:1fr}}
 .proof-link{display:inline-block;text-decoration:none;background:#253a53;color:#b8d6ff;margin-right:5px}
 .panel hr{border:0;border-top:1px solid #26364c;margin:25px 0}.panel h4{font-size:12px;color:#aebed2;margin:20px 0 8px}.panel .table-wrap{margin:16px 0}
+
+/* Mobile-first dark dashboard refresh */
+:root{color-scheme:dark;--bg:#080f1d;--surface:#101b2c;--surface-2:#142238;--line:#263750;--text:#edf3fb;--muted:#91a2ba;--accent:#24c7b2}
+body{background:var(--bg)}
+.app{background:radial-gradient(ellipse at 75% -20%,#142c43 0,transparent 38%),var(--bg)}
+.sidebar{background:rgba(13,24,40,.98);border-right:1px solid #263750;box-shadow:16px 0 45px #0002}
+.logo{padding-bottom:25px}
+.brand-mark{box-shadow:0 8px 22px #16b8a633}
+.nav-item{min-height:43px;border-radius:12px;transition:background .16s ease,color .16s ease}
+.nav-item.active{background:linear-gradient(90deg,#17433f,#172b3e);color:#eafffb;box-shadow:inset 3px 0 var(--accent)}
+.main{background:transparent}
+.topbar{background:rgba(9,17,30,.88);backdrop-filter:blur(16px);border-bottom:1px solid #263750}
+.profile{padding:7px 10px;border:1px solid #263750;border-radius:14px;background:#111f32}
+.avatar{background:linear-gradient(135deg,#1b8f8a,#285c91);color:#fff}
+.content{max-width:1500px;width:100%;margin:0 auto;padding:30px 32px 38px}
+.page-heading{margin-bottom:22px}
+.page-heading h1{letter-spacing:-.6px;font-size:clamp(22px,2.5vw,29px)}
+.page-heading .eyebrow{color:#46cdbd}
+.stat-grid{gap:13px}
+.stat,.panel{background:linear-gradient(145deg,rgba(20,34,54,.98),rgba(14,26,43,.98));border:1px solid #2a3d58;border-radius:17px;box-shadow:0 12px 28px #00000018}
+.stat{padding:18px;min-height:130px}
+.stat strong{letter-spacing:-.7px;font-size:clamp(20px,2vw,27px)}
+.stat-icon{background:#173a47;color:#55e0ce;border-radius:11px}
+.panel{padding:20px}
+.panel h3{font-size:14px;letter-spacing:.1px}
+.panel-head{gap:12px}
+.activity{padding:14px 0}
+.integration{align-items:flex-start}
+.primary{background:linear-gradient(135deg,#1ab59f,#168e9a);box-shadow:0 5px 14px #0ca99524;border-radius:11px;min-height:40px}
+.primary:hover{filter:brightness(1.08)}
+input,select,textarea{color-scheme:dark}
+.table-wrap{border:1px solid #263750;border-radius:12px}
+table{min-width:560px}
+th{background:#142238;position:sticky;top:0}
+th,td{padding:13px 12px}
+tr:hover td{background:#ffffff05}
+.alert{border:1px solid #ffffff12;border-radius:12px}
+footer{color:#7e90aa}
+.mobile-dock{display:none}
+.nav-backdrop{display:none}
+@media(max-width:900px){
+ .sidebar{z-index:20;box-shadow:22px 0 60px #0008}
+ .nav-backdrop{display:block;position:fixed;inset:0;background:#020711aa;backdrop-filter:blur(3px);border:0;z-index:10}
+ .main{width:100%;margin-left:0;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+ .topbar{height:64px;min-height:64px;padding:0 16px}
+ .content{padding:20px 15px 28px}
+ .page-heading{margin-bottom:18px}
+ .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .stat{min-height:116px;padding:14px}
+ .stat-top{font-size:11px}
+ .stat strong{font-size:20px;margin:11px 0 4px}
+ .panel-grid{gap:12px}
+ .panel{padding:16px}
+ .mobile-dock{position:fixed;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));left:10px;right:10px;bottom:calc(9px + env(safe-area-inset-bottom));z-index:8;padding:7px 5px;background:rgba(15,28,46,.96);border:1px solid #30445f;border-radius:18px;box-shadow:0 12px 38px #0008;backdrop-filter:blur(18px)}
+ .dock-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:49px;border:0;border-radius:12px;background:transparent;color:#91a3bc;font-size:9px;font-weight:600}
+ .dock-item.active{background:#1b3e46;color:#66e4d3}
+ .dock-item span{white-space:nowrap}
+ footer{display:none}
+}
+@media(max-width:520px){
+ .topbar{height:59px;min-height:59px;padding:0 13px}
+ .profile{padding:5px 7px;border-radius:12px}
+ .profile>div:last-child{display:none}
+ .content{padding:17px 12px 24px}
+ .page-heading{gap:8px}
+ .page-heading h1{font-size:22px;margin:5px 0}
+ .page-heading p{font-size:11px;line-height:1.5}
+ .stat-grid{gap:8px}
+ .stat{padding:12px;border-radius:14px;min-height:108px}
+ .stat-top{font-size:10px;gap:5px}
+ .stat strong{font-size:18px;overflow-wrap:anywhere}
+ .stat small{font-size:9px}
+ .stat-icon{width:29px;height:29px}
+ .panel{padding:14px;border-radius:14px}
+ .panel-head{align-items:flex-start}
+ .search{width:min(48%,190px)}
+ .search input{min-width:0}
+ .form-grid{grid-template-columns:1fr;gap:8px}
+ .table-wrap{margin-left:-2px;margin-right:-2px}
+ .mobile-dock{left:8px;right:8px;bottom:calc(7px + env(safe-area-inset-bottom));border-radius:16px}
+ .dock-item{min-height:47px;font-size:8px}
+}
+@media(min-width:901px){.mobile-dock{display:none}}
