@@ -856,7 +856,8 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
     var pairedPrinters by remember { mutableStateOf(emptyList<PairedPrinter>()) }
     var printerError by remember { mutableStateOf("") }
     var printingAddress by remember { mutableStateOf("") }
-    var paperColumns by remember { mutableIntStateOf(32) }
+    val printerPrefs = remember { context.getSharedPreferences("ncpulsa_printer", 0) }
+    var paperColumns by remember { mutableIntStateOf(printerPrefs.getInt("paper_columns", 32).let { if (it == 48) 48 else 32 }) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     fun loadPairedPrinters() {
@@ -958,33 +959,15 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Pilih printer thermal yang sudah dipasangkan ke HP.", color = Color.Gray, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = paperColumns == 32, onClick = { paperColumns = 32 }, label = { Text("58 mm") })
-                        FilterChip(selected = paperColumns == 48, onClick = { paperColumns = 48 }, label = { Text("80 mm") })
+                        FilterChip(selected = paperColumns == 32, onClick = { paperColumns = 32; printerPrefs.edit().putInt("paper_columns", 32).apply() }, label = { Text("58 mm") })
+                        FilterChip(selected = paperColumns == 48, onClick = { paperColumns = 48; printerPrefs.edit().putInt("paper_columns", 48).apply() }, label = { Text("80 mm") })
                     }
                     if (printerError.isNotBlank()) Text(printerError, color = Color(0xFFB42318), fontSize = 12.sp)
                     pairedPrinters.forEach { printer ->
                         OutlinedButton(
                             onClick = {
                                 printingAddress = printer.address
-                                val receipt = buildString {
-                                    val separator = "-".repeat(paperColumns)
-                                    appendLine("NC PULSA".padStart((paperColumns + 8) / 2))
-                                    appendLine("STRUK TRANSAKSI")
-                                    appendLine(separator)
-                                    appendLine("ID     : " + receiptTx.optString("provider_ref"))
-                                    appendLine("Produk : " + receiptTx.optString("product_name").take(paperColumns - 9))
-                                    appendLine("Tujuan : " + receiptTx.optString("destination").take(paperColumns - 9))
-                                    appendLine("Total  : " + rupiah(receiptTx.optLong("selling_price")))
-                                    appendLine("Status : BERHASIL")
-                                    if (receiptTx.optString("serial_number").isNotBlank()) {
-                                        appendLine("SN     :")
-                                        appendLine(receiptTx.optString("serial_number"))
-                                    }
-                                    appendLine("Waktu  : " + receiptTx.optString("created_at"))
-                                    appendLine(separator)
-                                    appendLine("Terima kasih telah menggunakan")
-                                    appendLine("layanan NcPulsa")
-                                }
+                                val receipt = BluetoothReceiptFormatter.format(receiptTx, paperColumns)
                                 scope.launch {
                                     try {
                                         BluetoothReceiptPrinter.print(context, printer.address, receipt)
