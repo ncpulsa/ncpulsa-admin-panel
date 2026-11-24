@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * NcPulsa Digiflazz Buyer API relay.
+ * NcPulsa Digiflazz-only Buyer API relay.
  * PHP 7.2+ and cURL extension required.
  * This is an API forwarder only; it does not use Otomax.
  */
@@ -58,6 +58,10 @@ if (!is_array($input)) {
 
 $action = isset($input['action']) ? (string)$input['action'] : '';
 $payload = isset($input['payload']) ? $input['payload'] : null;
+
+if ($action === 'health') {
+    relay_json(200, array('ok' => true, 'service' => 'ncpulsa-digiflazz-relay', 'version' => 1));
+}
 
 if ($action === 'ip_check') {
     $ch = curl_init('https://api.ipify.org');

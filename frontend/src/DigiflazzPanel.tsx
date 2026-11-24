@@ -23,7 +23,7 @@ export default function DigiflazzPanel() {
     const [credentialData, statusData, webhookData, logData] = await Promise.all([
       request('/api/provider/digiflazz/credentials'),
       request('/api/provider/digiflazz/status'),
-      request('/api/provider/digiflazz/webhook/status'),
+      request('/api/provider/digiflazz/callback/status'),
       request('/api/provider/digiflazz/logs')
     ]);
     setCredentials(credentialData);
@@ -46,7 +46,8 @@ export default function DigiflazzPanel() {
     ['Username + API Key Buyer', providerStatus?.checks?.apiBuyerCredentials],
     ['URL PHP relay HTTPS', providerStatus?.checks?.relayUrlConfigured],
     ['Secret PHP relay', providerStatus?.checks?.relaySecretConfigured],
-    ['Secret webhook HMAC-SHA1', providerStatus?.checks?.webhookSecret]
+    ['Secret webhook HMAC-SHA1', providerStatus?.checks?.webhookSecret],
+    ['ID webhook terdaftar', providerStatus?.checks?.webhookId]
   ];
   return <section className="panel" style={{ marginTop: 24 }}>
     <h3>Jalur Transaksi · Digiflazz Buyer API Production</h3>
