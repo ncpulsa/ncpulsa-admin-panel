@@ -45,6 +45,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import com.google.firebase.messaging.FirebaseMessaging
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.android.gms.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.android.gms.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
@@ -303,6 +306,12 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var showNotifications by remember { mutableStateOf(false) }
     val purchaseScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val qrScanner = remember {
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .build()
+        GmsBarcodeScanning.getClient(context, options)
+    }
     val speechPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
@@ -494,6 +503,25 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan nomor tujuan atau Player ID")
                     }
                     try { speechPicker.launch(intent) } catch (_: Exception) { purchaseError = "Input suara tidak tersedia." }
+                },
+                onScanQr = {
+                    qrScanner.startScan()
+                        .addOnSuccessListener { barcode ->
+                            val scanned = barcode.rawValue?.trim().orEmpty()
+                            if (scanned.isNotBlank()) {
+                                destination = scanned.take(80)
+                                destinationConfirmed = false
+                                inquiry = null
+                                purchaseError = ""
+                                purchaseNotice = "QR berhasil dibaca. Periksa nomor tujuan sebelum melanjutkan."
+                            } else {
+                                purchaseError = "QR tidak berisi nomor tujuan atau Player ID."
+                            }
+                        }
+                        .addOnCanceledListener { }
+                        .addOnFailureListener { e ->
+                            purchaseError = e.message ?: "Pemindai QR tidak dapat dijalankan. Periksa Google Play services."
+                        }
                 },
                 onContinue = { destinationConfirmed = true },
                 onEditDestination = { destinationConfirmed = false },
