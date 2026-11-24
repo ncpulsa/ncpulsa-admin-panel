@@ -87,7 +87,7 @@ private fun productNominal(product: JSONObject): Double? {
             else product.optString(key).filter { it.isDigit() || it == '.' || it == ',' }.takeIf { it.isNotBlank() }
         }
     val source = explicit ?: product.optString("name").ifBlank { product.optString("code") }
-    val match = Regex("""\\d+(?:[.,]\\d+)?""").find(source) ?: return null
+    val match = Regex("""\d+(?:[.,]\d+)?""").find(source) ?: return null
     val token = match.value
     val separators = token.filter { it == '.' || it == ',' }
     val normalized = when {
