@@ -1,6 +1,9 @@
 package id.ncpulsa.member
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -296,8 +299,10 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .shadow(7.dp, RoundedCornerShape(15.dp))
+                            .background(Color.White, RoundedCornerShape(15.dp))
                             .clickable { args.onSelectProduct(product) }
-                            .padding(horizontal = 4.dp, vertical = 14.dp),
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(
