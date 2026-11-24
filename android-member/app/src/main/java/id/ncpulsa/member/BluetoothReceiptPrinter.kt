@@ -9,7 +9,6 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.nio.charset.Charset
 import java.util.UUID
 
 data class PairedPrinter(val name: String, val address: String)
@@ -33,7 +32,7 @@ object BluetoothReceiptPrinter {
             .sortedBy { it.name.lowercase() }
     }
 
-    suspend fun print(context: Context, address: String, receipt: String) = withContext(Dispatchers.IO) {
+    suspend fun print(context: Context, address: String, receipt: ByteArray) = withContext(Dispatchers.IO) {
         requireConnectPermission(context)
         val adapter = BluetoothAdapter.getDefaultAdapter()
             ?: throw IllegalStateException("Perangkat ini tidak mendukung Bluetooth.")
@@ -43,10 +42,10 @@ object BluetoothReceiptPrinter {
         try {
             socket.connect()
             val output = socket.outputStream
-            output.write(byteArrayOf(0x1B, 0x40)) // ESC @: initialize printer
-            output.write(receipt.toByteArray(Charset.forName("CP437")))
+            output.write(byteArrayOf(0x1B, 0x40))
+            output.write(receipt)
             output.write(byteArrayOf(0x0A, 0x0A, 0x0A))
-            output.write(byteArrayOf(0x1D, 0x56, 0x41, 0x10)) // partial cut
+            output.write(byteArrayOf(0x1D, 0x56, 0x41, 0x10))
             output.flush()
         } finally {
             try { socket.close() } catch (_: Exception) {}
