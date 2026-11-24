@@ -35,6 +35,35 @@ object NcPulsaApi {
             }
         }
 
+    suspend fun transcribeVoice(audio: java.io.File, token: String): String = withContext(Dispatchers.IO) {
+        val boundary = "NcPulsaVoice" + java.util.UUID.randomUUID().toString().replace("-", "")
+        val connection = (URL(BASE_URL + "/api/member/voice/transcribe").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20000
+            readTimeout = 60000
+            doOutput = true
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+        }
+        try {
+            connection.outputStream.buffered().use { out ->
+                fun write(value: String) { out.write(value.toByteArray(Charsets.UTF_8)) }
+                write("--$boundary\\r\\n")
+                write("Content-Disposition: form-data; name=\"audio\"; filename=\"voice.m4a\"\\r\\n")
+                write("Content-Type: audio/mp4\\r\\n\\r\\n")
+                audio.inputStream().use { it.copyTo(out) }
+                write("\\r\\n--$boundary--\\r\\n")
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val json = if (raw.isBlank()) JSONObject() else JSONObject(raw)
+            if (code !in 200..299) throw IllegalStateException(json.optString("error", "Pengenalan suara gagal (HTTP $code)"))
+            json.optString("text").takeIf { it.isNotBlank() } ?: throw IllegalStateException("Suara tidak menghasilkan teks.")
+        } finally { connection.disconnect() }
+    }
+
     suspend fun login(username: String, password: String) =
         request("/api/member/auth/login", "POST", JSONObject().put("username", username).put("password", password))
 
