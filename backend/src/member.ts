@@ -35,7 +35,7 @@ routes.post('/auth/register', async c => {
   const phone = String(body.phone || '').trim();
   const email = String(body.email || '').trim().toLowerCase();
   const password = String(body.password || '');
-  const referralCode = String(body.referral_code || '').trim().toUpperCase();
+  const referralCode = String(body.referral_code || '').trim();
   if (!/^[A-Za-z0-9_.-]{3,40}$/.test(username)) return c.json({ error: 'Username harus 3-40 karakter dan hanya berisi huruf, angka, titik, garis bawah, atau strip.' }, 400);
   if (name.length < 2 || name.length > 100) return c.json({ error: 'Nama wajib 2-100 karakter.' }, 400);
   if (phone.length < 8 || phone.length > 20 || !/^[0-9+ -]+$/.test(phone)) return c.json({ error: 'Nomor HP tidak valid.' }, 400);
@@ -52,8 +52,8 @@ routes.post('/auth/register', async c => {
   const id = crypto.randomUUID(), walletId = crypto.randomUUID(), now = new Date().toISOString();
   let uplineId: string | null = null;
   if (referralCode) {
-    if (!/^NCP[A-F0-9]{32}$/.test(referralCode)) return c.json({ error: 'Kode referral tidak valid.' }, 400);
-    const referrer = await c.env.DB.prepare("SELECT id FROM users WHERE UPPER(REPLACE(id,'-',''))=? AND status='active'").bind(referralCode.slice(3)).first<{id:string}>();
+    if (!/^\d{6}$/.test(referralCode)) return c.json({ error: 'Kode referral harus terdiri dari 6 angka.' }, 400);
+    const referrer = await c.env.DB.prepare("SELECT id FROM users WHERE referral_code=? AND status='active'").bind(referralCode).first<{id:string}>();
     if (!referrer) return c.json({ error: 'Kode referral tidak ditemukan atau akun pengundang tidak aktif.' }, 400);
     uplineId = referrer.id;
   }
@@ -92,8 +92,24 @@ routes.get('/auth/me', async c => {
   return c.json({ member: safeMember(member) });
 });
 
-function memberReferralCode(memberId: string): string {
-  return 'NCP' + memberId.replace(/-/g, '').toUpperCase();
+async function memberReferralCode(db: D1Database, memberId: string): Promise<string> {
+  const current = await db.prepare('SELECT referral_code FROM users WHERE id=?').bind(memberId).first<{ referral_code: string | null }>();
+  if (current?.referral_code) return current.referral_code;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const bytes = new Uint32Array(1);
+    crypto.getRandomValues(bytes);
+    const candidate = String(100000 + (bytes[0] % 900000));
+    try {
+      await db.prepare('UPDATE users SET referral_code=? WHERE id=? AND referral_code IS NULL AND NOT EXISTS(SELECT 1 FROM users WHERE referral_code=?)')
+        .bind(candidate, memberId, candidate).run();
+    } catch {
+      // A concurrent request may have claimed this unique code; try another.
+      continue;
+    }
+    const assigned = await db.prepare('SELECT referral_code FROM users WHERE id=?').bind(memberId).first<{ referral_code: string | null }>();
+    if (assigned?.referral_code) return assigned.referral_code;
+  }
+  throw new Error('Kode referral belum dapat dibuat. Silakan coba kembali.');
 }
 
 routes.get('/referral', async c => {
@@ -108,7 +124,7 @@ routes.get('/referral', async c => {
   const commissionTotal = Number(totals?.commission_total || 0);
   const withdrawalTotal = Number(totals?.withdrawal_total || 0);
   return c.json({
-    code: memberReferralCode(member.id),
+    code: await memberReferralCode(c.env.DB, member.id),
     downline_count: Number(totals?.downline_count || 0),
     commission_total: commissionTotal,
     withdrawal_total: withdrawalTotal,
