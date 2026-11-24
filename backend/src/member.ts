@@ -34,7 +34,7 @@ routes.post('/voice/transcribe', async c => {
   const upstream = new FormData();
   upstream.append('file', audio, 'voice.m4a');
   upstream.append('model', 'gpt-transcribe');
-  upstream.append('language', 'id');
+  upstream.append('languages[]', 'id');
   upstream.append('prompt', 'Transkripsikan nomor telepon, nomor pelanggan, dan Player ID. Pertahankan urutan angka dan huruf secara tepat. Jangan menambahkan kata lain.');
   let response: Response;
   try {
