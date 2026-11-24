@@ -636,12 +636,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     .map { (_, rows) -> rows.first() to rows.size }
                     .sortedBy { it.first.lowercase() }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { selectedCategory = null; destination = ""; destinationConfirmed = false }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy)
-                        }
-                        Text("Pilih Layanan Pascabayar", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    }
                     Text("Pilih penyedia layanan terlebih dahulu, seperti saat memilih game. Setelah dipilih, masukkan nomor pelanggan.", color = Color(0xFF64748B), fontSize = 12.sp)
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (postpaidCategories.isEmpty() && !productsLoading) {
@@ -690,12 +684,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     .distinctBy { it.lowercase() }
                     .sortedBy { it }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { selectedCategory = null; selectedVoucherBrand = "" }) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy)
-                        }
-                        Text("Pilih Voucher", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    }
                     Text("Pilih penyedia voucher terlebih dahulu, seperti saat memilih game.", color = Color(0xFF64748B), fontSize = 12.sp)
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (voucherBrands.isEmpty() && !productsLoading) EmptyHistory("Voucher belum tersedia", "Produk voucher belum aktif di katalog.")
@@ -721,7 +709,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         } else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isBlank()) {
                 val walletBrands = products.filter { isEWalletCatalogProduct(it) }.map { walletProviderName(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = { selectedCategory = null; selectedWalletBrand = "" }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }; Text("Pilih E-Wallet", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
                     Text("Pilih penyedia e-wallet terlebih dahulu.", color = Color(0xFF64748B), fontSize = 12.sp)
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (walletBrands.isEmpty() && !productsLoading) EmptyHistory("E-Wallet belum tersedia", "Produk DANA/OVO atau e-wallet lain belum aktif di katalog.")
@@ -730,7 +717,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             } else if (selectedCategory == "Game" && selectedGameBrand.isBlank()) {
                 val gameBrands = products.filter { isGameCatalogProduct(it) }.map { gameProviderName(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = { selectedCategory = null; selectedGameBrand = "" }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }; Text("Pilih Game", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
                     Text("Pilih game terlebih dahulu, lalu masukkan User ID / Player ID.", color = Color(0xFF64748B), fontSize = 12.sp)
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (gameBrands.isEmpty() && !productsLoading) EmptyHistory("Game belum tersedia", "Produk game belum aktif di katalog.")
