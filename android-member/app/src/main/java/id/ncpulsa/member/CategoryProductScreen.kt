@@ -79,22 +79,25 @@ internal fun isGameCatalogProduct(product: JSONObject): Boolean =
     !product.optString("product_type").equals("postpaid", true) &&
         product.optString("category").trim().equals("Games", true)
 private fun productNominal(product: JSONObject): Double? {
+    // Prefer provider-supplied denomination fields; fall back to the product name/code.
     val explicit = listOf("nominal", "amount", "denomination", "product_nominal")
         .firstNotNullOfOrNull { key ->
             if (!product.has(key) || product.isNull(key)) null
-            else product.optString(key).filter { it.isDigit() || it == '.' || it == ',' }.takeIf { it.isNotBlank() }
+            else product.optString(key).trim().takeIf { it.isNotBlank() }
         }
     val source = explicit ?: product.optString("name").ifBlank { product.optString("code") }
-    val match = Regex("""\\d+(?:[.,]\\d+)?""").find(source) ?: return null
-    val token = match.value
-    val separators = token.filter { it == '.' || it == ',' }
+    // Accept grouped values such as 10.000 / 10,000 as well as decimals such as 1.5.
+    val token = Regex("""\\d+(?:[.,]\\d+)*""").find(source)?.value ?: return null
+    val groups = token.split(Regex("[.,]"))
     val normalized = when {
-        separators.isEmpty() -> token.toDoubleOrNull()
-        token.substringAfterLast('.').length == 3 && token.contains('.') -> token.filter(Char::isDigit).toDoubleOrNull()
-        token.substringAfterLast(',').length == 3 && token.contains(',') -> token.filter(Char::isDigit).toDoubleOrNull()
-        else -> token.replace(',', '.').toDoubleOrNull()
+        groups.size > 1 && groups.drop(1).all { it.length == 3 } ->
+            token.filter(Char::isDigit).toDoubleOrNull()
+        groups.size == 2 ->
+            token.replace(',', '.').toDoubleOrNull()
+        else ->
+            token.filter(Char::isDigit).toDoubleOrNull()
     }
-    return normalized
+    return normalized?.takeIf { it.isFinite() && it >= 0.0 }
 }
 
 private data class DetectedOperator(val name: String, val aliases: List<String>)
