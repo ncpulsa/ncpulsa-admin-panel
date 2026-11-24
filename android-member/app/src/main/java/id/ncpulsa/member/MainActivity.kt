@@ -1,6 +1,16 @@
 package id.ncpulsa.member
 
 import android.os.Bundle
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.content.ContentValues
+import android.os.Environment
+import android.provider.MediaStore
+import android.widget.Toast
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Activity
@@ -976,6 +986,77 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     return out.toString()
 }
 
+ 
+private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: Long, columns: Int): Bitmap {
+    val receipt = formatThermalReceipt(shopName, transaction, price, columns)
+    val width = if (columns >= 48) 576 else 384
+    val padding = 20f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.BLACK
+        textSize = 20f
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
+    }
+    val lineHeight = 29f
+    val lines = receipt.trimEnd().split("\n")
+    val height = (padding * 2 + lines.size * lineHeight).toInt().coerceAtLeast(200)
+    return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(android.graphics.Color.WHITE)
+        var y = padding - paint.ascent()
+        lines.forEach { line ->
+            canvas.drawText(line, padding, y, paint)
+            y += lineHeight
+        }
+    }
+}
+
+private fun saveReceiptPng(context: android.content.Context, bitmap: Bitmap): Uri {
+    val filename = "NcPulsa_Struk_${System.currentTimeMillis()}.png"
+    val values = ContentValues().apply {
+        put(MediaStore.Images.Media.DISPLAY_NAME, filename)
+        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/NcPulsa")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        } else {
+            val directory = java.io.File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                "NcPulsa"
+            )
+            if (!directory.exists()) directory.mkdirs()
+            put(MediaStore.Images.Media.DATA, java.io.File(directory, filename).absolutePath)
+        }
+    }
+    val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+    val uri = context.contentResolver.insert(collection, values)
+        ?: throw IllegalStateException("Gagal menyiapkan penyimpanan gambar.")
+    try {
+        context.contentResolver.openOutputStream(uri)?.use { output ->
+            if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
+                throw IllegalStateException("Gagal membuat gambar PNG.")
+        } ?: throw IllegalStateException("Tidak dapat membuka file gambar.")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val ready = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+            context.contentResolver.update(uri, ready, null, null)
+        }
+        return uri
+    } catch (e: Exception) {
+        context.contentResolver.delete(uri, null, null)
+        throw e
+    }
+}
+
+private fun shareReceiptPng(context: android.content.Context, uri: Uri) {
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "image/png"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(intent, "Bagikan struk NcPulsa"))
+}
+
 @Composable
 private fun TransactionsScreen(token: String, shopName: String, modifier: Modifier = Modifier) {
     var items by remember { mutableStateOf(emptyList<JSONObject>()) }
@@ -986,6 +1067,8 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     var checkMessage by remember { mutableStateOf("") }
     var printerError by remember { mutableStateOf("") }
     var printingAddress by remember { mutableStateOf("") }
+    var pngBusyId by remember { mutableStateOf("") }
+    var pngMessage by remember { mutableStateOf("") }
     val context = LocalContext.current
     val printerPrefs = remember { context.getSharedPreferences("ncpulsa_printer", 0) }
     val savedPrinterAddress = printerPrefs.getString("printer_address", null)
@@ -1058,7 +1141,66 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             Text("Cetak struk")
                         }
                     }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    pngBusyId = item.optString("id")
+                                    pngMessage = ""
+                                    scope.launch {
+                                        try {
+                                            val uri = withContext(Dispatchers.IO) {
+                                                val bitmap = renderReceiptPng(shopName, item, item.optLong("selling_price", 0L), paperColumns)
+                                                try { saveReceiptPng(context, bitmap) } finally { bitmap.recycle() }
+                                            }
+                                            pngMessage = "Struk PNG berhasil disimpan di Galeri → Pictures/NcPulsa."
+                                            Toast.makeText(context, "Struk PNG berhasil disimpan", Toast.LENGTH_SHORT).show()
+                                        } catch (e: Exception) {
+                                            pngMessage = e.message ?: "Gagal menyimpan PNG."
+                                        } finally { pngBusyId = "" }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                enabled = pngBusyId.isBlank()
+                            ) {
+                                Icon(Icons.Default.Download, contentDescription = null)
+                                Spacer(Modifier.width(5.dp))
+                                Text("Simpan PNG", fontSize = 11.sp)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    pngBusyId = item.optString("id")
+                                    pngMessage = ""
+                                    scope.launch {
+                                        try {
+                                            val uri = withContext(Dispatchers.IO) {
+                                                val bitmap = renderReceiptPng(shopName, item, item.optLong("selling_price", 0L), paperColumns)
+                                                try { saveReceiptPng(context, bitmap) } finally { bitmap.recycle() }
+                                            }
+                                            shareReceiptPng(context, uri)
+                                            pngMessage = "Gambar struk siap dibagikan."
+                                        } catch (e: Exception) {
+                                            pngMessage = e.message ?: "Gagal membuat gambar untuk dibagikan."
+                                        } finally { pngBusyId = "" }
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                enabled = pngBusyId.isBlank()
+                            ) {
+                                Icon(Icons.Default.Share, contentDescription = null)
+                                Spacer(Modifier.width(5.dp))
+                                Text("Bagikan PNG", fontSize = 11.sp)
+                            }
+                        }
+                        if (pngBusyId == item.optString("id")) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(7.dp))
+                                Text("Menyiapkan gambar PNG...", color = Color.Gray, fontSize = 11.sp)
+                            }
+                        }
+                    }
                     if (printerError.isNotBlank()) Text(printerError, color = if (printerError.contains("berhasil")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 11.sp)
+                    if (pngMessage.isNotBlank()) Text(pngMessage, color = if (pngMessage.contains("berhasil") || pngMessage.contains("siap")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 11.sp)
                     if (status == "pending") {
                         Button(
                             onClick = {
