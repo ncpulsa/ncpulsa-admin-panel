@@ -77,6 +77,8 @@ private fun NcPulsaApp() {
     val prefs = remember { context.getSharedPreferences("ncpulsa_member", 0) }
     var token by remember { mutableStateOf(prefs.getString("session_token", null)) }
     var memberName by remember { mutableStateOf("") }
+    var memberUsername by remember { mutableStateOf("") }
+    var shopName by remember { mutableStateOf("NC PULSA") }
     var balance by remember { mutableLongStateOf(0L) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -104,6 +106,8 @@ private fun NcPulsaApp() {
             try {
                 val data = NcPulsaApi.dashboard(token!!)
                 memberName = data.optJSONObject("member")?.optString("name").orEmpty()
+                memberUsername = data.optJSONObject("member")?.optString("username").orEmpty()
+                shopName = prefs.getString("shop_name_" + memberUsername.lowercase(), "NC PULSA") ?: "NC PULSA"
                 balance = data.optLong("balance", 0L)
                 error = ""
             } catch (e: Exception) {
@@ -188,14 +192,19 @@ private fun NcPulsaApp() {
                             try {
                                 val data = NcPulsaApi.dashboard(token!!)
                                 memberName = data.optJSONObject("member")?.optString("name").orEmpty()
+                                memberUsername = data.optJSONObject("member")?.optString("username").orEmpty()
+                                shopName = prefs.getString("shop_name_" + memberUsername.lowercase(), "NC PULSA") ?: "NC PULSA"
                                 balance = data.optLong("balance", 0L)
                                 error = ""
                             } catch (e: Exception) { error = e.message ?: "Gagal memuat saldo." }
                             finally { loading = false }
                         }
                     })
-                    1 -> TransactionsScreen(token!!, Modifier.padding(padding))
-                    3 -> ProfileScreen(token!!, Modifier.padding(padding), onLogout = {
+                    1 -> TransactionsScreen(token!!, shopName, Modifier.padding(padding))
+                    3 -> ProfileScreen(token!!, memberUsername, shopName, Modifier.padding(padding), onShopNameChange = { newName ->
+                        shopName = newName
+                        prefs.edit().putString("shop_name_" + memberUsername.lowercase(), newName).apply()
+                    }, onLogout = {
                         prefs.edit().remove("session_token").apply()
                         token = null
                         selectedTab = 0
@@ -826,7 +835,7 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
 }
 
 @Composable
-private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
+private fun TransactionsScreen(token: String, shopName: String, modifier: Modifier = Modifier) {
     var items by remember { mutableStateOf(emptyList<JSONObject>()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -933,7 +942,7 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
     if (previewTx != null) {
         val previewPrice = receiptPriceText.toLongOrNull() ?: previewTx.optLong("selling_price", 0L)
         val previewReceipt = buildString {
-            appendLine("NC PULSA")
+            appendLine(shopName.ifBlank { "NC PULSA" })
             appendLine("STRUK PEMBELIAN")
             appendLine("--------------------------------")
             appendLine("NO. RESI       : " + previewTx.optString("provider_ref", "-"))
@@ -959,6 +968,9 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Preview Struk", color = Color(0xFF64748B), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         Text("#" + previewTx.optString("provider_ref", "-"), color = Navy, fontWeight = FontWeight.Bold)
+                        IconButton(onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) {
+                            Icon(Icons.Default.Settings, contentDescription = "Pengaturan Bluetooth", tint = Blue)
+                        }
                     }
                     Card(
                         colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFEFA)),
@@ -1042,7 +1054,7 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
                                 printingAddress = printer.address
                                 val receipt = buildString {
                                     val separator = "-".repeat(paperColumns)
-                                    appendLine("NC PULSA".padStart((paperColumns + 8) / 2))
+                                    appendLine(shopName.ifBlank { "NC PULSA" }.take(paperColumns).padStart((paperColumns + shopName.length.coerceAtMost(paperColumns)) / 2))
                                     appendLine("STRUK PEMBELIAN")
                                     appendLine(separator)
                                     appendLine("NO. RESI : " + receiptTx.optString("provider_ref"))
@@ -1409,11 +1421,14 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
 }
 
 @Composable
-private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout: () -> Unit) {
+private fun ProfileScreen(token: String, memberUsername: String, shopName: String, modifier: Modifier = Modifier, onShopNameChange: (String) -> Unit, onLogout: () -> Unit) {
     var profile by remember { mutableStateOf<JSONObject?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
+    var editableShopName by remember { mutableStateOf(shopName) }
+    var shopNameSaved by remember { mutableStateOf(false) }
+    LaunchedEffect(shopName) { editableShopName = shopName }
 
     LaunchedEffect(token, refresh) {
         loading = true
@@ -1528,6 +1543,50 @@ private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout
                 ProfileDetailRow(Icons.Default.Phone, "Nomor HP", data?.optString("phone").orEmpty().ifBlank { "Belum diisi" })
                 HorizontalDivider(color = Color(0xFFF0F3F8))
                 ProfileDetailRow(Icons.Default.Email, "Email", data?.optString("email").orEmpty().ifBlank { "Belum diisi" })
+            }
+        }
+
+        Text("PENGATURAN STRUK TOKO", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(11.dp)) {
+                        Icon(Icons.Default.Storefront, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp))
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Nama toko pada struk", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("Nama ini tampil di setiap struk transaksi akun Anda.", color = Color(0xFF64748B), fontSize = 11.sp)
+                    }
+                }
+                OutlinedTextField(
+                    value = editableShopName,
+                    onValueChange = { editableShopName = it.take(32); shopNameSaved = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Nama toko") },
+                    placeholder = { Text("Contoh: NURIZMA CELL") },
+                    supportingText = { Text("Maksimal 32 karakter") }
+                )
+                Button(
+                    onClick = {
+                        val cleanName = editableShopName.trim().ifBlank { "NC PULSA" }
+                        editableShopName = cleanName
+                        onShopNameChange(cleanName)
+                        shopNameSaved = true
+                    },
+                    enabled = editableShopName.trim().isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Save, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Simpan nama toko")
+                }
+                if (shopNameSaved) Text("Nama toko berhasil disimpan di perangkat ini.", color = Color(0xFF16803C), fontSize = 11.sp)
             }
         }
 
