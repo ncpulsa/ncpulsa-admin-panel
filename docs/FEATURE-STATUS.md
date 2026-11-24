@@ -1,26 +1,24 @@
-# Matriks status fitur — Otomax-only provider
+# Matriks status fitur — Digiflazz-only
 
-## Arsitektur provider
-- Otomax Buyer Production adalah satu-satunya jalur provider untuk transaksi prabayar, inquiry pascabayar, pembayaran tagihan, cek status, dan callback.
-- API Buyer langsung dibatasi hanya untuk membaca Price List Production (prabayar dan pascabayar). Tidak ada endpoint saldo, transaksi prabayar/pascabayar, atau webhook Digiflazz langsung.
-- Request Otomax berjalan melalui relay HTTPS dengan `testing=false`; PIN/password disimpan terenkripsi di D1.
-- Callback Otomax GET memakai token dan allowlist IP yang dikonfigurasi, deduplikasi callback, pencocokan SKU/tujuan, status history, refund satu kali, dan komisi satu kali.
-- Production gate `OTOMAX_PRODUCTION_ENABLED` tertutup secara default; relay juga memiliki pengunci Production terpisah.
+## Provider
+- Digiflazz Buyer API Production adalah satu-satunya provider transaksi yang didukung.
+- Worker memakai relay PHP HTTPS khusus untuk transaksi, cek saldo, dan price-list; API key hanya berada di backend.
+- UI Pengaturan Provider menampilkan status Digiflazz dan konfigurasi katalog. Route Otomax tidak dipasang.
+- Transaksi member prabayar/pascabayar memakai service Digiflazz, referensi unik, settlement bersyarat, status history, dan refund satu kali.
+- Webhook Digiflazz diverifikasi HMAC-SHA1.
+- `DIGIFLAZZ_PRODUCTION_ENABLED` tetap false secara default.
 
-## Batasan yang wajib diketahui
-- Sinkronisasi katalog otomatis tersedia melalui endpoint Price List Production; hanya membaca katalog, bukan memproses transaksi. Kredensial API Key disimpan terenkripsi dan batas pemanggilan katalog maksimal sekali setiap 5 menit. Seluruh pembelian tetap melalui Otomax.
-- Otomax Buyer tidak menyediakan endpoint cek saldo mandiri yang terdokumentasi. UI menampilkan saldo terakhir yang disertakan dalam respons transaksi/inquiry, beserta waktu pengamatan; itu bukan saldo live.
-- Portal member, wallet, transaksi prabayar/pascabayar, dan status order memakai endpoint backend yang ada; build/integration test lengkap tetap harus dijalankan sebelum menerima transaksi pelanggan.
-- Payment gateway QRIS/VA belum diintegrasikan.
-- Sinkronisasi status pending terjadwal belum diaktifkan. Jangan polling kurang dari 1 menit atau transaksi lebih dari 90 hari.
-- RBAC belum diaudit menyeluruh; gunakan Super Admin sampai audit permission selesai.
-- Callback Otomax tidak mencantumkan HMAC/signature pada dokumentasi yang diperiksa; pengamanan bergantung pada token rahasia dan allowlist IP yang dikonfirmasi.
+## Syarat produksi
+1. Upload `hosting/digiflazz-relay.php` ke hosting HTTPS.
+2. PHP cURL aktif; TLS verification aktif; file `relay-config.php` privat dan shared secret minimal 32 karakter.
+3. Simpan Username + API Key Buyer di menu API Katalog.
+4. Atur `NCPULSA_RELAY_URL`, `NCPULSA_RELAY_SECRET`, `DIGIFLAZZ_WEBHOOK_SECRET`, `DIGIFLAZZ_WEBHOOK_ID`.
+5. Daftarkan IP outbound hosting ke whitelist Digiflazz.
+6. Daftarkan webhook dan pastikan handshake sukses.
+7. Jalankan typecheck, Vitest, frontend build, SQL tests, dan pengujian relay staging.
+
+## Batasan dan keselamatan
+Payment gateway QRIS/VA belum terintegrasi. Status pending harus direkonsiliasi menggunakan ref yang sama sesuai interval resmi. Timeout/ambigu tetap pending; jangan refund berdasarkan dugaan. Audit RBAC sebelum memberi akses provider ke role non-Super Admin. Jangan membuka gate sebelum kredensial, saldo, relay, whitelist, webhook, dan alur refund diuji.
 
 ## Pengujian
-- Parser Otomax prepaid dan pascabayar memiliki unit test.
-- Parser saldo hanya membaca nilai yang benar-benar dilaporkan dalam respons Otomax; jika tidak ada, mengembalikan null.
-- Build/typecheck/Vitest dan uji integrasi relay nyata harus lulus sebelum membuka Production.
-- Tidak ada transaksi live yang dijalankan selama perubahan ini.
-
-## Catatan keselamatan
-Jangan membuka gate transaksi sampai saldo provider tersedia, relay production lock siap, whitelist IP/callback diverifikasi, dan seluruh pengujian staging lulus. Timeout atau respons ambigu harus tetap pending sampai rekonsiliasi; jangan melakukan refund otomatis berdasarkan dugaan.
+Parser Digiflazz dan tes unit tersedia. Build/typecheck/runtime belum dapat dinyatakan lulus dari perubahan source saja. Tidak ada transaksi live yang dijalankan.
