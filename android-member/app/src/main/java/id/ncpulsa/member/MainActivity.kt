@@ -497,7 +497,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
             }
-        }
         } else {
             val categoryArgs = CategoryScreenArgs(
                 category = selectedCategory!!,
