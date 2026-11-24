@@ -1173,6 +1173,9 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
     var error by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var activeDeposit by remember { mutableStateOf<JSONObject?>(null) }
+    var showDepositDialog by remember { mutableStateOf(false) }
+    var cancellingDeposit by remember { mutableStateOf(false) }
+    var cancelError by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
     var showHistory by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -1222,11 +1225,12 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     "approved" -> "BERHASIL"
                     "rejected" -> "DITOLAK"
                     "expired" -> "KEDALUWARSA"
+                    "cancelled" -> "DIBATALKAN"
                     else -> "MENUNGGU"
                 }
                 val statusColor = when (status) {
                     "approved" -> Color(0xFF16803C)
-                    "rejected", "expired" -> Color(0xFFB42318)
+                    "rejected", "expired", "cancelled" -> Color(0xFFB42318)
                     else -> Color(0xFFB7791F)
                 }
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1381,6 +1385,8 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                         try {
                             val response = NcPulsaApi.createDeposit(amount, token)
                             activeDeposit = response
+                            showDepositDialog = true
+                            cancelError = ""
                             notice = "Permintaan deposit berhasil dibuat. Silakan transfer sesuai detail rekening di bawah ini."
                             amountText = ""
                             refresh++
@@ -1402,61 +1408,100 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                 Text(notice, color = Color(0xFF16803C), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(13.dp))
             }
         }
-        if (activeDeposit != null) {
+        if (activeDeposit != null && showDepositDialog) {
             val deposit = activeDeposit!!
             val transferAmount = deposit.optLong("transfer_amount")
             val baseAmount = deposit.optLong("base_amount")
             val status = deposit.optString("status", "pending").lowercase()
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            AlertDialog(
+                onDismissRequest = { if (!cancellingDeposit) showDepositDialog = false },
+                containerColor = Color.White,
+                title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(color = Color(0xFFE8F7EE), shape = RoundedCornerShape(12.dp)) {
-                            Icon(Icons.Default.AccountBalance, contentDescription = null, tint = Color(0xFF16803C), modifier = Modifier.padding(10.dp))
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Instruksi pembayaran", color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                            Text("Permintaan deposit berhasil dibuat", color = Color(0xFF16803C), fontSize = 11.sp)
-                        }
-                        Surface(color = Color(0xFFFFF4DB), shape = RoundedCornerShape(20.dp)) {
-                            Text(if (status == "pending") "MENUNGGU" else status.uppercase(), color = Color(0xFF9A6700), fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
-                        }
+                        Icon(Icons.Default.AccountBalance, contentDescription = null, tint = Blue)
+                        Spacer(Modifier.width(9.dp))
+                        Text("Instruksi pembayaran", color = Navy, fontWeight = FontWeight.Bold)
                     }
-                    HorizontalDivider(color = Page)
-                    Text("TRANSFER TEPAT SEJUMLAH", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text(rupiah(transferAmount), color = Blue, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Nominal deposit " + rupiah(baseAmount), color = Color.Gray, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { clipboard.setText(AnnotatedString(transferAmount.toString())) }) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp)); Text("Salin nominal")
-                        }
-                    }
-                    HorizontalDivider(color = Page)
-                    Text("TRANSFER KE REKENING RESMI", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    if (bankAccounts.isEmpty()) {
-                        Text(if (bankError.isNotBlank()) bankError else "Rekening pembayaran belum tersedia. Hubungi admin NcPulsa.", color = Color(0xFFB42318), fontSize = 12.sp)
-                    } else {
-                        bankAccounts.forEach { bank ->
-                            Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text(bank.optString("bank_name", "Transfer bank"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(bank.optString("account_number"), color = Blue, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                                    TextButton(onClick = { clipboard.setText(AnnotatedString(bank.optString("account_number"))) }) {
-                                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
-                                        Spacer(Modifier.width(3.dp)); Text("Salin")
-                                    }
-                                }
-                                Text("Atas nama " + bank.optString("account_name"), color = Color.DarkGray, fontSize = 12.sp)
+                },
+                text = {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(11.dp)
+                    ) {
+                        Text("TRANSFER TEPAT SEJUMLAH", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(rupiah(transferAmount), color = Blue, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Nominal deposit: " + rupiah(baseAmount), color = Color.Gray, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Total transfer sudah termasuk kode unik.", color = Color(0xFF64748B), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { clipboard.setText(AnnotatedString(transferAmount.toString())) }) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text("Salin")
                             }
                         }
+                        HorizontalDivider(color = Page)
+                        Text("TRANSFER KE REKENING RESMI", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        if (bankAccounts.isEmpty()) {
+                            Text(if (bankError.isNotBlank()) bankError else "Rekening pembayaran belum tersedia. Hubungi admin NcPulsa.", color = Color(0xFFB42318), fontSize = 12.sp)
+                        } else {
+                            bankAccounts.forEach { bank ->
+                                Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(bank.optString("bank_name", "Transfer bank"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(bank.optString("account_number"), color = Blue, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { clipboard.setText(AnnotatedString(bank.optString("account_number"))) }) {
+                                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
+                                            Spacer(Modifier.width(3.dp))
+                                            Text("Salin", fontSize = 11.sp)
+                                        }
+                                    }
+                                    Text("Atas nama " + bank.optString("account_name"), color = Color.DarkGray, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                        if (deposit.optString("expires_at").isNotBlank()) {
+                            Text("Batas pembayaran: " + deposit.optString("expires_at"), color = Color(0xFF9A6700), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Text("Saldo masuk setelah pembayaran diterima dan diverifikasi admin. Jangan transfer ke rekening selain yang tertera.", color = Color.Gray, fontSize = 10.sp)
+                        if (cancelError.isNotBlank()) Text(cancelError, color = Color(0xFFB42318), fontSize = 11.sp)
                     }
-                    if (deposit.optString("expires_at").isNotBlank()) {
-                        Text("Batas pembayaran: " + deposit.optString("expires_at"), color = Color(0xFF9A6700), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                },
+                confirmButton = {
+                    TextButton(onClick = { showDepositDialog = false }, enabled = !cancellingDeposit) {
+                        Text("Tutup")
                     }
-                    Text("Saldo akan masuk setelah pembayaran diterima dan diverifikasi admin. Jangan transfer ke rekening selain yang tertera di aplikasi.", color = Color.Gray, fontSize = 11.sp)
+                },
+                dismissButton = {
+                    if (status == "pending") {
+                        TextButton(
+                            onClick = {
+                                cancellingDeposit = true
+                                cancelError = ""
+                                scope.launch {
+                                    try {
+                                        val id = deposit.optString("id")
+                                        if (id.isBlank()) throw IllegalStateException("ID deposit tidak ditemukan.")
+                                        NcPulsaApi.cancelDeposit(id, token)
+                                        activeDeposit = JSONObject(deposit.toString()).put("status", "cancelled")
+                                        notice = "Permintaan deposit berhasil dibatalkan."
+                                        showDepositDialog = false
+                                        refresh++
+                                    } catch (e: Exception) {
+                                        cancelError = e.message ?: "Deposit gagal dibatalkan."
+                                    } finally {
+                                        cancellingDeposit = false
+                                    }
+                                }
+                            },
+                            enabled = !cancellingDeposit,
+                            colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFB42318))
+                        ) {
+                            if (cancellingDeposit) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp, color = Color(0xFFB42318))
+                            else Text("Batalkan Deposit", fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
-            }
+            )
         }
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
 
