@@ -9,6 +9,7 @@ on:
       - ".github/workflows/android-member-build.yml"
   push:
     branches:
+      - "main"
       - "feature/ncpulsa-android-member"
     paths:
       - "android-member/**"
