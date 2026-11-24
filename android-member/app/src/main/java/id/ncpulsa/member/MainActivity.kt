@@ -360,7 +360,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         if (granted) startVoiceRecording() else purchaseError = "Izin mikrofon diperlukan untuk input suara."
     }
     val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-    val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         if (result.resultCode == Activity.RESULT_OK && uri != null) {
             try {
