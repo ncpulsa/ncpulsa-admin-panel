@@ -143,12 +143,12 @@ private fun NcPulsaApp() {
                         finally { loading = false }
                     }
                 },
-                onRegister = { username, name, phone, email, password ->
+                onRegister = { username, name, phone, email, password, referralCode ->
                     scope.launch {
                         loading = true
                         error = ""
                         try {
-                            val result = NcPulsaApi.register(username, name, phone, email, password)
+                            val result = NcPulsaApi.register(username, name, phone, email, password, referralCode)
                             val newToken = result.getString("token")
                             prefs.edit().putString("session_token", newToken).apply()
                             token = newToken
@@ -240,7 +240,7 @@ private fun NcPulsaApp() {
 @Composable
 private fun AuthScreen(
     onLogin: (String, String) -> Unit,
-    onRegister: (String, String, String, String, String) -> Unit,
+    onRegister: (String, String, String, String, String, String) -> Unit,
     loading: Boolean,
     error: String
 ) {
@@ -250,6 +250,7 @@ private fun AuthScreen(
     var phone by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var referralCode by remember { mutableStateOf("") }
     Column(
         Modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -268,12 +269,13 @@ private fun AuthScreen(
                     OutlinedTextField(name, { name = it }, label = { Text("Nama lengkap") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(phone, { phone = it }, label = { Text("Nomor HP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(email, { email = it }, label = { Text("Email (opsional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(referralCode, { referralCode = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(35) }, label = { Text("Kode referral (opsional)") }, supportingText = { Text("Masukkan kode dari pengundang jika ada") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 }
                 OutlinedTextField(username, { username = it }, label = { Text(if (registerMode) "Username" else "Username / Nomor HP / Email") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
                 Button(
-                    onClick = { if (registerMode) onRegister(username.trim(), name.trim(), phone.trim(), email.trim(), password) else onLogin(username.trim(), password) },
+                    onClick = { if (registerMode) onRegister(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim()) else onLogin(username.trim(), password) },
                     enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank())),
                     modifier = Modifier.fillMaxWidth().height(50.dp)
                 ) {
@@ -1575,6 +1577,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
     var editableShopName by remember { mutableStateOf(shopName) }
     var shopNameSaved by remember { mutableStateOf(false) }
     var showShopNameEditor by remember { mutableStateOf(false) }
+    var showReferral by remember { mutableStateOf(false) }
     LaunchedEffect(shopName) { editableShopName = shopName }
 
     LaunchedEffect(token, refresh) {
@@ -1754,6 +1757,19 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
             }
         }
 
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clickable { showReferral = true }) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(12.dp)) { Icon(Icons.Default.GroupAdd, contentDescription = null, tint = Blue, modifier = Modifier.padding(11.dp)) }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Referral & Komisi", color = Navy, fontWeight = FontWeight.Bold)
+                    Text("Bagikan kode, lihat jaringan dan ajukan pencairan komisi", color = Color(0xFF64748B), fontSize = 11.sp)
+                }
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Blue)
+            }
+        }
+        if (showReferral) ReferralDialog(token = token, onDismiss = { showReferral = false })
+
         Text("PREFERENSI & KEAMANAN", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -1813,6 +1829,143 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
             Text("Keluar dari akun", fontWeight = FontWeight.Bold)
         }
         Text("NcPulsa • Akun Anda dilindungi", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+@Composable
+private fun ReferralDialog(token: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    var data by remember { mutableStateOf<JSONObject?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    var amountText by remember { mutableStateOf("") }
+    var submitting by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var refresh by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(token, refresh) {
+        loading = true
+        error = ""
+        try { data = NcPulsaApi.referral(token) }
+        catch (e: Exception) { error = e.message ?: "Data referral gagal dimuat." }
+        finally { loading = false }
+    }
+
+    val code = data?.optString("code").orEmpty()
+    val downlines = data?.optJSONArray("downlines")
+    val commissions = data?.optJSONArray("commissions")
+    val withdrawals = data?.optJSONArray("withdrawals")
+    val available = data?.optLong("available_commission", 0L) ?: 0L
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Referral & Komisi", color = Navy, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Ajak pengguna bergabung menggunakan kode referral Anda. Komisi mengikuti transaksi yang memenuhi ketentuan.", color = Color(0xFF64748B), fontSize = 12.sp)
+                if (loading && data == null) Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Blue) }
+                if (error.isNotBlank()) {
+                    Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
+                    TextButton(onClick = { refresh++ }) { Text("Coba lagi") }
+                }
+                if (data != null) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)), shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("KODE REFERRAL ANDA", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(code, color = Navy, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { clipboard.setText(AnnotatedString(code)); message = "Kode referral disalin." }, enabled = code.isNotBlank()) {
+                                    Icon(Icons.Default.ContentCopy, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Salin")
+                                }
+                                Button(onClick = {
+                                    val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "Gabung NcPulsa menggunakan kode referral saya: " + code) }
+                                    context.startActivity(Intent.createChooser(send, "Bagikan kode referral"))
+                                }, enabled = code.isNotBlank()) {
+                                    Icon(Icons.Default.Share, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Bagikan")
+                                }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ReferralMetric("Downline", (data?.optLong("downline_count", 0L) ?: 0L).toString(), Modifier.weight(1f))
+                        ReferralMetric("Total komisi", rupiah(data?.optLong("commission_total", 0L) ?: 0L), Modifier.weight(1f))
+                    }
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF2FBF6)), shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("KOMISI TERSEDIA", color = Color(0xFF47735A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(rupiah(available), color = Color(0xFF167A45), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                    Text("AJUKAN PENCAIRAN", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(value = amountText, onValueChange = { amountText = it.filter(Char::isDigit).take(12) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nominal (minimal Rp10.000)") }, prefix = { Text("Rp ") })
+                    Button(
+                        onClick = {
+                            val amount = amountText.toLongOrNull() ?: 0L
+                            scope.launch {
+                                submitting = true; message = ""
+                                try {
+                                    NcPulsaApi.requestCommissionWithdrawal(token, amount)
+                                    amountText = ""
+                                    message = "Permintaan pencairan berhasil dikirim dan menunggu pemeriksaan admin."
+                                    refresh++
+                                } catch (e: Exception) { message = e.message ?: "Pengajuan gagal." }
+                                finally { submitting = false }
+                            }
+                        },
+                        enabled = !submitting && (amountText.toLongOrNull() ?: 0L) >= 10000L && (amountText.toLongOrNull() ?: 0L) <= available,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (submitting) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp) else Text("Ajukan pencairan komisi")
+                    }
+                    if (message.isNotBlank()) Text(message, color = if (message.contains("berhasil")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 11.sp)
+
+                    Text("JARINGAN REFERRAL", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    if (downlines == null || downlines.length() == 0) Text("Belum ada pengguna yang mendaftar melalui kode Anda.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    else for (i in 0 until minOf(downlines.length(), 20)) {
+                        val item = downlines.optJSONObject(i) ?: continue
+                        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(item.optString("name").ifBlank { item.optString("username") }, color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            Text("@" + item.optString("username") + " • " + item.optString("level"), color = Color(0xFF64748B), fontSize = 10.sp)
+                        }
+                        if (i < minOf(downlines.length(), 20) - 1) HorizontalDivider(color = Color(0xFFF0F3F8))
+                    }
+                    Text("RIWAYAT KOMISI", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    if (commissions == null || commissions.length() == 0) Text("Belum ada komisi tercatat.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    else for (i in 0 until minOf(commissions.length(), 10)) {
+                        val item = commissions.optJSONObject(i) ?: continue
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(item.optString("product_name").ifBlank { "Transaksi referral" }, color = Navy, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text(item.optString("status"), color = Color(0xFF64748B), fontSize = 10.sp)
+                            }
+                            Text(rupiah(item.optLong("amount")), color = Color(0xFF16803C), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Text("RIWAYAT PENCAIRAN", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    if (withdrawals == null || withdrawals.length() == 0) Text("Belum ada pengajuan pencairan.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    else for (i in 0 until minOf(withdrawals.length(), 10)) {
+                        val item = withdrawals.optJSONObject(i) ?: continue
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(item.optString("status").replaceFirstChar { it.uppercase() }, color = Color(0xFF64748B), fontSize = 11.sp)
+                            Text(rupiah(item.optLong("amount")), color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Tutup") } }
+    )
+}
+
+@Composable
+private fun ReferralMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(label, color = Color(0xFF64748B), fontSize = 10.sp)
+            Text(value, color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
