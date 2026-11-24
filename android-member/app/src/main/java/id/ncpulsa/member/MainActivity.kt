@@ -697,26 +697,26 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         Text(if (postpaid) "Pastikan ID pelanggan sesuai dengan kategori layanan yang dipilih." else "Pastikan nomor sudah benar sebelum melanjutkan pembelian.", color = Color.Gray, fontSize = 11.sp)
                     } else {
                         Text(if (postpaid) "Masukkan nomor pelanggan untuk mengecek tagihan." else "Masukkan nomor tujuan pembelian.", color = Color.Gray, fontSize = 13.sp)
-                        OutlinedTextField(
-                            value = destination,
-                            onValueChange = { destination = it.filter { ch -> ch.isLetterOrDigit() || ch == '+' || ch == ',' || ch == '.' || ch == '-' }.take(80); inquiry = null; purchaseError = "" },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = { Text(if (postpaid) "Nomor pelanggan / ID" else "Nomor tujuan / Player ID") },
-                            leadingIcon = { Icon(if (postpaid) Icons.Default.ReceiptLong else Icons.Default.Phone, contentDescription = null) },
-                            trailingIcon = {
-                                IconButton(onClick = {
-                                    qrPicker.launch(
-                                        ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                            .setPrompt("Arahkan kamera ke QR nomor tujuan")
-                                            .setBeepEnabled(false)
-                                            .setOrientationLocked(false)
-                                    )
-                                }) {
-                                    Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = Blue)
-                                }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedTextField(
+                                value = destination,
+                                onValueChange = { destination = it.filter { ch -> ch.isLetterOrDigit() || ch == '+' || ch == ',' || ch == '.' || ch == '-' }.take(80); inquiry = null; purchaseError = "" },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                label = { Text(if (postpaid) "Nomor pelanggan / ID" else "Nomor tujuan / Player ID") },
+                                leadingIcon = { Icon(if (postpaid) Icons.Default.ReceiptLong else Icons.Default.Phone, contentDescription = null) }
+                            )
+                            IconButton(onClick = {
+                                qrPicker.launch(
+                                    ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                                        .setPrompt("Arahkan kamera ke QR nomor tujuan")
+                                        .setBeepEnabled(false)
+                                        .setOrientationLocked(false)
+                                )
+                            }, modifier = Modifier.size(50.dp)) {
+                                Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = Blue, modifier = Modifier.size(27.dp))
                             }
-                        )
+                        }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = {
                                 contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
