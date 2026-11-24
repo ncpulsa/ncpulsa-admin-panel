@@ -3,6 +3,7 @@ import type { Env } from './types';
 import { hashPassword, verifyPassword, createSession, readSession } from './security';
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus } from './digiflazz-service';
 import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
+import { notifyMember } from './firebase-push';
 
 async function productionGate(db: D1Database): Promise<boolean> {
   try {
@@ -83,6 +84,11 @@ routes.post('/auth/login', async c => {
   await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,?,?)').bind('member:' + ip, ok ? 1 : 0, new Date().toISOString()).run();
   if (!ok) return c.json({ error: 'Akun atau password salah.' }, 401);
   const token = await createSession(c.env, row.id, 'member');
+  try {
+    await notifyMember(c.env, row.id, 'Login berhasil', 'Anda berhasil masuk ke akun NcPulsa.', { event: 'login' });
+  } catch (error) {
+    console.error('MEMBER_LOGIN_NOTIFICATION_ERROR', error instanceof Error ? error.message : String(error));
+  }
   return c.json({ token, member: safeMember(row as Member) });
 });
 
@@ -287,6 +293,13 @@ routes.post('/deposits', async c => {
     ).bind(id, member.id, transferAmount, referenceCode, createdAt, createdAt, baseAmount, code, expiresAt, code, createdAt, member.id).run();
 
     if (result.meta.changes === 1) {
+      try {
+        await notifyMember(c.env, member.id, 'Permintaan deposit dibuat',
+          `Permintaan deposit ${new Intl.NumberFormat('id-ID').format(transferAmount)} berhasil dibuat. Silakan selesaikan transfer sesuai instruksi.`,
+          { event: 'deposit_requested', deposit_id: id, status: 'pending' });
+      } catch (error) {
+        console.error('DEPOSIT_REQUEST_NOTIFICATION_ERROR', error instanceof Error ? error.message : String(error));
+      }
       return c.json({
         id,
         reference_code: referenceCode,
