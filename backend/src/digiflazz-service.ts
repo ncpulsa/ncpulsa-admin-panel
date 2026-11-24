@@ -69,7 +69,9 @@ async function post(payload: Record<string, unknown>, env: Env, action: 'transac
     const location = response.headers.get('Location');
     throw new Error('PHP relay mengembalikan redirect HTTP ' + response.status + (location ? ' ke lokasi lain' : '') + '. Periksa URL NCPULSA_RELAY_URL; endpoint relay harus merespons langsung tanpa redirect.');
   }
-  const outerRaw = (await response.text()).slice(0, 6000);
+  // Read the complete relay envelope before parsing. Prepaid catalogs can be much larger than 6 KB.
+  // Truncate only diagnostic/log output below, never the JSON used for parsing.
+  const outerRaw = await response.text();
   let envelope: any = null;
   try { envelope = JSON.parse(outerRaw); } catch {}
   if (!response.ok || !envelope || envelope.ok !== true || typeof envelope.response !== 'string') {
