@@ -1246,8 +1246,6 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
         }
     }
 
-}
-
 @Composable
 private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier = Modifier) {
     var items by remember { mutableStateOf(emptyList<JSONObject>()) }
