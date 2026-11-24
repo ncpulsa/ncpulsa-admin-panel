@@ -4,7 +4,15 @@ import { hashPassword, verifyPassword, createSession, readSession } from './secu
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus } from './digiflazz-service';
 import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
 
-function productionGate(env: Env): boolean { return env.DIGIFLAZZ_PRODUCTION_ENABLED === 'true'; }
+async function productionGate(db: D1Database): Promise<boolean> {
+  try {
+    const row = await db.prepare("SELECT production_enabled FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>();
+    return Number(row?.production_enabled || 0) === 1;
+  } catch {
+    // Fail closed if the runtime setting has not been migrated or cannot be read.
+    return false;
+  }
+}
 
 const routes = new Hono<{ Bindings: Env }>();
 type Member = { id: string; username: string; name: string; phone: string | null; email: string | null; level: string; status: string };
@@ -282,7 +290,7 @@ export async function memberQuote(db: D1Database, userId: string, productId: str
 routes.post('/transactions', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  if (!productionGate(c.env)) return c.json({ error: 'Pembelian Production belum dibuka. Koneksi Digiflazz API Production harus siap terlebih dahulu.' }, 503);
+  if (!(await productionGate(c.env.DB))) return c.json({ error: 'Pembelian Production belum dibuka. Koneksi Digiflazz API Production harus siap terlebih dahulu.' }, 503);
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const productId = String(body.product_id || '').trim();
   const destination = String(body.destination || '').trim();
@@ -403,7 +411,7 @@ routes.post('/transactions/:id/check', async c => {
 routes.post('/postpaid/inquiry', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  if (!productionGate(c.env)) return c.json({ error: 'Inquiry Production belum dibuka. Koneksi Digiflazz API Production harus siap terlebih dahulu.' }, 503);
+  if (!(await productionGate(c.env.DB))) return c.json({ error: 'Inquiry Production belum dibuka. Koneksi Digiflazz API Production harus siap terlebih dahulu.' }, 503);
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
   const productId = String(body.product_id || '').trim();
   const destination = String(body.destination || '').trim();
@@ -525,7 +533,7 @@ routes.post('/postpaid/inquiries/:id/check', async c => {
 routes.post('/postpaid/inquiries/:id/pay', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  if (!productionGate(c.env)) return c.json({ error: 'Pembayaran Production belum dibuka. Koneksi Digiflazz API Production harus siap terlebih dahulu.' }, 503);
+  if (!(await productionGate(c.env.DB))) return c.json({ error: 'Pembayaran Production belum dibuka. Koneksi Digiflazz API Production harus siap terlebih dahulu.' }, 503);
   const inquiry = await c.env.DB.prepare('SELECT * FROM postpaid_inquiries WHERE id=? AND user_id=?')
     .bind(c.req.param('id'), member.id).first<any>();
   if (!inquiry) return c.json({ error: 'Data inquiry tidak ditemukan.' }, 404);
