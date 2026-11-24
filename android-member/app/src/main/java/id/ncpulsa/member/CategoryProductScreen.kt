@@ -160,15 +160,19 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
             if (detectedOperator != null) {
                 Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             }
-            OutlinedTextField(
-                value = args.destination,
-                onValueChange = args.onDestinationChange,
-                modifier = Modifier.fillMaxWidth(), singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = if (args.category == "Game") KeyboardType.Text else KeyboardType.Phone),
-                label = { Text(if (args.category == "Game") "Player ID / User ID" else if (args.category.contains("Pascabayar")) "ID pelanggan / nomor meter" else "Nomor HP tujuan") },
-                leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) },
-                    trailingIcon = { IconButton(onClick = args.onScanQr) { Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = Color(0xFF1677F2)) } }
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(
+                    value = args.destination,
+                    onValueChange = args.onDestinationChange,
+                    modifier = Modifier.weight(1f), singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = if (args.category == "Game") KeyboardType.Text else KeyboardType.Phone),
+                    label = { Text(if (args.category == "Game") "Player ID / User ID" else if (args.category.contains("Pascabayar")) "ID pelanggan / nomor meter" else "Nomor HP tujuan") },
+                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) }
+                )
+                IconButton(onClick = args.onScanQr, modifier = Modifier.size(50.dp)) {
+                    Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = Color(0xFF1677F2), modifier = Modifier.size(27.dp))
+                }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (args.category == "Pulsa" || args.category == "Paket Data" || args.category == "Paket Telepon" || args.category == "E-Wallet" || args.category == "Token PLN") {
                     OutlinedButton(onClick = args.onContact, modifier = Modifier.weight(1f)) {
@@ -199,15 +203,19 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
         } else {
             if (mobileCategory) {
                 Text(if (walletCategory) "Masukkan nomor akun ${args.brandFilter}" else "Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                OutlinedTextField(
-                    value = args.destination,
-                    onValueChange = args.onDestinationChange,
-                    modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    label = { Text(if (walletCategory) "Nomor HP / ID akun ${args.brandFilter}" else "Nomor HP tujuan") },
-                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) },
-                    trailingIcon = { IconButton(onClick = args.onScanQr) { Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = Color(0xFF1677F2)) } }
-                )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = args.destination,
+                        onValueChange = args.onDestinationChange,
+                        modifier = Modifier.weight(1f), singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        label = { Text(if (walletCategory) "Nomor HP / ID akun ${args.brandFilter}" else "Nomor HP tujuan") },
+                        leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) }
+                    )
+                    IconButton(onClick = args.onScanQr, modifier = Modifier.size(50.dp)) {
+                        Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = Color(0xFF1677F2), modifier = Modifier.size(27.dp))
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = args.onContact, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Default.Contacts, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Kontak")
@@ -223,21 +231,30 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 }
             } else if (gameCategory) {
                 Text("Masukkan Player ID / User ID", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                OutlinedTextField(value = args.destination, onValueChange = args.onDestinationChange, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), label = { Text("Player ID / User ID") }, leadingIcon = { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Color(0xFF1677F2)) }, trailingIcon = { IconButton(onClick = args.onScanQr) { Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = Color(0xFF1677F2)) } })
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(value = args.destination, onValueChange = args.onDestinationChange, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), label = { Text("Player ID / User ID") }, leadingIcon = { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Color(0xFF1677F2)) })
+                    IconButton(onClick = args.onScanQr, modifier = Modifier.size(50.dp)) {
+                        Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = Color(0xFF1677F2), modifier = Modifier.size(27.dp))
+                    }
+                }
             } else if (categoryKey.contains("pascabayar")) {
                 Text("Nomor tujuan: ${args.destination}", color = Color(0xFF64748B), fontSize = 12.sp)
                 TextButton(onClick = args.onEditDestination) { Text("Ubah nomor tujuan") }
             } else {
                 Text("Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                OutlinedTextField(
-                    value = args.destination,
-                    onValueChange = args.onDestinationChange,
-                    modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    label = { Text("Nomor HP / ID tujuan") },
-                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) },
-                    trailingIcon = { IconButton(onClick = args.onScanQr) { Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = Color(0xFF1677F2)) } }
-                )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedTextField(
+                        value = args.destination,
+                        onValueChange = args.onDestinationChange,
+                        modifier = Modifier.weight(1f), singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        label = { Text("Nomor HP / ID tujuan") },
+                        leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) }
+                    )
+                    IconButton(onClick = args.onScanQr, modifier = Modifier.size(50.dp)) {
+                        Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR", tint = Color(0xFF1677F2), modifier = Modifier.size(27.dp))
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "token pln")) {
                         OutlinedButton(onClick = args.onContact, modifier = Modifier.weight(1f)) {
