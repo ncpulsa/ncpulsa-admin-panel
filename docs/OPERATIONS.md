@@ -15,10 +15,10 @@ Buat database baru, import backup sesuai prosedur D1 terbaru, jalankan pemeriksa
 - Admin gagal login: pastikan seed role sudah dijalankan, bootstrap hanya sekali, status admin aktif, dan cookie Secure dipakai lewat HTTPS. Lokal HTTPS/cookie bisa berbeda.
 - API 401: cek cookie, domain Pages/Worker, `APP_ORIGIN`, dan credentials include.
 - CORS: set `APP_ORIGIN` persis sama dengan origin Pages termasuk protokol.
-- Otomax gagal: pastikan ID, User, Production PIN/Password, `NCPULSA_RELAY_URL`, `NCPULSA_RELAY_SECRET`, IP Production, dan pengunci relay sesuai.
-- Produk tidak muncul: katalog bersumber dari database NcPulsa, bukan endpoint price-list Otomax. Pastikan produk diimpor/dimasukkan dengan `provider_sku` yang tepat dan status aktif.
-- Saldo provider kosong/tidak terbaru: saldo hanya dapat dibaca dari field saldo pada respons transaksi/inquiry Otomax; bukan cek saldo live. Jangan membuat transaksi dummy untuk memperbarui saldo.
-- Callback tidak diterima: cek callback URL, protokol GET, parameter documented, allowlist IP, log Worker, dan pencocokan `clientid` pending.
+- Digiflazz gagal: periksa Username/API Key Buyer, URL relay HTTPS, shared secret, ekstensi PHP cURL, IP whitelist, dan log Worker.
+- Produk tidak muncul: pastikan kredensial Buyer tersimpan, relay price-list dapat diakses, sinkronisasi katalog berhasil, dan SKU aktif.
+- Saldo provider kosong: cek endpoint saldo Digiflazz melalui relay, kredensial, dan respons provider. Jangan membuat transaksi dummy untuk memperbarui saldo.
+- Webhook tidak diterima: cek URL webhook Digiflazz, hook ID, secret HMAC-SHA1, handshake, dan log Worker.
 - Transaksi pending: jangan polling lebih cepat dari 1 menit; gunakan `idtrx` yang sama dan jangan cek transaksi lebih dari 90 hari.
 - Refund/deposit tidak masuk: periksa status transaksi/deposit, wallet ledger unik, wallet pengguna, dan log audit; jangan mengkredit saldo manual tanpa ledger.
 - Payment gateway gagal: adapter belum disediakan; cek dokumen provider dan jangan menganggap redirect sukses sebagai pembayaran.

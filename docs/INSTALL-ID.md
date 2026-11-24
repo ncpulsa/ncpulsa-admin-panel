@@ -42,15 +42,17 @@
 3. Upload bukti transfer harus memakai Worker, validasi MIME (JPEG/PNG/PDF), ukuran maksimum, nama object acak, dan akses privat. Jangan membuat bucket publik untuk bukti transfer.
 4. Pada rilis ini binding R2 sudah disiapkan, tetapi endpoint upload/deposit dengan signed URL belum diaktifkan.
 
-## F. Provider transaksi Otomax + API katalog Production
-1. Masuk Member Digiflazz → Buyer Area → Connection → Otomax. Di halaman ini, ambil ID Mitra, User, Production PIN, dan Production Password.
-2. Pastikan IP Production yang digunakan oleh relay hosting sudah didaftarkan pada pengaturan koneksi Otomax. Worker memanggil relay PHP melalui HTTPS; jangan mengasumsikan IP Cloudflare Worker adalah IP relay.
-3. Pastikan `NCPULSA_RELAY_URL` mengarah ke relay HTTPS NcPulsa dan `NCPULSA_RELAY_SECRET` sama persis dengan secret relay.
-4. Buka menu Pengaturan Provider di NcPulsa, masukkan ID Mitra, User, Production PIN, dan Production Password. Rahasia disimpan terenkripsi di D1.
-5. Callback Otomax diarahkan ke `https://ALAMAT-WORKER.workers.dev/api/provider/otomax/callback?token=TOKEN_RAHASIA`. Atur token dan allowlist IP callback sesuai sumber yang telah dikonfirmasi.
-6. Di panel Pengaturan Provider → API Katalog Produk Production, masukkan Username API Buyer dan API Key Production. API Key disimpan terenkripsi di D1. API ini hanya membaca daftar harga; tidak ada mode Development dan tidak dipakai untuk transaksi atau cek saldo.\n7. Klik **Impor / Sinkronkan Produk** untuk mengambil katalog prabayar dan pascabayar. Batas resmi price-list adalah maksimal satu sinkronisasi seluruh katalog setiap 5 menit. Kode `buyer_sku_code` disimpan sebagai `provider_sku`; pastikan nilainya sama dengan kode produk Otomax. Harga jual manual dan margin otomatis dipertahankan.
-8. Saldo yang ditampilkan di NcPulsa adalah saldo terakhir yang dilaporkan pada respons transaksi/inquiry. Otomax Buyer tidak menyediakan endpoint saldo mandiri yang terdokumentasi.
-9. Pengunci Worker `OTOMAX_PRODUCTION_ENABLED` dan pengunci relay `$NCPULSA_RELAY_ALLOW_PRODUCTION` harus tetap tertutup sampai saldo, kredensial, IP, callback, dan pengujian staging diverifikasi. Jangan kirim transaksi percobaan menggunakan saldo sungguhan.
+## F. Provider transaksi Digiflazz Buyer API (satu-satunya provider)
+
+1. Upload `hosting/digiflazz-relay.php` ke hosting HTTPS, misalnya `https://ncpulsa.my.id/digiflazz-relay.php`.
+2. Pastikan PHP 7.2+ dan ekstensi cURL aktif. Buat `relay-config.php` privat yang menetapkan `$NCPULSA_RELAY_SECRET` dengan string acak minimal 32 karakter.
+3. Simpan shared secret yang sama sebagai Worker Secret `NCPULSA_RELAY_SECRET`; atur `NCPULSA_RELAY_URL` ke alamat relay HTTPS tersebut.
+4. Daftarkan IP outbound hosting pada whitelist Digiflazz. Action `ip_check` pada relay dapat digunakan untuk membaca IP keluar.
+5. Pada menu Pengaturan Provider → API Katalog Produk, simpan Username Buyer dan API Key Production. API Key disimpan terenkripsi dan dipakai bersama untuk katalog dan transaksi.
+6. Atur `DIGIFLAZZ_WEBHOOK_SECRET` (minimal 32 karakter) dan `DIGIFLAZZ_WEBHOOK_ID` sesuai hook yang didaftarkan.
+7. Daftarkan webhook `https://ALAMAT-WORKER.workers.dev/api/provider/digiflazz/webhook`; pastikan ping/handshake berhasil.
+8. Sinkronkan katalog dan cek saldo. Lakukan tes hanya di staging/akun yang disetujui; jangan membuat transaksi uang sungguhan sebagai tes.
+9. Biarkan `DIGIFLAZZ_PRODUCTION_ENABLED=false` sampai relay, whitelist, webhook, saldo, dan seluruh tes staging diverifikasi. Baru kemudian buka gate secara sengaja.
 
 ## G. Payment gateway
 1. Pilih gateway berizin dan buat akun merchant.

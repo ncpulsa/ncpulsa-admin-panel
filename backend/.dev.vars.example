@@ -1,12 +1,10 @@
 SESSION_SECRET=REPLACE_WITH_RANDOM_32_BYTE_OR_LONGER_SECRET
 BOOTSTRAP_SECRET=REPLACE_WITH_TEMPORARY_BOOTSTRAP_SECRET
-# Otomax relay only. The production relay lock is also enforced in otomax-relay.php.
-NCPULSA_RELAY_URL=https://ncpulsa.my.id/otomax-relay.php
-NCPULSA_RELAY_SECRET=REPLACE_WITH_RELAY_SHARED_SECRET
-OTOMAX_PRODUCTION_ENABLED=false
-# Optional Otomax callback protection. Use only confirmed source IPs.
-OTOMAX_CALLBACK_TOKEN=REPLACE_WITH_LONG_RANDOM_CALLBACK_TOKEN
-OTOMAX_CALLBACK_IPS=
-# Payment gateway secrets reserved; integration is not active yet.
+# Digiflazz-only Buyer API relay. Keep Production disabled until hosting + webhook are verified.
+NCPULSA_RELAY_URL=https://ncpulsa.my.id/digiflazz-relay.php
+NCPULSA_RELAY_SECRET=REPLACE_WITH_RANDOM_32_BYTE_OR_LONGER_SHARED_SECRET
+DIGIFLAZZ_PRODUCTION_ENABLED=false
+DIGIFLAZZ_WEBHOOK_SECRET=REPLACE_WITH_RANDOM_WEBHOOK_SECRET
+DIGIFLAZZ_WEBHOOK_ID=REPLACE_WITH_DIGIFLAZZ_HOOK_ID
 PAYMENT_GATEWAY_API_KEY=
 PAYMENT_GATEWAY_SECRET=
