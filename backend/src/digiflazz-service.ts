@@ -95,16 +95,18 @@ function classify(data: any, httpStatus: number): DigiflazzState {
   if (!data) return 'unknown';
   const status = String(data.status || '').trim().toLowerCase();
   const rc = String(data.rc || '').trim();
-  // A clear provider-side balance rejection is terminal even when Digiflazz
-  // returns a non-2xx HTTP status or omits status/rc from its error response.
-  // This check must precede the HTTP-status guard so rejected orders do not
-  // remain pending merely because the provider used HTTP 4xx/5xx.
   const providerMessage = String(data?.message || '').trim().toLowerCase();
-  if (!status && /saldo\s+(tidak\s+cukup|tidak\s+mencukupi|kurang)|insufficient\s+balance|not\s+enough\s+balance/.test(providerMessage)) return 'failed';
+
+  // Explicit terminal rejection from Digiflazz must win even when the
+  // provider responds with HTTP 4xx/5xx. RC 44 is Digiflazz insufficient
+  // balance; status Gagal is an explicit final failure.
+  if (status === 'gagal' || status === 'failed' || rc === '44' ||
+      /saldo\s+(tidak\s+cukup|tidak\s+mencukupi|kurang)|insufficient\s+balance|not\s+enough\s+balance/.test(providerMessage)) {
+    return 'failed';
+  }
+
   if (httpStatus < 200 || httpStatus >= 300) return 'unknown';
-  // Explicit provider status wins; response code is only a fallback when status is absent.
   if (status === 'sukses' || status === 'success') return 'success';
-  if (status === 'gagal' || status === 'failed') return 'failed';
   if (status === 'pending' || status === 'proses' || status === 'process') return 'pending';
   if (!status && rc === '00') return 'success';
   if (!status && rc === '02') return 'failed';
