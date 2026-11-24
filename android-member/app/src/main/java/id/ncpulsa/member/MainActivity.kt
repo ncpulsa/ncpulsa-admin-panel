@@ -247,7 +247,8 @@ private fun AuthScreen(
         Text("NcPulsa", color = Navy, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
         Text("Semua transaksi digital, lebih mudah.", color = Color(0xFF64748B), fontSize = 13.sp)
         Spacer(Modifier.height(28.dp))
-        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+        Card(
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(if (registerMode) "Buat akun Member" else "Selamat datang kembali", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Navy)
                 Text(if (registerMode) "Daftar untuk mulai menggunakan NcPulsa." else "Masuk ke akun NcPulsa Anda.", color = Color.Gray, fontSize = 13.sp)
@@ -260,6 +261,7 @@ private fun AuthScreen(
                 OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
                 Button(
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 5.dp, pressedElevation = 1.dp, disabledElevation = 0.dp),
                     onClick = { if (registerMode) onRegister(username.trim(), name.trim(), phone.trim(), email.trim(), password) else onLogin(username.trim(), password) },
                     enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank())),
                     modifier = Modifier.fillMaxWidth().height(50.dp)
@@ -484,7 +486,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
 
             if (error.isNotBlank()) {
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1F0)), shape = RoundedCornerShape(12.dp)) {
+                Card(
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1F0)), shape = RoundedCornerShape(12.dp)) {
                     Text(error, color = Color(0xFFB42318), fontSize = 12.sp, modifier = Modifier.padding(12.dp))
                 }
             }
@@ -591,6 +594,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                     postpaidCategories.forEach { (category, count) ->
                         Card(
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
                             modifier = Modifier.fillMaxWidth().clickable {
                                 selectedCategory = "Pascabayar: $category"
                                 destination = ""
@@ -643,6 +647,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     if (voucherBrands.isEmpty() && !productsLoading) EmptyHistory("Voucher belum tersedia", "Produk voucher belum aktif di katalog.")
                     voucherBrands.forEach { brand ->
                         Card(
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
                             modifier = Modifier.fillMaxWidth().clickable {
                                 selectedVoucherBrand = brand
                                 destination = ""
@@ -667,7 +672,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     Text("Pilih penyedia e-wallet terlebih dahulu.", color = Color(0xFF64748B), fontSize = 12.sp)
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (walletBrands.isEmpty() && !productsLoading) EmptyHistory("E-Wallet belum tersedia", "Produk DANA/OVO atau e-wallet lain belum aktif di katalog.")
-                    walletBrands.forEach { brand -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedWalletBrand = brand; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
+                    walletBrands.forEach { brand -> Card(
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),modifier = Modifier.fillMaxWidth().clickable { selectedWalletBrand = brand; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
                 }
             } else if (selectedCategory == "Game" && selectedGameBrand.isBlank()) {
                 val gameBrands = products.filter { isGameCatalogProduct(it) }.map { gameProviderName(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it }
@@ -676,7 +682,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     Text("Pilih game terlebih dahulu, lalu masukkan User ID / Player ID.", color = Color(0xFF64748B), fontSize = 12.sp)
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (gameBrands.isEmpty() && !productsLoading) EmptyHistory("Game belum tersedia", "Produk game belum aktif di katalog.")
-                    gameBrands.forEach { brand -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedGameBrand = brand; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
+                    gameBrands.forEach { brand -> Card(
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),modifier = Modifier.fillMaxWidth().clickable { selectedGameBrand = brand; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
                 }
             } else when (selectedCategory) {
                 "Pulsa" -> PulsaScreen(categoryArgs)
@@ -771,6 +778,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             },
             confirmButton = {
                 Button(
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 5.dp, pressedElevation = 1.dp, disabledElevation = 0.dp),
                     enabled = !purchaseBusy && (if (mobilePurchase) mobileNumberValid else destination.isNotBlank()) &&
                         (postpaid || (customSellingPriceText.toLongOrNull()?.let { it > 0L } == true)) &&
                         (!postpaid || inquiry == null || inquiry?.optString("status") == "success" || inquiry?.optString("status") == "pending" || inquiry?.optString("status") == "unknown"),
@@ -839,7 +847,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     if (!notificationsLoading && notifications.isEmpty())
                         Text("Belum ada notifikasi transaksi.", color = Color.Gray, fontSize = 13.sp)
                     notifications.forEach { note ->
-                        Card(colors = CardDefaults.cardColors(containerColor = if (note.optString("read_at").isBlank()) Color(0xFFEAF2FF) else Color(0xFFF8FAFC))) {
+                        Card(
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),colors = CardDefaults.cardColors(containerColor = if (note.optString("read_at").isBlank()) Color(0xFFEAF2FF) else Color(0xFFF8FAFC))) {
                             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(note.optString("title"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 Text(note.optString("message"), color = Color.DarkGray, fontSize = 12.sp)
@@ -882,7 +891,8 @@ private fun AppMark() {
 
 @Composable
 private fun PhotoBanner(imageRes: Int) {
-    Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.width(226.dp).height(126.dp)) {
+    Card(
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),shape = RoundedCornerShape(16.dp), modifier = Modifier.width(226.dp).height(126.dp)) {
         Image(
             painter = painterResource(imageRes),
             contentDescription = "Banner promosi NcPulsa",
@@ -1029,6 +1039,7 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
                     }
                     if (status == "pending") {
                         Button(
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 5.dp, pressedElevation = 1.dp, disabledElevation = 0.dp),
                             onClick = {
                                 checkingId = item.optString("id")
                                 checkMessage = ""
@@ -1172,7 +1183,8 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     "rejected", "expired" -> Color(0xFFB42318)
                     else -> Color(0xFFB7791F)
                 }
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Card(
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1240,6 +1252,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
         }
 
         Card(
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             shape = RoundedCornerShape(20.dp),
             modifier = Modifier.fillMaxWidth()
@@ -1322,7 +1335,8 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             }
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+        Card(
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
                 Icon(Icons.Default.Info, contentDescription = null, tint = Blue)
                 Spacer(Modifier.width(9.dp))
@@ -1334,6 +1348,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
         }
 
         Button(
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 5.dp, pressedElevation = 1.dp, disabledElevation = 0.dp),
             onClick = {
                 val amount = amountText.toLongOrNull()
                 if (amount == null || amount < 1000L || amount > 100000000L) {
@@ -1365,7 +1380,8 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             else Text("Buat permintaan deposit", fontWeight = FontWeight.Bold)
         }
         if (notice.isNotBlank()) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F7EE)), shape = RoundedCornerShape(12.dp)) {
+            Card(
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F7EE)), shape = RoundedCornerShape(12.dp)) {
                 Text(notice, color = Color(0xFF16803C), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(13.dp))
             }
         }
@@ -1374,7 +1390,8 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             val transferAmount = deposit.optLong("transfer_amount")
             val baseAmount = deposit.optLong("base_amount")
             val status = deposit.optString("status", "pending").lowercase()
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Card(
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(color = Color(0xFFE8F7EE), shape = RoundedCornerShape(12.dp)) {
@@ -1618,7 +1635,8 @@ private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout
         }
 
         if (loading && data == null) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+            Card(
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
                 Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Blue)
                     Spacer(Modifier.width(12.dp))
@@ -1627,7 +1645,8 @@ private fun ProfileScreen(token: String, modifier: Modifier = Modifier, onLogout
             }
         }
         if (error.isNotBlank()) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1F0)), shape = RoundedCornerShape(14.dp)) {
+            Card(
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1F0)), shape = RoundedCornerShape(14.dp)) {
                 Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFFB42318))
                     Spacer(Modifier.width(9.dp))
@@ -1742,7 +1761,8 @@ private fun ProfileDetailRow(icon: androidx.compose.ui.graphics.vector.ImageVect
 
 @Composable
 internal fun EmptyHistory(title: String, description: String) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+    Card(
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Default.History, contentDescription = null, tint = Blue, modifier = Modifier.size(32.dp))
             Text(title, color = Navy, fontWeight = FontWeight.Bold)
