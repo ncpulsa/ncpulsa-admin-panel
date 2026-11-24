@@ -300,6 +300,16 @@ routes.post('/transactions', async c => {
   if (String(quote.product.product_type || 'prepaid') !== 'prepaid')
     return c.json({ error: 'Produk pascabayar harus melalui alur inquiry dan pembayaran. Endpoint ini hanya untuk prabayar.' }, 400);
 
+  // Harga jual khusus hanya berlaku pada transaksi ini; tidak disimpan ke user_prices atau katalog.
+  const requestedSelling = body.selling_price;
+  let transactionSelling = Number(quote.selling);
+  if (requestedSelling !== undefined && requestedSelling !== null && String(requestedSelling).trim() !== '') {
+    const parsedSelling = Number(requestedSelling);
+    if (!Number.isSafeInteger(parsedSelling) || parsedSelling < Number(quote.cost) || parsedSelling > 1000000000)
+      return c.json({ error: 'Harga jual harus berupa angka bulat, minimal sama dengan harga modal, dan maksimal Rp1.000.000.000.' }, 400);
+    transactionSelling = parsedSelling;
+  }
+
   const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.configured)
     return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap.' }, 503);
@@ -311,12 +321,12 @@ routes.post('/transactions', async c => {
   try {
     reserved = await c.env.DB.batch([
       c.env.DB.prepare('UPDATE wallets SET balance=balance-?,updated_at=? WHERE user_id=? AND balance>=? AND NOT EXISTS(SELECT 1 FROM transactions WHERE user_id=? AND idempotency_key=?)')
-        .bind(quote.selling, now, member.id, quote.selling, member.id, idempotencyKey),
+        .bind(transactionSelling, now, member.id, transactionSelling, member.id, idempotencyKey),
       c.env.DB.prepare('UPDATE transaction_sequences SET next_value=next_value+1 WHERE id=1 AND changes()=1'),
       c.env.DB.prepare('INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at,idempotency_key,provider_mode) SELECT ?,?,?,(SELECT CAST(next_value-1 AS TEXT) FROM transaction_sequences WHERE id=1),?,?,?,?,\'pending\',?,?,?,\'production\' WHERE changes()=1')
-        .bind(transactionId, member.id, productId, destination, quote.cost, quote.selling, quote.selling - quote.cost, now, now, idempotencyKey),
+        .bind(transactionId, member.id, productId, destination, quote.cost, transactionSelling, transactionSelling - quote.cost, now, now, idempotencyKey),
       c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,\"debit\",\"transaction_purchase\",?,\"Pembelian produk melalui Digiflazz API\",? WHERE changes()=1')
-        .bind(debitId, member.id, -quote.selling, transactionId, now)
+        .bind(debitId, member.id, -transactionSelling, transactionId, now)
     ]);
   } catch {
     const duplicate = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,created_at FROM transactions WHERE user_id=? AND idempotency_key=?')
