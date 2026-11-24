@@ -721,7 +721,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             }
                             OutlinedButton(onClick = {
                                 startVoiceRecognition()
-                            }, modifier = Modifier.weight(1f), enabled = !voiceBusy) {
+                            }, modifier = Modifier.weight(1f)) {
                                 Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(5.dp))
                                 Text("Suara", fontSize = 12.sp)
