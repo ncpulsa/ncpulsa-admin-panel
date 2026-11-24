@@ -1473,22 +1473,25 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                             Text(if (bankError.isNotBlank()) bankError else "Rekening pembayaran belum tersedia. Hubungi admin NcPulsa.", color = Color(0xFFB42318), fontSize = 12.sp)
                         } else {
                             Column(
-                                Modifier.fillMaxWidth().heightIn(max = 190.dp).verticalScroll(rememberScrollState()),
+                                Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 bankAccounts.forEach { bank ->
-                                Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(bank.optString("bank_name", "Transfer bank"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(bank.optString("account_number"), color = Blue, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                                        TextButton(onClick = { clipboard.setText(AnnotatedString(bank.optString("account_number"))) }) {
-                                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
-                                            Spacer(Modifier.width(3.dp))
-                                            Text("Salin", fontSize = 11.sp)
+                                    Column(
+                                        Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(bank.optString("bank_name", "Transfer bank"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(bank.optString("account_number"), color = Blue, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                                            TextButton(onClick = { clipboard.setText(AnnotatedString(bank.optString("account_number"))) }) {
+                                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
+                                                Spacer(Modifier.width(3.dp))
+                                                Text("Salin", fontSize = 11.sp)
+                                            }
                                         }
+                                        Text("Atas nama " + bank.optString("account_name"), color = Color.DarkGray, fontSize = 11.sp)
                                     }
-                                    Text("Atas nama " + bank.optString("account_name"), color = Color.DarkGray, fontSize = 11.sp)
-                                }
                                 }
                             }
                         }
