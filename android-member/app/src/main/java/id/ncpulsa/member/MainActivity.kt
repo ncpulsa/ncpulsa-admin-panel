@@ -830,7 +830,7 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
         shape = RoundedCornerShape(22.dp),
         color = Color.White,
         shadowElevation = 6.dp,
-        modifier = Modifier.width(70.dp).height(100.dp)
+        modifier = Modifier.width(72.dp).height(104.dp)
     ) {
         Column(
             modifier = Modifier
@@ -844,7 +844,7 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
                 shape = RoundedCornerShape(15.dp),
                 color = Color.White,
                 shadowElevation = 3.dp,
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Box(
                     modifier = Modifier.padding(3.dp)
@@ -855,7 +855,7 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
                         icon,
                         contentDescription = label,
                         tint = Color(0xFF1677F2),
-                        modifier = Modifier.size(27.dp)
+                        modifier = Modifier.size(29.dp)
                     )
                 }
             }
