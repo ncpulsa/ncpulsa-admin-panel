@@ -1590,6 +1590,11 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         finally { loading = false }
     }
 
+    if (showReferral) {
+        ReferralScreen(token = token, modifier = modifier, onBack = { showReferral = false })
+        return
+    }
+
     val data = profile
     val displayName = data?.optString("name").orEmpty().ifBlank { "Member NcPulsa" }
     val username = data?.optString("username").orEmpty().ifBlank { "-" }
@@ -1770,8 +1775,6 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                 Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Blue)
             }
         }
-        if (showReferral) ReferralDialog(token = token, onDismiss = { showReferral = false })
-
         Text("PREFERENSI & KEAMANAN", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -1835,7 +1838,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
 }
 
 @Composable
-private fun ReferralDialog(token: String, onDismiss: () -> Unit) {
+private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack: () -> Unit) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
@@ -1861,19 +1864,39 @@ private fun ReferralDialog(token: String, onDismiss: () -> Unit) {
     val withdrawals = data?.optJSONArray("withdrawals")
     val available = data?.optLong("available_commission", 0L) ?: 0L
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Referral & Komisi", color = Navy, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Ajak pengguna bergabung menggunakan kode referral Anda. Komisi mengikuti transaksi yang memenuhi ketentuan.", color = Color(0xFF64748B), fontSize = 12.sp)
+    Column(
+        modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                color = Color.White,
+                shape = RoundedCornerShape(12.dp),
+                shadowElevation = 3.dp,
+                modifier = Modifier.size(42.dp).clickable(onClick = onBack)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke profil", tint = Navy)
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Referral & Komisi", color = Navy, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Kelola jaringan dan pendapatan referral", color = Color(0xFF64748B), fontSize = 11.sp)
+            }
+            IconButton(onClick = { refresh++ }, enabled = !loading) {
+                Icon(Icons.Default.Refresh, contentDescription = "Muat ulang referral", tint = Blue)
+            }
+        }
+        Text("Ajak pengguna bergabung menggunakan kode referral Anda. Komisi mengikuti transaksi yang memenuhi ketentuan.", color = Color(0xFF64748B), fontSize = 12.sp)
                 if (loading && data == null) Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Blue) }
                 if (error.isNotBlank()) {
                     Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
                     TextButton(onClick = { refresh++ }) { Text("Coba lagi") }
                 }
                 if (data != null) {
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)), shape = RoundedCornerShape(16.dp)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("KODE REFERRAL ANDA", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text(code, color = Navy, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
@@ -1894,7 +1917,7 @@ private fun ReferralDialog(token: String, onDismiss: () -> Unit) {
                         ReferralMetric("Downline", (data?.optLong("downline_count", 0L) ?: 0L).toString(), Modifier.weight(1f))
                         ReferralMetric("Total komisi", rupiah(data?.optLong("commission_total", 0L) ?: 0L), Modifier.weight(1f))
                     }
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF2FBF6)), shape = RoundedCornerShape(14.dp)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF2FBF6)), shape = RoundedCornerShape(14.dp), elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("KOMISI TERSEDIA", color = Color(0xFF47735A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text(rupiah(available), color = Color(0xFF167A45), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
@@ -1956,14 +1979,12 @@ private fun ReferralDialog(token: String, onDismiss: () -> Unit) {
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Tutup") } }
-    )
+    }
 }
 
 @Composable
 private fun ReferralMetric(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(label, color = Color(0xFF64748B), fontSize = 10.sp)
             Text(value, color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
