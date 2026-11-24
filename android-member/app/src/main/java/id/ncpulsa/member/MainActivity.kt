@@ -1139,6 +1139,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                     if (item.optString("provider_message").isNotBlank()) Text(item.optString("provider_message"), color = Color.Gray, fontSize = 12.sp)
                     Text(item.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
                     if (status == "success") {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton(
                             onClick = {
                                 val address = selectedPrinterAddress
