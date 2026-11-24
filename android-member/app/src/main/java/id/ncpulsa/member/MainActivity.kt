@@ -856,9 +856,9 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
     var pairedPrinters by remember { mutableStateOf(emptyList<PairedPrinter>()) }
     var printerError by remember { mutableStateOf("") }
     var printingAddress by remember { mutableStateOf("") }
+    val context = LocalContext.current
     val printerPrefs = remember { context.getSharedPreferences("ncpulsa_printer", 0) }
     var paperColumns by remember { mutableIntStateOf(printerPrefs.getInt("paper_columns", 32).let { if (it == 48) 48 else 32 }) }
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     fun loadPairedPrinters() {
         try {
