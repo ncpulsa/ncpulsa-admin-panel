@@ -1991,7 +1991,6 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                         }
                     }
                 }
-            }
     }
 }
 
