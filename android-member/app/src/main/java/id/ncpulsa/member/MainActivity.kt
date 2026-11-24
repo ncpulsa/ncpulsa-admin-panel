@@ -834,6 +834,8 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
     var checkingId by remember { mutableStateOf("") }
     var checkMessage by remember { mutableStateOf("") }
     var printerForTx by remember { mutableStateOf<JSONObject?>(null) }
+    var receiptPreviewForTx by remember { mutableStateOf<JSONObject?>(null) }
+    var receiptPriceText by remember { mutableStateOf("") }
     var pairedPrinters by remember { mutableStateOf(emptyList<PairedPrinter>()) }
     var printerError by remember { mutableStateOf("") }
     var printingAddress by remember { mutableStateOf("") }
@@ -890,12 +892,9 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
                     if (status == "success") {
                         OutlinedButton(
                             onClick = {
-                                printerForTx = item
+                                receiptPreviewForTx = item
+                                receiptPriceText = item.optLong("selling_price", 0L).toString()
                                 printerError = ""
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                                    ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-                                ) bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
-                                else loadPairedPrinters()
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Icon(Icons.Default.Print, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Cetak struk") }
@@ -930,8 +929,102 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
         }
     }
 
+    val previewTx = receiptPreviewForTx
+    if (previewTx != null) {
+        val previewPrice = receiptPriceText.toLongOrNull() ?: previewTx.optLong("selling_price", 0L)
+        val previewReceipt = buildString {
+            appendLine("NC PULSA")
+            appendLine("STRUK PEMBELIAN")
+            appendLine("--------------------------------")
+            appendLine("NO. RESI       : " + previewTx.optString("provider_ref", "-"))
+            appendLine("NO. TUJUAN     : " + previewTx.optString("destination", "-"))
+            appendLine("PRODUK         : " + previewTx.optString("product_name", "-"))
+            appendLine("KETERANGAN     : " + previewTx.optString("provider_message", "Transaksi berhasil"))
+            appendLine("STATUS         : SUKSES")
+            appendLine("SN             : " + previewTx.optString("serial_number", "-"))
+            appendLine("HARGA          : " + rupiah(previewPrice))
+            appendLine("WAKTU          : " + previewTx.optString("created_at", "-"))
+            appendLine("--------------------------------")
+            appendLine("Terima kasih telah menggunakan")
+            appendLine("layanan NcPulsa.")
+        }
+        AlertDialog(
+            onDismissRequest = { receiptPreviewForTx = null },
+            title = { Text("Cetak Struk", color = Navy, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Preview Struk", color = Color(0xFF64748B), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text("#" + previewTx.optString("provider_ref", "-"), color = Navy, fontWeight = FontWeight.Bold)
+                    }
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFEFA)),
+                        shape = RoundedCornerShape(8.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE7E2D8))
+                    ) {
+                        Text(
+                            previewReceipt,
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            color = Color(0xFF344054),
+                            fontSize = 12.sp,
+                            lineHeight = 19.sp
+                        )
+                    }
+                    OutlinedTextField(
+                        value = receiptPriceText,
+                        onValueChange = { receiptPriceText = it.filter(Char::isDigit).take(12) },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Harga Jual (bisa diedit)") },
+                        leadingIcon = { Text("Rp", color = Blue, fontWeight = FontWeight.Bold) }
+                    )
+                    Text(
+                        "Perubahan harga hanya untuk tampilan struk. Tidak mengubah transaksi atau saldo di server.",
+                        color = Color(0xFF64748B),
+                        fontSize = 10.sp
+                    )
+                    if (printerError.isNotBlank()) Text(printerError, color = Color(0xFFB42318), fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = {
+                        val shareText = previewReceipt
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, shareText)
+                        }
+                        context.startActivity(Intent.createChooser(shareIntent, "Bagikan struk NcPulsa"))
+                    }) { Text("SIMPAN / SHARE") }
+                    Button(onClick = {
+                        val txToPrint = previewTx
+                        printerForTx = txToPrint
+                        receiptPreviewForTx = null
+                        printerError = ""
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+                        ) bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                        else loadPairedPrinters()
+                    }) {
+                        Icon(Icons.Default.Print, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("PRINT")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { receiptPreviewForTx = null }) { Text("Tutup") }
+            },
+            containerColor = Color.White
+        )
+    }
+
     val receiptTx = printerForTx
     if (receiptTx != null) {
+        val finalReceiptPrice = receiptPriceText.toLongOrNull() ?: receiptTx.optLong("selling_price", 0L)
         AlertDialog(
             onDismissRequest = { if (printingAddress.isBlank()) printerForTx = null },
             title = { Text("Pilih printer Bluetooth", color = Navy, fontWeight = FontWeight.Bold) },
@@ -950,18 +1043,18 @@ private fun TransactionsScreen(token: String, modifier: Modifier = Modifier) {
                                 val receipt = buildString {
                                     val separator = "-".repeat(paperColumns)
                                     appendLine("NC PULSA".padStart((paperColumns + 8) / 2))
-                                    appendLine("STRUK TRANSAKSI")
+                                    appendLine("STRUK PEMBELIAN")
                                     appendLine(separator)
-                                    appendLine("ID     : " + receiptTx.optString("provider_ref"))
-                                    appendLine("Produk : " + receiptTx.optString("product_name").take(paperColumns - 9))
-                                    appendLine("Tujuan : " + receiptTx.optString("destination").take(paperColumns - 9))
-                                    appendLine("Total  : " + rupiah(receiptTx.optLong("selling_price")))
-                                    appendLine("Status : BERHASIL")
+                                    appendLine("NO. RESI : " + receiptTx.optString("provider_ref"))
+                                    appendLine("NO. TUJUAN: " + receiptTx.optString("destination").take(paperColumns - 12))
+                                    appendLine("PRODUK   : " + receiptTx.optString("product_name").take(paperColumns - 11))
+                                    appendLine("STATUS   : SUKSES")
                                     if (receiptTx.optString("serial_number").isNotBlank()) {
-                                        appendLine("SN     :")
+                                        appendLine("SN       :")
                                         appendLine(receiptTx.optString("serial_number"))
                                     }
-                                    appendLine("Waktu  : " + receiptTx.optString("created_at"))
+                                    appendLine("HARGA    : " + rupiah(finalReceiptPrice))
+                                    appendLine("WAKTU    : " + receiptTx.optString("created_at"))
                                     appendLine(separator)
                                     appendLine("Terima kasih telah menggunakan")
                                     appendLine("layanan NcPulsa")
