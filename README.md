@@ -1,24 +1,43 @@
 # NcPulsa Admin Panel
 
-React + Vite, Hono Cloudflare Workers, D1, R2.
+Admin console berbasis React + Vite (Cloudflare Pages), Hono (Cloudflare Workers), D1, R2, dan Cron Triggers.
 
-## Provider transaksi
-Digiflazz Buyer API adalah satu-satunya provider transaksi. Otomax route dan panel tidak dipasang. Transaksi prabayar/pascabayar, katalog, saldo, status, dan webhook memakai backend Digiflazz melalui relay HTTPS PHP. Production gate tetap false sampai hosting, whitelist IP, webhook, dan pengujian staging diverifikasi.
+> **Status rilis:** NcPulsa memakai Digiflazz Buyer API sebagai satu-satunya jalur provider transaksi. Katalog dan saldo menggunakan API Digiflazz melalui relay HTTPS khusus. Production gate tetap nonaktif sampai relay, webhook, whitelist IP, dan seluruh pengujian staging diverifikasi. Jangan membuka transaksi produksi sebelum saldo, relay, callback, dan pengujian diverifikasi.
 
-## Menjalankan
-1. Node.js 20+, npm 10+, Wrangler 4.
-2. `npm install`
-3. Pastikan D1 ID pada `backend/wrangler.toml` benar.
-4. `npm run db:migrate:local`
-5. `npm run dev:api` dan `npm run dev`.
+## Struktur
+- `frontend/` UI responsif React
+- `backend/` API Worker Hono
+- `database/migrations/` skema D1
+- `database/seeds/` role dan permission awal
+- `docs/` panduan instalasi, API, integrasi, operasi
+- `cloudflare/` contoh konfigurasi Pages dan Worker
+- `scripts/` utilitas bootstrap
+- `tests/` pengujian backend
 
-## Keamanan dan konfigurasi
-- Simpan `SESSION_SECRET`, `BOOTSTRAP_SECRET`, `NCPULSA_RELAY_SECRET`, `DIGIFLAZZ_WEBHOOK_SECRET` sebagai Worker secrets; jangan commit rahasia.
-- Simpan Username Buyer dan API Key pada menu API Katalog; API Key dienkripsi di D1.
-- Unggah `hosting/digiflazz-relay.php` ke hosting HTTPS, siapkan `relay-config.php` privat dengan `$NCPULSA_RELAY_SECRET` yang sama.
-- Daftarkan IP outbound hosting pada whitelist Digiflazz.
-- Atur `NCPULSA_RELAY_URL`, `DIGIFLAZZ_WEBHOOK_SECRET`, `DIGIFLAZZ_WEBHOOK_ID`.
-- Daftarkan webhook `/api/provider/digiflazz/webhook`.
-- Biarkan `DIGIFLAZZ_PRODUCTION_ENABLED=false` sampai semua tes staging lulus.
+## Persyaratan
+Node.js 20+, npm 10+, akun Cloudflare, Wrangler 4.
 
-Baca `docs/INSTALL-ID.md`, `docs/API.md`, dan `docs/FEATURE-STATUS.md`.
+## Jalankan lokal
+1. `npm install`
+2. Buat database D1 lokal: `npx wrangler d1 create ncpulsa-db` (simpan ID database ke `backend/wrangler.toml`).
+3. `npm run db:migrate:local`
+4. Seed role: lihat `docs/INSTALL-ID.md` bagian database.
+5. Jalankan API: `npm run dev:api`
+6. Di terminal lain: `npm run dev`
+7. Buka `http://localhost:5173`.
+
+Frontend menggunakan `VITE_API_BASE_URL` dan API lokal default `http://127.0.0.1:8787`.
+
+## Security
+- Buat `SESSION_SECRET` dan `BOOTSTRAP_SECRET` kuat secara acak, lalu simpan sebagai Worker Secrets.
+- Jangan commit `.dev.vars`, `.env`, atau kredensial provider.
+- Bootstrap hanya bisa dilakukan sekali saat tabel admin kosong.
+- Untuk production, gunakan HTTPS dan sesuaikan `APP_ORIGIN`.
+- Kredensial Digiflazz Buyer disimpan terenkripsi di D1; request provider dikirim melalui relay HTTPS khusus.
+
+Baca `docs/INSTALL-ID.md`, `docs/API.md`, dan `docs/FEATURE-STATUS.md` sebelum deploy.
+
+
+## Upgrade 2
+
+Upgrade ini memakai Digiflazz Buyer API untuk transaksi prabayar/pascabayar, webhook/refund/komisi, sinkronisasi katalog, quote harga berprioritas, harga khusus pengguna, deposit proof R2, laporan CSV, promo, customer service, audit log, dan kontrol UI. Lihat `docs/FEATURE-STATUS.md` untuk batasan dan hasil pengujian aktual.
