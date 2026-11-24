@@ -10,11 +10,23 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class NcPulsaMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         getSharedPreferences("ncpulsa_member", Context.MODE_PRIVATE)
             .edit().putString("fcm_token", token).apply()
+        val session = getSharedPreferences("ncpulsa_member", Context.MODE_PRIVATE)
+            .getString("session_token", null)
+        if (!session.isNullOrBlank() && token.isNotBlank()) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                try { NcPulsaApi.registerFcmToken(token, session) }
+                catch (error: Exception) { android.util.Log.w("NcPulsaFCM", "Token registration failed", error) }
+            }
+        }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
