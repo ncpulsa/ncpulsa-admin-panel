@@ -1090,11 +1090,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     var pngBusyId by remember { mutableStateOf("") }
     var pngMessage by remember { mutableStateOf("") }
     val context = LocalContext.current
-    val storagePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        pngMessage = if (granted) "Izin penyimpanan diberikan. Tekan Simpan PNG atau Bagikan PNG sekali lagi." else "Izin penyimpanan diperlukan untuk membuat gambar PNG."
-    }
     var showPrinterSettings by remember { mutableStateOf(false) }
-    var printerSettingsItemId by remember { mutableStateOf("") }
     var receiptPreviewItemId by remember { mutableStateOf("") }
     var pairedPrinters by remember { mutableStateOf(emptyList<PairedPrinter>()) }
     var selectedPrinterAddress by remember { mutableStateOf<String?>(null) }
@@ -1136,6 +1132,123 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             error = e.message ?: "Riwayat transaksi gagal dimuat."
         } finally { loading = false }
     }
+    if (receiptPreviewItemId.isNotBlank()) {
+        val receiptItem = items.firstOrNull { it.optString("id") == receiptPreviewItemId }
+        if (receiptItem != null) {
+            Column(modifier.fillMaxSize().background(Page).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { receiptPreviewItemId = ""; printerError = ""; pngMessage = "" }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }
+                    Text("Preview Struk", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    IconButton(onClick = {
+                        showPrinterSettings = true
+                        printerSettingsMessage = ""
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
+                            bluetoothSettingsPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                        else scanPairedPrinters()
+                    }) { Icon(Icons.Default.Settings, contentDescription = "Pengaturan printer", tint = Blue) }
+                }
+                Text(receiptItem.optString("product_name", "Transaksi"), color = Navy, fontWeight = FontWeight.Bold)
+                Surface(modifier = Modifier.weight(1f).fillMaxWidth(), color = Color(0xFFFFFEFC), shape = RoundedCornerShape(8.dp), shadowElevation = 3.dp) {
+                    Text(formatThermalReceipt(shopName, receiptItem, receiptItem.optLong("selling_price", 0L), paperColumns),
+                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+                        color = Color.DarkGray, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp)
+                }
+                Text("Harga Jual: ${rupiah(receiptItem.optLong("selling_price", 0L))}", color = Navy, fontWeight = FontWeight.SemiBold)
+                Text(if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) "Printer terhubung" else "Printer belum terhubung",
+                    color = if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) Color(0xFF16803C) else Color(0xFFB7791F), fontSize = 12.sp)
+                if (printerError.isNotBlank()) Text(printerError, color = if (printerError.contains("berhasil") || printerError.contains("terhubung")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 12.sp)
+                if (pngMessage.isNotBlank()) Text(pngMessage, color = Color(0xFF16803C), fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        val address = selectedPrinterAddress
+                        if (address.isNullOrBlank() || !BluetoothReceiptPrinter.isConnected(address)) printerError = "Pilih dan hubungkan printer melalui Pengaturan terlebih dahulu."
+                        else {
+                            printingAddress = address
+                            val receipt = formatThermalReceipt(shopName, receiptItem, receiptItem.optLong("selling_price", 0L), paperColumns)
+                            scope.launch {
+                                try { BluetoothReceiptPrinter.print(context, address, receipt); printerError = "Struk berhasil dicetak." }
+                                catch (e: Exception) { printerError = e.message ?: "Gagal mencetak struk." }
+                                finally { printingAddress = "" }
+                            }
+                        }
+                    }, modifier = Modifier.weight(1f), enabled = printingAddress.isBlank() && pngBusyId.isBlank()) {
+                        Icon(Icons.Default.Print, contentDescription = null); Spacer(Modifier.width(5.dp)); Text(if (printingAddress.isNotBlank()) "Mencetak..." else "PRINT")
+                    }
+                    OutlinedButton(onClick = {
+                        pngBusyId = receiptItem.optString("id"); pngMessage = ""
+                        scope.launch {
+                            try {
+                                val uri = withContext(Dispatchers.IO) {
+                                    val bitmap = renderReceiptPng(shopName, receiptItem, receiptItem.optLong("selling_price", 0L), paperColumns)
+                                    try { saveReceiptPng(context, bitmap) } finally { bitmap.recycle() }
+                                }
+                                shareReceiptPng(context, uri); pngMessage = "Gambar struk siap dibagikan."
+                            } catch (e: Exception) { pngMessage = e.message ?: "Gagal membuat gambar untuk dibagikan." }
+                            finally { pngBusyId = "" }
+                        }
+                    }, modifier = Modifier.weight(1f), enabled = pngBusyId.isBlank() && printingAddress.isBlank()) {
+                        Icon(Icons.Default.Share, contentDescription = null); Spacer(Modifier.width(5.dp)); Text(if (pngBusyId.isNotBlank()) "Menyiapkan..." else "BAGIKAN")
+                    }
+                }
+            }
+        }
+        if (showPrinterSettings) {
+            AlertDialog(onDismissRequest = { showPrinterSettings = false },
+                icon = { Icon(Icons.Default.Bluetooth, contentDescription = null, tint = Blue) },
+                title = { Text("Pengaturan printer Bluetooth", color = Navy, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("Pilih printer. Perangkat akan dihubungkan tanpa mencetak otomatis.", color = Color(0xFF64748B), fontSize = 11.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = paperColumns == 32, onClick = { paperColumns = 32; printerPrefs.edit().putInt("paper_columns", 32).apply() }, label = { Text("Kertas 58 mm") })
+                            FilterChip(selected = paperColumns == 48, onClick = { paperColumns = 48; printerPrefs.edit().putInt("paper_columns", 48).apply() }, label = { Text("Kertas 80 mm") })
+                        }
+                        pairedPrinters.forEach { printer ->
+                            Surface(Modifier.fillMaxWidth().clickable {
+                                selectedPrinterAddress = printer.address
+                                printerPrefs.edit().putString("printer_address", printer.address).apply()
+                                printerSettingsMessage = "Menghubungkan ke ${printer.name}..."
+                                scope.launch {
+                                    try {
+                                        BluetoothReceiptPrinter.connect(context, printer.address)
+                                        printerSettingsMessage = "Printer ${printer.name} berhasil terhubung."
+                                        printerError = "Printer terhubung. Tekan PRINT jika ingin mencetak."
+                                    } catch (e: Exception) {
+                                        printerSettingsMessage = e.message ?: "Gagal menghubungkan printer."
+                                        printerError = printerSettingsMessage
+                                    }
+                                }
+                            }, color = if (selectedPrinterAddress == printer.address) Color(0xFFEAF2FF) else Color(0xFFF8FAFC), shape = RoundedCornerShape(12.dp)) {
+                                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(printer.name, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(printer.address, color = Color.Gray, fontSize = 10.sp)
+                                    }
+                                    if (BluetoothReceiptPrinter.isConnected(printer.address)) Icon(Icons.Default.CheckCircle, contentDescription = "Terhubung", tint = Color(0xFF16803C))
+                                }
+                            }
+                        }
+                        OutlinedButton(onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
+                                bluetoothSettingsPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                            else scanPairedPrinters()
+                        }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Refresh, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Pindai perangkat") }
+                        OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Default.Bluetooth, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Buka Bluetooth HP untuk pairing")
+                        }
+                        if (printerSettingsMessage.isNotBlank()) Text(printerSettingsMessage, color = if (printerSettingsMessage.contains("terhubung")) Color(0xFF16803C) else Color.Gray, fontSize = 11.sp)
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showPrinterSettings = false }) { Text("Selesai") } },
+                dismissButton = { TextButton(onClick = {
+                    scope.launch { BluetoothReceiptPrinter.disconnect() }
+                    selectedPrinterAddress = null
+                    printerPrefs.edit().remove("printer_address").apply()
+                    printerSettingsMessage = "Printer diputus."
+                }) { Text("Putuskan") } }
+            )
+        }
+    } else {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Riwayat transaksi", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -1174,323 +1287,8 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                                 Spacer(Modifier.width(8.dp))
                                 Text("Cetak struk")
                             }
-                            IconButton(
-                                onClick = {
-                                    printerSettingsItemId = item.optString("id")
-                                    showPrinterSettings = true
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                                        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-                                    ) bluetoothSettingsPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
-                                    else scanPairedPrinters()
-                                },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(Icons.Default.Settings, contentDescription = "Pengaturan printer Bluetooth", tint = Blue)
-                            }
+
                         }
-                        if (receiptPreviewItemId == item.optString("id")) {
-                            androidx.compose.ui.window.Dialog(
-                                onDismissRequest = { receiptPreviewItemId = "" },
-                                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-                            ) {
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(12.dp),
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = Color.White
-                                ) {
-                                    Column(
-                                        Modifier.fillMaxSize().padding(18.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Preview Struk :", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                            TextButton(
-                                                onClick = {
-                                                    printerSettingsItemId = item.optString("id")
-                                                    showPrinterSettings = true
-                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                                                        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-                                                    ) bluetoothSettingsPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
-                                                    else scanPairedPrinters()
-                                                }
-                                            ) {
-                                                Icon(Icons.Default.Settings, contentDescription = "Pengaturan Bluetooth")
-                                                Spacer(Modifier.width(5.dp))
-                                                Text("Setting")
-                                            }
-                                        }
-                                        Surface(
-                                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                                            color = Color(0xFFFFFEFC),
-                                            shape = RoundedCornerShape(8.dp),
-                                            shadowElevation = 3.dp
-                                        ) {
-                                            Text(
-                                                formatThermalReceipt(shopName, item, item.optLong("selling_price", 0L), paperColumns),
-                                                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
-                                                color = Color.DarkGray,
-                                                fontFamily = FontFamily.Monospace,
-                                                fontSize = 12.sp,
-                                                lineHeight = 18.sp
-                                            )
-                                        }
-                                        Text("Harga Jual: ${rupiah(item.optLong("selling_price", 0L))}", color = Navy, fontWeight = FontWeight.SemiBold)
-                                        if (printerError.isNotBlank()) Text(printerError, color = if (printerError.contains("berhasil")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 12.sp)
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Button(
-                                                onClick = {
-                                                    val address = selectedPrinterAddress
-                                                    if (address.isNullOrBlank()) printerError = "Pilih printer melalui Setting terlebih dahulu."
-                                                    else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                                                        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-                                                    ) printerError = "Izinkan akses Bluetooth untuk menggunakan printer."
-                                                    else {
-                                                        printingAddress = address
-                                                        printerError = ""
-                                                        val receipt = formatThermalReceipt(shopName, item, item.optLong("selling_price", 0L), paperColumns)
-                                                        scope.launch {
-                                                            try {
-                                                                BluetoothReceiptPrinter.print(context, address, receipt)
-                                                                printerError = "Struk berhasil dikirim ke printer."
-                                                            } catch (e: Exception) {
-                                                                printerError = e.message ?: "Gagal mencetak struk."
-                                                            } finally { printingAddress = "" }
-                                                        }
-                                                    }
-                                                },
-                                                modifier = Modifier.weight(1f),
-                                                enabled = printingAddress.isBlank()
-                                            ) {
-                                                Icon(Icons.Default.Print, contentDescription = null)
-                                                Spacer(Modifier.width(5.dp))
-                                                Text(if (printingAddress.isNotBlank()) "Mencetak..." else "PRINT")
-                                            }
-                                            OutlinedButton(
-                                                onClick = {
-                                                    pngBusyId = item.optString("id")
-                                                    scope.launch {
-                                                        try {
-                                                            val uri = withContext(Dispatchers.IO) {
-                                                                val bitmap = renderReceiptPng(shopName, item, item.optLong("selling_price", 0L), paperColumns)
-                                                                try { saveReceiptPng(context, bitmap) } finally { bitmap.recycle() }
-                                                            }
-                                                            shareReceiptPng(context, uri)
-                                                            pngMessage = "Struk siap disimpan atau dibagikan."
-                                                            Toast.makeText(context, "Struk PNG siap dibagikan", Toast.LENGTH_SHORT).show()
-                                                        } catch (e: Exception) {
-                                                            pngMessage = e.message ?: "Gagal membuat gambar struk."
-                                                        } finally { pngBusyId = "" }
-                                                    }
-                                                },
-                                                modifier = Modifier.weight(1f),
-                                                enabled = pngBusyId.isBlank()
-                                            ) {
-                                                Icon(Icons.Default.Share, contentDescription = null)
-                                                Spacer(Modifier.width(5.dp))
-                                                Text("SIMPAN / SHARE")
-                                            }
-                                        }
-                                        TextButton(onClick = { receiptPreviewItemId = "" }, modifier = Modifier.align(Alignment.End)) { Text("Tutup") }
-                                    }
-                                }
-                            }
-                        }
-                        if (showPrinterSettings && printerSettingsItemId == item.optString("id")) {
-                            val bluetoothEnabled = android.bluetooth.BluetoothAdapter.getDefaultAdapter()?.isEnabled == true
-                            AlertDialog(
-                                onDismissRequest = { showPrinterSettings = false },
-                                icon = { Icon(Icons.Default.Bluetooth, contentDescription = null, tint = Blue) },
-                                title = { Text("Pengaturan printer Bluetooth", color = Navy, fontWeight = FontWeight.Bold) },
-                                text = {
-                                    Column(
-                                        Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Surface(
-                                                color = if (bluetoothEnabled) Color(0xFFE8F7EE) else Color(0xFFFFF1F0),
-                                                shape = RoundedCornerShape(20.dp)
-                                            ) {
-                                                Text(
-                                                    if (bluetoothEnabled) "Bluetooth HP aktif" else "Bluetooth HP tidak aktif",
-                                                    color = if (bluetoothEnabled) Color(0xFF16803C) else Color(0xFFB42318),
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                                )
-                                            }
-                                            Spacer(Modifier.weight(1f))
-                                            TextButton(
-                                                onClick = {
-                                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                                                        ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-                                                    ) bluetoothSettingsPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
-                                                    else scanPairedPrinters()
-                                                }
-                                            ) {
-                                                Icon(Icons.Default.Refresh, contentDescription = null)
-                                                Spacer(Modifier.width(4.dp))
-                                                Text("Pindai")
-                                            }
-                                        }
-                                        Text(
-                                            "Pilih printer Bluetooth yang sudah dipasangkan dengan HP.",
-                                            color = Color(0xFF64748B),
-                                            fontSize = 11.sp
-                                        )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            FilterChip(
-                                                selected = paperColumns == 32,
-                                                onClick = {
-                                                    paperColumns = 32
-                                                    printerPrefs.edit().putInt("paper_columns", 32).apply()
-                                                },
-                                                label = { Text("Kertas 58 mm") }
-                                            )
-                                            FilterChip(
-                                                selected = paperColumns == 48,
-                                                onClick = {
-                                                    paperColumns = 48
-                                                    printerPrefs.edit().putInt("paper_columns", 48).apply()
-                                                },
-                                                label = { Text("Kertas 80 mm") }
-                                            )
-                                        }
-                                        if (pairedPrinters.isEmpty()) {
-                                            Text(
-                                                if (bluetoothEnabled) "Belum ada printer yang dipasangkan. Tekan tombol di bawah untuk memasangkan printer." else "Aktifkan Bluetooth HP terlebih dahulu, lalu pindai perangkat.",
-                                                color = Color.Gray,
-                                                fontSize = 11.sp
-                                            )
-                                        } else {
-                                            pairedPrinters.forEach { printer ->
-                                                Surface(
-                                                    modifier = Modifier.fillMaxWidth().clickable {
-                                                        selectedPrinterAddress = printer.address
-                                                        printerPrefs.edit().putString("printer_address", printer.address).apply()
-                                                        printerSettingsMessage = "Printer ${printer.name} berhasil disimpan."
-                                                    },
-                                                    color = if (selectedPrinterAddress == printer.address) Color(0xFFEAF2FF) else Color(0xFFF8FAFC),
-                                                    shape = RoundedCornerShape(12.dp)
-                                                ) {
-                                                    Row(
-                                                        Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        RadioButton(
-                                                            selected = selectedPrinterAddress == printer.address,
-                                                            onClick = {
-                                                                selectedPrinterAddress = printer.address
-                                                                printerPrefs.edit().putString("printer_address", printer.address).apply()
-                                                                printerSettingsMessage = "Printer ${printer.name} berhasil disimpan."
-                                                            }
-                                                        )
-                                                        Column(Modifier.weight(1f)) {
-                                                            Text(printer.name, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                                            Text(printer.address, color = Color.Gray, fontSize = 10.sp)
-                                                        }
-                                                        if (selectedPrinterAddress == printer.address) {
-                                                            Icon(Icons.Default.CheckCircle, contentDescription = "Dipilih", tint = Color(0xFF16803C))
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        OutlinedButton(
-                                            onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Icon(Icons.Default.Bluetooth, contentDescription = null)
-                                            Spacer(Modifier.width(7.dp))
-                                            Text("Buka Bluetooth HP untuk pairing")
-                                        }
-                                        if (printerSettingsMessage.isNotBlank()) {
-                                            Text(
-                                                printerSettingsMessage,
-                                                color = if (printerSettingsMessage.contains("berhasil")) Color(0xFF16803C) else Color.Gray,
-                                                fontSize = 11.sp
-                                            )
-                                        }
-                                    }
-                                },
-                                confirmButton = {
-                                    TextButton(onClick = { showPrinterSettings = false }) { Text("Selesai") }
-                                }
-                            )
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = {
-                                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
-                                        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
-                                    ) {
-                                        storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                                    } else {
-                                        pngBusyId = item.optString("id")
-                                        pngMessage = ""
-                                        scope.launch {
-                                        try {
-                                            val uri = withContext(Dispatchers.IO) {
-                                                val bitmap = renderReceiptPng(shopName, item, item.optLong("selling_price", 0L), paperColumns)
-                                                try { saveReceiptPng(context, bitmap) } finally { bitmap.recycle() }
-                                            }
-                                            pngMessage = "Struk PNG berhasil disimpan di Galeri → Pictures/NcPulsa."
-                                            Toast.makeText(context, "Struk PNG berhasil disimpan", Toast.LENGTH_SHORT).show()
-                                        } catch (e: Exception) {
-                                            pngMessage = e.message ?: "Gagal menyimpan PNG."
-                                        } finally { pngBusyId = "" }
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                                enabled = pngBusyId.isBlank()
-                            ) {
-                                Icon(Icons.Default.Download, contentDescription = null)
-                                Spacer(Modifier.width(5.dp))
-                                Text("Simpan PNG", fontSize = 11.sp)
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
-                                        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
-                                    ) {
-                                        storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                                    } else {
-                                        pngBusyId = item.optString("id")
-                                        pngMessage = ""
-                                        scope.launch {
-                                        try {
-                                            val uri = withContext(Dispatchers.IO) {
-                                                val bitmap = renderReceiptPng(shopName, item, item.optLong("selling_price", 0L), paperColumns)
-                                                try { saveReceiptPng(context, bitmap) } finally { bitmap.recycle() }
-                                            }
-                                            shareReceiptPng(context, uri)
-                                            pngMessage = "Gambar struk siap dibagikan."
-                                        } catch (e: Exception) {
-                                            pngMessage = e.message ?: "Gagal membuat gambar untuk dibagikan."
-                                        } finally { pngBusyId = "" }
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                                enabled = pngBusyId.isBlank()
-                            ) {
-                                Icon(Icons.Default.Share, contentDescription = null)
-                                Spacer(Modifier.width(5.dp))
-                                Text("Bagikan PNG", fontSize = 11.sp)
-                            }
-                        }
-                        if (pngBusyId == item.optString("id")) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(7.dp))
-                                Text("Menyiapkan gambar PNG...", color = Color.Gray, fontSize = 11.sp)
-                            }
-                        }
-                    }
-                    if (printerError.isNotBlank()) Text(printerError, color = if (printerError.contains("berhasil")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 11.sp)
-                    }
-                    if (pngMessage.isNotBlank()) Text(pngMessage, color = if (pngMessage.contains("berhasil") || pngMessage.contains("siap") || pngMessage.contains("diberikan")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 11.sp)
                     if (status == "pending") {
                         Button(
                             onClick = {
@@ -1519,7 +1317,8 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 }
             }
         }
-    }
+        }
+}
 
 @Composable
 private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier = Modifier) {
