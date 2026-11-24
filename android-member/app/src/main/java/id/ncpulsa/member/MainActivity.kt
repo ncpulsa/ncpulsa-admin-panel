@@ -1619,7 +1619,15 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable { showShopNameEditor = !showShopNameEditor },
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        if (!showShopNameEditor) {
+                            editableShopName = shopName
+                            shopNameSaved = false
+                            showShopNameEditor = true
+                        } else {
+                            showShopNameEditor = false
+                        }
+                    },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(11.dp)) {
@@ -1657,7 +1665,9 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                         Spacer(Modifier.width(8.dp))
                         Text("Simpan nama toko")
                     }
-                    if (shopNameSaved) Text("Nama toko berhasil disimpan di perangkat ini.", color = Color(0xFF16803C), fontSize = 11.sp)
+                }
+                if (shopNameSaved) {
+                    Text("Nama toko berhasil disimpan.", color = Color(0xFF16803C), fontSize = 11.sp)
                 }
             }
         }
