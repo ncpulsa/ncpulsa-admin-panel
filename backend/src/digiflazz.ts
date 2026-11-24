@@ -40,7 +40,8 @@ router.post('/webhook', async c => {
   if (payload && typeof payload === 'object' && payload.sed && payload.hook_id && payload.hook) {
     const hook = payload.hook;
     const expectedUrl = new URL('/api/provider/digiflazz/webhook', c.req.url).toString();
-    const expectedId = String(c.env.DIGIFLAZZ_WEBHOOK_ID || '');
+    const idRow = await c.env.DB.prepare("SELECT webhook_id FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>();
+    const expectedId = String(idRow?.webhook_id || '');
     const pingValid =
       !!expectedId && String(payload.hook_id) === expectedId &&
       equalSecret(String(hook.secret || ''), secret) &&
@@ -109,7 +110,9 @@ router.post('/webhook', async c => {
 router.get('/webhook/status', async c => {
   const cfg = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
   const secretConfigured = String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '').length > 0;
-  const webhookIdConfigured = String(c.env.DIGIFLAZZ_WEBHOOK_ID || '').length > 0;
+  const idRow = await c.env.DB.prepare("SELECT webhook_id FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>().catch(() => null);
+  const webhookId = String(idRow?.webhook_id || '');
+  const webhookIdConfigured = webhookId.length >= 4;
   return c.json({
     ok: true,
     provider: 'Digiflazz Buyer API',
@@ -117,12 +120,13 @@ router.get('/webhook/status', async c => {
     credentialsConfigured: cfg.configured,
     webhookSecretConfigured: secretConfigured,
     webhookIdConfigured,
+    webhookId: webhookId || null,
     ready: cfg.configured && secretConfigured && webhookIdConfigured,
     authentication: {
       ping: 'echoed secret + hook URL + application/json + active status',
       transaction: 'HMAC-SHA1 over raw request body using X-Hub-Signature'
     },
-    note: 'Set DIGIFLAZZ_WEBHOOK_ID sesuai ID webhook pada dashboard dan samakan Secret dashboard dengan DIGIFLAZZ_WEBHOOK_SECRET pada Worker.'
+    note: 'ID webhook diatur dari panel NcPulsa. Secret HMAC-SHA1 tetap disimpan sebagai secret Worker.'
   });
 });
 
