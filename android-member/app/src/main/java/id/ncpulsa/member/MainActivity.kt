@@ -998,6 +998,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             Icon(Icons.Default.Settings, contentDescription = "Pengaturan Bluetooth", tint = Blue)
                         }
                     }
+                    Text("∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨∨", color = Color(0xFFB8B8B8), fontSize = 12.sp, lineHeight = 8.sp)
                     Card(
                         colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFEFA)),
                         shape = RoundedCornerShape(8.dp),
@@ -1012,6 +1013,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             fontFamily = FontFamily.Monospace
                         )
                     }
+                    Text("∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧∧", color = Color(0xFFB8B8B8), fontSize = 12.sp, lineHeight = 8.sp)
                     OutlinedTextField(
                         value = receiptPriceText,
                         onValueChange = { receiptPriceText = it.filter(Char::isDigit).take(12) },
