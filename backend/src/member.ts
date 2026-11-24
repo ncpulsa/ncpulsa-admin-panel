@@ -247,6 +247,27 @@ routes.get('/deposits', async c => {
   return c.json({ items: rows.results });
 });
 
+routes.post('/deposits/:id/cancel', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+
+  const id = c.req.param('id');
+  const now = new Date().toISOString();
+  const result = await c.env.DB.prepare(
+    "UPDATE deposits SET status='cancelled',updated_at=?,admin_note=CASE WHEN admin_note IS NULL OR admin_note='' THEN 'Dibatalkan oleh member.' ELSE admin_note || ' | Dibatalkan oleh member.' END WHERE id=? AND user_id=? AND status='pending'"
+  ).bind(now, id, member.id).run();
+
+  if (result.meta.changes !== 1) {
+    const existing = await c.env.DB.prepare(
+      'SELECT status FROM deposits WHERE id=? AND user_id=?'
+    ).bind(id, member.id).first<{ status: string }>();
+    if (!existing) return c.json({ error: 'Permintaan deposit tidak ditemukan.' }, 404);
+    return c.json({ error: 'Deposit tidak dapat dibatalkan karena statusnya sudah ' + existing.status + '.' }, 409);
+  }
+
+  return c.json({ ok: true, id, status: 'cancelled' });
+});
+
 
 
 function confirmedDigiflazzInquiry(httpStatus: number, raw: string): ReturnType<typeof parseDigiflazzInquiry> {
