@@ -1,9 +1,6 @@
 name: Android Member Build
-# Version 0.5.21 adds transaction push notification improvements and NcPulsa status icon
-# Rebuild after correcting the prepaid referral token parameter
-# Rebuild after fixing missing Compose icon imports and drawBehind scope
-# Verify versionCode 48 and versionName 0.5.25
-# Build after widening transaction category screens to full width
+# Version 0.5.26 adds floating referral button to bottom navigation
+# Verify versionCode 49 and versionName 0.5.26
 
 on:
   workflow_dispatch:
@@ -54,11 +51,11 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           test -f "$APK"
           "$AAPT" dump badging "$APK" | tee /tmp/ncpulsa-apk-badging.txt
-          grep -F "package: name='id.ncpulsa.member' versionCode='48' versionName='0.5.25'" /tmp/ncpulsa-apk-badging.txt
+          grep -F "package: name='id.ncpulsa.member' versionCode='49' versionName='0.5.26'" /tmp/ncpulsa-apk-badging.txt
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ncpulsa-member-v0.5.25-code48-${{ github.sha }}
+          name: ncpulsa-member-v0.5.26-code49-${{ github.sha }}
           path: android-member/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
