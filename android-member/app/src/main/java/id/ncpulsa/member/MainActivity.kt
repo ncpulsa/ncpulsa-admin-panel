@@ -199,40 +199,44 @@ private fun NcPulsaApp() {
                 bottomBar = {
                     // Hide the main navigation completely while a transaction category is open.
                     if (!isReceiptPreview && !(selectedTab == 0 && isCategoryScreen)) {
-                    Surface(color = Color.White, shadowElevation = 9.dp) {
-                        // Bar putih dibuat lebih pendek; tombol Referral mengambang setengah keluar dari tepi atas.
-                        Box(Modifier.fillMaxWidth().navigationBarsPadding().height(66.dp)) {
-                        Row(
-                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(66.dp).padding(horizontal = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    // Ruang transparan di atas navbar memberi tempat tombol Referral mengambang tanpa terpotong.
+                    Box(Modifier.fillMaxWidth().navigationBarsPadding().height(96.dp)) {
+                        Surface(
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(66.dp),
+                            color = Color.White,
+                            shadowElevation = 9.dp
                         ) {
-                            @Composable
-                            fun NavEntry(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tab: Int, action: () -> Unit) {
-                                Column(
-                                    Modifier.weight(1f).fillMaxHeight().clickable(onClick = action).padding(top = 8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(icon, contentDescription = label, tint = if (selectedTab == tab) Blue else Color(0xFF64748B), modifier = Modifier.size(22.dp))
-                                    Spacer(Modifier.height(3.dp))
-                                    Text(label, fontSize = 9.sp, fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium, color = if (selectedTab == tab) Blue else Color(0xFF64748B), maxLines = 1)
+                            Row(
+                                Modifier.fillMaxWidth().height(66.dp).padding(horizontal = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                @Composable
+                                fun NavEntry(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tab: Int, action: () -> Unit) {
+                                    Column(
+                                        Modifier.weight(1f).fillMaxHeight().clickable(onClick = action).padding(top = 8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Icon(icon, contentDescription = label, tint = if (selectedTab == tab) Blue else Color(0xFF64748B), modifier = Modifier.size(22.dp))
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(label, fontSize = 9.sp, fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium, color = if (selectedTab == tab) Blue else Color(0xFF64748B), maxLines = 1)
+                                    }
                                 }
+                                NavEntry(Icons.Default.Home, "BERANDA", 0) {
+                                    if (selectedTab == 0) homeNavigationRequest++
+                                    selectedTab = 0
+                                }
+                                NavEntry(Icons.Default.History, "RIWAYAT", 1) { selectedTab = 1 }
+                                Spacer(Modifier.weight(1f))
+                                NavEntry(Icons.Default.Chat, "HUBUNGI", 3) {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
+                                }
+                                NavEntry(Icons.Default.Person, "AKUN", 4) { selectedTab = 4 }
                             }
-                            NavEntry(Icons.Default.Home, "BERANDA", 0) {
-                                if (selectedTab == 0) homeNavigationRequest++
-                                selectedTab = 0
-                            }
-                            NavEntry(Icons.Default.History, "RIWAYAT", 1) { selectedTab = 1 }
-                            Spacer(Modifier.weight(1f))
-
-                            NavEntry(Icons.Default.Chat, "HUBUNGI", 3) {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
-                            }
-                            NavEntry(Icons.Default.Person, "AKUN", 4) { selectedTab = 4 }
                         }
-                        // Tombol diletakkan di lapisan terpisah agar tidak terpotong oleh tinggi bar.
+                        // Tombol berada di ruang transparan, bukan di luar batas bottomBar.
                         Box(
-                            Modifier.align(Alignment.TopCenter).offset(y = (-29).dp).size(62.dp)
+                            Modifier.align(Alignment.TopCenter).size(62.dp)
                                 .background(Color(0x332B83F6), RoundedCornerShape(50))
                                 .padding(5.dp)
                                 .background(Color(0x1F1677F2), RoundedCornerShape(50)),
@@ -250,7 +254,6 @@ private fun NcPulsaApp() {
                                     Icon(Icons.Default.Groups, contentDescription = "Referral", tint = Color.White, modifier = Modifier.size(27.dp))
                                 }
                             }
-                        }
                         }
                     }
                     }
