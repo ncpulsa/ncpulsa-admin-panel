@@ -14,6 +14,11 @@ export default function AdminManagementPanel({ kind, request }: Props) {
   const [form, setForm] = useState<any>({});
   const [newPassword, setNewPassword] = useState('');
   const [passwordTarget, setPasswordTarget] = useState<Row | null>(null);
+  const [balanceTarget, setBalanceTarget] = useState<Row | null>(null);
+  const [balanceDirection, setBalanceDirection] = useState<'credit' | 'debit'>('credit');
+  const [balanceAmount, setBalanceAmount] = useState('');
+  const [balanceReason, setBalanceReason] = useState('');
+  const [balanceSaving, setBalanceSaving] = useState(false);
 
   async function refresh() {
     setLoading(true);
@@ -79,6 +84,46 @@ export default function AdminManagementPanel({ kind, request }: Props) {
     finally { setSaving(false); }
   }
 
+  function openBalance(row: Row, direction: 'credit' | 'debit') {
+    setBalanceTarget(row);
+    setBalanceDirection(direction);
+    setBalanceAmount('');
+    setBalanceReason('');
+    setMessage('');
+  }
+  async function saveBalance() {
+    if (!balanceTarget) return;
+    const amount = Number(balanceAmount);
+    const reason = balanceReason.trim();
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      setMessage('Nominal harus berupa angka bulat lebih dari 0.');
+      return;
+    }
+    if (reason.length < 5 || reason.length > 180) {
+      setMessage('Alasan wajib diisi 5 sampai 180 karakter.');
+      return;
+    }
+    const actionLabel = balanceDirection === 'credit' ? 'menambah' : 'mengurangi';
+    if (!window.confirm('Yakin ' + actionLabel + ' saldo @' + balanceTarget.username + ' sebesar Rp' + amount.toLocaleString('id-ID') + '?')) return;
+    setBalanceSaving(true);
+    setMessage('');
+    try {
+      const result = await request('/api/wallet/adjust', {
+        method: 'POST',
+        body: JSON.stringify({ user_id: balanceTarget.id, amount, direction: balanceDirection, reason })
+      });
+      setBalanceTarget(null);
+      setBalanceAmount('');
+      setBalanceReason('');
+      setMessage('Saldo member berhasil diperbarui. Saldo terbaru: ' + new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(result.balance || 0)));
+      await refresh();
+    } catch (e: any) {
+      setMessage(e.message || 'Gagal mengubah saldo member.');
+    } finally {
+      setBalanceSaving(false);
+    }
+  }
+
   return <div className="panel">
     <div className="panel-head">
       <div><h3>{isCategory ? 'Manajemen Kategori' : 'Manajemen Member'}</h3><p className="muted tiny">{isCategory ? 'Edit nama, slug, urutan dan status kategori.' : 'Kelola profil, status akun dan reset password member.'}</p></div>
@@ -92,18 +137,25 @@ export default function AdminManagementPanel({ kind, request }: Props) {
     {loading ? <div className="center">Memuat data…</div> : !visible.length ? <div className="empty">Data tidak ditemukan.</div> :
       <div className="table-wrap"><table><thead><tr>
         <th>{isCategory ? 'ID Kategori' : 'ID Member'}</th>{isCategory ? <><th>Nama kategori</th><th>Slug</th><th>Ikon</th><th>Urutan</th></> : <><th>Username</th><th>Nama</th><th>Email / HP</th><th>Level</th></>}
-        <th>Status</th><th>Aksi</th>
+        {!isCategory && <th>Saldo</th>}<th>Status</th><th>Aksi</th>
       </tr></thead><tbody>{visible.map((row, index) => <tr key={row.id}>
         <td>{index + 1}</td>
         {isCategory ? <><td><b>{row.name}</b></td><td>{row.slug}</td><td>{row.icon || '—'}</td><td>{row.sort_order ?? 0}</td></> :
-          <><td><b>{row.username}</b></td><td>{row.name}</td><td>{row.email || row.phone || '—'}</td><td>{row.level}</td></>}
+          <><td><b>{row.username}</b></td><td>{row.name}</td><td>{row.email || row.phone || '—'}</td><td>{row.level}</td><td><b>{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(row.balance || 0))}</b></td></>}
         <td><span className="pill">{row.status === 'active' ? 'Aktif' : row.status === 'blocked' ? 'Diblokir' : 'Nonaktif'}</span></td>
         <td><div className="heading-actions" style={{ gap: 6, flexWrap: 'wrap' }}>
           <button className="mini-action" onClick={() => openEdit(row)}>Edit</button>
           <button className="mini-action" onClick={() => toggleStatus(row)}>{row.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button>
-          {!isCategory && <button className="mini-action" onClick={() => { setPasswordTarget(row); setNewPassword(''); }}>Ganti Password</button>}
+          {!isCategory && <><button className="mini-action" onClick={() => openBalance(row, 'credit')}>Tambah Saldo</button><button className="mini-action" onClick={() => openBalance(row, 'debit')}>Kurangi Saldo</button><button className="mini-action" onClick={() => { setPasswordTarget(row); setNewPassword(''); }}>Ganti Password</button></>}
         </div></td>
       </tr>)}</tbody></table></div>}
+    {balanceTarget && <div className="panel" style={{ marginTop: 18 }}>
+      <div className="panel-head"><div><h3>{balanceDirection === 'credit' ? 'Tambah Saldo Member' : 'Kurangi Saldo Member'}</h3><p className="muted tiny">Member: <b>@{balanceTarget.username}</b> · {balanceTarget.email || balanceTarget.phone || balanceTarget.name}</p></div><button className="mini-action" onClick={() => setBalanceTarget(null)}>Tutup</button></div>
+      <p className="muted tiny">Saldo saat ini: <b>{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(balanceTarget.balance || 0))}</b></p>
+      <div className="heading-actions" style={{ margin: '10px 0', flexWrap: 'wrap' }}><button className={balanceDirection === 'credit' ? 'primary' : 'mini-action'} onClick={() => setBalanceDirection('credit')}>Tambah Saldo</button><button className={balanceDirection === 'debit' ? 'primary' : 'mini-action'} onClick={() => setBalanceDirection('debit')}>Kurangi Saldo</button></div>
+      <div className="form-grid"><label>Nominal (Rp)<input type="number" min="1" step="1" inputMode="numeric" value={balanceAmount} onChange={e => setBalanceAmount(e.target.value)} placeholder="Contoh: 50000" /></label><label>Alasan perubahan saldo<input value={balanceReason} onChange={e => setBalanceReason(e.target.value)} placeholder="Contoh: Penyesuaian saldo manual" maxLength={180}/></label></div>
+      <button className="primary" disabled={balanceSaving || !balanceAmount || Number(balanceAmount) <= 0 || balanceReason.trim().length < 5} onClick={saveBalance}>{balanceSaving ? 'Memproses…' : balanceDirection === 'credit' ? 'Konfirmasi Tambah Saldo' : 'Konfirmasi Kurangi Saldo'}</button>
+    </div>}
     {editing && <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-head"><h3>{isCategory ? 'Edit Kategori' : 'Edit Member'}</h3><button className="mini-action" onClick={() => setEditing(null)}>Tutup</button></div>
       <div className="form-grid">
