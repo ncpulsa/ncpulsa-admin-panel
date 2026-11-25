@@ -2287,7 +2287,6 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
             .padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        NcStandardHeader(title = "Referral & Komisi", onBack = onBack, onRefresh = { refresh++ }, refreshEnabled = !loading)
         Text("Ajak pengguna bergabung menggunakan kode referral Anda. Komisi mengikuti transaksi yang memenuhi ketentuan.", color = Color(0xFF64748B), fontSize = 12.sp)
                 if (loading && data == null) Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Blue) }
                 if (error.isNotBlank()) {
