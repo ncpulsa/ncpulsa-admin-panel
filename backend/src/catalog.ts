@@ -144,7 +144,7 @@ router.post('/sync', async c => {
       }
     }
 
-    let inserted = 0, updated = 0, inactive = 0;
+    let inserted = 0, updated = 0;
     const statements: D1PreparedStatement[] = [];
     for (const p of products) {
       const categoryId = categories.get(p.category.toLocaleLowerCase('id-ID'))!;
@@ -163,7 +163,6 @@ router.post('/sync', async c => {
         ON CONFLICT(provider_sku) DO UPDATE SET name=excluded.name,category_id=excluded.category_id,brand=excluded.brand,cost_price=excluded.cost_price,selling_price=CASE WHEN products.pricing_mode='manual' THEN products.selling_price ELSE excluded.selling_price END,product_type=excluded.product_type,provider_description=excluded.provider_description,provider_active=1,last_synced_at=excluded.last_synced_at,updated_at=excluded.updated_at`)
         .bind(id,p.sku,p.name,categoryId,p.brand,p.price,selling,mode,p.active?'active':'inactive',p.type,p.description,now,now,now));
       if (existing) updated++; else inserted++;
-      if (!p.active) inactive++;
     }
     for (let i = 0; i < statements.length; i += 80) await c.env.DB.batch(statements.slice(i, i + 80));
     const summary = { total: products.length, prepaid: products.filter(p => p.type === 'prepaid').length,
