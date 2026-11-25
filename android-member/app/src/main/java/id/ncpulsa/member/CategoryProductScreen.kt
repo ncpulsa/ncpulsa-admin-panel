@@ -43,7 +43,12 @@ internal data class CategoryScreenArgs(
     val onAddFavorite: () -> Unit,
     val onContinue: () -> Unit,
     val onEditDestination: () -> Unit,
-    val onSelectProduct: (JSONObject) -> Unit
+    val onSelectProduct: (JSONObject) -> Unit,
+    val plnInquiry: JSONObject? = null,
+    val plnChecking: Boolean = false,
+    val plnDetailsVisible: Boolean = false,
+    val onCheckPln: () -> Unit = {},
+    val onDismissPlnDetails: () -> Unit = {}
 )
 
 private val walletProviders = listOf("DANA", "OVO", "GoPay", "ShopeePay", "LinkAja", "i.saku", "Sakuku", "DOKU")
@@ -158,7 +163,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 postpaid && providerCategory.equals(args.category.substringAfter(":", "").trim(), true)
             } else false
         }
-        matchesCategory && (detectedOperator == null || detectedOperator.aliases.any(haystack::contains))
+        matchesCategory && (categoryKey != "token pln" || args.plnInquiry != null) && (detectedOperator == null || detectedOperator.aliases.any(haystack::contains))
     }).sortedWith(compareBy<JSONObject> { productNominal(it) ?: Double.MAX_VALUE }.thenBy { it.optString("name") })
     fun groupName(product: JSONObject): String {
         val name = product.optString("name").replace(Regex("\\d[\\d.,]*"), " ")
@@ -265,15 +270,42 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 TextButton(onClick = args.onEditDestination) { Text("Ubah nomor tujuan") }
             } else {
                 if (categoryKey != "token pln") Text("Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                OutlinedTextField(
-                    value = args.destination,
-                    onValueChange = args.onDestinationChange,
-                    modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    label = { Text("Nomor Pengisian *") },
-                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF4146D8)) },
-                    shape = RoundedCornerShape(12.dp)
-                )
+                if (categoryKey == "token pln") {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = args.destination,
+                            onValueChange = { args.onDestinationChange(it.filter(Char::isDigit).take(13)) },
+                            modifier = Modifier.weight(1f), singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            label = { Text("Nomor Pengisian *") },
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        OutlinedButton(
+                            onClick = args.onCheckPln,
+                            enabled = args.destination.filter(Char::isDigit).length in 10..13 && !args.plnChecking,
+                            modifier = Modifier.height(56.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            if (args.plnChecking) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            else Text("Cek")
+                        }
+                    }
+                    if (args.plnInquiry != null) {
+                        Text("Nomor pelanggan terverifikasi: " + args.plnInquiry.optString("customer_name"), color = Color(0xFF16803C), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    } else {
+                        Text("Masukkan nomor meter/ID pelanggan, lalu tekan Cek untuk mengetahui nama dan tarif daya.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = args.destination,
+                        onValueChange = args.onDestinationChange,
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        label = { Text("Nomor Pengisian *") },
+                        leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF4146D8)) },
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "token pln")) {
                         OutlinedButton(

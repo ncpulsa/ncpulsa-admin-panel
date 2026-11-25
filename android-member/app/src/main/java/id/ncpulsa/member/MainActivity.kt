@@ -396,6 +396,9 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         }
     }
     var inquiry by remember { mutableStateOf<JSONObject?>(null) }
+    var plnInquiry by remember { mutableStateOf<JSONObject?>(null) }
+    var plnChecking by remember { mutableStateOf(false) }
+    var plnDetailsVisible by remember { mutableStateOf(false) }
     var postpaidReviewVisible by remember { mutableStateOf(false) }
     var purchaseBusy by remember { mutableStateOf(false) }
     var purchaseError by remember { mutableStateOf("") }
@@ -665,18 +668,45 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 productsError = productsError,
                 purchaseError = purchaseError,
                 onBack = { if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = "" else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = "" else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = "" else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; selectedVoucherBrand = ""; destinationConfirmed = false; destination = "" } },
-                onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
+                onDestinationChange = { destination = it; inquiry = null; plnInquiry = null; purchaseError = "" },
                 onContact = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },
                 onFavorite = { favoritePage = "list" },
                 onAddFavorite = { favoriteNameInput = ""; favoritePhoneInput = destination; favoritePage = "add" },
                 onContinue = { destinationConfirmed = true },
                 onEditDestination = { destinationConfirmed = false },
+                plnInquiry = plnInquiry,
+                plnChecking = plnChecking,
+                plnDetailsVisible = plnDetailsVisible,
+                onDismissPlnDetails = { plnDetailsVisible = false },
+                onCheckPln = {
+                    purchaseScope.launch {
+                        plnChecking = true
+                        purchaseError = ""
+                        plnInquiry = null
+                        plnDetailsVisible = false
+                        try {
+                            val checked = NcPulsaApi.plnInquiry(destination.filter(Char::isDigit), token)
+                            if (checked.optString("status") == "success" && checked.optString("customer_name").isNotBlank()) {
+                                plnInquiry = checked
+                                plnDetailsVisible = true
+                            } else {
+                                purchaseError = checked.optString("error").ifBlank { "Data pelanggan PLN tidak ditemukan." }
+                            }
+                        } catch (e: Exception) {
+                            purchaseError = e.message ?: "Cek nama pelanggan PLN gagal."
+                        } finally { plnChecking = false }
+                    }
+                },
                 onSelectProduct = { product ->
-                    selectedProduct = product
-                    inquiry = null
-                    postpaidReviewVisible = false
-                    purchaseError = ""
-                    purchaseNotice = ""
+                    if (selectedCategory == "Token PLN" && plnInquiry == null) {
+                        purchaseError = "Cek nomor PLN terlebih dahulu sebelum memilih token."
+                    } else {
+                        selectedProduct = product
+                        inquiry = null
+                        postpaidReviewVisible = false
+                        purchaseError = ""
+                        purchaseNotice = ""
+                    }
                 }
             )
             if (selectedCategory == "Pascabayar Lainnya") {

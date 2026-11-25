@@ -94,6 +94,8 @@ if ($action === 'transaction') {
     $endpoint = 'https://api.digiflazz.com/v1/cek-saldo';
 } elseif ($action === 'price_list') {
     $endpoint = 'https://api.digiflazz.com/v1/price-list';
+} elseif ($action === 'inquiry_pln') {
+    $endpoint = 'https://api.digiflazz.com/v1/inquiry-pln';
 } else {
     relay_json(400, array('ok' => false, 'error' => 'Unsupported relay action.'));
 }

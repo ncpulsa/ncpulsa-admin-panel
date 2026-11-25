@@ -75,6 +75,9 @@ object NcPulsaApi {
     suspend fun cancelDeposit(depositId: String, token: String) =
         request("/api/member/deposits/$depositId/cancel", "POST", JSONObject(), token)
 
+    suspend fun plnInquiry(customerNo: String, token: String) =
+        request("/api/member/pln/inquiry", "POST", JSONObject().put("customer_no", customerNo), token)
+
     suspend fun buyPrepaid(productId: String, destination: String, token: String) =
         request("/api/member/transactions", "POST",
             JSONObject().put("product_id", productId).put("destination", destination)

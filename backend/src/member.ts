@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
 import { hashPassword, verifyPassword, createSession, readSession } from './security';
-import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus } from './digiflazz-service';
+import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus, requestDigiflazzPlnInquiry } from './digiflazz-service';
 import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
 import { notifyMember } from './firebase-push';
 
@@ -234,6 +234,39 @@ routes.post('/notifications/:id/read', async c => {
   const result = await c.env.DB.prepare('UPDATE notifications SET read_at=? WHERE id=? AND user_id=? AND read_at IS NULL')
     .bind(now, c.req.param('id'), member.id).run();
   return c.json({ ok: true, updated: Number(result.meta.changes || 0) === 1 });
+});
+
+routes.post('/pln/inquiry', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const customerNo = String(body.customer_no || '').replace(/\D/g, '');
+  if (!/^\d{10,13}$/.test(customerNo)) return c.json({ error: 'Nomor meter/ID pelanggan PLN harus 10–13 angka.' }, 400);
+  if (!(await productionGate(c.env.DB))) return c.json({ error: 'Inquiry PLN Production belum dibuka. Koneksi Digiflazz API Production harus siap terlebih dahulu.' }, 503);
+  const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.configured) return c.json({ error: 'Koneksi Digiflazz belum dikonfigurasi.' }, 503);
+  const started = Date.now();
+  const ref = 'PLNCHK_' + crypto.randomUUID().replace(/-/g, '').slice(0, 24);
+  try {
+    const result = await requestDigiflazzPlnInquiry(credentials, customerNo, c.env);
+    await logDigiflazzRequest(c.env.DB, ref, result.httpStatus, result.raw, Date.now() - started);
+    if (result.parsed.status !== 'success' || !result.parsed.customerName || !result.parsed.segmentPower) {
+      const message = result.parsed.message || 'Data pelanggan PLN tidak ditemukan.';
+      return c.json({ error: result.parsed.status === 'failed' ? message : 'Data pelanggan belum dapat dipastikan. ' + message }, result.parsed.status === 'failed' ? 400 : 502);
+    }
+    return c.json({
+      status: 'success',
+      customer_no: result.parsed.customerNo,
+      meter_no: result.parsed.meterNo,
+      subscriber_id: result.parsed.subscriberId,
+      customer_name: result.parsed.customerName,
+      segment_power: result.parsed.segmentPower
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Inquiry PLN gagal.';
+    await logDigiflazzRequest(c.env.DB, ref, 0, 'NETWORK_OR_TIMEOUT: ' + message, Date.now() - started);
+    return c.json({ error: message }, 502);
+  }
 });
 
 routes.get('/products', async c => {
