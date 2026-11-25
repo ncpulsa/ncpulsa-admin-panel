@@ -1,7 +1,7 @@
 name: Android Member Build
 # Version 0.5.19 adds transaction push notification improvements and NcPulsa status icon
 # Rebuild after correcting the prepaid referral token parameter
-# Rebuild after fixing missing Compose icon imports
+# Rebuild after fixing missing Compose icon imports and drawBehind scope
 
 on:
   pull_request:
