@@ -1135,6 +1135,10 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     if (receiptPreviewItemId.isNotBlank()) {
         val receiptItem = items.firstOrNull { it.optString("id") == receiptPreviewItemId }
         if (receiptItem != null) {
+            var sellingPriceText by remember(receiptPreviewItemId) {
+                mutableStateOf(receiptItem.optLong("selling_price", 0L).toString())
+            }
+            val editedSellingPrice = sellingPriceText.toLongOrNull() ?: 0L
             Column(modifier.fillMaxSize().background(Page).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { receiptPreviewItemId = ""; printerError = ""; pngMessage = "" }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }
@@ -1149,11 +1153,20 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 }
                 Text(receiptItem.optString("product_name", "Transaksi"), color = Navy, fontWeight = FontWeight.Bold)
                 Surface(modifier = Modifier.weight(1f).fillMaxWidth(), color = Color(0xFFFFFEFC), shape = RoundedCornerShape(8.dp), shadowElevation = 3.dp) {
-                    Text(formatThermalReceipt(shopName, receiptItem, receiptItem.optLong("selling_price", 0L), paperColumns),
+                    Text(formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns),
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
                         color = Color.DarkGray, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp)
                 }
-                Text("Harga Jual: ${rupiah(receiptItem.optLong("selling_price", 0L))}", color = Navy, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = sellingPriceText,
+                    onValueChange = { sellingPriceText = it.filter(Char::isDigit).take(12) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Harga Jual (Rp)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    supportingText = { Text("Harga ini hanya untuk struk dan tidak mengubah transaksi asli.") }
+                )
+                Text("Harga Jual: ${rupiah(editedSellingPrice)}", color = Navy, fontWeight = FontWeight.SemiBold)
                 Text(if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) "Printer terhubung" else "Printer belum terhubung",
                     color = if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) Color(0xFF16803C) else Color(0xFFB7791F), fontSize = 12.sp)
                 if (printerError.isNotBlank()) Text(printerError, color = if (printerError.contains("berhasil") || printerError.contains("terhubung")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 12.sp)
@@ -1164,7 +1177,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         if (address.isNullOrBlank() || !BluetoothReceiptPrinter.isConnected(address)) printerError = "Pilih dan hubungkan printer melalui Pengaturan terlebih dahulu."
                         else {
                             printingAddress = address
-                            val receipt = formatThermalReceipt(shopName, receiptItem, receiptItem.optLong("selling_price", 0L), paperColumns)
+                            val receipt = formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns)
                             scope.launch {
                                 try { BluetoothReceiptPrinter.print(context, address, receipt); printerError = "Struk berhasil dicetak." }
                                 catch (e: Exception) { printerError = e.message ?: "Gagal mencetak struk." }
@@ -1179,7 +1192,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         scope.launch {
                             try {
                                 val uri = withContext(Dispatchers.IO) {
-                                    val bitmap = renderReceiptPng(shopName, receiptItem, receiptItem.optLong("selling_price", 0L), paperColumns)
+                                    val bitmap = renderReceiptPng(shopName, receiptItem, editedSellingPrice, paperColumns)
                                     try { saveReceiptPng(context, bitmap) } finally { bitmap.recycle() }
                                 }
                                 shareReceiptPng(context, uri); pngMessage = "Gambar struk siap dibagikan."
