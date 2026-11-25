@@ -20,13 +20,13 @@ internal fun TokenPlnScreen(args: CategoryScreenArgs) {
     Box(Modifier.fillMaxSize()) {
         CategoryProductScreen(args)
         val detail = args.plnInquiry
-        if (detail != null) {
+        if (detail != null && args.plnDetailsVisible) {
             Dialog(
-                onDismissRequest = { args.onEditDestination() },
+                onDismissRequest = { args.onDismissPlnDetails() },
                 properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
             ) {
                 Box(
-                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable { args.onEditDestination() },
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable { args.onDismissPlnDetails() },
                     contentAlignment = Alignment.BottomCenter
                 ) {
                     Column(
@@ -42,7 +42,7 @@ internal fun TokenPlnScreen(args: CategoryScreenArgs) {
                         HorizontalDivider(color = Color(0xFFE5E7EB))
                         PlnDetailRow("Tarif Daya", detail.optString("segment_power", "-"))
                         Spacer(Modifier.height(4.dp))
-                        Button(onClick = { args.onEditDestination() }, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(12.dp)) {
+                        Button(onClick = { args.onDismissPlnDetails() }, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(12.dp)) {
                             Text("Ok, Mengerti", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
