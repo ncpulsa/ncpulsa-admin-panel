@@ -575,8 +575,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     CategoryShortcut("PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "Token PLN" }
                     CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                    CategoryShortcut("Deposit", Icons.Default.AccountBalanceWallet, Modifier.width(72.dp)) { destination = ""; selectedWalletBrand = ""; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CategoryShortcut("Deposit", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = ""; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.weight(1f))
                 }
                 if (showAllCategories) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -591,11 +594,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     CategoryShortcut("Tagihan", Icons.Default.ReceiptLong) { destination = ""; destinationConfirmed = false; selectedCategory = "PLN Pascabayar" }
                     CategoryShortcut("Internet", Icons.Default.Wifi) { destination = ""; destinationConfirmed = false; selectedCategory = "Internet Pascabayar" }
                     CategoryShortcut("Lainnya", Icons.Default.MoreHoriz) { destination = ""; destinationConfirmed = false; selectedCategory = "Pascabayar Lainnya" }
-                }
-                if (showAllCategories) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                        CategoryShortcut("TV", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
-                    }
+                    CategoryShortcut("TV", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
                 }
                 if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
