@@ -1407,10 +1407,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     }
     if (receiptPreviewItemId.isBlank()) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Riwayat transaksi", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
-        }
+        NcStandardHeader(title = "Riwayat transaksi", onRefresh = { refresh++ })
         Text("Data transaksi akun Anda dari server NcPulsa.", color = Color.Gray, fontSize = 13.sp)
         if (loading) CircularProgressIndicator()
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
@@ -1529,11 +1526,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
 
     if (showHistory) {
         Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { showHistory = false }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }
-                Text("Riwayat Deposit", color = Navy, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
-            }
+            NcStandardHeader(title = "Riwayat Deposit", onBack = { showHistory = false }, onRefresh = { refresh++ })
             Text("Pantau status seluruh permintaan deposit dan perubahan saldo akun.", color = Color.Gray, fontSize = 13.sp)
             if (loading) CircularProgressIndicator()
             if (!loading && deposits.isEmpty()) EmptyHistory("Belum ada deposit", "Permintaan deposit yang dibuat akan tampil di halaman ini.")
@@ -1611,13 +1604,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
     }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Deposit", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("Isi saldo NcPulsa dengan mudah dan aman", color = Color.Gray, fontSize = 12.sp)
-            }
-            IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
-        }
+        NcStandardHeader(title = "Deposit", onRefresh = { refresh++ })
 
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -1945,15 +1932,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
             .padding(horizontal = 18.dp).padding(top = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Profil & Akun", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Kelola informasi akun NcPulsa Anda", color = Color(0xFF64748B), fontSize = 12.sp)
-            }
-            IconButton(onClick = { refresh++ }, enabled = !loading) {
-                Icon(Icons.Default.Refresh, contentDescription = "Muat ulang profil", tint = Blue)
-            }
-        }
+        NcStandardHeader(title = "Profil & Akun", onRefresh = { refresh++ }, refreshEnabled = !loading)
 
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -2301,26 +2280,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
             .padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                color = Color.White,
-                shape = RoundedCornerShape(12.dp),
-                shadowElevation = 3.dp,
-                modifier = Modifier.size(42.dp).clickable(onClick = onBack)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke profil", tint = Navy)
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Referral & Komisi", color = Navy, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Kelola jaringan dan pendapatan referral", color = Color(0xFF64748B), fontSize = 11.sp)
-            }
-            IconButton(onClick = { refresh++ }, enabled = !loading) {
-                Icon(Icons.Default.Refresh, contentDescription = "Muat ulang referral", tint = Blue)
-            }
-        }
+        NcStandardHeader(title = "Referral & Komisi", onBack = onBack, onRefresh = { refresh++ }, refreshEnabled = !loading)
         Text("Ajak pengguna bergabung menggunakan kode referral Anda. Komisi mengikuti transaksi yang memenuhi ketentuan.", color = Color(0xFF64748B), fontSize = 12.sp)
                 if (loading && data == null) Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Blue) }
                 if (error.isNotBlank()) {
@@ -2471,6 +2431,40 @@ private fun InfoScreen(title: String, description: String, modifier: Modifier = 
 
 
 
+
+@Composable
+private fun NcStandardHeader(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    onRefresh: (() -> Unit)? = null,
+    refreshEnabled: Boolean = true
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Blue,
+        shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+        shadowElevation = 4.dp
+    ) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 58.dp)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                }
+            }
+            Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (onRefresh != null) {
+                IconButton(onClick = onRefresh, enabled = refreshEnabled) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun PostpaidFlowScreen(
     modifier: Modifier = Modifier,
@@ -2508,18 +2502,21 @@ private fun PostpaidFlowScreen(
     val total = inquiry?.let { it.optLong("customer_amount", it.optLong("total_amount")) } ?: 0L
 
     Column(modifier.fillMaxSize().background(Page)) {
-        Surface(color = Blue, shadowElevation = 3.dp) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Blue,
+            shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+            shadowElevation = 4.dp
+        ) {
             Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 58.dp)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack, enabled = !busy) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text(if (reviewMode) product.optString("name", "Pascabayar") else "Masukkan ID pelanggan untuk melihat tagihan", color = Color.White.copy(alpha = .82f), fontSize = 11.sp)
-                }
+                Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             }
         }
 
