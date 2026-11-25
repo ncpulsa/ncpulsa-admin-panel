@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.ReceiptLong
@@ -131,7 +132,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
     val gameCategory = categoryKey == "game"
     val detectedOperator = if (mobileCategory && !walletCategory) detectIndonesianOperator(args.destination) else null
     var productMenuExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var selectedProductBrand by androidx.compose.runtime.remember(args.category, args.destination) { androidx.compose.runtime.mutableStateOf("") }
+    var selectedProductGroup by androidx.compose.runtime.remember(args.category, args.destination) { androidx.compose.runtime.mutableStateOf("") }
     val categoryProducts = (if ((mobileCategory && !walletCategory && detectedOperator == null)) emptyList() else args.products.filter { p ->
         val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
         val postpaid = p.optString("product_type").equals("postpaid", true)
@@ -157,11 +158,18 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
         }
         matchesCategory && (detectedOperator == null || detectedOperator.aliases.any(haystack::contains))
     }).sortedWith(compareBy<JSONObject> { productNominal(it) ?: Double.MAX_VALUE }.thenBy { it.optString("name") })
-    val productBrands = categoryProducts.map { it.optString("brand").trim() }
-        .filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sorted()
-    val visibleProducts = if (selectedProductBrand.isBlank()) categoryProducts
-        else categoryProducts.filter { it.optString("brand").equals(selectedProductBrand, true) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    fun groupName(product: JSONObject): String {
+        val name = product.optString("name").replace(Regex("\\d[\\d.,]*"), " ")
+            .replace(Regex("\\s+"), " ").trim()
+        return name.ifBlank { product.optString("brand").trim() }.ifBlank { "Produk lainnya" }
+    }
+    val productGroups = categoryProducts.map(::groupName).distinct().sorted()
+    val visibleProducts = if (selectedProductGroup.isBlank()) categoryProducts
+        else categoryProducts.filter { groupName(it) == selectedProductGroup }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         if (!args.destinationConfirmed && !mobileCategory && !gameCategory && categoryKey.contains("pascabayar")) {
             Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             if (detectedOperator != null) {
@@ -261,20 +269,36 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                     onValueChange = args.onDestinationChange,
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    label = { Text("Nomor HP / ID tujuan") },
-                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) }
+                    label = { Text("Nomor Pengisian *") },
+                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF4146D8)) },
+                    shape = RoundedCornerShape(12.dp)
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "token pln")) {
-                        OutlinedButton(onClick = args.onContact, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Default.Contacts, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Kontak")
+                        OutlinedButton(
+                            onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
+                            shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
+                            border = BorderStroke(1.dp, Color(0xFFD4D9E2))
+                        ) {
+                            Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF4146D8))
+                            Spacer(Modifier.width(4.dp)); Text("Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF4146D8))
                         }
                     }
-                    OutlinedButton(onClick = args.onFavorite, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Star, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Favorit")
+                    OutlinedButton(
+                        onClick = args.onFavorite, modifier = Modifier.weight(1f).height(54.dp),
+                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
+                        border = BorderStroke(1.dp, Color(0xFFD4D9E2))
+                    ) {
+                        Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF4146D8))
+                        Spacer(Modifier.width(4.dp)); Text("Favorit", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF4146D8))
                     }
-                    OutlinedButton(onClick = args.onAddFavorite, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.PersonAdd, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Add Favorit")
+                    OutlinedButton(
+                        onClick = args.onAddFavorite, modifier = Modifier.weight(1f).height(54.dp),
+                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
+                        border = BorderStroke(1.dp, Color(0xFFD4D9E2))
+                    ) {
+                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF4146D8))
+                        Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF4146D8))
                     }
                 }
             }
@@ -297,7 +321,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text("Produk", color = Color(0xFF84949A), fontSize = 12.sp)
                                 Text(
-                                    selectedProductBrand.ifBlank { detectedOperator?.name ?: productBrands.firstOrNull() ?: "Pilih produk" },
+                                    selectedProductGroup.ifBlank { productGroups.firstOrNull() ?: "Pilih produk" },
                                     color = Color(0xFF263238), fontSize = 15.sp, fontWeight = FontWeight.Medium,
                                     maxLines = 1
                                 )
@@ -307,12 +331,12 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                         DropdownMenu(expanded = productMenuExpanded, onDismissRequest = { productMenuExpanded = false }) {
                             DropdownMenuItem(
                                 text = { Text("Semua produk") },
-                                onClick = { selectedProductBrand = ""; productMenuExpanded = false }
+                                onClick = { selectedProductGroup = ""; productMenuExpanded = false }
                             )
-                            productBrands.forEach { brandName ->
+                            productGroups.forEach { groupName ->
                                 DropdownMenuItem(
-                                    text = { Text(brandName) },
-                                    onClick = { selectedProductBrand = brandName; productMenuExpanded = false }
+                                    text = { Text(groupName) },
+                                    onClick = { selectedProductGroup = groupName; productMenuExpanded = false }
                                 )
                             }
                         }
