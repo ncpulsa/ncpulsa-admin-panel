@@ -193,36 +193,9 @@ private fun NcPulsaApp() {
         } else {
             Scaffold(
                 containerColor = Page,
-                topBar = {
-                    if (selectedTab != 0 && !isReceiptPreview) {
-                        Surface(color = Color.White, shadowElevation = 3.dp) {
-                            Row(
-                                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 13.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                AppMark()
-                                Spacer(Modifier.width(11.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    Text("NcPulsa", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                                    Text(
-                                        when (selectedTab) {
-                                            1 -> "Riwayat transaksi"
-                                            3 -> "Akun member"
-                                            4 -> "Saldo & deposit"
-                                            else -> "Layanan NcPulsa"
-                                        },
-                                        color = Color(0xFF64748B),
-                                        fontSize = 11.sp
-                                    )
-                                }
-                                Spacer(Modifier.weight(1f))
-                                Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(50)) {
-                                    Icon(Icons.Default.VerifiedUser, contentDescription = "NcPulsa aman", tint = Blue, modifier = Modifier.padding(9.dp).size(19.dp))
-                                }
-                            }
-                        }
-                    }
-                },
+                // Tab Riwayat, Akun, Deposit, dan Referral sudah memiliki header masing-masing.
+                // Jangan tampilkan header Scaffold tambahan agar tidak dobel.
+                topBar = {},
                 bottomBar = {
                     // Hide the main navigation completely while a transaction category is open.
                     if (!isReceiptPreview && !(selectedTab == 0 && isCategoryScreen)) {
