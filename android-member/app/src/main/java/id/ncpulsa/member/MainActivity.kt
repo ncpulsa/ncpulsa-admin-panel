@@ -2525,7 +2525,7 @@ private fun PostpaidFlowScreen(
                 val customerNo = inquiry.optString("customer_no").ifBlank { inquiry.optString("destination").ifBlank { destination } }
                 when {
                     isPaid -> PostpaidStatusCard("TAGIHAN SUDAH LUNAS", "Pelanggan tidak memiliki tagihan yang perlu dibayar.", "success")
-                    isInvalid -> PostpaidStatusCard("NOMOR SALAH / TAGIHAN TIDAK DITEMUKAN", "Provider menolak atau tidak menemukan tagihan untuk nomor ini. Periksa kembali ID pelanggan sebelum mencoba lagi.", "error")
+                    isInvalid -> PostpaidStatusCard("INQUIRY GAGAL / TAGIHAN DITOLAK", "Penyedia layanan menyatakan pengecekan tagihan gagal atau ditolak. Periksa kembali nomor pelanggan dan detail layanan sebelum mencoba lagi.", "error")
                     
                     isSuccess -> {
                         PostpaidStatusCard("TAGIHAN BERHASIL DITEMUKAN", "Data pelanggan berhasil diperiksa.", "success")
@@ -2562,7 +2562,7 @@ private fun PostpaidFlowScreen(
                     }
                 } else when {
                     isPaid -> OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("KEMBALI") }
-                    isInvalid -> Button(onClick = onEditNumber, modifier = Modifier.fillMaxWidth()) { Text("PERBAIKI NOMOR") }
+                    isInvalid -> Button(onClick = onEditNumber, modifier = Modifier.fillMaxWidth()) { Text("PERIKSA NOMOR KEMBALI") }
                     isSuccess -> Button(onClick = onPay, enabled = !busy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
                         if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp) else Text("LANJUT PEMBAYARAN", fontWeight = FontWeight.Bold)
                     }
