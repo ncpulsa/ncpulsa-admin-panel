@@ -1,5 +1,6 @@
 name: Android Member Build
 # Version 0.5.27 adds floating referral button to bottom navigation
+# Referral button floats halfway above the shorter bottom navigation bar.
 # Account screens keep full-width sticky headers with inset scroll content.
 # Verify versionCode 50 and versionName 0.5.27
 
