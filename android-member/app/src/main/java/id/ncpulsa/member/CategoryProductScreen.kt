@@ -1,7 +1,9 @@
 package id.ncpulsa.member
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Contacts
@@ -128,6 +130,8 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
     val walletCategory = categoryKey == "e-wallet"
     val gameCategory = categoryKey == "game"
     val detectedOperator = if (mobileCategory && !walletCategory) detectIndonesianOperator(args.destination) else null
+    var productMenuExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var selectedProductBrand by androidx.compose.runtime.remember(args.category, args.destination) { androidx.compose.runtime.mutableStateOf("") }
     val categoryProducts = (if ((mobileCategory && !walletCategory && detectedOperator == null)) emptyList() else args.products.filter { p ->
         val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
         val postpaid = p.optString("product_type").equals("postpaid", true)
@@ -153,6 +157,10 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
         }
         matchesCategory && (detectedOperator == null || detectedOperator.aliases.any(haystack::contains))
     }).sortedWith(compareBy<JSONObject> { productNominal(it) ?: Double.MAX_VALUE }.thenBy { it.optString("name") })
+    val productBrands = categoryProducts.map { it.optString("brand").trim() }
+        .filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sorted()
+    val visibleProducts = if (selectedProductBrand.isBlank()) categoryProducts
+        else categoryProducts.filter { it.optString("brand").equals(selectedProductBrand, true) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (!args.destinationConfirmed && !mobileCategory && !gameCategory && categoryKey.contains("pascabayar")) {
             Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -203,20 +211,36 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 OutlinedTextField(
                     value = args.destination,
                     onValueChange = args.onDestinationChange,
-                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    modifier = Modifier.fillMaxWidth().height(76.dp), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    label = { Text(if (walletCategory) "Nomor HP / ID akun ${args.brandFilter}" else "Nomor HP tujuan") },
-                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) }
+                    label = { Text(if (walletCategory) "Nomor Pengisian *" else "Nomor Pengisian *") },
+                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF4146D8)) },
+                    shape = RoundedCornerShape(12.dp)
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = args.onContact, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Contacts, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Kontak")
+                    OutlinedButton(
+                        onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
+                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
+                        border = BorderStroke(1.dp, Color(0xFFD4D9E2))
+                    ) {
+                        Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF4146D8))
+                        Spacer(Modifier.width(4.dp)); Text("Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF4146D8))
                     }
-                    OutlinedButton(onClick = args.onFavorite, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Star, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Favorit")
+                    OutlinedButton(
+                        onClick = args.onFavorite, modifier = Modifier.weight(1f).height(54.dp),
+                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
+                        border = BorderStroke(1.dp, Color(0xFFD4D9E2))
+                    ) {
+                        Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF4146D8))
+                        Spacer(Modifier.width(4.dp)); Text("Favorit", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF4146D8))
                     }
-                    OutlinedButton(onClick = args.onAddFavorite, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.PersonAdd, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Add Favorit")
+                    OutlinedButton(
+                        onClick = args.onAddFavorite, modifier = Modifier.weight(1f).height(54.dp),
+                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
+                        border = BorderStroke(1.dp, Color(0xFFD4D9E2))
+                    ) {
+                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF4146D8))
+                        Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF4146D8))
                     }
                 }
                 if (detectedOperator == null) {
@@ -254,16 +278,57 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                     }
                 }
             }
+            if (args.category in listOf("Pulsa", "Paket Data", "Paket Telepon", "Paket SMS & Telepon", "Token PLN")) {
+                Surface(
+                    color = Color(0xFFF1F2FF), shape = RoundedCornerShape(15.dp),
+                    border = BorderStroke(1.dp, Color(0xFFE4E5F3)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box {
+                        Row(
+                            Modifier.fillMaxWidth().clickable(enabled = productBrands.isNotEmpty()) { productMenuExpanded = true }
+                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(color = Color(0xFF4146D8), shape = RoundedCornerShape(50)) {
+                                Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Color.White, modifier = Modifier.padding(11.dp).size(25.dp))
+                            }
+                            Spacer(Modifier.width(13.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Produk", color = Color(0xFF84949A), fontSize = 12.sp)
+                                Text(
+                                    selectedProductBrand.ifBlank { detectedOperator?.name ?: productBrands.firstOrNull() ?: "Pilih produk" },
+                                    color = Color(0xFF263238), fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = "Pilih produk", tint = Color(0xFF84949A))
+                        }
+                        DropdownMenu(expanded = productMenuExpanded, onDismissRequest = { productMenuExpanded = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Semua produk") },
+                                onClick = { selectedProductBrand = ""; productMenuExpanded = false }
+                            )
+                            productBrands.forEach { brandName ->
+                                DropdownMenuItem(
+                                    text = { Text(brandName) },
+                                    onClick = { selectedProductBrand = brandName; productMenuExpanded = false }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             if (args.productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             if (args.productsError.isNotBlank()) Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
-            if (!args.productsLoading && args.productsError.isBlank() && categoryProducts.isEmpty()) {
+            if (!args.productsLoading && args.productsError.isBlank() && visibleProducts.isEmpty()) {
                 if (walletCategory) {
                     Text("Produk untuk ${args.brandFilter} belum tersedia di katalog aktif.", color = Color(0xFF64748B), fontSize = 12.sp)
                 } else {
                     EmptyHistory("Produk belum tersedia", "Produk kategori ini belum tersedia di katalog.")
                 }
             }
-            categoryProducts.forEachIndexed { index, product ->
+            visibleProducts.forEachIndexed { index, product ->
                 val rawName = product.optString("name", "Produk")
                 val brand = product.optString("brand")
                     .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
@@ -279,64 +344,34 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                     brand.isNotBlank() && !cleanName.contains(brand, true) -> "$brand $cleanName"
                     else -> cleanName
                 }
-                Column(Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { args.onSelectProduct(product) }
-                            .padding(horizontal = 4.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                val nominal = productNominal(product)
+                val nominalText = nominal?.let {
+                    java.text.NumberFormat.getIntegerInstance(java.util.Locale("id", "ID")).format(it.toLong())
+                } ?: displayName
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable { args.onSelectProduct(product) },
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, Color(0xFFE5E8F0)),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text(
-                                text = displayName,
-                                color = Color(0xFF172B4D),
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
-                                maxLines = 2
-                            )
-                            Text(
-                                text = if (product.optString("product_type") == "postpaid") "Cek tagihan dahulu"
-                                       else rupiah(product.optLong("selling_price", 0L)),
-                                color = Color(0xFF1556A5),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                            val description = product.optString("description").trim()
-                            if (description.isNotBlank()) {
-                                Text(
-                                    text = description,
-                                    color = Color(0xFF64748B),
-                                    fontSize = 11.sp,
-                                    lineHeight = 15.sp,
-                                    maxLines = 3
-                                )
-                            } else if (args.category == "Paket Data") {
-                                Text(
-                                    text = "Masa aktif belum dicantumkan oleh penyedia.",
-                                    color = Color(0xFF94A3B8),
-                                    fontSize = 10.sp,
-                                    lineHeight = 14.sp,
-                                    maxLines = 2
-                                )
-                            }
-                        }
                         Text(
-                            text = "›",
-                            color = Color(0xFF64748B),
-                            fontSize = 25.sp,
-                            fontWeight = FontWeight.Normal
+                            text = if (args.category == "Pulsa" || args.category == "Token PLN") nominalText else displayName,
+                            color = Color(0xFF263238), fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2
                         )
-                    }
-                    if (index < categoryProducts.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 4.dp),
-                            thickness = 0.7.dp,
-                            color = Color(0xFFDCE4EE)
+                        Text(
+                            text = if (product.optString("product_type") == "postpaid") "Cek tagihan dahulu"
+                                   else rupiah(product.optLong("selling_price", 0L)),
+                            color = Color(0xFF4146D8), fontWeight = FontWeight.SemiBold, fontSize = 15.sp
                         )
+                        val description = product.optString("description").trim()
+                        if (description.isNotBlank() && args.category != "Pulsa" && args.category != "Token PLN") {
+                            Text(description, color = Color(0xFF64748B), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2)
+                        }
                     }
                 }
             }
