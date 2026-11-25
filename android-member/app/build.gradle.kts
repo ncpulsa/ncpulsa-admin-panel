@@ -13,8 +13,8 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 35
-        versionCode = 42
-        versionName = "0.5.19"
+        versionCode = 43
+        versionName = "0.5.20"
     }
 
 
