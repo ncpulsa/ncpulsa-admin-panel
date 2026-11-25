@@ -826,6 +826,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             modifier = Modifier.fillMaxSize(),
             reviewMode = postpaidReviewVisible,
             product = currentProduct,
+            token = token,
             destination = destination,
             onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
             inquiry = inquiry,
