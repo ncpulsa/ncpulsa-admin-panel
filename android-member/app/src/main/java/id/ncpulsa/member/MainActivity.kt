@@ -192,7 +192,7 @@ private fun NcPulsaApp() {
             )
         } else {
             Scaffold(
-                containerColor = Page,
+                containerColor = Color.White,
                 topBar = {
                     if (selectedTab != 0 && !isReceiptPreview) {
                         Surface(color = Color.White, shadowElevation = 3.dp) {
