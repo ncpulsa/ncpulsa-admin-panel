@@ -1287,8 +1287,8 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                                 Spacer(Modifier.width(8.dp))
                                 Text("Cetak struk")
                             }
-
                         }
+                    }
                     if (status == "pending") {
                         Button(
                             onClick = {
@@ -1317,7 +1317,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 }
             }
         }
-        }
+    }
 }
 
 @Composable
