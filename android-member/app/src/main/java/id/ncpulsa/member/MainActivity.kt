@@ -61,6 +61,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONObject
@@ -784,7 +786,12 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
 
     val currentProduct = selectedProduct
     if (currentProduct != null && currentProduct.optString("product_type") == "postpaid") {
+        Dialog(
+            onDismissRequest = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; purchaseError = "" } },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
         PostpaidFlowScreen(
+            modifier = Modifier.fillMaxSize(),
             product = currentProduct,
             destination = destination,
             onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
@@ -831,6 +838,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
             }
         )
+        }
     }
     if (currentProduct != null && currentProduct.optString("product_type") != "postpaid") {
         val postpaid = currentProduct.optString("product_type") == "postpaid"
@@ -2470,6 +2478,7 @@ private fun InfoScreen(title: String, description: String, modifier: Modifier = 
 
 @Composable
 private fun PostpaidFlowScreen(
+    modifier: Modifier = Modifier,
     product: JSONObject,
     destination: String,
     onDestinationChange: (String) -> Unit,
@@ -2485,7 +2494,7 @@ private fun PostpaidFlowScreen(
     val isSuccess = status == "success"
     val isInvalid = status in listOf("invalid", "not_found", "wrong_number", "customer_not_found")
     val title = if (inquiry == null) "Pascabayar" else "Review Tagihan"
-    Column(Modifier.fillMaxSize().background(Page)) {
+    Column(modifier.fillMaxSize().background(Page)) {
         Surface(color = Blue, shadowElevation = 3.dp) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White) }
