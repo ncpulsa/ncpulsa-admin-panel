@@ -49,11 +49,11 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           test -f "$APK"
           "$AAPT" dump badging "$APK" | tee /tmp/ncpulsa-apk-badging.txt
-          grep -F "package: name='id.ncpulsa.member' versionCode='32' versionName='0.5.9'" /tmp/ncpulsa-apk-badging.txt
+          grep -F "package: name='id.ncpulsa.member' versionCode='33' versionName='0.5.10'" /tmp/ncpulsa-apk-badging.txt
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ncpulsa-member-v0.5.9-postpaid-new-screen
+          name: ncpulsa-member-v0.5.10-postpaid-ui-redesign
           path: android-member/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
