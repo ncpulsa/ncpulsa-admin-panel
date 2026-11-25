@@ -374,6 +374,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var selectedVoucherBrand by remember { mutableStateOf("") }
     var destinationConfirmed by remember { mutableStateOf(false) }
     var selectedProduct by remember { mutableStateOf<JSONObject?>(null) }
+    var pendingPostpaidFavoriteProduct by remember { mutableStateOf<JSONObject?>(null) }
     var destination by remember { mutableStateOf("") }
     var favoritePage by remember { mutableStateOf("") }
     var favoriteNameInput by remember { mutableStateOf("") }
@@ -681,6 +682,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         inquiry = null
                         purchaseError = ""
                         favoritePage = ""
+                        pendingPostpaidFavoriteProduct?.let { selectedProduct = it; pendingPostpaidFavoriteProduct = null }
                     },
                     onDelete = { phone ->
                         favoriteContacts = favoriteContacts.filterNot { it.phone == phone }
@@ -880,6 +882,19 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         purchaseError = e.message ?: "Pengecekan tagihan gagal. Periksa koneksi lalu coba lagi."
                     } finally { purchaseBusy = false }
                 }
+            },
+            onContact = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },
+            onFavorite = {
+                pendingPostpaidFavoriteProduct = currentProduct
+                selectedProduct = null
+                favoritePage = "list"
+            },
+            onAddFavorite = {
+                pendingPostpaidFavoriteProduct = currentProduct
+                favoriteNameInput = ""
+                favoritePhoneInput = destination
+                selectedProduct = null
+                favoritePage = "add"
             },
             onPay = {
                 purchaseScope.launch {
@@ -2484,6 +2499,9 @@ private fun PostpaidFlowScreen(
     onBack: () -> Unit,
     onEditNumber: () -> Unit,
     onCheck: () -> Unit,
+    onContact: () -> Unit,
+    onFavorite: () -> Unit,
+    onAddFavorite: () -> Unit,
     onPay: () -> Unit
 ) {
     val status = inquiry?.optString("status").orEmpty().lowercase()
@@ -2548,6 +2566,20 @@ private fun PostpaidFlowScreen(
                             leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null, tint = Blue) },
                             shape = RoundedCornerShape(12.dp)
                         )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onContact, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp)) {
+                                Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(5.dp)); Text("Kontak", fontSize = 11.sp)
+                            }
+                            OutlinedButton(onClick = onFavorite, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp)) {
+                                Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(5.dp)); Text("Favorit", fontSize = 11.sp)
+                            }
+                            OutlinedButton(onClick = onAddFavorite, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp)) {
+                                Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(5.dp)); Text("Tambah", fontSize = 11.sp)
+                            }
+                        }
                     }
                 }
                 if (error.isNotBlank()) PostpaidStatusCard("CEK TAGIHAN GAGAL", error, "error")
