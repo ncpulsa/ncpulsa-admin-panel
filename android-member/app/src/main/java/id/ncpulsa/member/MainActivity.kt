@@ -40,9 +40,10 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Outline
@@ -193,85 +194,70 @@ private fun NcPulsaApp() {
         } else {
             Scaffold(
                 containerColor = Page,
-                topBar = {
-                    if (selectedTab != 0 && !isReceiptPreview) {
-                        Surface(color = Color.White, shadowElevation = 3.dp) {
-                            Row(
-                                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 13.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                AppMark()
-                                Spacer(Modifier.width(11.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    Text("NcPulsa", color = Navy, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                                    Text(
-                                        when (selectedTab) {
-                                            1 -> "Riwayat transaksi"
-                                            3 -> "Akun member"
-                                            4 -> "Saldo & deposit"
-                                            else -> "Layanan NcPulsa"
-                                        },
-                                        color = Color(0xFF64748B),
-                                        fontSize = 11.sp
-                                    )
-                                }
-                                Spacer(Modifier.weight(1f))
-                                Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(50)) {
-                                    Icon(Icons.Default.VerifiedUser, contentDescription = "NcPulsa aman", tint = Blue, modifier = Modifier.padding(9.dp).size(19.dp))
-                                }
-                            }
-                        }
-                    }
-                },
+                // Tab Riwayat, Akun, Deposit, dan Referral sudah memiliki header masing-masing.
+                // Jangan tampilkan header Scaffold tambahan agar tidak dobel.
+                topBar = {},
                 bottomBar = {
                     // Hide the main navigation completely while a transaction category is open.
                     if (!isReceiptPreview && !(selectedTab == 0 && isCategoryScreen)) {
-                    NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
-                        val tabs = listOf(Icons.Default.Home to "Beranda", Icons.Default.History to "Riwayat", Icons.Default.Chat to "Hubungi", Icons.Default.Person to "Akun")
-                        tabs.forEachIndexed { index, item ->
-                            NavigationBarItem(
-                                selected = selectedTab == index,
-                                onClick = {
-                                    if (index == 2) {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
-                                    } else {
-                                        if (index == 0 && selectedTab == 0) homeNavigationRequest++
-                                        selectedTab = index
-                                    }
-                                },
-                                icon = {
-                                    Surface(
-                                        shape = RoundedCornerShape(11.dp),
-                                        color = if (selectedTab == index) Color(0xFFE6F1FF) else Color(0xFFF5F7FB),
-                                        shadowElevation = if (selectedTab == index) 4.dp else 1.dp,
-                                        modifier = Modifier.size(34.dp)
+                    // Ruang transparan di atas navbar memberi tempat tombol Referral mengambang tanpa terpotong.
+                    Box(Modifier.fillMaxWidth().navigationBarsPadding().height(96.dp)) {
+                        Surface(
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(66.dp),
+                            color = Color.White,
+                            shadowElevation = 9.dp
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().height(66.dp).padding(horizontal = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                @Composable
+                                fun NavEntry(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tab: Int, action: () -> Unit) {
+                                    Column(
+                                        Modifier.weight(1f).fillMaxHeight().clickable(onClick = action).padding(top = 8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
                                     ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                item.first,
-                                                contentDescription = item.second,
-                                                tint = if (selectedTab == index) Blue else Color(0xFF64748B),
-                                                modifier = Modifier.size(21.dp)
-                                            )
-                                        }
+                                        Icon(icon, contentDescription = label, tint = if (selectedTab == tab) Blue else Color(0xFF64748B), modifier = Modifier.size(22.dp))
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(label, fontSize = 9.sp, fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium, color = if (selectedTab == tab) Blue else Color(0xFF64748B), maxLines = 1)
                                     }
-                                },
-                                label = { Text(item.second, fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Blue,
-                                    selectedTextColor = Navy,
-                                    indicatorColor = Color(0xFFEAF2FF),
-                                    unselectedIconColor = Color(0xFF94A3B8),
-                                    unselectedTextColor = Color(0xFF64748B)
-                                )
-                            )
+                                }
+                                NavEntry(Icons.Default.Home, "BERANDA", 0) {
+                                    if (selectedTab == 0) homeNavigationRequest++
+                                    selectedTab = 0
+                                }
+                                NavEntry(Icons.Default.History, "RIWAYAT", 1) { selectedTab = 1 }
+                                Spacer(Modifier.weight(1f))
+                                NavEntry(Icons.Default.Chat, "HUBUNGI", 3) {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
+                                }
+                                NavEntry(Icons.Default.Person, "AKUN", 4) { selectedTab = 4 }
+                            }
+                        }
+                        // Tombol berada di ruang transparan, bukan di luar batas bottomBar.
+                        Box(
+                            Modifier.align(Alignment.TopCenter).size(62.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Surface(
+                                onClick = { selectedTab = 2 },
+                                shape = RoundedCornerShape(50),
+                                color = Blue,
+                                shadowElevation = 8.dp,
+                                modifier = Modifier.size(52.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Groups, contentDescription = "Referral", tint = Color.White, modifier = Modifier.size(27.dp))
+                                }
+                            }
                         }
                     }
                     }
                 }
             ) { padding ->
                 when (selectedTab) {
-                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { selectedTab = 4 }, onRefresh = {
+                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { selectedTab = 5 }, onRefresh = {
                         scope.launch {
                             loading = true
                             try {
@@ -285,8 +271,9 @@ private fun NcPulsaApp() {
                             finally { loading = false }
                         }
                     })
-                    1 -> TransactionsScreen(token!!, shopName, Modifier.padding(padding), onReceiptPreviewChange = { isReceiptPreview = it })
-                    3 -> ProfileScreen(token!!, memberUsername, shopName, Modifier.padding(padding), onShopNameChange = { newName ->
+                    1 -> TransactionsScreen(token!!, shopName, Modifier.padding(padding), onReceiptPreviewChange = { isReceiptPreview = it }, onBack = { selectedTab = 0 })
+                    2 -> ReferralScreen(token = token!!, modifier = Modifier.padding(padding), onBack = { selectedTab = 0 })
+                    4 -> ProfileScreen(token!!, memberUsername, shopName, Modifier.padding(padding), onShopNameChange = { newName ->
                         shopName = newName
                         prefs.edit().putString("shop_name_" + memberUsername.lowercase(), newName).apply()
                     }, onLogout = {
@@ -294,7 +281,7 @@ private fun NcPulsaApp() {
                         token = null
                         selectedTab = 0
                     })
-                    4 -> WalletHistoryScreen(token!!, balance, Modifier.padding(padding))
+                    5 -> WalletHistoryScreen(token!!, balance, Modifier.padding(padding), onBack = { selectedTab = 0 })
                 }
             }
         }
@@ -449,38 +436,32 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         } finally { productsLoading = false }
     }
     Column(
-        (if (selectedCategory == null) {
-            modifier.fillMaxSize().drawBehind {
-                if (selectedCategory == null && favoritePage.isBlank()) {
-                    val headerHeight = 232.dp.toPx()
-                    val curveDepth = 58.dp.toPx()
-                    val headerPath = Path().apply {
-                        moveTo(0f, 0f)
-                        lineTo(size.width, 0f)
-                        lineTo(size.width, headerHeight - curveDepth)
-                        cubicTo(size.width, headerHeight - 18.dp.toPx(), size.width - 52.dp.toPx(), headerHeight, size.width / 2f, headerHeight)
-                        cubicTo(52.dp.toPx(), headerHeight, 0f, headerHeight - 18.dp.toPx(), 0f, headerHeight - curveDepth)
-                        close()
-                    }
-                    drawPath(
-                        path = headerPath,
-                        brush = Brush.linearGradient(listOf(Color(0xFF102D55), Color(0xFF1677F2), Color(0xFF35A7F5)))
-                    )
+        modifier.fillMaxSize().drawBehind {
+            if (selectedCategory == null && favoritePage.isBlank()) {
+                val headerHeight = 232.dp.toPx()
+                val curveDepth = 58.dp.toPx()
+                val headerPath = Path().apply {
+                    moveTo(0f, 0f)
+                    lineTo(size.width, 0f)
+                    lineTo(size.width, headerHeight - curveDepth)
+                    cubicTo(size.width, headerHeight - 18.dp.toPx(), size.width - 52.dp.toPx(), headerHeight, size.width / 2f, headerHeight)
+                    cubicTo(52.dp.toPx(), headerHeight, 0f, headerHeight - 18.dp.toPx(), 0f, headerHeight - curveDepth)
+                    close()
                 }
-            }.verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp).padding(top = 8.dp, bottom = 26.dp)
-        } else {
-            modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp)
-        }),
-        verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
+                drawPath(
+                    path = headerPath,
+                    brush = Brush.linearGradient(listOf(Color(0xFF102D55), Color(0xFF1677F2), Color(0xFF35A7F5)))
+                )
+            }
+        },
+        verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         if (selectedCategory == null && favoritePage.isBlank()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(26.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent)
             ) {
                 Box {
                     Row(
@@ -519,25 +500,31 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
             }
         }
-        if (selectedCategory == null && favoritePage.isBlank()) Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(24.dp), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = if (selectedCategory == null && favoritePage.isBlank()) 18.dp else 0.dp).padding(top = 0.dp),
+            verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
+        ) {
+        if (selectedCategory == null && favoritePage.isBlank()) Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF102D55), Color(0xFF1677F2), Color(0xFF35A7F5))))) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color(0xFF64748B))
+                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color.White.copy(alpha = 0.9f))
                         Spacer(Modifier.width(8.dp))
-                        Text("TOTAL SALDO", color = Color(0xFF64748B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("TOTAL SALDO", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
-                        Icon(Icons.Default.VerifiedUser, contentDescription = "Akun terlindungi", tint = Blue, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.VerifiedUser, contentDescription = "Akun terlindungi", tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(18.dp))
                     }
-                    if (loading) CircularProgressIndicator(color = Blue, modifier = Modifier.size(25.dp), strokeWidth = 2.dp)
-                    else Text(rupiah(balance), color = Navy, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
+                    if (loading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(25.dp), strokeWidth = 2.dp)
+                    else Text(rupiah(balance), color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Saldo akun NcPulsa", color = Color(0xFF64748B), fontSize = 11.sp)
-                            Text("Akun aktif", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Saldo akun NcPulsa", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp)
+                            Text("Akun aktif", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Button(
                             onClick = onDeposit,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEAF2FF), contentColor = Navy),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy),
                             shape = RoundedCornerShape(28.dp),
                             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
                         ) {
@@ -548,6 +535,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 }
             }
+        }
         if (error.isNotBlank()) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1F0)), shape = RoundedCornerShape(12.dp)) {
                 Text(error, color = Color(0xFFB42318), fontSize = 12.sp, modifier = Modifier.padding(12.dp))
@@ -974,6 +962,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         )
     }
  }
+}
 
 @Composable
 private fun AppMark() {
@@ -1189,7 +1178,7 @@ private class TornReceiptShape : Shape {
 }
 
 @Composable
-private fun TransactionsScreen(token: String, shopName: String, modifier: Modifier = Modifier, onReceiptPreviewChange: (Boolean) -> Unit) {
+private fun TransactionsScreen(token: String, shopName: String, modifier: Modifier = Modifier, onReceiptPreviewChange: (Boolean) -> Unit, onBack: () -> Unit) {
     var items by remember { mutableStateOf(emptyList<JSONObject>()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -1402,11 +1391,15 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
         }
     }
     if (receiptPreviewItemId.isBlank()) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Riwayat transaksi", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
+    Column(modifier.fillMaxSize().background(Page)) {
+        Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke beranda", tint = Color.White) }
+                Text("Riwayat transaksi", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White) }
+            }
         }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Data transaksi akun Anda dari server NcPulsa.", color = Color.Gray, fontSize = 13.sp)
         if (loading) CircularProgressIndicator()
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
@@ -1470,12 +1463,13 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 }
             }
         }
+        }
     }
     }
 }
 
 @Composable
-private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier = Modifier) {
+private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier = Modifier, onBack: () -> Unit) {
     var items by remember { mutableStateOf(emptyList<JSONObject>()) }
     var deposits by remember { mutableStateOf(emptyList<JSONObject>()) }
     var bankAccounts by remember { mutableStateOf(emptyList<JSONObject>()) }
@@ -1524,7 +1518,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
     }
 
     if (showHistory) {
-        Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { showHistory = false }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }
                 Text("Riwayat Deposit", color = Navy, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -1606,15 +1600,19 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
         return
     }
 
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Deposit", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("Isi saldo NcPulsa dengan mudah dan aman", color = Color.Gray, fontSize = 12.sp)
+    Column(modifier.fillMaxSize().background(Page)) {
+        Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke beranda", tint = Color.White) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Deposit", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("Isi saldo NcPulsa dengan mudah dan aman", color = Color.White.copy(alpha = 0.84f), fontSize = 12.sp)
+                }
+                IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White) }
             }
-            IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
         }
 
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             shape = RoundedCornerShape(20.dp),
@@ -1877,6 +1875,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             }
         }
         if (error.isNotBlank() && loading) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
+        }
     }
 }
 
@@ -1936,21 +1935,20 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
     val initials = displayName.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         .take(2).mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("").ifBlank { "N" }
 
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp).padding(top = 16.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Profil & Akun", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Kelola informasi akun NcPulsa Anda", color = Color(0xFF64748B), fontSize = 12.sp)
-            }
-            IconButton(onClick = { refresh++ }, enabled = !loading) {
-                Icon(Icons.Default.Refresh, contentDescription = "Muat ulang profil", tint = Blue)
+    Column(modifier.fillMaxSize().background(Page)) {
+        Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Profil & Akun", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Kelola informasi akun NcPulsa Anda", color = Color.White.copy(alpha = 0.84f), fontSize = 12.sp)
+                }
+                IconButton(onClick = { refresh++ }, enabled = !loading) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Muat ulang profil", tint = Color.White)
+                }
             }
         }
 
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             shape = RoundedCornerShape(22.dp),
@@ -2262,6 +2260,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
             Text("Keluar dari akun", fontWeight = FontWeight.Bold)
         }
         Text("NcPulsa • Akun Anda dilindungi", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
     }
 }
 
@@ -2292,31 +2291,20 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
     val withdrawals = data?.optJSONArray("withdrawals")
     val available = data?.optLong("available_commission", 0L) ?: 0L
 
-    Column(
-        modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                color = Color.White,
-                shape = RoundedCornerShape(12.dp),
-                shadowElevation = 3.dp,
-                modifier = Modifier.size(42.dp).clickable(onClick = onBack)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke profil", tint = Navy)
+    Column(modifier.fillMaxSize().background(Page)) {
+        Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke profil", tint = Color.White) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Referral & Komisi", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Kelola jaringan dan pendapatan referral", color = Color.White.copy(alpha = 0.84f), fontSize = 11.sp)
+                }
+                IconButton(onClick = { refresh++ }, enabled = !loading) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Muat ulang referral", tint = Color.White)
                 }
             }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Referral & Komisi", color = Navy, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Kelola jaringan dan pendapatan referral", color = Color(0xFF64748B), fontSize = 11.sp)
-            }
-            IconButton(onClick = { refresh++ }, enabled = !loading) {
-                Icon(Icons.Default.Refresh, contentDescription = "Muat ulang referral", tint = Blue)
-            }
         }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Ajak pengguna bergabung menggunakan kode referral Anda. Komisi mengikuti transaksi yang memenuhi ketentuan.", color = Color(0xFF64748B), fontSize = 12.sp)
                 if (loading && data == null) Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Blue) }
                 if (error.isNotBlank()) {
@@ -2406,6 +2394,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                         }
                     }
                 }
+        }
     }
 }
 
@@ -2616,10 +2605,7 @@ private fun PostpaidFlowScreen(
                     reviewMode && inquiry == null && busy -> Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text("MEMERIKSA TAGIHAN") }
                     reviewMode && inquiry == null -> Button(onClick = onCheck, enabled = !busy && destination.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { Text("COBA LAGI", fontWeight = FontWeight.Bold) }
                     isPaid -> Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text("KEMBALI", fontWeight = FontWeight.Bold) }
-                    isWrongNumber -> {
-                        Button(onClick = onEditNumber, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text("UBAH NOMOR PELANGGAN", fontWeight = FontWeight.Bold) }
-                        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("KEMBALI") }
-                    }
+                    isWrongNumber -> Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text("KEMBALI", fontWeight = FontWeight.Bold) }
                     isSuccess -> {
                         Button(onClick = onPay, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
                             if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)

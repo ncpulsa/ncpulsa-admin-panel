@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
 import { getDigiflazzCredentials, requestDigiflazzBalance, logDigiflazzRequest } from './digiflazz-service';
+import { encryptSecret } from './security';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 
@@ -29,6 +30,14 @@ async function readWebhookId(db: D1Database): Promise<string> {
   } catch { return ''; }
 }
 
+async function readWebhookSecretConfigured(db: D1Database, env: Env): Promise<boolean> {
+  try {
+    const row = await db.prepare("SELECT webhook_secret_encrypted FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>();
+    if (row?.webhook_secret_encrypted) return true;
+  } catch { /* Older database schema: fall back to the legacy Worker secret. */ }
+  return String(env.DIGIFLAZZ_WEBHOOK_SECRET || '').length >= 32;
+}
+
 async function readProductionSwitch(db: D1Database): Promise<boolean> {
   try {
     const row = await db.prepare("SELECT production_enabled FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>();
@@ -54,6 +63,23 @@ router.patch('/webhook/config', async c => {
   return c.json({ ok: true, webhookIdConfigured: true, updatedAt: now });
 });
 
+router.post('/webhook/secret', async c => {
+  const actor = c.get('admin');
+  if (!['Super Admin', 'Developer'].includes(String(actor?.role || '')))
+    return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengubah Secret Webhook.' }, 403);
+  const body = await c.req.json<any>();
+  const secret = String(body.secret || '').trim();
+  if (secret.length < 32 || secret.length > 512)
+    return c.json({ error: 'Secret HMAC-SHA1 wajib 32–512 karakter.' }, 400);
+  const encrypted = await encryptSecret(secret, c.env.SESSION_SECRET);
+  const now = new Date().toISOString();
+  await c.env.DB.prepare("INSERT INTO provider_runtime_settings(provider,production_enabled,webhook_secret_encrypted,updated_by,updated_at) VALUES('digiflazz',0,?,?,?) ON CONFLICT(provider) DO UPDATE SET webhook_secret_encrypted=excluded.webhook_secret_encrypted,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
+    .bind(encrypted, String(actor.id), now).run();
+  await c.env.DB.prepare('INSERT INTO admin_logs(id,admin_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?,?)')
+    .bind(crypto.randomUUID(), String(actor.id), 'digiflazz.webhook_secret_updated', 'provider', 'digiflazz', JSON.stringify({ configured: true }), now).run();
+  return c.json({ ok: true, webhookSecretConfigured: true, updatedAt: now });
+});
+
 router.get('/control', async c => {
   const enabled = await readProductionSwitch(c.env.DB);
   const row = await c.env.DB.prepare("SELECT updated_at, updated_by FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>().catch(() => null);
@@ -74,7 +100,7 @@ router.patch('/control', async c => {
       relayUrlConfigured: /^https:\/\/[^/]+\/digiflazz-relay\.php$/i.test(String(c.env.NCPULSA_RELAY_URL || '')),
       relaySecretConfigured: String(c.env.NCPULSA_RELAY_SECRET || '').length >= 32,
       relayHealthy,
-      webhookSecret: String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '').length >= 32,
+      webhookSecret: await readWebhookSecretConfigured(c.env.DB, c.env),
       webhookId: (await readWebhookId(c.env.DB)).length >= 4
     };
     const failed = Object.entries(checks).filter(([, value]) => !value).map(([key]) => key);
@@ -100,7 +126,7 @@ router.get('/status', async c => {
     relayUrlConfigured: /^https:\/\/[^/]+\/digiflazz-relay\.php$/i.test(String(c.env.NCPULSA_RELAY_URL || '')),
     relaySecretConfigured: String(c.env.NCPULSA_RELAY_SECRET || '').length >= 32,
     relayHealthy,
-    webhookSecret: String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '').length >= 32,
+    webhookSecret: await readWebhookSecretConfigured(c.env.DB, c.env),
     webhookId: (await readWebhookId(c.env.DB)).length >= 4
   };
   const connectionReady = checks.apiBuyerCredentials && checks.relayUrlConfigured && checks.relaySecretConfigured && checks.relayHealthy && checks.webhookSecret && checks.webhookId;
@@ -158,7 +184,7 @@ router.get('/balance', async c => {
 });
 
 router.get('/callback/status', async c => {
-  const secretConfigured = String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '').length >= 32 && String(c.env.DIGIFLAZZ_WEBHOOK_ID || '').length >= 4;
+  const secretConfigured = await readWebhookSecretConfigured(c.env.DB, c.env) && (await readWebhookId(c.env.DB)).length >= 4;
   const recent = await c.env.DB.prepare("SELECT id,request_ref,http_status,response_body,created_at FROM provider_request_logs WHERE provider='digiflazz-api' ORDER BY created_at DESC LIMIT 25").all<any>();
   return c.json({
     ok: true,

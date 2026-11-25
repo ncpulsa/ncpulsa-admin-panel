@@ -18,6 +18,8 @@ export default function DigiflazzPanel() {
   const [webhook, setWebhook] = useState<any>(null);
   const [webhookIdInput, setWebhookIdInput] = useState('');
   const [webhookSaving, setWebhookSaving] = useState(false);
+  const [webhookSecretInput, setWebhookSecretInput] = useState('');
+  const [webhookSecretSaving, setWebhookSecretSaving] = useState(false);
   const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [balanceLoading, setBalanceLoading] = useState(false);
@@ -84,6 +86,19 @@ export default function DigiflazzPanel() {
     finally { setWebhookSaving(false); }
   }
 
+  async function saveWebhookSecret() {
+    const secret = webhookSecretInput.trim();
+    if (secret.length < 32 || secret.length > 512) { setMessage('Secret HMAC-SHA1 wajib 32–512 karakter.'); return; }
+    setWebhookSecretSaving(true); setMessage('');
+    try {
+      await request('/api/provider/digiflazz/webhook/secret', { method: 'POST', body: JSON.stringify({ secret }) });
+      setWebhookSecretInput('');
+      await refresh();
+      setMessage('Secret Webhook berhasil disimpan secara terenkripsi. Nilainya tidak ditampilkan kembali.');
+    } catch (e: any) { setMessage(e.message || 'Gagal menyimpan Secret Webhook.'); }
+    finally { setWebhookSecretSaving(false); }
+  }
+
   async function loadBalance() {
     setBalanceLoading(true); setMessage('');
     try { setBalance(await request('/api/provider/digiflazz/balance')); }
@@ -146,6 +161,11 @@ export default function DigiflazzPanel() {
       <p className="muted tiny">URL yang didaftarkan pada menu Atur Koneksi → API → Webhook:</p>
       <code style={{ display: 'block', overflowWrap: 'anywhere', padding: 10, borderRadius: 8, background: 'var(--surface, #f3f6fb)' }}>{webhook?.endpoint || API + '/api/provider/digiflazz/webhook'}</code>
       <p className="muted tiny">Secret webhook HMAC-SHA1: <b>{webhook?.webhookSecretConfigured ? 'Siap' : 'Belum siap'}</b>. Secret tetap diverifikasi oleh Worker dan tidak perlu dimasukkan ulang di sini.</p>
+      <label style={{display:'block',marginTop:12}}>Secret Webhook HMAC-SHA1
+        <input type="password" autoComplete="new-password" value={webhookSecretInput} onChange={e=>setWebhookSecretInput(e.target.value)} placeholder={webhook?.webhookSecretConfigured ? 'Secret sudah tersimpan · isi hanya jika ingin mengganti' : 'Masukkan secret HMAC-SHA1 dari Digiflazz'} maxLength={512} />
+      </label>
+      <button className="primary" style={{marginTop:10}} disabled={webhookSecretSaving || webhookSecretInput.trim().length < 32} onClick={saveWebhookSecret}>{webhookSecretSaving ? 'Menyimpan…' : webhook?.webhookSecretConfigured ? 'Ganti Secret Webhook' : 'Simpan Secret Webhook'}</button>
+      <p className="muted tiny">Status Secret: <b>{webhook?.webhookSecretConfigured ? 'Sudah tersimpan terenkripsi' : 'Belum tersimpan'}</b>. Secret tidak pernah dikirim kembali ke browser setelah disimpan.</p>
       <label style={{display:'block',marginTop:12}}>ID webhook terdaftar
         <input value={webhookIdInput} onChange={e=>setWebhookIdInput(e.target.value)} placeholder="Masukkan ID webhook Digiflazz" maxLength={128} />
       </label>

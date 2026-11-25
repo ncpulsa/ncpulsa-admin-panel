@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Env } from './types';
 import { getDigiflazzCredentials, verifyDigiflazzWebhook, logDigiflazzRequest } from './digiflazz-service';
 import { settleTransaction } from './transaction-settlement';
+import { decryptSecret } from './security';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 
@@ -32,7 +33,15 @@ router.post('/webhook', async c => {
   let payload: any;
   try { payload = JSON.parse(raw); } catch { return c.text('INVALID JSON', 400); }
 
-  const secret = String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '');
+  const secretRow = await c.env.DB.prepare("SELECT webhook_secret_encrypted FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>().catch(() => null);
+  let secret = '';
+  if (secretRow?.webhook_secret_encrypted) {
+    try { secret = await decryptSecret(String(secretRow.webhook_secret_encrypted), c.env.SESSION_SECRET); }
+    catch { return c.text('WEBHOOK SECRET DECRYPTION FAILED', 503); }
+  } else {
+    // Backward compatibility while the admin migrates from the Worker secret.
+    secret = String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '');
+  }
   if (!secret) return c.text('WEBHOOK NOT CONFIGURED', 503);
 
   // Digiflazz ping is a separate setup handshake. Its documented payload has no
@@ -55,19 +64,32 @@ router.post('/webhook', async c => {
   const signature = c.req.header('X-Hub-Signature') || '';
   if (!(await verifyDigiflazzWebhook(raw, signature, secret))) return c.text('UNAUTHORIZED', 401);
 
-  const event = String(c.req.header('X-Digiflazz-Event') || '').toLowerCase();
+  const event = String(c.req.header('X-Digiflazz-Event') || '').trim().toLowerCase();
   if (!['create', 'update'].includes(event)) return c.text('UNSUPPORTED EVENT', 400);
 
-  const userAgent = String(c.req.header('User-Agent') || '');
-  const isPostpaid = userAgent === 'Digiflazz-Pasca-Hookshot';
-  const isPrepaid = userAgent === 'Digiflazz-Hookshot';
-  if (!isPostpaid && !isPrepaid) return c.text('UNSUPPORTED USER-AGENT', 400);
+  // Match the documented Digiflazz user-agent names case-insensitively and
+  // tolerate an optional suffix added by an upstream proxy.
+  const userAgent = String(c.req.header('User-Agent') || '').trim().toLowerCase();
+  const isPostpaid = userAgent.startsWith('digiflazz-pasca-hookshot');
+  const isPrepaid = userAgent.startsWith('digiflazz-hookshot') && !isPostpaid;
 
   const data = payload?.data;
   if (!data || typeof data !== 'object') return c.text('INVALID PAYLOAD', 400);
   const refId = String(data.ref_id || '').trim();
   const sku = String(data.buyer_sku_code || '').trim();
   const customerNo = String(data.customer_no || '').trim();
+
+  // Keep an authenticated delivery trace even when it cannot be matched or
+  // settled. This makes callback failures visible in the admin provider logs.
+  await logDigiflazzRequest(
+    c.env.DB,
+    'webhook:' + (refId || 'unknown') + ':' + event,
+    200,
+    raw,
+    0
+  );
+
+  if (!isPostpaid && !isPrepaid) return c.text('UNSUPPORTED USER-AGENT', 400);
   if (!refId || !sku || !customerNo) return c.text('MISSING TRANSACTION FIELDS', 400);
 
   const tx = isPostpaid
@@ -89,18 +111,21 @@ router.post('/webhook', async c => {
   const status = classifyWebhook(data);
   // A valid but non-terminal provider update is acknowledged without settlement.
   if (status === 'unknown' || status === 'pending') {
-    await logDigiflazzRequest(c.env.DB, refId, 200, raw, 0);
     return c.text('OK', 200);
   }
 
-  await logDigiflazzRequest(c.env.DB, refId, 200, raw, 0);
-  if (tx.status === 'pending') {
-    await settleTransaction(
+  if (String(tx.status).toLowerCase() === 'pending') {
+    const changed = await settleTransaction(
       c.env.DB, String(tx.id), status,
       data.sn ? String(data.sn) : null,
       String(data.message || data.status || 'Status diterima melalui webhook Digiflazz'),
       'digiflazz_webhook', c.env
     );
+    if (!changed) {
+      // A simultaneous callback/status-check may already have settled it.
+      // Re-read to distinguish an idempotent duplicate from an unexpected state.
+      await c.env.DB.prepare('SELECT status FROM transactions WHERE id=?').bind(String(tx.id)).first<any>();
+    }
   }
   // Duplicate/out-of-order events are acknowledged; settlement is idempotent
   // because settleTransaction updates only transactions still marked pending.
@@ -109,7 +134,8 @@ router.post('/webhook', async c => {
 
 router.get('/webhook/status', async c => {
   const cfg = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
-  const secretConfigured = String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '').length > 0;
+  const secretRow = await c.env.DB.prepare("SELECT webhook_secret_encrypted FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>().catch(() => null);
+  const secretConfigured = Boolean(secretRow?.webhook_secret_encrypted) || String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '').length > 0;
   const idRow = await c.env.DB.prepare("SELECT webhook_id FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>().catch(() => null);
   const webhookId = String(idRow?.webhook_id || '');
   const webhookIdConfigured = webhookId.length >= 4;
@@ -126,7 +152,7 @@ router.get('/webhook/status', async c => {
       ping: 'echoed secret + hook URL + application/json + active status',
       transaction: 'HMAC-SHA1 over raw request body using X-Hub-Signature'
     },
-    note: 'ID webhook diatur dari panel NcPulsa. Secret HMAC-SHA1 tetap disimpan sebagai secret Worker.'
+    note: 'ID dan Secret HMAC-SHA1 dapat diatur dari panel NcPulsa. Secret disimpan terenkripsi di D1.'
   });
 });
 
