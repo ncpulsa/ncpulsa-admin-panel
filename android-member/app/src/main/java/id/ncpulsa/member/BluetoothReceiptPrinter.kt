@@ -76,9 +76,30 @@ object BluetoothReceiptPrinter {
         val output = socket.outputStream
         output.write(byteArrayOf(0x1B, 0x40)) // ESC @: initialize printer
         val cp437 = Charset.forName("CP437")
-        receipt.split('\n').forEach { line ->
-            output.write(line.toByteArray(cp437))
-            output.write(byteArrayOf(0x0A))
+        val lines = receipt.split('\n')
+        val snHeadingIndex = lines.indexOf("-- SN/TOKEN/NO.REF --")
+        lines.forEachIndexed { index, line ->
+            when (index) {
+                snHeadingIndex -> {
+                    output.write(byteArrayOf(0x1B, 0x61, 0x01)) // center
+                    output.write(byteArrayOf(0x1B, 0x45, 0x01)) // bold
+                    output.write(line.toByteArray(cp437))
+                    output.write(byteArrayOf(0x0A, 0x1B, 0x45, 0x00))
+                    output.write(byteArrayOf(0x1B, 0x61, 0x00))
+                }
+                snHeadingIndex + 2 -> {
+                    output.write(byteArrayOf(0x1B, 0x61, 0x01)) // center
+                    output.write(byteArrayOf(0x1B, 0x45, 0x01)) // bold
+                    output.write(byteArrayOf(0x1B, 0x21, 0x10)) // double height
+                    output.write(line.toByteArray(cp437))
+                    output.write(byteArrayOf(0x0A, 0x1B, 0x21, 0x00, 0x1B, 0x45, 0x00))
+                    output.write(byteArrayOf(0x1B, 0x61, 0x00))
+                }
+                else -> {
+                    output.write(line.toByteArray(cp437))
+                    output.write(byteArrayOf(0x0A))
+                }
+            }
         }
         output.write(byteArrayOf(0x0A, 0x0A, 0x0A))
         output.write(byteArrayOf(0x1D, 0x56, 0x41, 0x10)) // partial cut
