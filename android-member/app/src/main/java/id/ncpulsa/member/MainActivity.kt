@@ -2500,9 +2500,11 @@ private fun PostpaidFlowScreen(
     val detailText = listOf(
         inquiry?.optString("message").orEmpty(),
         inquiry?.optString("description").orEmpty(),
+        inquiry?.optString("provider_message").orEmpty(),
         inquiry?.optString("customer_name").orEmpty()
     ).joinToString(" ").lowercase()
-    val isPaid = status in listOf("paid", "settled", "completed", "already_paid", "lunas")
+    val isPaid = status in listOf("paid", "settled", "completed", "already_paid", "lunas") ||
+        listOf("sudah dibayar", "sudah lunas", "already paid", "already been paid").any { detailText.contains(it) }
     val isSuccess = status == "success"
     val isWrongNumber = status in listOf("invalid", "not_found", "wrong_number", "customer_not_found") ||
         (status == "failed" && listOf("nomor", "pelanggan", "customer", "id tidak", "tidak ditemukan", "not found", "invalid").any { detailText.contains(it) })
@@ -2512,7 +2514,7 @@ private fun PostpaidFlowScreen(
     val customerNo = inquiry?.optString("customer_no").orEmpty()
         .ifBlank { inquiry?.optString("destination").orEmpty().ifBlank { destination } }
     val tariff = inquiry?.optString("tariff").orEmpty().ifBlank { inquiry?.optString("power").orEmpty().ifBlank { inquiry?.optString("daya").orEmpty() } }
-    val period = inquiry?.optString("bill_period").orEmpty().ifBlank { inquiry?.optString("period").orEmpty().ifBlank { "-" } }
+    val period = inquiry?.optString("bill_period").orEmpty().ifBlank { inquiry?.optString("period").orEmpty() }
     val total = inquiry?.let { it.optLong("customer_amount", it.optLong("total_amount")) } ?: 0L
 
     Column(modifier.fillMaxSize().background(Page)) {
@@ -2572,7 +2574,7 @@ private fun PostpaidFlowScreen(
                 when {
                     isPaid -> PostpaidStatusCard("TAGIHAN SUDAH LUNAS", "Tagihan untuk pelanggan ini sudah dibayar. Tidak ada pembayaran yang perlu dilakukan.", "success")
                     isWrongNumber -> PostpaidStatusCard("NOMOR PELANGGAN TIDAK SESUAI", "Periksa kembali nomor atau ID pelanggan. Kamu bisa mengubah nomor lalu melakukan pengecekan ulang.", "error")
-                    isFailed -> PostpaidStatusCard("PENGECEKAN TAGIHAN GAGAL", "Penyedia layanan menolak atau gagal memproses pengecekan. Coba periksa nomor dan ulangi pengecekan. Pembayaran belum dapat dilakukan.", "error")
+                    isFailed -> PostpaidStatusCard("PENGECEKAN TAGIHAN GAGAL", inquiry.optString("provider_message").ifBlank { "Penyedia layanan gagal memproses pengecekan. Pembayaran belum dapat dilakukan." }, "error")
                     isSuccess -> {
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F7EE)), shape = RoundedCornerShape(16.dp)) {
                             Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2591,7 +2593,7 @@ private fun PostpaidFlowScreen(
                                 BillInfoRow("ID pelanggan", customerNo)
                                 BillInfoRow("Jenis layanan", product.optString("name", "-"))
                                 if (tariff.isNotBlank()) BillInfoRow("Tarif / daya", tariff)
-                                BillInfoRow("Periode tagihan", period)
+                                if (period.isNotBlank()) BillInfoRow("Periode tagihan", period)
                             }
                         }
                         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(1.dp)) {
@@ -2604,11 +2606,10 @@ private fun PostpaidFlowScreen(
                                     Text("TOTAL PEMBAYARAN", color = Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     Text(rupiah(total), color = Blue, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                                 }
-                                Text("Keuntungan sudah termasuk dalam total pembayaran dan tidak ditampilkan terpisah.", color = Color(0xFF64748B), fontSize = 10.sp)
                             }
                         }
                     }
-                    else -> PostpaidStatusCard("TAGIHAN BELUM TERKONFIRMASI", "Status dari penyedia layanan belum pasti. Jangan lakukan pembayaran sebelum status berhasil dikonfirmasi.", "warning")
+                    else -> PostpaidStatusCard("TAGIHAN BELUM TERKONFIRMASI", inquiry.optString("provider_message").ifBlank { "Status dari penyedia layanan belum pasti. Jangan lakukan pembayaran sebelum status berhasil dikonfirmasi." }, "warning")
                 }
                 if (error.isNotBlank()) PostpaidStatusCard("INFORMASI", error, "warning")
             }
