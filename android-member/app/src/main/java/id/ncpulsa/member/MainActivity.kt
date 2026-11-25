@@ -1407,7 +1407,6 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     }
     if (receiptPreviewItemId.isBlank()) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        NcStandardHeader(title = "Riwayat transaksi", onRefresh = { refresh++ })
         Text("Data transaksi akun Anda dari server NcPulsa.", color = Color.Gray, fontSize = 13.sp)
         if (loading) CircularProgressIndicator()
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
@@ -1526,7 +1525,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
 
     if (showHistory) {
         Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            NcStandardHeader(title = "Riwayat Deposit", onBack = { showHistory = false }, onRefresh = { refresh++ })
             Text("Pantau status seluruh permintaan deposit dan perubahan saldo akun.", color = Color.Gray, fontSize = 13.sp)
             if (loading) CircularProgressIndicator()
             if (!loading && deposits.isEmpty()) EmptyHistory("Belum ada deposit", "Permintaan deposit yang dibuat akan tampil di halaman ini.")
@@ -1932,7 +1930,6 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
             .padding(horizontal = 18.dp).padding(top = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        NcStandardHeader(title = "Profil & Akun", onRefresh = { refresh++ }, refreshEnabled = !loading)
 
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
