@@ -161,12 +161,20 @@ router.post('/webhook', async c => {
 
   let settled = false;
   if (String(tx.status).toLowerCase() === 'pending') {
-    settled = await settleTransaction(
-      c.env.DB, String(tx.id), status,
-      data.sn ? String(data.sn) : null,
-      String(data.message || data.status || 'Status diterima melalui webhook Digiflazz'),
-      'digiflazz_webhook', c.env
-    );
+    try {
+      settled = await settleTransaction(
+        c.env.DB, String(tx.id), status,
+        data.sn ? String(data.sn) : null,
+        String(data.message || data.status || 'Status diterima melalui webhook Digiflazz'),
+        'digiflazz_webhook', c.env
+      );
+    } catch (error) {
+      await diagnostic(500, 'error', 'settlement_failed', {
+        classifiedStatus: status,
+        error: error instanceof Error ? error.message.slice(0, 240) : 'unknown_error'
+      });
+      return c.text('SETTLEMENT FAILED', 500);
+    }
   }
   await diagnostic(200, 'accepted', settled ? 'transaction_settled' : 'duplicate_or_already_settled', {
     classifiedStatus: status, transactionStatusBeforeCallback: String(tx.status), settlementChanged: settled
