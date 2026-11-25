@@ -37,9 +37,9 @@ internal fun TokenPlnScreen(args: CategoryScreenArgs) {
                         Box(Modifier.align(Alignment.CenterHorizontally).width(48.dp).height(4.dp).background(Color(0xFFD7E0E0), RoundedCornerShape(4.dp)))
                         Text("Detail Nomor", color = Color(0xFF263238), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         PlnDetailRow("No. Pengisian", detail.optString("customer_no", args.destination))
-                        HorizontalDivider(color = Color(0xFFE5E7EB))
+                        Divider(color = Color(0xFFE5E7EB))
                         PlnDetailRow("Nama Pelanggan", detail.optString("customer_name", "-"))
-                        HorizontalDivider(color = Color(0xFFE5E7EB))
+                        Divider(color = Color(0xFFE5E7EB))
                         PlnDetailRow("Tarif Daya", detail.optString("segment_power", "-"))
                         Spacer(Modifier.height(4.dp))
                         Button(onClick = { args.onDismissPlnDetails() }, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(12.dp)) {
