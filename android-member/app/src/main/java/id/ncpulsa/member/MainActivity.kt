@@ -44,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -1114,6 +1116,30 @@ private fun shareReceiptPng(context: android.content.Context, uri: Uri) {
     context.startActivity(Intent.createChooser(intent, "Bagikan struk NcPulsa"))
 }
 
+private class TornReceiptShape : Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density
+    ): Outline {
+        val path = Path()
+        val teeth = (size.width / 12f).toInt().coerceAtLeast(8)
+        val depth = 6f
+        path.moveTo(0f, depth)
+        for (i in 0..teeth) {
+            val x = size.width * i / teeth
+            path.lineTo(x, if (i % 2 == 0) 0f else depth)
+        }
+        path.lineTo(size.width, size.height - depth)
+        for (i in teeth downTo 0) {
+            val x = size.width * i / teeth
+            path.lineTo(x, size.height - if (i % 2 == 0) 0f else depth)
+        }
+        path.close()
+        return Outline.Generic(path)
+    }
+}
+
 @Composable
 private fun TransactionsScreen(token: String, shopName: String, modifier: Modifier = Modifier, onReceiptPreviewChange: (Boolean) -> Unit) {
     var items by remember { mutableStateOf(emptyList<JSONObject>()) }
@@ -1177,39 +1203,65 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 mutableStateOf(receiptItem.optLong("selling_price", 0L).toString())
             }
             val editedSellingPrice = sellingPriceText.toLongOrNull() ?: 0L
-            Column(modifier.fillMaxSize().background(Page).statusBarsPadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { receiptPreviewItemId = ""; printerError = ""; pngMessage = "" }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }
-                    Text("Preview Struk", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    IconButton(onClick = {
-                        showPrinterSettings = true
-                        printerSettingsMessage = ""
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
-                            bluetoothSettingsPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
-                        else scanPairedPrinters()
-                    }) { Icon(Icons.Default.Settings, contentDescription = "Pengaturan printer", tint = Blue) }
-                }
-                Text(receiptItem.optString("product_name", "Transaksi"), color = Navy, fontWeight = FontWeight.Bold)
-                Surface(modifier = Modifier.weight(1f).fillMaxWidth(), color = Color(0xFFFFFEFC), shape = RoundedCornerShape(8.dp), shadowElevation = 3.dp) {
-                    Text(formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns),
-                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
-                        color = Color.DarkGray, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp)
-                }
-                OutlinedTextField(
-                    value = sellingPriceText,
-                    onValueChange = { sellingPriceText = it.filter(Char::isDigit).take(12) },
+            Column(modifier.fillMaxSize().background(Page).statusBarsPadding()) {
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Harga Jual (Rp)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    supportingText = { Text("Harga ini hanya untuk struk dan tidak mengubah transaksi asli.") }
-                )
-                Text("Harga Jual: ${rupiah(editedSellingPrice)}", color = Navy, fontWeight = FontWeight.SemiBold)
-                Text(if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) "Printer terhubung" else "Printer belum terhubung",
-                    color = if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) Color(0xFF16803C) else Color(0xFFB7791F), fontSize = 12.sp)
-                if (printerError.isNotBlank()) Text(printerError, color = if (printerError.contains("berhasil") || printerError.contains("terhubung")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 12.sp)
-                if (pngMessage.isNotBlank()) Text(pngMessage, color = Color(0xFF16803C), fontSize = 12.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    color = Blue,
+                    shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+                    shadowElevation = 4.dp
+                ) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { receiptPreviewItemId = ""; printerError = ""; pngMessage = "" }) {
+                            Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                        }
+                        Text("Preview Struk", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        IconButton(onClick = {
+                            showPrinterSettings = true
+                            printerSettingsMessage = ""
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
+                                bluetoothSettingsPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                            else scanPairedPrinters()
+                        }) { Icon(Icons.Default.Bluetooth, contentDescription = "Pengaturan printer Bluetooth", tint = Color.White, modifier = Modifier.size(27.dp)) }
+                    }
+                }
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(13.dp)
+                ) {
+                    Surface(color = Color(0xFFE7F0FF), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        Text(receiptItem.optString("product_name", "Transaksi"), color = Navy, fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp),
+                        color = Color(0xFFFFFEFC), shape = TornReceiptShape(), shadowElevation = 11.dp
+                    ) {
+                        Text(
+                            formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 20.dp),
+                            color = Color(0xFF303030), fontFamily = FontFamily.Monospace,
+                            fontSize = 10.5.sp, lineHeight = 15.5.sp
+                        )
+                    }
+                    Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            OutlinedTextField(
+                                value = sellingPriceText,
+                                onValueChange = { sellingPriceText = it.filter(Char::isDigit).take(12) },
+                                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                label = { Text("Harga Jual (Rp)") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                supportingText = { Text("Harga ini hanya untuk struk dan tidak mengubah transaksi asli.") }
+                            )
+                            Text("Harga Jual: ${rupiah(editedSellingPrice)}", color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        }
+                    }
+                    Text(if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) "Printer terhubung" else "Printer belum terhubung",
+                        color = if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) Color(0xFF16803C) else Color(0xFFB7791F), fontSize = 12.sp)
+                    if (printerError.isNotBlank()) Text(printerError, color = if (printerError.contains("berhasil") || printerError.contains("terhubung")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 12.sp)
+                    if (pngMessage.isNotBlank()) Text(pngMessage, color = Color(0xFF16803C), fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         val address = selectedPrinterAddress
                         if (address.isNullOrBlank() || !BluetoothReceiptPrinter.isConnected(address)) printerError = "Pilih dan hubungkan printer melalui Pengaturan terlebih dahulu."
@@ -1239,6 +1291,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         }
                     }, modifier = Modifier.weight(1f), enabled = pngBusyId.isBlank() && printingAddress.isBlank()) {
                         Icon(Icons.Default.Share, contentDescription = null); Spacer(Modifier.width(5.dp)); Text(if (pngBusyId.isNotBlank()) "Menyiapkan..." else "BAGIKAN")
+                    }
                     }
                 }
             }
