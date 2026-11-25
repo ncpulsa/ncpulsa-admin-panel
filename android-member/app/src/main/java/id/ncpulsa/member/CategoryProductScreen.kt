@@ -46,7 +46,9 @@ internal data class CategoryScreenArgs(
     val onSelectProduct: (JSONObject) -> Unit,
     val plnInquiry: JSONObject? = null,
     val plnChecking: Boolean = false,
-    val onCheckPln: () -> Unit = {}
+    val plnDetailsVisible: Boolean = false,
+    val onCheckPln: () -> Unit = {},
+    val onDismissPlnDetails: () -> Unit = {}
 )
 
 private val walletProviders = listOf("DANA", "OVO", "GoPay", "ShopeePay", "LinkAja", "i.saku", "Sakuku", "DOKU")
