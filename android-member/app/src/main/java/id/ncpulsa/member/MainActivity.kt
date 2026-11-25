@@ -450,7 +450,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     }
     Column(
         (if (selectedCategory == null) {
-            modifier.fillMaxSize().drawBehind {
+            modifier.fillMaxSize().background(Color.White).drawBehind {
                 if (selectedCategory == null && favoritePage.isBlank()) {
                     val headerHeight = 232.dp.toPx()
                     val curveDepth = 58.dp.toPx()
@@ -565,21 +565,25 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         Text(if (showAllCategories) "Tutup  ›" else "Lihat Semua  ›", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
+                Text("PRABAYAR", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
                     CategoryShortcut("Data", Icons.Default.Language) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
                     CategoryShortcut("PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "Token PLN" }
                     CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
                     CategoryShortcut("Deposit", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = ""; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                }
+                Text("PASCABAYAR", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     CategoryShortcut("Tagihan", Icons.Default.ReceiptLong) { destination = ""; destinationConfirmed = false; selectedCategory = "PLN Pascabayar" }
                     CategoryShortcut("Internet", Icons.Default.Wifi) { destination = ""; destinationConfirmed = false; selectedCategory = "Internet Pascabayar" }
                     CategoryShortcut("Lainnya", Icons.Default.MoreHoriz) { destination = ""; destinationConfirmed = false; selectedCategory = "Pascabayar Lainnya" }
                 }
                 if (showAllCategories) {
                     Divider(color = Color(0xFFE5EAF2), thickness = 1.dp)
-                    Text("KATEGORI LAINNYA", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("KATEGORI PRABAYAR LAINNYA", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text("Pilih layanan tambahan untuk melihat produk.", color = Color(0xFF64748B), fontSize = 11.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         CategoryShortcut("SMS & Telepon", Icons.Default.PhoneInTalk) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket SMS & Telepon" }
@@ -587,9 +591,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         CategoryShortcut("Aktivasi Voucher", Icons.Default.SimCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" }
                         CategoryShortcut("Perdana", Icons.Default.AddCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
                         CategoryShortcut("TV", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
-                        CategoryShortcut("Telepon", Icons.Default.Phone) { destination = ""; destinationConfirmed = false; selectedCategory = "Telepon Pascabayar" }
                     }
                 }
                 if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
