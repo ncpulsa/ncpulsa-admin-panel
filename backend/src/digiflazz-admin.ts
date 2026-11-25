@@ -184,14 +184,20 @@ router.get('/balance', async c => {
 });
 
 router.get('/callback/status', async c => {
-  const secretConfigured = await readWebhookSecretConfigured(c.env.DB, c.env) && (await readWebhookId(c.env.DB)).length >= 4;
-  const recent = await c.env.DB.prepare("SELECT id,request_ref,http_status,response_body,created_at FROM provider_request_logs WHERE provider='digiflazz-api' ORDER BY created_at DESC LIMIT 25").all<any>();
+  const secretConfigured = await readWebhookSecretConfigured(c.env.DB, c.env);
+  const webhookIdConfigured = (await readWebhookId(c.env.DB)).length >= 4;
+  // Show webhook-specific deliveries separately from outbound API requests.
+  // This makes it possible to distinguish "Digiflazz never called us" from
+  // "callback arrived but was rejected/mismatched/failed during settlement".
+  const recent = await c.env.DB.prepare(
+    "SELECT id,request_ref,http_status,response_body,created_at FROM provider_request_logs WHERE provider='digiflazz-api' AND request_ref LIKE 'webhook:%' ORDER BY created_at DESC LIMIT 25"
+  ).all<any>();
   return c.json({
     ok: true,
     endpoint: new URL('/api/provider/digiflazz/webhook', c.req.url).toString(),
     tokenConfigured: secretConfigured,
-    webhookIdConfigured: String(c.env.DIGIFLAZZ_WEBHOOK_ID || '').length >= 4,
-    callbackReady: secretConfigured,
+    webhookIdConfigured,
+    callbackReady: secretConfigured && webhookIdConfigured,
     authMode: secretConfigured ? 'hmac-sha1' : 'not_configured',
     recent: recent.results || []
   });
