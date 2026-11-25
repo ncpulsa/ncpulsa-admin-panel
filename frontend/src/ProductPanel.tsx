@@ -15,7 +15,7 @@ const rupiah = (value: unknown) => 'Rp ' + Number(value || 0).toLocaleString('id
 type Product = {
   id: string; provider_sku?: string; name: string; category_id: string; brand?: string;
   cost_price: number; selling_price: number; pricing_mode: string; status: string;
-  product_type: string; last_synced_at?: string;
+  product_type: string; last_synced_at?: string; provider_active?: number;
 };
 
 export default function ProductPanel() {
@@ -25,6 +25,7 @@ export default function ProductPanel() {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -99,6 +100,39 @@ export default function ProductPanel() {
     } catch (e: any) { setMessage(e.message); }
   }
 
+  async function setAllProductStatus(status: 'active' | 'inactive') {
+    const label = status === 'active' ? 'mengaktifkan' : 'menonaktifkan';
+    if (!window.confirm('Yakin ' + label + ' SEMUA produk yang tersedia dari Digiflazz dan produk manual?')) return;
+    setBulkBusy(true); setMessage('');
+    try {
+      const result = await request('/api/products/bulk-status', { method: 'PATCH', body: JSON.stringify({ status }) });
+      await refresh();
+      setMessage((status === 'active' ? 'Berhasil mengaktifkan ' : 'Berhasil menonaktifkan ') + Number(result.affected || 0) + ' produk.');
+    } catch (e: any) { setMessage(e.message); }
+    finally { setBulkBusy(false); }
+  }
+
+  async function deleteProduct(product: Product) {
+    if (!window.confirm('Hapus produk "' + product.name + '" secara permanen? Produk dengan riwayat transaksi akan ditolak penghapusannya.')) return;
+    setBulkBusy(true); setMessage('');
+    try {
+      await request('/api/products/' + encodeURIComponent(product.id), { method: 'DELETE' });
+      await refresh(); setMessage('Produk berhasil dihapus.');
+    } catch (e: any) { setMessage(e.message); }
+    finally { setBulkBusy(false); }
+  }
+
+  async function deleteAllProducts() {
+    if (!window.confirm('PERINGATAN: Hapus SEMUA produk dari database panel? Produk yang memiliki riwayat transaksi akan dipertahankan agar histori tetap aman. Tindakan ini tidak dapat dibatalkan.')) return;
+    setBulkBusy(true); setMessage('');
+    try {
+      const result = await request('/api/products', { method: 'DELETE' });
+      await refresh();
+      setMessage('Hapus semua selesai: ' + Number(result.deleted || 0) + ' produk dihapus; ' + Number(result.protected || 0) + ' produk dipertahankan karena memiliki riwayat transaksi.');
+    } catch (e: any) { setMessage(e.message); }
+    finally { setBulkBusy(false); }
+  }
+
   async function syncCatalog() {
     if (!configured) {
       setMessage('Kredensial katalog Production belum disimpan. Buka Pengaturan Provider untuk mengisinya terlebih dahulu.');
@@ -121,10 +155,15 @@ export default function ProductPanel() {
         <button className="primary" disabled={loading || syncing} onClick={syncCatalog}>{syncing ? 'Mengimpor…' : 'Impor Katalog Production'}</button>
       </div>
     </div>
+    <div className="heading-actions" style={{ margin: '14px 0', flexWrap: 'wrap' }}>
+      <button className="mini-action" disabled={loading || syncing || bulkBusy || products.length===0} onClick={() => setAllProductStatus('active')}>Aktifkan Semua</button>
+      <button className="mini-action" disabled={loading || syncing || bulkBusy || products.length===0} onClick={() => setAllProductStatus('inactive')}>Nonaktifkan Semua</button>
+      <button className="mini-action" disabled={loading || syncing || bulkBusy || products.length===0} onClick={deleteAllProducts}>{bulkBusy ? 'Memproses…' : 'Hapus Semua'}</button>
+    </div>
     <div className="stat-grid">
       <div className="stat"><div className="stat-top"><span>Total produk</span></div><strong>{products.length}</strong><small>Database D1</small></div>
       <div className="stat"><div className="stat-top"><span>Produk aktif</span></div><strong>{activeCount}</strong><small>Siap ditampilkan di katalog</small></div>
-      <div className="stat"><div className="stat-top"><span>Produk nonaktif</span></div><strong>{products.length - activeCount}</strong><small>Status mengikuti katalog provider</small></div>
+      <div className="stat"><div className="stat-top"><span>Produk nonaktif</span></div><strong>{products.length - activeCount}</strong><small>Status aktif/nonaktif panel; katalog provider aktif saja</small></div>
       <div className="stat"><div className="stat-top"><span>Mode katalog</span></div><strong>LIVE</strong><small>{configured ? 'Kredensial Production tersimpan' : 'Kredensial perlu diatur'}</small></div>
     </div>
     <div className="heading-actions" style={{ margin: '18px 0', flexWrap: 'wrap' }}>
@@ -133,7 +172,7 @@ export default function ProductPanel() {
       <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)}><option value="all">Semua tipe</option><option value="prepaid">Prabayar</option><option value="postpaid">Pascabayar</option></select>
     </div>
     {message && <div className="alert">{message}</div>}
-    {summary && <div className="secret-help"><b>Hasil impor Production</b><p className="muted tiny">Prabayar {summary.prepaid} · Pascabayar {summary.postpaid} · Baru {summary.inserted} · Diperbarui {summary.updated} · Nonaktif {summary.inactive} · Dilewati {summary.skipped}</p></div>}
+    {summary && <div className="secret-help"><b>Hasil impor Production</b><p className="muted tiny">Prabayar {summary.prepaid} · Pascabayar {summary.postpaid} · Baru {summary.inserted} · Diperbarui {summary.updated} · Nonaktif di Digiflazz {summary.inactive} · Dilewati {summary.skipped}</p></div>}
     {loading ? <div className="center">Memuat katalog dari database…</div> : !visible.length ?
       <div className="empty">Belum ada produk yang cocok. Atur kredensial katalog Production di Pengaturan Provider, lalu impor katalog.</div> :
       <div className="table-wrap"><table><thead><tr><th>ID Produk</th><th>Produk / SKU</th><th>ID Kategori</th><th>Kategori</th><th>Brand</th><th>Tipe</th><th>Harga modal</th><th>Harga jual</th><th>Margin</th><th>Status</th><th>Aksi</th></tr></thead>
@@ -144,7 +183,7 @@ export default function ProductPanel() {
           <td>{rupiah(p.cost_price)}</td><td>{rupiah(p.selling_price)}<small style={{ display: 'block' }}>{p.pricing_mode === 'manual' ? 'Manual' : 'Otomatis'}</small></td>
           <td>{rupiah(Number(p.selling_price) - Number(p.cost_price))}</td>
           <td><span className="pill">{p.status === 'active' ? 'Aktif' : 'Nonaktif'}</span></td>
-          <td><div className="heading-actions" style={{ gap: 6, flexWrap: 'wrap' }}><button className="mini-action" onClick={() => openEdit(p)}>Edit</button><button className="mini-action" onClick={() => toggleProductStatus(p)}>{p.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button></div></td>
+          <td><div className="heading-actions" style={{ gap: 6, flexWrap: 'wrap' }}><button className="mini-action" disabled={bulkBusy} onClick={() => openEdit(p)}>Edit</button><button className="mini-action" disabled={bulkBusy} onClick={() => toggleProductStatus(p)}>{p.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button><button className="mini-action" disabled={bulkBusy} onClick={() => deleteProduct(p)}>Hapus</button></div></td>
         </tr>)}</tbody></table></div>}
     <p className="muted tiny">Menampilkan {visible.length} dari {products.length} produk. Harga modal mengikuti sinkronisasi katalog; harga jual manual dipertahankan, sedangkan margin harga otomatis dipertahankan ketika modal berubah. Pembelian pelanggan menggunakan Digiflazz Buyer API secara langsung.</p>
     {editing && <div className="panel" style={{ marginTop: 20 }}>
