@@ -200,8 +200,9 @@ private fun NcPulsaApp() {
                     // Hide the main navigation completely while a transaction category is open.
                     if (!isReceiptPreview && !(selectedTab == 0 && isCategoryScreen)) {
                     Surface(color = Color.White, shadowElevation = 9.dp) {
+                        Box(Modifier.fillMaxWidth().height(84.dp).navigationBarsPadding()) {
                         Row(
-                            Modifier.fillMaxWidth().navigationBarsPadding().height(66.dp).padding(horizontal = 5.dp),
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(66.dp).padding(horizontal = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             @Composable
@@ -224,7 +225,7 @@ private fun NcPulsaApp() {
                             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                                 // Lapisan transparan di bawah tombol memberi kesan alas kaca 3D.
                                 Box(
-                                    Modifier.offset(y = (-17).dp).size(62.dp)
+                                    Modifier.offset(y = (-13).dp).size(62.dp)
                                         .background(Color(0x332B83F6), RoundedCornerShape(50))
                                         .padding(5.dp)
                                         .background(Color(0x1F1677F2), RoundedCornerShape(50)),
@@ -248,6 +249,7 @@ private fun NcPulsaApp() {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
                             }
                             NavEntry(Icons.Default.Person, "AKUN", 4) { selectedTab = 4 }
+                        }
                         }
                     }
                     }
@@ -1388,7 +1390,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
         }
     }
     if (receiptPreviewItemId.isBlank()) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke beranda", tint = Color.White) }
@@ -1513,7 +1515,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
     }
 
     if (showHistory) {
-        Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { showHistory = false }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }
                 Text("Riwayat Deposit", color = Navy, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -1595,7 +1597,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
         return
     }
 
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke beranda", tint = Color.White) }
@@ -1930,7 +1932,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp).padding(top = 16.dp, bottom = 28.dp),
+            .padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
@@ -2288,7 +2290,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
 
     Column(
         modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 28.dp),
+            .padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
