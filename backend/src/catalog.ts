@@ -116,10 +116,22 @@ router.post('/sync', async c => {
         active: p.buyer_product_status === true && p.seller_product_status === true,
         type: p._type });
     }
-    const products = [...unique.values()];
-    if (!products.length) throw new Error('Tidak ada item katalog dengan struktur valid; database tidak diubah.');
+    const catalogProducts = [...unique.values()];
+    if (!catalogProducts.length) throw new Error('Tidak ada item katalog dengan struktur valid; database tidak diubah.');
 
+    // Only products enabled by both Digiflazz sides are exposed in the admin catalog.
+    // Previously imported SKUs that Digiflazz has disabled are marked provider-inactive
+    // and therefore disappear from the panel/member API without deleting their history.
+    const products = catalogProducts.filter(p => p.active);
+    const providerInactive = catalogProducts.filter(p => !p.active);
     const now = new Date().toISOString();
+    const deactivateStatements = providerInactive.map(p =>
+      c.env.DB.prepare('UPDATE products SET provider_active=0,last_synced_at=?,updated_at=? WHERE provider_sku=?')
+        .bind(now, now, p.sku)
+    );
+    for (let i = 0; i < deactivateStatements.length; i += 80) {
+      await c.env.DB.batch(deactivateStatements.slice(i, i + 80));
+    }
     const categories = new Map<string, string>();
     for (const p of products) {
       const key = p.category.toLocaleLowerCase('id-ID');
@@ -146,16 +158,17 @@ router.post('/sync', async c => {
       const selling = existing
         ? (mode === 'manual' ? oldSelling : p.price + Math.max(0, oldSelling - oldCost))
         : p.price + 1000;
-      statements.push(c.env.DB.prepare(`INSERT INTO products(id,provider_sku,name,category_id,brand,cost_price,selling_price,pricing_mode,status,product_type,provider_description,last_synced_at,created_at,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-        ON CONFLICT(provider_sku) DO UPDATE SET name=excluded.name,category_id=excluded.category_id,brand=excluded.brand,cost_price=excluded.cost_price,selling_price=CASE WHEN products.pricing_mode='manual' THEN products.selling_price ELSE excluded.selling_price END,status=excluded.status,product_type=excluded.product_type,provider_description=excluded.provider_description,last_synced_at=excluded.last_synced_at,updated_at=excluded.updated_at`)
+      statements.push(c.env.DB.prepare(`INSERT INTO products(id,provider_sku,name,category_id,brand,cost_price,selling_price,pricing_mode,status,product_type,provider_description,last_synced_at,created_at,updated_at,provider_active)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)
+        ON CONFLICT(provider_sku) DO UPDATE SET name=excluded.name,category_id=excluded.category_id,brand=excluded.brand,cost_price=excluded.cost_price,selling_price=CASE WHEN products.pricing_mode='manual' THEN products.selling_price ELSE excluded.selling_price END,product_type=excluded.product_type,provider_description=excluded.provider_description,provider_active=1,last_synced_at=excluded.last_synced_at,updated_at=excluded.updated_at`)
         .bind(id,p.sku,p.name,categoryId,p.brand,p.price,selling,mode,p.active?'active':'inactive',p.type,p.description,now,now,now));
       if (existing) updated++; else inserted++;
       if (!p.active) inactive++;
     }
     for (let i = 0; i < statements.length; i += 80) await c.env.DB.batch(statements.slice(i, i + 80));
     const summary = { total: products.length, prepaid: products.filter(p => p.type === 'prepaid').length,
-      postpaid: products.filter(p => p.type === 'postpaid').length, inserted, updated, inactive, skipped: rows.length - products.length };
+      postpaid: products.filter(p => p.type === 'postpaid').length, inserted, updated,
+      inactive: providerInactive.length, skipped: rows.length - catalogProducts.length };
     const finished = new Date().toISOString();
     await c.env.DB.prepare("UPDATE sync_logs SET status='success',finished_at=?,summary=? WHERE id=?")
       .bind(finished, JSON.stringify(summary), syncId).run();
