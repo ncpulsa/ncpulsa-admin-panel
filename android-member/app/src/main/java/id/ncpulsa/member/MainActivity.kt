@@ -457,7 +457,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     ) {
         if (selectedCategory == null && favoritePage.isBlank()) {
             Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 8.dp),
                 shape = RoundedCornerShape(26.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 colors = CardDefaults.cardColors(containerColor = Navy)
