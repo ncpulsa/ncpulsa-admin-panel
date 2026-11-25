@@ -1035,10 +1035,10 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     out.appendLine("-".repeat(width))
     centered(transaction.optString("serial_number", "-").ifBlank { "-" })
     out.appendLine("-".repeat(width))
+    field("TOTAL HARGA", rupiah(price))
+    out.appendLine("-".repeat(width))
     centered("Harap Simpan struk ini sebagai")
     centered("tanda bukti pembayaran yang sah")
-    out.appendLine("-".repeat(width))
-    field("TOTAL HARGA", rupiah(price))
     return out.toString()
 }
 
