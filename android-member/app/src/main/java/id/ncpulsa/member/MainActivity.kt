@@ -975,6 +975,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         )
     }
  }
+}
 
 @Composable
 private fun AppMark() {
@@ -987,7 +988,6 @@ private fun AppMark() {
     ) {
         Text("N", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
     }
-        }
 }
 
 @Composable
