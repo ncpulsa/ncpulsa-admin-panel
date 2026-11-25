@@ -53,10 +53,16 @@ export async function sendMemberPush(
   data: Record<string, string> = {}
 ): Promise<void> {
   const projectId = String(env.FCM_PROJECT_ID || '').trim();
-  if (!projectId || !env.FCM_CLIENT_EMAIL || !env.FCM_PRIVATE_KEY) return;
+  if (!projectId || !env.FCM_CLIENT_EMAIL || !env.FCM_PRIVATE_KEY) {
+    console.warn('FCM_NOT_CONFIGURED: push notification skipped');
+    return;
+  }
   const tokens = await env.DB.prepare('SELECT token FROM member_push_tokens WHERE user_id=?')
     .bind(userId).all<{ token: string }>();
-  if (!tokens.results.length) return;
+  if (!tokens.results.length) {
+    console.warn('FCM_NO_DEVICE_TOKEN: push notification skipped for member', userId);
+    return;
+  }
   const access = await accessToken(env);
   const expired: string[] = [];
   await Promise.all(tokens.results.map(async row => {
@@ -68,7 +74,16 @@ export async function sendMemberPush(
           token: row.token,
           notification: { title, body },
           data: { title, body, ...data },
-          android: { priority: 'HIGH', notification: { channel_id: 'ncpulsa_transaction_updates' } }
+          android: {
+            priority: 'HIGH',
+            notification: {
+              channel_id: 'ncpulsa_transaction_updates',
+              icon: 'ic_stat_ncpulsa',
+              color: '#0D48A5',
+              sound: 'default',
+              default_vibrate_timings: true
+            }
+          }
         }
       })
     });
