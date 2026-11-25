@@ -191,7 +191,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF1677F2)) }
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (args.category == "Pulsa" || args.category == "Paket Data" || args.category == "Paket Telepon" || args.category == "E-Wallet" || args.category == "Token PLN") {
+                if (args.category == "Pulsa" || args.category == "Paket Data" || args.category == "Paket Telepon" || args.category == "E-Wallet" || args.category == "Token PLN" || categoryKey.contains("pascabayar")) {
                     OutlinedButton(onClick = args.onContact, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Default.Contacts, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Kontak")
                     }
