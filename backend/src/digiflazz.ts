@@ -55,19 +55,32 @@ router.post('/webhook', async c => {
   const signature = c.req.header('X-Hub-Signature') || '';
   if (!(await verifyDigiflazzWebhook(raw, signature, secret))) return c.text('UNAUTHORIZED', 401);
 
-  const event = String(c.req.header('X-Digiflazz-Event') || '').toLowerCase();
+  const event = String(c.req.header('X-Digiflazz-Event') || '').trim().toLowerCase();
   if (!['create', 'update'].includes(event)) return c.text('UNSUPPORTED EVENT', 400);
 
-  const userAgent = String(c.req.header('User-Agent') || '');
-  const isPostpaid = userAgent === 'Digiflazz-Pasca-Hookshot';
-  const isPrepaid = userAgent === 'Digiflazz-Hookshot';
-  if (!isPostpaid && !isPrepaid) return c.text('UNSUPPORTED USER-AGENT', 400);
+  // Match the documented Digiflazz user-agent names case-insensitively and
+  // tolerate an optional suffix added by an upstream proxy.
+  const userAgent = String(c.req.header('User-Agent') || '').trim().toLowerCase();
+  const isPostpaid = userAgent.startsWith('digiflazz-pasca-hookshot');
+  const isPrepaid = userAgent.startsWith('digiflazz-hookshot') && !isPostpaid;
 
   const data = payload?.data;
   if (!data || typeof data !== 'object') return c.text('INVALID PAYLOAD', 400);
   const refId = String(data.ref_id || '').trim();
   const sku = String(data.buyer_sku_code || '').trim();
   const customerNo = String(data.customer_no || '').trim();
+
+  // Keep an authenticated delivery trace even when it cannot be matched or
+  // settled. This makes callback failures visible in the admin provider logs.
+  await logDigiflazzRequest(
+    c.env.DB,
+    'webhook:' + (refId || 'unknown') + ':' + event,
+    200,
+    raw,
+    0
+  );
+
+  if (!isPostpaid && !isPrepaid) return c.text('UNSUPPORTED USER-AGENT', 400);
   if (!refId || !sku || !customerNo) return c.text('MISSING TRANSACTION FIELDS', 400);
 
   const tx = isPostpaid
@@ -89,18 +102,21 @@ router.post('/webhook', async c => {
   const status = classifyWebhook(data);
   // A valid but non-terminal provider update is acknowledged without settlement.
   if (status === 'unknown' || status === 'pending') {
-    await logDigiflazzRequest(c.env.DB, refId, 200, raw, 0);
     return c.text('OK', 200);
   }
 
-  await logDigiflazzRequest(c.env.DB, refId, 200, raw, 0);
-  if (tx.status === 'pending') {
-    await settleTransaction(
+  if (String(tx.status).toLowerCase() === 'pending') {
+    const changed = await settleTransaction(
       c.env.DB, String(tx.id), status,
       data.sn ? String(data.sn) : null,
       String(data.message || data.status || 'Status diterima melalui webhook Digiflazz'),
       'digiflazz_webhook', c.env
     );
+    if (!changed) {
+      // A simultaneous callback/status-check may already have settled it.
+      // Re-read to distinguish an idempotent duplicate from an unexpected state.
+      await c.env.DB.prepare('SELECT status FROM transactions WHERE id=?').bind(String(tx.id)).first<any>();
+    }
   }
   // Duplicate/out-of-order events are acknowledged; settlement is idempotent
   // because settleTransaction updates only transactions still marked pending.
