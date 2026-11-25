@@ -997,7 +997,6 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     field("PRODUK", transaction.optString("product_name", "-"))
     field("KETERANGAN", transaction.optString("provider_message").ifBlank { "Transaksi berhasil" })
     field("STATUS", "SUKSES")
-    field("HARGA", rupiah(price))
     out.appendLine("-".repeat(width))
     centered("-- SN/TOKEN/NO.REF --")
     out.appendLine("-".repeat(width))
@@ -1005,6 +1004,8 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     out.appendLine("-".repeat(width))
     centered("Harap Simpan struk ini sebagai")
     centered("tanda bukti pembayaran yang sah")
+    out.appendLine("-".repeat(width))
+    field("TOTAL HARGA", rupiah(price))
     return out.toString()
 }
 
