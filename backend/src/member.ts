@@ -397,7 +397,7 @@ routes.post('/deposits/:id/cancel', async c => {
 function confirmedDigiflazzInquiry(httpStatus: number, raw: string): ReturnType<typeof parseDigiflazzInquiry> {
   if (httpStatus >= 200 && httpStatus < 300) return parseDigiflazzInquiry(httpStatus, raw);
   return { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null,
-    providerCost: null, serialNumber: null, message: 'HTTP provider ' + httpStatus + ': ' + String(raw || '').slice(0, 900), data: null };
+    providerCost: null, billPeriod: null, tariff: null, serialNumber: null, message: 'HTTP provider ' + httpStatus + ': ' + String(raw || '').slice(0, 900), data: null };
 }
 function confirmedDigiflazzPayment(httpStatus: number, raw: string): ReturnType<typeof parseDigiflazzPayment> {
   if (httpStatus >= 200 && httpStatus < 300) return parseDigiflazzPayment(httpStatus, raw);
@@ -576,14 +576,14 @@ routes.post('/postpaid/inquiry', async c => {
       !/^[0-9A-Za-z,.-]+$/.test(destination) || !idempotencyKey)
     return c.json({ error: 'Produk, nomor pelanggan, dan idempotency_key valid wajib diisi.' }, 400);
 
-  const existing = await c.env.DB.prepare('SELECT id,status,customer_name,bill_amount,admin_fee,total_amount,customer_amount,expires_at,created_at FROM postpaid_inquiries WHERE user_id=? AND idempotency_key=?')
+  const existing = await c.env.DB.prepare('SELECT id,status,customer_name,bill_amount,admin_fee,total_amount,customer_amount,member_profit,provider_message,bill_period,tariff,expires_at,created_at FROM postpaid_inquiries WHERE user_id=? AND idempotency_key=?')
     .bind(member.id, idempotencyKey).first<any>();
   if (existing) return c.json({ ok: true, duplicate: true, inquiry: existing });
 
   let quote: any;
   try { quote = await memberQuote(c.env.DB, member.id, productId); }
   catch (e) { return c.json({ error: e instanceof Error ? e.message : 'Produk tidak tersedia.' }, 400); }
-  if (String(quote.product.product_type || '') !== 'postpaid')
+  if (String(quote.product.product_type || '').toLowerCase() !== 'postpaid')
     return c.json({ error: 'Produk ini bukan produk pascabayar.' }, 400);
 
   const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
@@ -602,7 +602,7 @@ routes.post('/postpaid/inquiry', async c => {
     parsed = confirmedDigiflazzInquiry(httpStatus, raw);
   } catch (e) {
     raw = 'NETWORK_OR_TIMEOUT: ' + (e instanceof Error ? e.message : 'Network error');
-    parsed = { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: raw, data: null };
+    parsed = { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, billPeriod: null, tariff: null, serialNumber: null, message: raw, data: null };
   }
   await logDigiflazzRequest(c.env.DB, inquiryRef, httpStatus, raw, Date.now() - started);
   const markup = Math.max(0, Number(quote.selling) - Number(quote.cost));
@@ -673,7 +673,7 @@ routes.post('/postpaid/inquiries/:id/check', async c => {
     raw = response.raw; httpStatus = response.httpStatus; parsed = confirmedDigiflazzInquiry(httpStatus, raw);
   } catch (e) {
     raw = 'INQUIRY_CHECK_NETWORK_ERROR: ' + (e instanceof Error ? e.message : 'Network error');
-    parsed = { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: raw, data: null };
+    parsed = { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, billPeriod: null, tariff: null, serialNumber: null, message: raw, data: null };
   }
   await logDigiflazzRequest(c.env.DB, String(inquiry.inquiry_ref), httpStatus, raw, Date.now() - started);
   let markup: number;
@@ -787,7 +787,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
 routes.post('/postpaid/transactions/:id/check', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const tx = await c.env.DB.prepare("SELECT t.*,p.provider_sku,pi.inquiry_ref FROM transactions t JOIN products p ON p.id=t.product_id LEFT JOIN postpaid_inquiries pi ON pi.paid_transaction_id=t.id WHERE t.id=? AND t.user_id=? AND t.provider_mode=? AND p.product_type='postpaid'")
+  const tx = await c.env.DB.prepare("SELECT t.*,p.provider_sku,pi.inquiry_ref FROM transactions t JOIN products p ON p.id=t.product_id LEFT JOIN postpaid_inquiries pi ON pi.paid_transaction_id=t.id WHERE t.id=? AND t.user_id=? AND t.provider_mode=? AND lower(p.product_type)='postpaid'")
     .bind(c.req.param('id'), member.id, 'production').first<any>();
   if (!tx) return c.json({ error: 'Transaksi pascabayar tidak ditemukan.' }, 404);
   if (tx.status !== 'pending') return c.json({ ok: true, transaction: tx });
