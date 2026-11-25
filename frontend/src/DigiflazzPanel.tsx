@@ -8,6 +8,37 @@ async function request(path: string, options: RequestInit = {}) {
   return data;
 }
 function rupiah(value: number) { return 'Rp ' + value.toLocaleString('id-ID'); }
+function logDisplay(raw: string) {
+  try {
+    const value = JSON.parse(raw);
+    if (value?.type === 'webhook_diagnostic') {
+      const labels: Record<string, string> = {
+        invalid_or_missing_signature: 'Signature tidak cocok / tidak ada',
+        unsupported_event: 'Event bukan create/update',
+        unsupported_user_agent: 'User-Agent tidak dikenali',
+        missing_data_object: 'Data callback tidak lengkap',
+        missing_transaction_fields: 'Field transaksi tidak lengkap',
+        transaction_not_found: 'Ref ID transaksi tidak ditemukan',
+        transaction_data_mismatch: 'SKU atau tujuan tidak cocok',
+        provider_still_pending: 'Provider masih Pending',
+        provider_status_unrecognized: 'Status provider tidak dikenali',
+        transaction_settled: 'Transaksi berhasil diperbarui',
+        duplicate_or_already_settled: 'Transaksi sudah diproses sebelumnya',
+        secret_not_configured: 'Secret webhook belum dikonfigurasi',
+        secret_decryption_failed: 'Secret gagal dibuka',
+        ping_valid: 'Ping webhook valid',
+        ping_validation_failed: 'Ping webhook tidak valid',
+        invalid_json: 'Body callback bukan JSON'
+      };
+      const status = value.providerStatus ? ' · Status: ' + value.providerStatus : '';
+      const rc = value.rc ? ' · RC: ' + value.rc : '';
+      const event = value.event ? ' · Event: ' + value.event : '';
+      const settled = value.settlementChanged === true ? ' · Settlement: berubah' : '';
+      return (labels[value.reason] || value.reason || 'Callback') + event + status + rc + settled;
+    }
+  } catch {}
+  return raw;
+}
 
 export default function DigiflazzPanel() {
   const [credentials, setCredentials] = useState<any>(null);
@@ -177,11 +208,11 @@ export default function DigiflazzPanel() {
     <div className="secret-help">
       <b>Riwayat request API terbaru</b>
       {!logs.length ? <p className="muted tiny">Belum ada request API yang tercatat.</p> :
-        <div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Ref ID</th><th>HTTP</th><th>Respons</th></tr></thead><tbody>
+        <div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Ref ID</th><th>HTTP</th><th>Detail / alasan</th></tr></thead><tbody>
           {logs.slice(0, 20).map((item: any) => <tr key={item.id}>
             <td>{new Date(item.created_at).toLocaleString('id-ID')}</td>
             <td>{item.request_ref}</td><td>{item.http_status}</td>
-            <td style={{maxWidth:360,whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{item.response_body}</td>
+            <td style={{maxWidth:360,whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{logDisplay(String(item.response_body || ''))}</td>
           </tr>)}
         </tbody></table></div>}
     </div>
