@@ -96,6 +96,7 @@ private fun NcPulsaApp() {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(0) }
+    var isCategoryScreen by remember { mutableStateOf(false) }
     var homeNavigationRequest by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -217,6 +218,7 @@ private fun NcPulsaApp() {
                     }
                 },
                 bottomBar = {
+                    if (selectedTab != 0 || !isCategoryScreen) {
                     NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
                         val tabs = listOf(Icons.Default.Home to "Beranda", Icons.Default.History to "Riwayat", Icons.Default.Chat to "Hubungi", Icons.Default.Person to "Akun")
                         tabs.forEachIndexed { index, item ->
@@ -258,10 +260,11 @@ private fun NcPulsaApp() {
                             )
                         }
                     }
+                    }
                 }
             ) { padding ->
                 when (selectedTab) {
-                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onDeposit = { selectedTab = 4 }, onRefresh = {
+                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { selectedTab = 4 }, onRefresh = {
                         scope.launch {
                             loading = true
                             try {
@@ -347,7 +350,7 @@ private fun AuthScreen(
 }
 
 @Composable
-private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, homeNavigationRequest: Int, onDeposit: () -> Unit, onRefresh: () -> Unit) {
+private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, homeNavigationRequest: Int, onCategoryScreenChange: (Boolean) -> Unit, onDeposit: () -> Unit, onRefresh: () -> Unit) {
     val context = LocalContext.current
     var products by remember { mutableStateOf(emptyList<JSONObject>()) }
     var productsLoading by remember { mutableStateOf(true) }
@@ -365,6 +368,9 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var favoriteNameInput by remember { mutableStateOf("") }
     var favoritePhoneInput by remember { mutableStateOf("") }
     var favoriteContacts by remember { mutableStateOf(FavoriteContactStore.load(context)) }
+    LaunchedEffect(selectedCategory, favoritePage) {
+        onCategoryScreenChange(selectedCategory != null || favoritePage.isNotBlank())
+    }
     BackHandler(enabled = (selectedCategory != null || favoritePage.isNotBlank()) && selectedProduct == null) {
         if (favoritePage.isNotBlank()) favoritePage = ""
         else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
@@ -432,8 +438,14 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         } finally { productsLoading = false }
     }
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 8.dp, bottom = 26.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        (if (selectedCategory == null) {
+            modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp).padding(top = 8.dp, bottom = 26.dp)
+        } else {
+            modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState())
+                .padding(bottom = 24.dp)
+        }),
+        verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
     ) {
         if (selectedCategory == null) {
             Card(
@@ -479,7 +491,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+        if (selectedCategory == null) Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
             Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF102D55), Color(0xFF1677F2), Color(0xFF35A7F5))))) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
