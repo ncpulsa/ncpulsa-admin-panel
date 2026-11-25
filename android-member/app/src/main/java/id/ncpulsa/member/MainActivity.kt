@@ -2508,7 +2508,7 @@ private fun PostpaidFlowScreen(
         .ifBlank { inquiry?.optString("destination").orEmpty().ifBlank { destination } }
     val tariff = inquiry?.optString("tariff").orEmpty().ifBlank { inquiry?.optString("power").orEmpty().ifBlank { inquiry?.optString("daya").orEmpty() } }
     val period = inquiry?.optString("bill_period").orEmpty().ifBlank { inquiry?.optString("period").orEmpty().ifBlank { "-" } }
-    val total = inquiry?.optLong("customer_amount", inquiry.optLong("total_amount")) ?: 0L
+    val total = inquiry?.let { it.optLong("customer_amount", it.optLong("total_amount")) } ?: 0L
 
     Column(modifier.fillMaxSize().background(Page)) {
         Surface(color = Blue, shadowElevation = 3.dp) {
