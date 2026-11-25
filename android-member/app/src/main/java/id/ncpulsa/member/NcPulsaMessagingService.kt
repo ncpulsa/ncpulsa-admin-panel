@@ -38,40 +38,43 @@ class NcPulsaMessagingService : FirebaseMessagingService() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "ncpulsa_transaction_updates"
+        const val CHANNEL_ID = "ncpulsa_transaction_updates"
 
         fun showNotification(context: Context, title: String, body: String, transactionId: String?) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 manager.createNotificationChannel(
                     NotificationChannel(CHANNEL_ID, "Status Transaksi", NotificationManager.IMPORTANCE_HIGH)
-                        .apply { description = "Pemberitahuan transaksi berhasil atau gagal" }
+                        .apply {
+                            description = "Pemberitahuan transaksi berhasil atau gagal"
+                            enableVibration(true)
+                        }
                 )
             }
             val openApp = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 if (!transactionId.isNullOrBlank()) putExtra("transaction_id", transactionId)
             }
+            val requestCode = transactionId?.hashCode() ?: (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
             val pending = PendingIntent.getActivity(
-                context, transactionId?.hashCode() ?: 0, openApp,
+                context, requestCode, openApp,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setSmallIcon(R.drawable.ic_stat_ncpulsa)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setColor(android.graphics.Color.rgb(13, 72, 165))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setAutoCancel(true)
                 .setContentIntent(pending)
                 .build()
             try {
-                NotificationManagerCompat.from(context).notify(
-                    transactionId?.hashCode() ?: (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
-                    notification
-                )
+                NotificationManagerCompat.from(context).notify(requestCode, notification)
             } catch (_: SecurityException) {
-                // Android 13+: notifications are shown only after the user grants permission.
+                android.util.Log.w("NcPulsaFCM", "Notification permission is not granted")
             }
         }
     }
