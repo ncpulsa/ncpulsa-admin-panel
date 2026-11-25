@@ -1602,7 +1602,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
     }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        NcStandardHeader(title = "Deposit", onRefresh = { refresh++ })
 
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
