@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.Image
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -623,6 +624,16 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
             }
             CategoryHeader(
+                modifier = Modifier.layout { measurable, constraints ->
+                    val bleed = 18.dp.roundToPx()
+                    val width = constraints.maxWidth + bleed * 2
+                    val placeable = measurable.measure(
+                        constraints.copy(minWidth = width, maxWidth = width)
+                    )
+                    layout(constraints.maxWidth, placeable.height) {
+                        placeable.place(-bleed, 0)
+                    }
+                },
                 title = categoryTitle,
                 showRefresh = favoritePage.isBlank(),
                 onBack = {
