@@ -199,52 +199,62 @@ private fun NcPulsaApp() {
                 bottomBar = {
                     // Hide the main navigation completely while a transaction category is open.
                     if (!isReceiptPreview && !(selectedTab == 0 && isCategoryScreen)) {
-                    NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
-                        val tabs = listOf(Icons.Default.Home to "Beranda", Icons.Default.History to "Riwayat", Icons.Default.Chat to "Hubungi", Icons.Default.Person to "Akun")
-                        tabs.forEachIndexed { index, item ->
-                            NavigationBarItem(
-                                selected = selectedTab == index,
-                                onClick = {
-                                    if (index == 2) {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
-                                    } else {
-                                        if (index == 0 && selectedTab == 0) homeNavigationRequest++
-                                        selectedTab = index
-                                    }
-                                },
-                                icon = {
+                    Surface(color = Color.White, shadowElevation = 9.dp) {
+                        Row(
+                            Modifier.fillMaxWidth().navigationBarsPadding().height(66.dp).padding(horizontal = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            @Composable
+                            fun NavEntry(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tab: Int, action: () -> Unit) {
+                                Column(
+                                    Modifier.weight(1f).fillMaxHeight().clickable(onClick = action).padding(top = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(icon, contentDescription = label, tint = if (selectedTab == tab) Blue else Color(0xFF64748B), modifier = Modifier.size(22.dp))
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(label, fontSize = 9.sp, fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium, color = if (selectedTab == tab) Blue else Color(0xFF64748B), maxLines = 1)
+                                }
+                            }
+                            NavEntry(Icons.Default.Home, "BERANDA", 0) {
+                                if (selectedTab == 0) homeNavigationRequest++
+                                selectedTab = 0
+                            }
+                            NavEntry(Icons.Default.History, "RIWAYAT", 1) { selectedTab = 1 }
+                            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                                // Lapisan transparan di bawah tombol memberi kesan alas kaca 3D.
+                                Box(
+                                    Modifier.offset(y = (-17).dp).size(62.dp)
+                                        .background(Color(0x332B83F6), RoundedCornerShape(50))
+                                        .padding(5.dp)
+                                        .background(Color(0x1F1677F2), RoundedCornerShape(50)),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Surface(
-                                        shape = RoundedCornerShape(11.dp),
-                                        color = if (selectedTab == index) Color(0xFFE6F1FF) else Color(0xFFF5F7FB),
-                                        shadowElevation = if (selectedTab == index) 4.dp else 1.dp,
-                                        modifier = Modifier.size(34.dp)
+                                        onClick = { selectedTab = 2 },
+                                        shape = RoundedCornerShape(50),
+                                        color = Blue,
+                                        shadowElevation = 12.dp,
+                                        border = androidx.compose.foundation.BorderStroke(2.dp, Color.White),
+                                        modifier = Modifier.size(52.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                item.first,
-                                                contentDescription = item.second,
-                                                tint = if (selectedTab == index) Blue else Color(0xFF64748B),
-                                                modifier = Modifier.size(21.dp)
-                                            )
+                                            Icon(Icons.Default.Groups, contentDescription = "Referral", tint = Color.White, modifier = Modifier.size(27.dp))
                                         }
                                     }
-                                },
-                                label = { Text(item.second, fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Blue,
-                                    selectedTextColor = Navy,
-                                    indicatorColor = Color(0xFFEAF2FF),
-                                    unselectedIconColor = Color(0xFF94A3B8),
-                                    unselectedTextColor = Color(0xFF64748B)
-                                )
-                            )
+                                }
+                            }
+                            NavEntry(Icons.Default.Chat, "HUBUNGI", 3) {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
+                            }
+                            NavEntry(Icons.Default.Person, "AKUN", 4) { selectedTab = 4 }
                         }
                     }
                     }
                 }
             ) { padding ->
                 when (selectedTab) {
-                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { selectedTab = 4 }, onRefresh = {
+                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { selectedTab = 5 }, onRefresh = {
                         scope.launch {
                             loading = true
                             try {
@@ -259,7 +269,8 @@ private fun NcPulsaApp() {
                         }
                     })
                     1 -> TransactionsScreen(token!!, shopName, Modifier.padding(padding), onReceiptPreviewChange = { isReceiptPreview = it }, onBack = { selectedTab = 0 })
-                    3 -> ProfileScreen(token!!, memberUsername, shopName, Modifier.padding(padding), onShopNameChange = { newName ->
+                    2 -> ReferralScreen(token = token!!, modifier = Modifier.padding(padding), onBack = { selectedTab = 0 })
+                    4 -> ProfileScreen(token!!, memberUsername, shopName, Modifier.padding(padding), onShopNameChange = { newName ->
                         shopName = newName
                         prefs.edit().putString("shop_name_" + memberUsername.lowercase(), newName).apply()
                     }, onLogout = {
@@ -267,7 +278,7 @@ private fun NcPulsaApp() {
                         token = null
                         selectedTab = 0
                     })
-                    4 -> WalletHistoryScreen(token!!, balance, Modifier.padding(padding), onBack = { selectedTab = 0 })
+                    5 -> WalletHistoryScreen(token!!, balance, Modifier.padding(padding), onBack = { selectedTab = 0 })
                 }
             }
         }
