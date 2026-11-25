@@ -21,14 +21,15 @@ describe('Digiflazz Buyer API prepaid response parser', () => {
 describe('Digiflazz Buyer API postpaid parser', () => {
   const invoice = JSON.stringify({data:{
     status:'Sukses',rc:'00',message:'Inquiry berhasil',customer_name:'SUBSCRIBER NAME',
-    admin:2750,price:300950,selling_price:302750,
-    desc:{detail:[{nilai_tagihan:'300000',admin:'2750'}]}
+    admin:2750,price:300950,selling_price:302750,tarif:'R1/1300 VA',
+    desc:{detail:[{nilai_tagihan:'300000',admin:'2750',periode:'202611'}]}
   }});
 
   it('parses the customer and PLN invoice amounts', () => {
     expect(parseDigiflazzInquiry(200, invoice)).toMatchObject({
       status:'success',customerName:'SUBSCRIBER NAME',
-      billAmount:300000,adminFee:2750,totalAmount:302750,providerCost:300950
+      billAmount:300000,adminFee:2750,totalAmount:302750,providerCost:300950,
+      billPeriod:'202611',tariff:'R1/1300 VA'
     });
   });
 
