@@ -3,6 +3,7 @@ name: Android Member Build
 # Rebuild after correcting the prepaid referral token parameter
 # Rebuild after fixing missing Compose icon imports and drawBehind scope
 # Verify versionCode 45 and versionName 0.5.22
+# Build after widening transaction category screens to full width
 
 on:
   workflow_dispatch:
