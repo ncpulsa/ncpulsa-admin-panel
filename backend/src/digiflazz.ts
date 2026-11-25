@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Env } from './types';
 import { getDigiflazzCredentials, verifyDigiflazzWebhook, logDigiflazzRequest } from './digiflazz-service';
 import { settleTransaction } from './transaction-settlement';
+import { decryptSecret } from './security';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 
@@ -32,7 +33,15 @@ router.post('/webhook', async c => {
   let payload: any;
   try { payload = JSON.parse(raw); } catch { return c.text('INVALID JSON', 400); }
 
-  const secret = String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '');
+  const secretRow = await c.env.DB.prepare("SELECT webhook_secret_encrypted FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>().catch(() => null);
+  let secret = '';
+  if (secretRow?.webhook_secret_encrypted) {
+    try { secret = await decryptSecret(String(secretRow.webhook_secret_encrypted), c.env.SESSION_SECRET); }
+    catch { return c.text('WEBHOOK SECRET DECRYPTION FAILED', 503); }
+  } else {
+    // Backward compatibility while the admin migrates from the Worker secret.
+    secret = String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '');
+  }
   if (!secret) return c.text('WEBHOOK NOT CONFIGURED', 503);
 
   // Digiflazz ping is a separate setup handshake. Its documented payload has no
@@ -125,7 +134,8 @@ router.post('/webhook', async c => {
 
 router.get('/webhook/status', async c => {
   const cfg = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
-  const secretConfigured = String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '').length > 0;
+  const secretRow = await c.env.DB.prepare("SELECT webhook_secret_encrypted FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>().catch(() => null);
+  const secretConfigured = Boolean(secretRow?.webhook_secret_encrypted) || String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '').length > 0;
   const idRow = await c.env.DB.prepare("SELECT webhook_id FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>().catch(() => null);
   const webhookId = String(idRow?.webhook_id || '');
   const webhookIdConfigured = webhookId.length >= 4;
@@ -142,7 +152,7 @@ router.get('/webhook/status', async c => {
       ping: 'echoed secret + hook URL + application/json + active status',
       transaction: 'HMAC-SHA1 over raw request body using X-Hub-Signature'
     },
-    note: 'ID webhook diatur dari panel NcPulsa. Secret HMAC-SHA1 tetap disimpan sebagai secret Worker.'
+    note: 'ID dan Secret HMAC-SHA1 dapat diatur dari panel NcPulsa. Secret disimpan terenkripsi di D1.'
   });
 });
 
