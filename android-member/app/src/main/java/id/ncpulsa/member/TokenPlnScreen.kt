@@ -38,7 +38,7 @@ internal fun TokenPlnScreen(args: CategoryScreenArgs) {
                         Text("Detail Nomor", color = Color(0xFF263238), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         PlnDetailRow("No. Pengisian", detail.optString("customer_no", args.destination))
                         Divider(color = Color(0xFFE5E7EB))
-                        PlnDetailRow("Nama Pelanggan", detail.optString("customer_name", "-"))
+                        PlnDetailRow("Nama Pelanggan", detail.optString("customer_name", "-"), alignColumns = true)
                         Divider(color = Color(0xFFE5E7EB))
                         PlnDetailRow("Tarif Daya", detail.optString("segment_power", "-"))
                         Spacer(Modifier.height(4.dp))
@@ -53,9 +53,28 @@ internal fun TokenPlnScreen(args: CategoryScreenArgs) {
 }
 
 @Composable
-private fun PlnDetailRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Color(0xFF263238), fontSize = 14.sp)
-        Text(value, color = Color(0xFF263238), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+private fun PlnDetailRow(label: String, value: String, alignColumns: Boolean = false) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (alignColumns) {
+            Text(
+                label,
+                modifier = Modifier.weight(0.48f),
+                color = Color(0xFF263238),
+                fontSize = 14.sp
+            )
+            Text(
+                value,
+                modifier = Modifier.weight(0.52f),
+                color = Color(0xFF263238),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.End,
+                maxLines = 1
+            )
+        } else {
+            Text(label, color = Color(0xFF263238), fontSize = 14.sp)
+            Spacer(Modifier.weight(1f))
+            Text(value, color = Color(0xFF263238), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
