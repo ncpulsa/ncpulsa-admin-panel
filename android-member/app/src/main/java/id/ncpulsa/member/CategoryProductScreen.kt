@@ -233,7 +233,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 ) {
                     Icon(Icons.Default.ReceiptLong, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Cek tagihan")
+                    Text("Lanjut pilih layanan")
                 }
             }
             if (args.purchaseError.isNotBlank()) Text(args.purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
