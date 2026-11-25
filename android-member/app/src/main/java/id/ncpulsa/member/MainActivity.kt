@@ -783,7 +783,56 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     }
 
     val currentProduct = selectedProduct
-    if (currentProduct != null) {
+    if (currentProduct != null && currentProduct.optString("product_type") == "postpaid") {
+        PostpaidFlowScreen(
+            product = currentProduct,
+            destination = destination,
+            onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
+            inquiry = inquiry,
+            busy = purchaseBusy,
+            error = purchaseError,
+            onBack = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; purchaseError = "" } },
+            onCheck = {
+                purchaseScope.launch {
+                    purchaseBusy = true
+                    purchaseError = ""
+                    try {
+                        val current = inquiry
+                        val response = if (current == null) NcPulsaApi.postpaidInquiry(currentProduct.optString("id"), destination.trim(), token)
+                            else NcPulsaApi.checkPostpaidInquiry(current.optString("id"), token)
+                        val saved = response.optJSONObject("inquiry")
+                        if (saved == null) purchaseError = response.optString("message").ifBlank { "Data tagihan belum diterima dari server." }
+                        else inquiry = saved
+                    } catch (e: Exception) {
+                        purchaseError = e.message ?: "Pengecekan tagihan gagal. Periksa koneksi lalu coba lagi."
+                    } finally { purchaseBusy = false }
+                }
+            },
+            onPay = {
+                purchaseScope.launch {
+                    purchaseBusy = true
+                    purchaseError = ""
+                    try {
+                        val response = NcPulsaApi.payPostpaid(inquiry!!.optString("id"), token)
+                        val tx = response.optJSONObject("transaction")
+                        val status = tx?.optString("status", "pending") ?: "pending"
+                        purchaseNotice = when (status.lowercase()) {
+                            "success" -> "Pembayaran berhasil dikonfirmasi."
+                            "failed" -> "Pembayaran gagal. Periksa status transaksi melalui Riwayat."
+                            else -> "Pembayaran sedang diproses. Periksa kembali melalui Riwayat."
+                        }
+                        selectedProduct = null
+                        inquiry = null
+                        onRefresh()
+                        Toast.makeText(context, purchaseNotice, Toast.LENGTH_LONG).show()
+                    } catch (e: Exception) {
+                        purchaseError = e.message ?: "Pembayaran gagal dikirim."
+                    } finally { purchaseBusy = false }
+                }
+            }
+        )
+    }
+    if (currentProduct != null && currentProduct.optString("product_type") != "postpaid") {
         val postpaid = currentProduct.optString("product_type") == "postpaid"
         val mobilePurchase = selectedCategory == "Pulsa" || selectedCategory == "Paket Data" || selectedCategory == "Paket Telepon" || selectedCategory == "Paket SMS & Telepon" || selectedCategory == "E-Wallet"
         val mobileNumberValid = destination.filter(Char::isDigit).length in 10..13
@@ -2414,6 +2463,125 @@ private fun InfoScreen(title: String, description: String, modifier: Modifier = 
             Spacer(Modifier.height(24.dp))
             OutlinedButton(onClick = onLogout) { Text("Keluar akun") }
         }
+    }
+}
+
+
+
+@Composable
+private fun PostpaidFlowScreen(
+    product: JSONObject,
+    destination: String,
+    onDestinationChange: (String) -> Unit,
+    inquiry: JSONObject?,
+    busy: Boolean,
+    error: String,
+    onBack: () -> Unit,
+    onCheck: () -> Unit,
+    onPay: () -> Unit
+) {
+    val status = inquiry?.optString("status").orEmpty().lowercase()
+    val isPaid = status in listOf("paid", "settled", "completed", "already_paid", "lunas")
+    val isSuccess = status == "success"
+    val isInvalid = status in listOf("invalid", "not_found", "wrong_number", "customer_not_found")
+    val title = if (inquiry == null) "Pascabayar" else "Review Tagihan"
+    Column(Modifier.fillMaxSize().background(Page)) {
+        Surface(color = Blue, shadowElevation = 3.dp) {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White) }
+                Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (inquiry == null) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(product.optString("name", "Pilih Produk Pascabayar"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("Masukkan nomor pelanggan untuk mengecek tagihan.", color = Color(0xFF64748B), fontSize = 12.sp)
+                        OutlinedTextField(
+                            value = destination,
+                            onValueChange = onDestinationChange,
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Nomor pelanggan / ID") },
+                            leadingIcon = { Icon(Icons.Default.ReceiptLong, contentDescription = null) }
+                        )
+                    }
+                }
+                if (error.isNotBlank()) PostpaidStatusCard("CEK TAGIHAN GAGAL", error, "error")
+            } else {
+                val customerName = inquiry.optString("customer_name").ifBlank { "-" }
+                val customerNo = inquiry.optString("customer_no").ifBlank { inquiry.optString("destination").ifBlank { destination } }
+                when {
+                    isPaid -> PostpaidStatusCard("TAGIHAN SUDAH LUNAS", "Pelanggan tidak memiliki tagihan yang perlu dibayar.", "success")
+                    isInvalid -> PostpaidStatusCard("PELANGGAN TIDAK DITEMUKAN", "Nomor pelanggan tidak valid atau tidak terdaftar. Periksa kembali nomor yang dimasukkan.", "error")
+                    status == "failed" -> PostpaidStatusCard("CEK TAGIHAN GAGAL", inquiry.optString("message").ifBlank { "Pengecekan tagihan gagal. Silakan coba lagi." }, "warning")
+                    isSuccess -> {
+                        PostpaidStatusCard("TAGIHAN BERHASIL DITEMUKAN", "Data pelanggan berhasil diperiksa.", "success")
+                        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("INFORMASI PELANGGAN", color = Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                BillInfoRow("Nama pelanggan", customerName)
+                                BillInfoRow("ID pelanggan", customerNo)
+                                BillInfoRow("Jenis layanan", product.optString("name", "-"))
+                                BillInfoRow("Periode", inquiry.optString("bill_period").ifBlank { inquiry.optString("period").ifBlank { "-" } })
+                            }
+                        }
+                        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("RINCIAN TAGIHAN", color = Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                BillInfoRow("Tagihan", rupiah(inquiry.optLong("bill_amount")))
+                                BillInfoRow("Biaya admin", rupiah(inquiry.optLong("admin_fee")))
+                                Divider(color = Color(0xFFE6EAF0))
+                                BillInfoRow("TOTAL PEMBAYARAN", rupiah(inquiry.optLong("customer_amount", inquiry.optLong("total_amount"))), true)
+                                Text("Keuntungan sudah termasuk dalam total pembayaran dan tidak ditampilkan terpisah.", color = Color(0xFF64748B), fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    else -> PostpaidStatusCard("TAGIHAN BELUM TERKONFIRMASI", "Status dari penyedia layanan belum pasti. Jangan lakukan pembayaran sebelum status berhasil.", "warning")
+                }
+            }
+            if (error.isNotBlank() && inquiry != null) PostpaidStatusCard("INFORMASI", error, "warning")
+        }
+        Surface(color = Color.White, shadowElevation = 8.dp) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+                if (inquiry == null) {
+                    Button(onClick = onCheck, enabled = !busy && destination.isNotBlank(), modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp) else Text("CEK TAGIHAN", fontWeight = FontWeight.Bold)
+                    }
+                } else when {
+                    isPaid || isInvalid -> OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("KEMBALI") }
+                    isSuccess -> Button(onClick = onPay, enabled = !busy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp) else Text("LANJUT PEMBAYARAN", fontWeight = FontWeight.Bold)
+                    }
+                    else -> Button(onClick = onCheck, enabled = !busy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp) else Text("COBA LAGI", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PostpaidStatusCard(title: String, message: String, kind: String) {
+    val bg = when (kind) { "success" -> Color(0xFFE5F7EB); "error" -> Color(0xFFFDECEC); else -> Color(0xFFFFF4DF) }
+    val fg = when (kind) { "success" -> Color(0xFF16803C); "error" -> Color(0xFFC62828); else -> Color(0xFF9A5B0A) }
+    val ico = when (kind) { "success" -> Icons.Default.CheckCircle; "error" -> Icons.Default.Error; else -> Icons.Default.Warning }
+    Card(colors = CardDefaults.cardColors(containerColor = bg), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(ico, contentDescription = null, tint = fg, modifier = Modifier.size(34.dp))
+            Text(title, color = fg, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, fontSize = 14.sp)
+            Text(message, color = fg, textAlign = TextAlign.Center, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun BillInfoRow(label: String, value: String, total: Boolean = false) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = if (total) Navy else Color(0xFF64748B), fontSize = if (total) 13.sp else 11.sp, fontWeight = if (total) FontWeight.Bold else FontWeight.Normal)
+        Text(value, color = if (total) Blue else Navy, fontSize = if (total) 15.sp else 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 
