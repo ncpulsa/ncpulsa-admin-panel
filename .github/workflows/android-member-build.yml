@@ -1,5 +1,6 @@
 name: Android Member Build
 # Version 0.5.16 includes the shared prepaid confirmation sheet
+# Rebuild after correcting the prepaid referral token parameter
 # Rebuild after fixing missing Compose icon imports
 
 on:
