@@ -2193,3 +2193,4 @@ private fun InfoScreen(title: String, description: String, modifier: Modifier = 
         }
     }
 }
+
