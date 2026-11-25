@@ -236,18 +236,14 @@ private fun NcPulsaApp() {
                         }
                         // Tombol berada di ruang transparan, bukan di luar batas bottomBar.
                         Box(
-                            Modifier.align(Alignment.TopCenter).size(62.dp)
-                                .background(Color(0x332B83F6), RoundedCornerShape(50))
-                                .padding(5.dp)
-                                .background(Color(0x1F1677F2), RoundedCornerShape(50)),
+                            Modifier.align(Alignment.TopCenter).size(62.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Surface(
                                 onClick = { selectedTab = 2 },
                                 shape = RoundedCornerShape(50),
                                 color = Blue,
-                                shadowElevation = 12.dp,
-                                border = androidx.compose.foundation.BorderStroke(2.dp, Color.Transparent),
+                                shadowElevation = 8.dp,
                                 modifier = Modifier.size(52.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
