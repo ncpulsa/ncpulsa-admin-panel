@@ -538,7 +538,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         }
                         Button(
                             onClick = onDeposit,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEAF2FF), contentColor = Navy),
                             shape = RoundedCornerShape(28.dp),
                             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
                         ) {
