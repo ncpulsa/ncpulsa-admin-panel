@@ -361,6 +361,23 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var destinationConfirmed by remember { mutableStateOf(false) }
     var selectedProduct by remember { mutableStateOf<JSONObject?>(null) }
     var destination by remember { mutableStateOf("") }
+    var favoritePage by remember { mutableStateOf("") }
+    var favoriteNameInput by remember { mutableStateOf("") }
+    var favoritePhoneInput by remember { mutableStateOf("") }
+    var favoriteContacts by remember {
+        mutableStateOf(run {
+            val saved = context.getSharedPreferences("ncpulsa_member", 0).getString("favorite_contacts", "[]") ?: "[]"
+            try {
+                val array = org.json.JSONArray(saved)
+                (0 until array.length()).mapNotNull { index ->
+                    val item = array.optJSONObject(index) ?: return@mapNotNull null
+                    val savedName = item.optString("name").trim()
+                    val savedPhone = item.optString("phone").trim()
+                    if (savedName.isBlank() || savedPhone.isBlank()) null else savedName to savedPhone
+                }
+            } catch (_: Exception) { emptyList() }
+        })
+    }
     BackHandler(enabled = selectedCategory != null && selectedProduct == null) {
         if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
         else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = ""
@@ -387,16 +404,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var showNotifications by remember { mutableStateOf(false) }
     val purchaseScope = rememberCoroutineScope()
     val context = LocalContext.current
-    val speechPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
-            if (spoken.isNotBlank()) {
-                destination = spoken.filter { it.isLetterOrDigit() || it == '+' }.take(80)
-                inquiry = null
-                purchaseError = ""
-            }
-        }
-    }
     val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         if (result.resultCode == Activity.RESULT_OK && uri != null) {
@@ -564,40 +571,102 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
             }
         } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = {
-                    if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
-                    else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = ""
-                    else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = ""
-                    else {
-                        selectedCategory = null
-                        selectedWalletBrand = ""
-                        selectedGameBrand = ""
-                        selectedVoucherBrand = ""
-                        destinationConfirmed = false
-                        destination = ""
-                    }
-                }) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy)
-                }
-                val categoryHeader = when {
-                    selectedCategory == "Token PLN" || selectedCategory == "PLN Pascabayar" -> "PLN"
-                    selectedCategory == "Paket Data" -> "Paket Data"
-                    selectedCategory == "Pascabayar Lainnya" -> "Lainnya"
+            val categoryTitle = when (selectedCategory) {
+                "Pulsa" -> "Pulsa Isi Ulang"
+                "Paket Data" -> "Paket Data"
+                "Paket Telepon", "Paket SMS & Telepon" -> "Paket Telepon"
+                "Token PLN" -> "Token PLN"
+                "PLN Pascabayar" -> "PLN Pascabayar"
+                "Pascabayar Lainnya" -> "Lainnya"
+                else -> when {
                     selectedCategory?.startsWith("Pascabayar:") == true -> selectedCategory!!.substringAfter(":").trim()
                     selectedCategory == "E-Wallet" -> if (selectedWalletBrand.isBlank()) "E-Wallet" else selectedWalletBrand
                     selectedCategory == "Game" -> if (selectedGameBrand.isBlank()) "Game" else selectedGameBrand
                     selectedCategory == "Voucher" -> if (selectedVoucherBrand.isBlank()) "Voucher" else selectedVoucherBrand
                     else -> selectedCategory ?: ""
                 }
-                Text(categoryHeader, color = Navy, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                IconButton(onClick = { productRefresh++ }, enabled = !productsLoading) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Muat ulang kategori", tint = Blue)
+            }
+            Surface(
+                color = Color.Transparent,
+                shape = RoundedCornerShape(0.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF303FCB), Color(0xFF4146D8))))
+                        .statusBarsPadding().padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = {
+                        if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
+                        else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = ""
+                        else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = ""
+                        else {
+                            selectedCategory = null
+                            selectedWalletBrand = ""
+                            selectedGameBrand = ""
+                            selectedVoucherBrand = ""
+                            destinationConfirmed = false
+                            destination = ""
+                        }
+                    }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White) }
+                    Text(categoryTitle, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { productRefresh++ }, enabled = !productsLoading) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Muat ulang kategori", tint = Color.White)
+                    }
                 }
             }
+            if (favoritePage == "add") {
+                AddFavoriteScreen(
+                    name = favoriteNameInput,
+                    phone = favoritePhoneInput,
+                    onNameChange = { favoriteNameInput = it },
+                    onPhoneChange = { favoritePhoneInput = it.filter { ch -> ch.isDigit() || ch == '+' }.take(16) },
+                    onBack = { favoritePage = "" },
+                    onSave = {
+                        val normalized = favoritePhoneInput.filter(Char::isDigit).let { digits ->
+                            when {
+                                digits.startsWith("62") -> "0" + digits.drop(2)
+                                digits.startsWith("8") -> "0" + digits
+                                else -> digits
+                            }
+                        }
+                        if (favoriteNameInput.isNotBlank() && normalized.length in 10..13) {
+                            val updated = (favoriteContacts.filterNot { it.second == normalized } + (favoriteNameInput.trim() to normalized))
+                            favoriteContacts = updated
+                            val json = org.json.JSONArray()
+                            updated.forEach { (savedName, savedPhone) ->
+                                json.put(org.json.JSONObject().put("name", savedName).put("phone", savedPhone))
+                            }
+                            context.getSharedPreferences("ncpulsa_member", 0).edit().putString("favorite_contacts", json.toString()).apply()
+                            favoritePage = "list"
+                            Toast.makeText(context, "Kontak favorit berhasil disimpan.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            purchaseError = "Isi nama dan nomor HP yang valid (10–13 digit)."
+                        }
+                    },
+                    error = purchaseError
+                )
+            } else if (favoritePage == "list") {
+                FavoriteListScreen(
+                    contacts = favoriteContacts,
+                    onBack = { favoritePage = "" },
+                    onSelect = { phone ->
+                        destination = phone
+                        destinationConfirmed = false
+                        inquiry = null
+                        purchaseError = ""
+                        favoritePage = ""
+                    },
+                    onDelete = { phone ->
+                        favoriteContacts = favoriteContacts.filterNot { it.second == phone }
+                        val json = org.json.JSONArray()
+                        favoriteContacts.forEach { (savedName, savedPhone) ->
+                            json.put(org.json.JSONObject().put("name", savedName).put("phone", savedPhone))
+                        }
+                        context.getSharedPreferences("ncpulsa_member", 0).edit().putString("favorite_contacts", json.toString()).apply()
+                    }
+                )
+            } else {
             val categoryArgs = CategoryScreenArgs(
                 category = selectedCategory!!,
                 brandFilter = when (selectedCategory) { "Game" -> selectedGameBrand; "Voucher" -> selectedVoucherBrand; else -> selectedWalletBrand },
@@ -610,14 +679,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 onBack = { if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = "" else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = "" else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = "" else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; selectedVoucherBrand = ""; destinationConfirmed = false; destination = "" } },
                 onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
                 onContact = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },
-                onVoice = {
-                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
-                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan nomor tujuan atau Player ID")
-                    }
-                    try { speechPicker.launch(intent) } catch (_: Exception) { purchaseError = "Input suara tidak tersedia." }
-                },
+                onFavorite = { favoritePage = "list" },
+                onAddFavorite = { favoriteNameInput = ""; favoritePhoneInput = destination; favoritePage = "add" },
                 onContinue = { destinationConfirmed = true },
                 onEditDestination = { destinationConfirmed = false },
                 onSelectProduct = { product ->
@@ -728,6 +791,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 "Game" -> GameScreen(categoryArgs)
                 "Token PLN" -> TokenPlnScreen(categoryArgs)
                 else -> CategoryProductScreen(categoryArgs)
+            }
             }
         }
     }
