@@ -228,7 +228,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
-                        onClick = args.onContact, modifier = Modifier.weight(1f).height(46.dp),
+                        onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
                         shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                         border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                     ) {
