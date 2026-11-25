@@ -1248,6 +1248,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 }) { Text("Putuskan") } }
             )
         }
+        }
     } else {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
