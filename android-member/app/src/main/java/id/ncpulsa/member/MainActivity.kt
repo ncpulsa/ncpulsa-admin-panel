@@ -1378,9 +1378,11 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     }
     if (receiptPreviewItemId.isBlank()) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Riwayat transaksi", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
+        Surface(color = Blue, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Riwayat transaksi", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White) }
+            }
         }
         Text("Data transaksi akun Anda dari server NcPulsa.", color = Color.Gray, fontSize = 13.sp)
         if (loading) CircularProgressIndicator()
@@ -1582,12 +1584,14 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
     }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Deposit", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("Isi saldo NcPulsa dengan mudah dan aman", color = Color.Gray, fontSize = 12.sp)
+        Surface(color = Blue, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Deposit", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("Isi saldo NcPulsa dengan mudah dan aman", color = Color.White.copy(alpha = 0.84f), fontSize = 12.sp)
+                }
+                IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White) }
             }
-            IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
         }
 
         Card(
@@ -1916,13 +1920,15 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
             .padding(horizontal = 18.dp).padding(top = 16.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Profil & Akun", color = Navy, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Kelola informasi akun NcPulsa Anda", color = Color(0xFF64748B), fontSize = 12.sp)
-            }
-            IconButton(onClick = { refresh++ }, enabled = !loading) {
-                Icon(Icons.Default.Refresh, contentDescription = "Muat ulang profil", tint = Blue)
+        Surface(color = Blue, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Profil & Akun", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Kelola informasi akun NcPulsa Anda", color = Color.White.copy(alpha = 0.84f), fontSize = 12.sp)
+                }
+                IconButton(onClick = { refresh++ }, enabled = !loading) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Muat ulang profil", tint = Color.White)
+                }
             }
         }
 
@@ -2272,24 +2278,16 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
             .padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                color = Color.White,
-                shape = RoundedCornerShape(12.dp),
-                shadowElevation = 3.dp,
-                modifier = Modifier.size(42.dp).clickable(onClick = onBack)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke profil", tint = Navy)
+        Surface(color = Blue, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke profil", tint = Color.White) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Referral & Komisi", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Kelola jaringan dan pendapatan referral", color = Color.White.copy(alpha = 0.84f), fontSize = 11.sp)
                 }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Referral & Komisi", color = Navy, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Kelola jaringan dan pendapatan referral", color = Color(0xFF64748B), fontSize = 11.sp)
-            }
-            IconButton(onClick = { refresh++ }, enabled = !loading) {
-                Icon(Icons.Default.Refresh, contentDescription = "Muat ulang referral", tint = Blue)
+                IconButton(onClick = { refresh++ }, enabled = !loading) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Muat ulang referral", tint = Color.White)
+                }
             }
         }
         Text("Ajak pengguna bergabung menggunakan kode referral Anda. Komisi mengikuti transaksi yang memenuhi ketentuan.", color = Color(0xFF64748B), fontSize = 12.sp)
