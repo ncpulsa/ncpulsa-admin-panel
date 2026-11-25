@@ -1842,6 +1842,15 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
     var shopNameSaved by remember { mutableStateOf(false) }
     var showShopNameEditor by remember { mutableStateOf(false) }
     var showReferral by remember { mutableStateOf(false) }
+    var showPricingSettings by remember { mutableStateOf(false) }
+    var pricingSettings by remember { mutableStateOf<JSONObject?>(null) }
+    var prepaidProfitText by remember { mutableStateOf("") }
+    var postpaidProfitText by remember { mutableStateOf("") }
+    var pricingLoading by remember { mutableStateOf(false) }
+    var pricingSaving by remember { mutableStateOf(false) }
+    var pricingMessage by remember { mutableStateOf("") }
+    var pricingError by remember { mutableStateOf("") }
+    val pricingScope = rememberCoroutineScope()
     LaunchedEffect(shopName) { editableShopName = shopName }
 
     LaunchedEffect(token, refresh) {
@@ -1850,6 +1859,20 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         try { profile = NcPulsaApi.me(token).optJSONObject("member") }
         catch (e: Exception) { error = e.message ?: "Profil gagal dimuat." }
         finally { loading = false }
+    }
+
+    LaunchedEffect(token) {
+        pricingLoading = true
+        try {
+            val settings = NcPulsaApi.pricingSettings(token)
+            pricingSettings = settings
+            prepaidProfitText = if (settings.isNull("prepaid_profit")) "" else settings.optString("prepaid_profit")
+            postpaidProfitText = if (settings.isNull("postpaid_profit")) "" else settings.optString("postpaid_profit")
+        } catch (e: Exception) {
+            pricingError = e.message ?: "Pengaturan keuntungan gagal dimuat."
+        } finally {
+            pricingLoading = false
+        }
     }
 
     if (showReferral) {
@@ -2026,6 +2049,100 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
             }
         }
 
+
+        Text("PENGATURAN HARGA JUAL", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        showPricingSettings = !showPricingSettings
+                        pricingMessage = ""
+                        pricingError = ""
+                    },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(11.dp)) {
+                        Icon(Icons.Default.AttachMoney, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp))
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Keuntungan Prabayar & Pascabayar", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text("Atur laba tetap untuk setiap transaksi", color = Color(0xFF64748B), fontSize = 11.sp)
+                    }
+                    Icon(if (showPricingSettings) Icons.Default.ExpandLess else Icons.Default.ChevronRight, contentDescription = "Pengaturan keuntungan", tint = Blue)
+                }
+                if (showPricingSettings) {
+                    HorizontalDivider(color = Color(0xFFF0F3F8))
+                    Text("PRABAYAR", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = prepaidProfitText,
+                        onValueChange = { prepaidProfitText = it.filter(Char::isDigit).take(8); pricingMessage = "" },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Keuntungan Prabayar (Rp)") },
+                        placeholder = { Text("Contoh: 2000") },
+                        supportingText = { Text("Berlaku untuk produk pulsa, token, dan produk prabayar.") }
+                    )
+                    Text("PASCABAYAR", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = postpaidProfitText,
+                        onValueChange = { postpaidProfitText = it.filter(Char::isDigit).take(8); pricingMessage = "" },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Keuntungan Pascabayar (Rp)") },
+                        placeholder = { Text("Contoh: 50000") },
+                        supportingText = { Text("Berlaku untuk tagihan pascabayar.") }
+                    )
+                    Text(
+                        "Setelah disimpan, nominal ini menggantikan margin harga produk dan harga khusus produk yang lama untuk jenis transaksi terkait. Pengaturan tersimpan di akun.",
+                        color = Color(0xFF64748B), fontSize = 11.sp, lineHeight = 16.sp
+                    )
+                    if (pricingError.isNotBlank()) Text(pricingError, color = Color(0xFFB42318), fontSize = 12.sp)
+                    if (pricingMessage.isNotBlank()) Text(pricingMessage, color = Color(0xFF16803C), fontSize = 12.sp)
+                    Button(
+                        onClick = {
+                            val prepaid = prepaidProfitText.toLongOrNull()
+                            val postpaid = postpaidProfitText.toLongOrNull()
+                            if (prepaid == null || postpaid == null) {
+                                pricingError = "Isi keuntungan Prabayar dan Pascabayar terlebih dahulu."
+                            } else if (prepaid > 10000000L || postpaid > 10000000L) {
+                                pricingError = "Maksimal keuntungan adalah Rp10.000.000."
+                            } else {
+                                pricingScope.launch {
+                                    pricingSaving = true
+                                    pricingError = ""
+                                    pricingMessage = ""
+                                    try {
+                                        pricingSettings = NcPulsaApi.savePricingSettings(prepaid, postpaid, token)
+                                        pricingMessage = "Pengaturan keuntungan berhasil disimpan."
+                                    } catch (e: Exception) {
+                                        pricingError = e.message ?: "Pengaturan gagal disimpan."
+                                    } finally {
+                                        pricingSaving = false
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !pricingSaving && !pricingLoading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (pricingSaving) {
+                            CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color.White)
+                            Spacer(Modifier.width(8.dp))
+                        } else {
+                            Icon(Icons.Default.Save, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(if (pricingSaving) "Menyimpan..." else "Simpan Pengaturan")
+                    }
+                    if (pricingLoading) Text("Memuat pengaturan...", color = Color(0xFF64748B), fontSize = 11.sp)
+                }
+            }
+        }
 
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clickable { showReferral = true }) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
