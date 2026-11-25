@@ -240,18 +240,25 @@ routes.get('/products', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
   const rows = await c.env.DB.prepare(`SELECT p.id,p.name,p.brand,p.provider_description AS description,
-    COALESCE(up.selling_price,
-      CASE pr.markup_type
-        WHEN 'fixed' THEN p.cost_price + pr.markup_value
-        WHEN 'percent' THEN CAST((p.cost_price * (100 + pr.markup_value) + 99) / 100 AS INTEGER)
-        WHEN 'manual' THEN pr.markup_value
-        ELSE p.selling_price
-      END
-    ) AS selling_price,
+    CASE
+      WHEN lower(COALESCE(p.product_type,'prepaid'))='postpaid' AND mps.postpaid_profit IS NOT NULL
+        THEN p.cost_price + mps.postpaid_profit
+      WHEN lower(COALESCE(p.product_type,'prepaid'))<>'postpaid' AND mps.prepaid_profit IS NOT NULL
+        THEN p.cost_price + mps.prepaid_profit
+      ELSE COALESCE(up.selling_price,
+        CASE pr.markup_type
+          WHEN 'fixed' THEN p.cost_price + pr.markup_value
+          WHEN 'percent' THEN CAST((p.cost_price * (100 + pr.markup_value) + 99) / 100 AS INTEGER)
+          WHEN 'manual' THEN pr.markup_value
+          ELSE p.selling_price
+        END
+      )
+    END AS selling_price,
     p.product_type,c.name category,c.slug category_slug
     FROM products p
     JOIN categories c ON c.id=p.category_id
     JOIN users u ON u.id=?
+    LEFT JOIN member_pricing_settings mps ON mps.user_id=u.id
     LEFT JOIN user_prices up ON up.user_id=u.id AND up.product_id=p.id
     LEFT JOIN price_rules pr ON pr.id=(
       SELECT rule.id FROM price_rules rule
@@ -408,7 +415,7 @@ export async function memberQuote(db: D1Database, userId: string, productId: str
   if (!row || !row.provider_sku) throw new Error('Produk tidak tersedia untuk transaksi Digiflazz API.');
   const pricing = await db.prepare('SELECT prepaid_profit,postpaid_profit FROM member_pricing_settings WHERE user_id=?')
     .bind(userId).first<any>();
-  const configuredProfit = String(row.product_type || '') === 'postpaid'
+  const configuredProfit = String(row.product_type || '').toLowerCase() === 'postpaid'
     ? pricing?.postpaid_profit : pricing?.prepaid_profit;
   if (configuredProfit !== null && configuredProfit !== undefined) {
     const profit = Number(configuredProfit);
@@ -603,15 +610,17 @@ routes.post('/postpaid/inquiry', async c => {
     ? parsed.totalAmount + markup : null;
   const result = await c.env.DB.prepare(`INSERT INTO postpaid_inquiries(
     id,user_id,product_id,provider_sku,destination,idempotency_key,inquiry_ref,status,customer_name,
-    bill_amount,admin_fee,total_amount,provider_cost,customer_amount,raw_response,expires_at,created_at,updated_at
-  ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(
+    bill_amount,admin_fee,total_amount,provider_cost,customer_amount,member_profit,provider_message,
+    bill_period,tariff,raw_response,expires_at,created_at,updated_at
+  ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(
     inquiryId, member.id, productId, String(quote.product.provider_sku), destination, idempotencyKey,
     inquiryRef, parsed.status, parsed.customerName, parsed.billAmount, parsed.adminFee,
-    parsed.totalAmount, parsed.providerCost, customerAmount, raw.slice(0,4000),
+    parsed.totalAmount, parsed.providerCost, customerAmount, markup, parsed.message,
+    parsed.billPeriod, parsed.tariff, raw.slice(0,4000),
     parsed.status === 'success' ? expiresAt : null, now, now
   ).run();
   if (!result.meta.changes) return c.json({ error: 'Hasil inquiry tidak dapat disimpan.' }, 503);
-  const inquiry = await c.env.DB.prepare('SELECT id,status,customer_name,bill_amount,admin_fee,total_amount,customer_amount,expires_at,created_at FROM postpaid_inquiries WHERE id=?')
+  const inquiry = await c.env.DB.prepare('SELECT id,status,customer_name,bill_amount,admin_fee,total_amount,customer_amount,member_profit,provider_message,bill_period,tariff,expires_at,created_at FROM postpaid_inquiries WHERE id=?')
     .bind(inquiryId).first<any>();
   return c.json({
     ok: parsed.status === 'success',
@@ -625,7 +634,7 @@ routes.post('/postpaid/inquiry', async c => {
 routes.get('/postpaid/inquiries/:id', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const inquiry = await c.env.DB.prepare('SELECT id,product_id,destination,status,customer_name,bill_amount,admin_fee,total_amount,customer_amount,expires_at,paid_transaction_id,created_at FROM postpaid_inquiries WHERE id=? AND user_id=?')
+  const inquiry = await c.env.DB.prepare('SELECT id,product_id,destination,status,customer_name,bill_amount,admin_fee,total_amount,customer_amount,member_profit,provider_message,bill_period,tariff,expires_at,paid_transaction_id,created_at FROM postpaid_inquiries WHERE id=? AND user_id=?')
     .bind(c.req.param('id'), member.id).first<any>();
   if (!inquiry) return c.json({ error: 'Data inquiry tidak ditemukan.' }, 404);
   return c.json({ inquiry });
@@ -642,7 +651,9 @@ routes.post('/postpaid/inquiries/:id/check', async c => {
     return c.json({ ok: true, inquiry: {
       id: inquiry.id, status: inquiry.status, customer_name: inquiry.customer_name,
       bill_amount: inquiry.bill_amount, admin_fee: inquiry.admin_fee, total_amount: inquiry.total_amount,
-      customer_amount: inquiry.customer_amount, expires_at: inquiry.expires_at
+      customer_amount: inquiry.customer_amount, member_profit: inquiry.member_profit,
+      provider_message: inquiry.provider_message, bill_period: inquiry.bill_period, tariff: inquiry.tariff,
+      expires_at: inquiry.expires_at
     }});
   const age = Date.now() - Date.parse(inquiry.created_at);
   if (!Number.isFinite(age) || age > 90 * 86400000)
@@ -665,16 +676,27 @@ routes.post('/postpaid/inquiries/:id/check', async c => {
     parsed = { status: 'unknown', customerName: null, billAmount: null, adminFee: null, totalAmount: null, providerCost: null, serialNumber: null, message: raw, data: null };
   }
   await logDigiflazzRequest(c.env.DB, String(inquiry.inquiry_ref), httpStatus, raw, Date.now() - started);
-  let markup = 0;
-  try { const quote = await memberQuote(c.env.DB, member.id, String(inquiry.product_id)); markup = Math.max(0, Number(quote.selling) - Number(quote.cost)); } catch {}
+  let markup: number;
+  if (inquiry.member_profit !== null && inquiry.member_profit !== undefined) {
+    markup = Number(inquiry.member_profit);
+  } else if (inquiry.customer_amount !== null && inquiry.customer_amount !== undefined &&
+             inquiry.total_amount !== null && inquiry.total_amount !== undefined) {
+    markup = Math.max(0, Number(inquiry.customer_amount) - Number(inquiry.total_amount));
+  } else {
+    const quote = await memberQuote(c.env.DB, member.id, String(inquiry.product_id));
+    markup = Math.max(0, Number(quote.selling) - Number(quote.cost));
+  }
+  if (!Number.isSafeInteger(markup) || markup < 0)
+    return c.json({ error: 'Snapshot keuntungan inquiry tidak valid. Silakan buat inquiry baru.' }, 409);
   const customerAmount = parsed.status === 'success' && parsed.totalAmount !== null
     ? parsed.totalAmount + markup : null;
   const expiresAt = parsed.status === 'success' ? jakartaDayExpiry(new Date()) : null;
-  await c.env.DB.prepare(`UPDATE postpaid_inquiries SET status=?,customer_name=?,bill_amount=?,admin_fee=?,total_amount=?,provider_cost=?,customer_amount=?,raw_response=?,expires_at=?,updated_at=?
+  await c.env.DB.prepare(`UPDATE postpaid_inquiries SET status=?,customer_name=?,bill_amount=?,admin_fee=?,total_amount=?,provider_cost=?,customer_amount=?,provider_message=?,bill_period=?,tariff=?,raw_response=?,expires_at=?,updated_at=?
     WHERE id=? AND user_id=? AND status IN ('pending','unknown') AND paid_transaction_id IS NULL`)
     .bind(parsed.status, parsed.customerName, parsed.billAmount, parsed.adminFee, parsed.totalAmount,
-      parsed.providerCost, customerAmount, raw.slice(0,4000), expiresAt, new Date().toISOString(), inquiry.id, member.id).run();
-  const latest = await c.env.DB.prepare('SELECT id,status,customer_name,bill_amount,admin_fee,total_amount,customer_amount,expires_at,created_at FROM postpaid_inquiries WHERE id=?')
+      parsed.providerCost, customerAmount, parsed.message, parsed.billPeriod, parsed.tariff,
+      raw.slice(0,4000), expiresAt, new Date().toISOString(), inquiry.id, member.id).run();
+  const latest = await c.env.DB.prepare('SELECT id,status,customer_name,bill_amount,admin_fee,total_amount,customer_amount,member_profit,provider_message,bill_period,tariff,expires_at,created_at FROM postpaid_inquiries WHERE id=?')
     .bind(inquiry.id).first<any>();
   return c.json({ ok: latest?.status === 'success', inquiry: latest });
 });
