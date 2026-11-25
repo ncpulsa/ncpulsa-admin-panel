@@ -785,7 +785,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     }
 
     val currentProduct = selectedProduct
-    if (currentProduct != null && currentProduct.optString("product_type") == "postpaid") {
+    if (currentProduct != null && currentProduct.optString("product_type").equals("postpaid", ignoreCase = true)) {
         Dialog(
             onDismissRequest = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; purchaseError = "" } },
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -841,7 +841,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         )
         }
     }
-    if (currentProduct != null && currentProduct.optString("product_type") != "postpaid") {
+    if (currentProduct != null && !currentProduct.optString("product_type").equals("postpaid", ignoreCase = true)) {
         val postpaid = currentProduct.optString("product_type") == "postpaid"
         val mobilePurchase = selectedCategory == "Pulsa" || selectedCategory == "Paket Data" || selectedCategory == "Paket Telepon" || selectedCategory == "Paket SMS & Telepon" || selectedCategory == "E-Wallet"
         val mobileNumberValid = destination.filter(Char::isDigit).length in 10..13
