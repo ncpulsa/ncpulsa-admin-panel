@@ -15,7 +15,7 @@ binding = "DB"
 database_id = "f5d03cc0-3af6-4374-901f-2648d7529d3b"
 
 [triggers]
-crons = ["*/15 * * * *"]
+crons = ["*/5 * * * *"]
 
 [vars]
 APP_ORIGIN = "https://ncpulsa-admin-panel.pages.dev"

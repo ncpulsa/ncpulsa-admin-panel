@@ -1,4 +1,5 @@
 import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import {notifyMember} from './firebase-push';
+import {reconcilePendingDigiflazz} from './digiflazz-reconcile';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 function isAllowedAppOrigin(origin:string|undefined,configuredOrigin:string):boolean{
  if(!origin)return false;
@@ -239,4 +240,4 @@ app.route('/api/member',memberRoutes);app.route('/api/admin/test-transactions',a
 app.route('/api/bank-accounts',bankAccountsRoutes);
 app.route('/api/provider/digiflazz',digiflazzAdminRoutes);app.route('/api/provider/digiflazz',digiflazzRoutes);app.route('/api/provider/catalog',catalogRoutes);
 app.notFound(c=>c.json({error:'Endpoint tidak ditemukan'},404));app.onError((e,c)=>{console.error('API error',e);return c.json({error:'Terjadi kesalahan internal'},500)});
-export default {fetch:app.fetch,async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){ctx.waitUntil(env.DB.prepare('DELETE FROM login_attempts WHERE created_at < datetime("now","-2 days")').run());}};
+export default {fetch:app.fetch,async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){ctx.waitUntil(Promise.all([env.DB.prepare('DELETE FROM login_attempts WHERE created_at < datetime("now","-2 days")').run(),reconcilePendingDigiflazz(env)]));}};
