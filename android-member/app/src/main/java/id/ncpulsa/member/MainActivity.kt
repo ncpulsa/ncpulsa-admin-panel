@@ -200,7 +200,8 @@ private fun NcPulsaApp() {
                     // Hide the main navigation completely while a transaction category is open.
                     if (!isReceiptPreview && !(selectedTab == 0 && isCategoryScreen)) {
                     Surface(color = Color.White, shadowElevation = 9.dp) {
-                        Box(Modifier.fillMaxWidth().navigationBarsPadding().height(84.dp)) {
+                        // Bar putih dibuat lebih pendek; tombol Referral mengambang setengah keluar dari tepi atas.
+                        Box(Modifier.fillMaxWidth().navigationBarsPadding().height(66.dp)) {
                         Row(
                             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(66.dp).padding(horizontal = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -222,33 +223,33 @@ private fun NcPulsaApp() {
                                 selectedTab = 0
                             }
                             NavEntry(Icons.Default.History, "RIWAYAT", 1) { selectedTab = 1 }
-                            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-                                // Lapisan transparan di bawah tombol memberi kesan alas kaca 3D.
-                                Box(
-                                    Modifier.offset(y = (-13).dp).size(62.dp)
-                                        .background(Color(0x332B83F6), RoundedCornerShape(50))
-                                        .padding(5.dp)
-                                        .background(Color(0x1F1677F2), RoundedCornerShape(50)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Surface(
-                                        onClick = { selectedTab = 2 },
-                                        shape = RoundedCornerShape(50),
-                                        color = Blue,
-                                        shadowElevation = 12.dp,
-                                        border = androidx.compose.foundation.BorderStroke(2.dp, Color.White),
-                                        modifier = Modifier.size(52.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Default.Groups, contentDescription = "Referral", tint = Color.White, modifier = Modifier.size(27.dp))
-                                        }
-                                    }
-                                }
-                            }
+                            Spacer(Modifier.weight(1f))
+
                             NavEntry(Icons.Default.Chat, "HUBUNGI", 3) {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
                             }
                             NavEntry(Icons.Default.Person, "AKUN", 4) { selectedTab = 4 }
+                        }
+                        // Tombol diletakkan di lapisan terpisah agar tidak terpotong oleh tinggi bar.
+                        Box(
+                            Modifier.align(Alignment.TopCenter).offset(y = (-29).dp).size(62.dp)
+                                .background(Color(0x332B83F6), RoundedCornerShape(50))
+                                .padding(5.dp)
+                                .background(Color(0x1F1677F2), RoundedCornerShape(50)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Surface(
+                                onClick = { selectedTab = 2 },
+                                shape = RoundedCornerShape(50),
+                                color = Blue,
+                                shadowElevation = 12.dp,
+                                border = androidx.compose.foundation.BorderStroke(2.dp, Color.White),
+                                modifier = Modifier.size(52.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Groups, contentDescription = "Referral", tint = Color.White, modifier = Modifier.size(27.dp))
+                                }
+                            }
                         }
                         }
                     }
