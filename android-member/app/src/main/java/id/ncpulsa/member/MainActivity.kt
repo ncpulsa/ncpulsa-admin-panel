@@ -97,6 +97,7 @@ private fun NcPulsaApp() {
     var error by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(0) }
     var isCategoryScreen by remember { mutableStateOf(false) }
+    var isReceiptPreview by remember { mutableStateOf(false) }
     var homeNavigationRequest by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -188,7 +189,7 @@ private fun NcPulsaApp() {
             Scaffold(
                 containerColor = Page,
                 topBar = {
-                    if (selectedTab != 0) {
+                    if (selectedTab != 0 && !isReceiptPreview) {
                         Surface(color = Color.White, shadowElevation = 3.dp) {
                             Row(
                                 Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 13.dp),
@@ -219,7 +220,7 @@ private fun NcPulsaApp() {
                 },
                 bottomBar = {
                     // Hide the main navigation completely while a transaction category is open.
-                    if (!(selectedTab == 0 && isCategoryScreen)) {
+                    if (!isReceiptPreview && !(selectedTab == 0 && isCategoryScreen)) {
                     NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
                         val tabs = listOf(Icons.Default.Home to "Beranda", Icons.Default.History to "Riwayat", Icons.Default.Chat to "Hubungi", Icons.Default.Person to "Akun")
                         tabs.forEachIndexed { index, item ->
@@ -279,7 +280,7 @@ private fun NcPulsaApp() {
                             finally { loading = false }
                         }
                     })
-                    1 -> TransactionsScreen(token!!, shopName, Modifier.padding(padding))
+                    1 -> TransactionsScreen(token!!, shopName, Modifier.padding(padding), onReceiptPreviewChange = { isReceiptPreview = it })
                     3 -> ProfileScreen(token!!, memberUsername, shopName, Modifier.padding(padding), onShopNameChange = { newName ->
                         shopName = newName
                         prefs.edit().putString("shop_name_" + memberUsername.lowercase(), newName).apply()
@@ -1114,7 +1115,7 @@ private fun shareReceiptPng(context: android.content.Context, uri: Uri) {
 }
 
 @Composable
-private fun TransactionsScreen(token: String, shopName: String, modifier: Modifier = Modifier) {
+private fun TransactionsScreen(token: String, shopName: String, modifier: Modifier = Modifier, onReceiptPreviewChange: (Boolean) -> Unit) {
     var items by remember { mutableStateOf(emptyList<JSONObject>()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -1128,6 +1129,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     val context = LocalContext.current
     var showPrinterSettings by remember { mutableStateOf(false) }
     var receiptPreviewItemId by remember { mutableStateOf("") }
+    LaunchedEffect(receiptPreviewItemId) { onReceiptPreviewChange(receiptPreviewItemId.isNotBlank()) }
     var pairedPrinters by remember { mutableStateOf(emptyList<PairedPrinter>()) }
     var selectedPrinterAddress by remember { mutableStateOf<String?>(null) }
     var printerSettingsMessage by remember { mutableStateOf("") }
@@ -1175,7 +1177,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 mutableStateOf(receiptItem.optLong("selling_price", 0L).toString())
             }
             val editedSellingPrice = sellingPriceText.toLongOrNull() ?: 0L
-            Column(modifier.fillMaxSize().background(Page).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier.fillMaxSize().background(Page).statusBarsPadding().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { receiptPreviewItemId = ""; printerError = ""; pngMessage = "" }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }
                     Text("Preview Struk", color = Navy, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
