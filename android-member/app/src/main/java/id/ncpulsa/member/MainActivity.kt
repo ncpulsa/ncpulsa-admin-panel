@@ -753,6 +753,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             } else when (selectedCategory) {
                 "Pulsa" -> PulsaScreen(categoryArgs)
                 "Paket Data" -> PaketDataScreen(categoryArgs)
+                "Paket Telepon", "Paket SMS & Telepon" -> PaketTeleponScreen(categoryArgs)
                 "Game" -> GameScreen(categoryArgs)
                 "Token PLN" -> TokenPlnScreen(categoryArgs)
                 else -> CategoryProductScreen(categoryArgs)
