@@ -106,8 +106,8 @@ export default function ProductPanel() {
     setBulkBusy(true); setMessage('');
     try {
       const result = await request('/api/products/bulk-status', { method: 'PATCH', body: JSON.stringify({ status }) });
-      setMessage((status === 'active' ? 'Berhasil mengaktifkan ' : 'Berhasil menonaktifkan ') + Number(result.affected || 0) + ' produk.');
       await refresh();
+      setMessage((status === 'active' ? 'Berhasil mengaktifkan ' : 'Berhasil menonaktifkan ') + Number(result.affected || 0) + ' produk.');
     } catch (e: any) { setMessage(e.message); }
     finally { setBulkBusy(false); }
   }
@@ -117,7 +117,7 @@ export default function ProductPanel() {
     setBulkBusy(true); setMessage('');
     try {
       await request('/api/products/' + encodeURIComponent(product.id), { method: 'DELETE' });
-      setMessage('Produk berhasil dihapus.'); await refresh();
+      await refresh(); setMessage('Produk berhasil dihapus.');
     } catch (e: any) { setMessage(e.message); }
     finally { setBulkBusy(false); }
   }
@@ -127,8 +127,8 @@ export default function ProductPanel() {
     setBulkBusy(true); setMessage('');
     try {
       const result = await request('/api/products', { method: 'DELETE' });
-      setMessage('Hapus semua selesai: ' + Number(result.deleted || 0) + ' produk dihapus; ' + Number(result.protected || 0) + ' produk dipertahankan karena memiliki riwayat transaksi.');
       await refresh();
+      setMessage('Hapus semua selesai: ' + Number(result.deleted || 0) + ' produk dihapus; ' + Number(result.protected || 0) + ' produk dipertahankan karena memiliki riwayat transaksi.');
     } catch (e: any) { setMessage(e.message); }
     finally { setBulkBusy(false); }
   }
