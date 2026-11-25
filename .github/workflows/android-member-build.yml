@@ -1,5 +1,5 @@
 name: Android Member Build
-# Version 0.5.16 includes the shared prepaid confirmation sheet
+# Version 0.5.17 updates only the Home header styling and balance card color
 # Rebuild after correcting the prepaid referral token parameter
 # Rebuild after fixing missing Compose icon imports
 
@@ -51,11 +51,11 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           test -f "$APK"
           "$AAPT" dump badging "$APK" | tee /tmp/ncpulsa-apk-badging.txt
-          grep -F "package: name='id.ncpulsa.member' versionCode='39' versionName='0.5.16'" /tmp/ncpulsa-apk-badging.txt
+          grep -F "package: name='id.ncpulsa.member' versionCode='40' versionName='0.5.17'" /tmp/ncpulsa-apk-badging.txt
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ncpulsa-member-v0.5.16-prepaid-confirmation-sheet
+          name: ncpulsa-member-v0.5.17-home-header
           path: android-member/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
