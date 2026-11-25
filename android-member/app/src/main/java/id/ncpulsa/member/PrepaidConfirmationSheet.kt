@@ -25,6 +25,7 @@ internal fun PrepaidConfirmationSheet(
     destination: String,
     busy: Boolean,
     error: String,
+    canBuy: Boolean,
     onLater: () -> Unit,
     onBuy: () -> Unit
 ) {
@@ -73,7 +74,7 @@ internal fun PrepaidConfirmationSheet(
                 )
                 Spacer(Modifier.height(18.dp))
                 PrepaidSummaryRow("No. Pengisian", destination)
-                HorizontalDivider(color = Color(0xFFE5E7EB))
+                Divider(color = Color(0xFFE5E7EB))
                 PrepaidSummaryRow("Produk", productLabel)
                 HorizontalDivider(color = Color(0xFFE5E7EB))
                 PrepaidSummaryRow("Harga Modal", rupiah(price))
@@ -101,7 +102,7 @@ internal fun PrepaidConfirmationSheet(
                     }
                     Button(
                         onClick = onBuy,
-                        enabled = !busy && destination.isNotBlank(),
+                        enabled = !busy && canBuy,
                         modifier = Modifier.weight(1f).height(56.dp),
                         shape = RoundedCornerShape(11.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4146D8))
