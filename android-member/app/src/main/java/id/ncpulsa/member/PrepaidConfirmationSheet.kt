@@ -8,6 +8,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -22,6 +27,7 @@ import org.json.JSONObject
 @Composable
 internal fun PrepaidConfirmationSheet(
     product: JSONObject,
+    token: String,
     destination: String,
     busy: Boolean,
     error: String,
@@ -35,10 +41,15 @@ internal fun PrepaidConfirmationSheet(
             if (product.has(key) && !product.isNull(key)) product.optString(key).trim().takeIf { it.isNotBlank() } else null
         }
     val productLabel = nominal ?: Regex("""\d+(?:[.,]\d+)*""").findAll(rawName).lastOrNull()?.value ?: rawName
-    val cashback = listOf("cashback_premium", "premium_cashback", "cashback")
-        .firstNotNullOfOrNull { key ->
-            if (product.has(key) && !product.isNull(key)) product.optLong(key).takeIf { it > 0L } else null
+    var referralBalance by remember(token) { mutableLongStateOf(0L) }
+    LaunchedEffect(token) {
+        try {
+            val referral = NcPulsaApi.referral(token)
+            referralBalance = referral.optLong("available_commission", 0L).coerceAtLeast(0L)
+        } catch (_: Exception) {
+            referralBalance = 0L
         }
+    }
     val price = product.optLong("selling_price", 0L)
 
     Dialog(
@@ -78,10 +89,8 @@ internal fun PrepaidConfirmationSheet(
                 PrepaidSummaryRow("Produk", productLabel)
                 HorizontalDivider(color = Color(0xFFE5E7EB))
                 PrepaidSummaryRow("Harga Modal", rupiah(price))
-                if (cashback != null) {
-                    HorizontalDivider(color = Color(0xFFE5E7EB))
-                    PrepaidSummaryRow("Cashback (Premium)", rupiah(cashback))
-                }
+                HorizontalDivider(color = Color(0xFFE5E7EB))
+                PrepaidSummaryRow("Cashback (Premium)", rupiah(referralBalance))
                 if (error.isNotBlank()) {
                     Spacer(Modifier.height(12.dp))
                     Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
