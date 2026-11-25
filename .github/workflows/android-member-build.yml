@@ -33,18 +33,27 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools
+          packages: platform-tools build-tools;35.0.0
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
       - name: Build debug APK
         working-directory: android-member
-        run: gradle assembleDebug --stacktrace
+        run: gradle clean assembleDebug --no-build-cache --stacktrace
+      - name: Verify APK package and version
+        working-directory: android-member
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          test -f "$APK"
+          "$AAPT" dump badging "$APK" | tee /tmp/ncpulsa-apk-badging.txt
+          grep -F "package: name='id.ncpulsa.member' versionCode='24' versionName='0.5.1'" /tmp/ncpulsa-apk-badging.txt
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ncpulsa-member-v0.5.1-debug
+          name: ncpulsa-member-v0.5.1-clean-verified
           path: android-member/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
