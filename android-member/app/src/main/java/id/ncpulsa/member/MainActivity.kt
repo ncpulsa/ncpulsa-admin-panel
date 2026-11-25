@@ -1192,6 +1192,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 }
             }
         }
+        }
         if (showPrinterSettings) {
             AlertDialog(onDismissRequest = { showPrinterSettings = false },
                 icon = { Icon(Icons.Default.Bluetooth, contentDescription = null, tint = Blue) },
