@@ -45,7 +45,7 @@ function signature(credentials: DigiflazzCredentials, refId: string): string {
   return md5(credentials.username + credentials.apiKey + refId);
 }
 
-async function post(payload: Record<string, unknown>, env: Env, action: 'transaction' | 'balance' | 'price_list' = 'transaction'): Promise<{ httpStatus: number; raw: string; data: any }> {
+async function post(payload: Record<string, unknown>, env: Env, action: 'transaction' | 'balance' | 'price_list' | 'inquiry_pln' = 'transaction'): Promise<{ httpStatus: number; raw: string; data: any }> {
   const relayUrl = String(env.NCPULSA_RELAY_URL || '').trim();
   const relaySecret = String(env.NCPULSA_RELAY_SECRET || '');
   if (!relayUrl || !relaySecret) throw new Error('Relay Digiflazz belum dikonfigurasi. Periksa NCPULSA_RELAY_URL dan NCPULSA_RELAY_SECRET pada Worker.');
@@ -131,6 +131,30 @@ export function parseDigiflazzPrepaid(httpStatus: number, raw: string) {
     serialNumber: data?.sn ? String(data.sn).slice(0, 500) : null,
     message: safeMessage(data || json, raw),
     data
+  };
+}
+
+export async function requestDigiflazzPlnInquiry(credentials: DigiflazzCredentials, customerNo: string, env: Env) {
+  const response = await post({
+    username: credentials.username,
+    customer_no: customerNo,
+    sign: md5(credentials.username + credentials.apiKey + customerNo)
+  }, env, 'inquiry_pln');
+  let json: any = null;
+  try { json = JSON.parse(response.raw); } catch {}
+  const data = json?.data || null;
+  const status = classify(data, response.httpStatus);
+  return {
+    ...response,
+    parsed: {
+      status,
+      customerNo: String(data?.customer_no || customerNo),
+      meterNo: data?.meter_no ? String(data.meter_no) : null,
+      subscriberId: data?.subscriber_id ? String(data.subscriber_id) : null,
+      customerName: data?.name ? String(data.name).slice(0, 200) : null,
+      segmentPower: data?.segment_power ? String(data.segment_power).slice(0, 80) : null,
+      message: safeMessage(data || json, response.raw)
+    }
   };
 }
 
