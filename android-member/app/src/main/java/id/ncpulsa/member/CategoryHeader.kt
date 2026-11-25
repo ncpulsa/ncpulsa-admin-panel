@@ -19,13 +19,14 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun CategoryHeader(
+    modifier: Modifier = Modifier,
     title: String,
     showRefresh: Boolean,
     onBack: () -> Unit,
     onRefresh: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         color = Color(0xFF1677F2),
         shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
         shadowElevation = 4.dp
