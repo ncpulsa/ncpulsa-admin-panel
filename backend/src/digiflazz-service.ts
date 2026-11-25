@@ -152,6 +152,13 @@ export function parseDigiflazzInquiry(httpStatus: number, raw: string) {
   const status = classify(data, httpStatus);
   const detail = Array.isArray(data?.desc?.detail) ? data.desc.detail : [];
   const detailTotal = detail.reduce((sum: number, item: any) => sum + (Number(item?.nilai_tagihan) || 0), 0);
+  const periodFromDetails = detail.map((item: any) => item?.periode ?? item?.period)
+    .filter((value: unknown) => value !== null && value !== undefined && String(value).trim() !== '')
+    .map((value: unknown) => String(value).trim()).join(', ');
+  const billPeriod = String(data?.bill_period ?? data?.period ?? data?.periode ??
+    data?.desc?.bill_period ?? data?.desc?.period ?? data?.desc?.periode ?? periodFromDetails ?? '').slice(0, 120) || null;
+  const tariff = String(data?.tariff ?? data?.tarif ?? data?.daya ?? data?.power ??
+    data?.desc?.tariff ?? data?.desc?.tarif ?? data?.desc?.daya ?? data?.desc?.power ?? '').slice(0, 80) || null;
   const adminFee = Number(data?.admin ?? 0);
   const totalAmount = Number(data?.selling_price ?? (detailTotal > 0 ? detailTotal + adminFee : 0));
   const billAmount = detailTotal > 0 ? detailTotal : totalAmount - adminFee;
@@ -167,6 +174,8 @@ export function parseDigiflazzInquiry(httpStatus: number, raw: string) {
     adminFee: validAmounts ? adminFee : null,
     totalAmount: validAmounts ? totalAmount : null,
     providerCost: validAmounts ? providerCost : null,
+    billPeriod,
+    tariff,
     serialNumber: null,
     message: safeMessage(data, raw),
     data
