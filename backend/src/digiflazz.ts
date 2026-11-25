@@ -28,24 +28,44 @@ function classifyWebhook(data: any): 'success' | 'failed' | 'pending' | 'unknown
 }
 
 router.post('/webhook', async c => {
-  // Read once and preserve the exact bytes-as-text for HMAC verification.
+  // Store only minimal diagnostic metadata. Never persist the raw callback body:
+  // it contains customer numbers and other transaction data.
   const raw = await c.req.text();
-  let payload: any;
-  try { payload = JSON.parse(raw); } catch { return c.text('INVALID JSON', 400); }
+  const event = String(c.req.header('X-Digiflazz-Event') || '').trim().toLowerCase();
+  const userAgent = String(c.req.header('User-Agent') || '').trim().slice(0, 120);
+  const signature = c.req.header('X-Hub-Signature') || '';
+  let payload: any = null;
+  try { payload = JSON.parse(raw); } catch {
+    await logDigiflazzRequest(c.env.DB, 'webhook:invalid-json', 400, JSON.stringify({
+      type: 'webhook_diagnostic', result: 'rejected', reason: 'invalid_json',
+      event: event || null, userAgent, signaturePresent: Boolean(signature)
+    }), 0).catch(() => undefined);
+    return c.text('INVALID JSON', 400);
+  }
 
   const secretRow = await c.env.DB.prepare("SELECT webhook_secret_encrypted FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>().catch(() => null);
   let secret = '';
   if (secretRow?.webhook_secret_encrypted) {
     try { secret = await decryptSecret(String(secretRow.webhook_secret_encrypted), c.env.SESSION_SECRET); }
-    catch { return c.text('WEBHOOK SECRET DECRYPTION FAILED', 503); }
+    catch {
+      await logDigiflazzRequest(c.env.DB, 'webhook:secret-error', 503, JSON.stringify({
+        type: 'webhook_diagnostic', result: 'rejected', reason: 'secret_decryption_failed',
+        event: event || null, userAgent, signaturePresent: Boolean(signature)
+      }), 0).catch(() => undefined);
+      return c.text('WEBHOOK SECRET DECRYPTION FAILED', 503);
+    }
   } else {
-    // Backward compatibility while the admin migrates from the Worker secret.
     secret = String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '');
   }
-  if (!secret) return c.text('WEBHOOK NOT CONFIGURED', 503);
+  if (!secret) {
+    await logDigiflazzRequest(c.env.DB, 'webhook:not-configured', 503, JSON.stringify({
+      type: 'webhook_diagnostic', result: 'rejected', reason: 'secret_not_configured',
+      event: event || null, userAgent, signaturePresent: Boolean(signature)
+    }), 0).catch(() => undefined);
+    return c.text('WEBHOOK NOT CONFIGURED', 503);
+  }
 
-  // Digiflazz ping is a separate setup handshake. Its documented payload has no
-  // X-Hub-Signature requirement; authenticate the echoed secret and hook metadata.
+  // Digiflazz ping is a separate setup handshake; never record the echoed secret.
   if (payload && typeof payload === 'object' && payload.sed && payload.hook_id && payload.hook) {
     const hook = payload.hook;
     const expectedUrl = new URL('/api/provider/digiflazz/webhook', c.req.url).toString();
@@ -58,39 +78,54 @@ router.post('/webhook', async c => {
       String(hook.type || '').toLowerCase() === 'application/json' &&
       Number(hook.status) === 1 &&
       String(payload.sed).length >= 4;
+    await logDigiflazzRequest(c.env.DB, 'webhook:ping', pingValid ? 200 : 401, JSON.stringify({
+      type: 'webhook_diagnostic', result: pingValid ? 'accepted' : 'rejected',
+      reason: pingValid ? 'ping_valid' : 'ping_validation_failed'
+    }), 0).catch(() => undefined);
     return pingValid ? c.text('OK', 200) : c.text('INVALID WEBHOOK PING', 401);
   }
 
-  const signature = c.req.header('X-Hub-Signature') || '';
-  if (!(await verifyDigiflazzWebhook(raw, signature, secret))) return c.text('UNAUTHORIZED', 401);
+  const data = payload?.data && typeof payload.data === 'object' ? payload.data : null;
+  const refId = String(data?.ref_id || '').trim().slice(0, 128);
+  const providerStatus = String(data?.status || '').trim().slice(0, 40);
+  const rc = String(data?.rc || '').trim().slice(0, 20);
+  const safeRef = refId || 'unknown';
+  const isPostpaid = userAgent.toLowerCase().startsWith('digiflazz-pasca-hookshot');
+  const isPrepaid = userAgent.toLowerCase().startsWith('digiflazz-hookshot') && !isPostpaid;
+  const diagnostic = async (httpStatus: number, result: string, reason: string, extra: Record<string, unknown> = {}) => {
+    await logDigiflazzRequest(c.env.DB, 'webhook:' + safeRef + ':' + (event || 'no-event'), httpStatus, JSON.stringify({
+      type: 'webhook_diagnostic', result, reason,
+      event: event || null, userAgent, signaturePresent: Boolean(signature),
+      refId: refId || null, providerStatus: providerStatus || null, rc: rc || null,
+      productType: isPostpaid ? 'postpaid' : isPrepaid ? 'prepaid' : 'unknown',
+      ...extra
+    }), 0).catch(error => console.error('DIGIFLAZZ_WEBHOOK_LOG_ERROR', error instanceof Error ? error.message : String(error)));
+  };
 
-  const event = String(c.req.header('X-Digiflazz-Event') || '').trim().toLowerCase();
-  if (!['create', 'update'].includes(event)) return c.text('UNSUPPORTED EVENT', 400);
+  const signatureValid = await verifyDigiflazzWebhook(raw, signature, secret);
+  if (!signatureValid) {
+    await diagnostic(401, 'rejected', 'invalid_or_missing_signature');
+    return c.text('UNAUTHORIZED', 401);
+  }
 
-  // Match the documented Digiflazz user-agent names case-insensitively and
-  // tolerate an optional suffix added by an upstream proxy.
-  const userAgent = String(c.req.header('User-Agent') || '').trim().toLowerCase();
-  const isPostpaid = userAgent.startsWith('digiflazz-pasca-hookshot');
-  const isPrepaid = userAgent.startsWith('digiflazz-hookshot') && !isPostpaid;
-
-  const data = payload?.data;
-  if (!data || typeof data !== 'object') return c.text('INVALID PAYLOAD', 400);
-  const refId = String(data.ref_id || '').trim();
+  if (!['create', 'update'].includes(event)) {
+    await diagnostic(400, 'rejected', 'unsupported_event');
+    return c.text('UNSUPPORTED EVENT', 400);
+  }
+  if (!isPostpaid && !isPrepaid) {
+    await diagnostic(400, 'rejected', 'unsupported_user_agent');
+    return c.text('UNSUPPORTED USER-AGENT', 400);
+  }
+  if (!data) {
+    await diagnostic(400, 'rejected', 'missing_data_object');
+    return c.text('INVALID PAYLOAD', 400);
+  }
   const sku = String(data.buyer_sku_code || '').trim();
   const customerNo = String(data.customer_no || '').trim();
-
-  // Keep an authenticated delivery trace even when it cannot be matched or
-  // settled. This makes callback failures visible in the admin provider logs.
-  await logDigiflazzRequest(
-    c.env.DB,
-    'webhook:' + (refId || 'unknown') + ':' + event,
-    200,
-    raw,
-    0
-  );
-
-  if (!isPostpaid && !isPrepaid) return c.text('UNSUPPORTED USER-AGENT', 400);
-  if (!refId || !sku || !customerNo) return c.text('MISSING TRANSACTION FIELDS', 400);
+  if (!refId || !sku || !customerNo) {
+    await diagnostic(400, 'rejected', 'missing_transaction_fields', { skuPresent: Boolean(sku), customerNoPresent: Boolean(customerNo) });
+    return c.text('MISSING TRANSACTION FIELDS', 400);
+  }
 
   const tx = isPostpaid
     ? await c.env.DB.prepare(`SELECT t.id,t.status,t.destination,p.provider_sku
@@ -104,34 +139,40 @@ router.post('/webhook', async c => {
         WHERE t.provider_ref=? AND t.provider_mode='production' AND p.product_type='prepaid'`)
         .bind(refId).first<any>();
 
-  if (!tx) return c.text('UNKNOWN TRANSACTION', 404);
-  if (String(tx.provider_sku) !== sku || String(tx.destination) !== customerNo)
+  if (!tx) {
+    await diagnostic(404, 'rejected', 'transaction_not_found');
+    return c.text('UNKNOWN TRANSACTION', 404);
+  }
+  if (String(tx.provider_sku) !== sku || String(tx.destination) !== customerNo) {
+    await diagnostic(409, 'rejected', 'transaction_data_mismatch', {
+      skuMatches: String(tx.provider_sku) === sku,
+      customerNoMatches: String(tx.destination) === customerNo
+    });
     return c.text('TRANSACTION MISMATCH', 409);
+  }
 
   const status = classifyWebhook(data);
-  // A valid but non-terminal provider update is acknowledged without settlement.
   if (status === 'unknown' || status === 'pending') {
+    await diagnostic(200, 'accepted', status === 'pending' ? 'provider_still_pending' : 'provider_status_unrecognized', {
+      classifiedStatus: status, transactionStatus: String(tx.status)
+    });
     return c.text('OK', 200);
   }
 
+  let settled = false;
   if (String(tx.status).toLowerCase() === 'pending') {
-    const changed = await settleTransaction(
+    settled = await settleTransaction(
       c.env.DB, String(tx.id), status,
       data.sn ? String(data.sn) : null,
       String(data.message || data.status || 'Status diterima melalui webhook Digiflazz'),
       'digiflazz_webhook', c.env
     );
-    if (!changed) {
-      // A simultaneous callback/status-check may already have settled it.
-      // Re-read to distinguish an idempotent duplicate from an unexpected state.
-      await c.env.DB.prepare('SELECT status FROM transactions WHERE id=?').bind(String(tx.id)).first<any>();
-    }
   }
-  // Duplicate/out-of-order events are acknowledged; settlement is idempotent
-  // because settleTransaction updates only transactions still marked pending.
+  await diagnostic(200, 'accepted', settled ? 'transaction_settled' : 'duplicate_or_already_settled', {
+    classifiedStatus: status, transactionStatusBeforeCallback: String(tx.status), settlementChanged: settled
+  });
   return c.text('OK', 200);
 });
-
 router.get('/webhook/status', async c => {
   const cfg = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
   const secretRow = await c.env.DB.prepare("SELECT webhook_secret_encrypted FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>().catch(() => null);
