@@ -239,37 +239,14 @@ routes.post('/notifications/:id/read', async c => {
 routes.get('/products', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  // Product catalog always exposes the provider/server base price. Member profit is
+  // added only by memberQuote when a transaction or postpaid inquiry is created.
   const rows = await c.env.DB.prepare(`SELECT p.id,p.name,p.brand,p.provider_description AS description,
-    CASE
-      WHEN lower(COALESCE(p.product_type,'prepaid'))='postpaid' AND mps.postpaid_profit IS NOT NULL
-        THEN p.cost_price + mps.postpaid_profit
-      WHEN lower(COALESCE(p.product_type,'prepaid'))<>'postpaid' AND mps.prepaid_profit IS NOT NULL
-        THEN p.cost_price + mps.prepaid_profit
-      ELSE COALESCE(up.selling_price,
-        CASE pr.markup_type
-          WHEN 'fixed' THEN p.cost_price + pr.markup_value
-          WHEN 'percent' THEN CAST((p.cost_price * (100 + pr.markup_value) + 99) / 100 AS INTEGER)
-          WHEN 'manual' THEN pr.markup_value
-          ELSE p.selling_price
-        END
-      )
-    END AS selling_price,
+    p.cost_price AS selling_price,
     p.product_type,c.name category,c.slug category_slug
     FROM products p
     JOIN categories c ON c.id=p.category_id
     JOIN users u ON u.id=?
-    LEFT JOIN member_pricing_settings mps ON mps.user_id=u.id
-    LEFT JOIN user_prices up ON up.user_id=u.id AND up.product_id=p.id
-    LEFT JOIN price_rules pr ON pr.id=(
-      SELECT rule.id FROM price_rules rule
-      WHERE (rule.scope='level' AND rule.level=u.level)
-        OR (rule.scope='product' AND rule.scope_id=p.id)
-        OR (rule.scope='category' AND rule.scope_id=p.category_id)
-        OR (rule.scope='brand' AND rule.scope_id=p.brand)
-        OR rule.scope='default'
-      ORDER BY CASE rule.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END
-      LIMIT 1
-    )
     WHERE p.status='active' AND c.status='active' AND p.provider_active=1 AND p.provider_sku IS NOT NULL
     ORDER BY c.sort_order,p.name LIMIT 500`).bind(member.id).all();
   return c.json({ items: rows.results });
