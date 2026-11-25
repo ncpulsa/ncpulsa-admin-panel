@@ -184,19 +184,56 @@ export default function ProductPanel() {
     </div>
     {message && <div className="alert">{message}</div>}
     {summary && <div className="secret-help"><b>Hasil impor Production</b><p className="muted tiny">Prabayar {summary.prepaid} · Pascabayar {summary.postpaid} · Baru {summary.inserted} · Diperbarui {summary.updated} · Nonaktif di Digiflazz {summary.inactive} · Dilewati {summary.skipped}</p></div>}
-    {loading ? <div className="center">Memuat katalog dari database…</div> : !visible.length ?
-      <div className="empty">Belum ada produk yang cocok. Atur kredensial katalog Production di Pengaturan Provider, lalu impor katalog.</div> : <>
-      <div className="product-list-head"><b>Daftar Produk</b><span>Menampilkan {rangeStart}–{rangeEnd} dari {visible.length} produk</span></div>
-      <div className="table-wrap"><table><thead><tr><th>ID Produk</th><th>Produk / SKU</th><th>ID Kategori</th><th>Kategori</th><th>Brand</th><th>Tipe</th><th>Harga modal</th><th>Harga jual</th><th>Margin</th><th>Status</th><th>Aksi</th></tr></thead>
-        <tbody>{pageProducts.map(p => <tr key={p.id}>
-          <td>{productNumbers.get(p.id) || '—'}</td><td><b>{p.name}</b><small style={{ display: 'block' }}>{p.provider_sku || 'SKU manual'}</small></td>
-          <td>{categoryNumbers.get(p.category_id) ? `#${categoryNumbers.get(p.category_id)}` : '—'}</td><td>{categoryNames.get(p.category_id) || '—'}</td><td>{p.brand || '—'}</td>
-          <td>{p.product_type === 'postpaid' ? 'Pascabayar' : 'Prabayar'}</td>
-          <td>{rupiah(p.cost_price)}</td><td>{rupiah(p.selling_price)}<small style={{ display: 'block' }}>{p.pricing_mode === 'manual' ? 'Manual' : 'Otomatis'}</small></td>
-          <td>{rupiah(Number(p.selling_price) - Number(p.cost_price))}</td>
-          <td><span className="pill">{p.status === 'active' ? 'Aktif' : 'Nonaktif'}</span></td>
-          <td><div className="heading-actions" style={{ gap: 6, flexWrap: 'wrap' }}><button className="mini-action" disabled={bulkBusy} onClick={() => openEdit(p)}>Edit</button><button className="mini-action" disabled={bulkBusy} onClick={() => toggleProductStatus(p)}>{p.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button><button className="mini-action" disabled={bulkBusy} onClick={() => deleteProduct(p)}>Hapus</button></div></td>
-        </tr>)}</tbody></table></div></>}
+    <div className="product-results">
+      {loading ? (
+        <div className="center">Memuat katalog dari database…</div>
+      ) : visible.length === 0 ? (
+        <div className="empty">Belum ada produk yang cocok. Atur kredensial katalog Production di Pengaturan Provider, lalu impor katalog.</div>
+      ) : (
+        <div className="product-results-content">
+          <div className="product-list-head"><b>Daftar Produk</b><span>Menampilkan {rangeStart}–{rangeEnd} dari {visible.length} produk</span></div>
+          <div className="table-wrap product-table-wrap">
+            <table>
+              <thead><tr><th>ID Produk</th><th>Produk / SKU</th><th>ID Kategori</th><th>Kategori</th><th>Brand</th><th>Tipe</th><th>Harga modal</th><th>Harga jual</th><th>Margin</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody>{pageProducts.map(p => <tr key={p.id}>
+                <td>{productNumbers.get(p.id) || '—'}</td>
+                <td><b>{p.name}</b><small style={{ display: 'block' }}>{p.provider_sku || 'SKU manual'}</small></td>
+                <td>{categoryNumbers.get(p.category_id) ? `#${categoryNumbers.get(p.category_id)}` : '—'}</td>
+                <td>{categoryNames.get(p.category_id) || '—'}</td>
+                <td>{p.brand || '—'}</td>
+                <td>{p.product_type === 'postpaid' ? 'Pascabayar' : 'Prabayar'}</td>
+                <td>{rupiah(p.cost_price)}</td>
+                <td>{rupiah(p.selling_price)}<small style={{ display: 'block' }}>{p.pricing_mode === 'manual' ? 'Manual' : 'Otomatis'}</small></td>
+                <td>{rupiah(Number(p.selling_price) - Number(p.cost_price))}</td>
+                <td><span className="pill">{p.status === 'active' ? 'Aktif' : 'Nonaktif'}</span></td>
+                <td><div className="heading-actions product-row-actions"><button className="mini-action" disabled={bulkBusy} onClick={() => openEdit(p)}>Edit</button><button className="mini-action" disabled={bulkBusy} onClick={() => toggleProductStatus(p)}>{p.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button><button className="mini-action" disabled={bulkBusy} onClick={() => deleteProduct(p)}>Hapus</button></div></td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <div className="product-cards">
+            {pageProducts.map(p => (
+              <article className="product-card" key={p.id}>
+                <div className="product-card-top">
+                  <div><span className="product-card-id">ID #{productNumbers.get(p.id) || '—'}</span><h4>{p.name}</h4><small>{p.provider_sku || 'SKU manual'}</small></div>
+                  <span className={`product-status ${p.status === 'active' ? 'is-active' : 'is-inactive'}`}>{p.status === 'active' ? 'Aktif' : 'Nonaktif'}</span>
+                </div>
+                <div className="product-card-meta"><span>{categoryNames.get(p.category_id) || 'Tanpa kategori'}</span><span>{p.product_type === 'postpaid' ? 'Pascabayar' : 'Prabayar'}</span>{p.brand && <span>{p.brand}</span>}</div>
+                <div className="product-card-prices">
+                  <div><small>Harga modal</small><b>{rupiah(p.cost_price)}</b></div>
+                  <div><small>Harga jual</small><b>{rupiah(p.selling_price)}</b></div>
+                  <div><small>Margin</small><b>{rupiah(Number(p.selling_price) - Number(p.cost_price))}</b></div>
+                </div>
+                <div className="product-card-actions">
+                  <button className="mini-action" disabled={bulkBusy} onClick={() => openEdit(p)}>Edit</button>
+                  <button className="mini-action" disabled={bulkBusy} onClick={() => toggleProductStatus(p)}>{p.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                  <button className="mini-action" disabled={bulkBusy} onClick={() => deleteProduct(p)}>Hapus</button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
     {!loading && visible.length > 0 && <div className="product-pagination"><span>Halaman {currentPage} dari {pageCount}</span><div><button disabled={currentPage===1} onClick={()=>setCurrentPage(1)} aria-label="Halaman pertama">«</button><button disabled={currentPage===1} onClick={()=>setCurrentPage(v=>v-1)} aria-label="Sebelumnya">‹</button><button className="current">{currentPage}</button><button disabled={currentPage===pageCount} onClick={()=>setCurrentPage(v=>v+1)} aria-label="Berikutnya">›</button><button disabled={currentPage===pageCount} onClick={()=>setCurrentPage(pageCount)} aria-label="Halaman terakhir">»</button></div></div>}
     <p className="muted tiny">Menampilkan {rangeStart}–{rangeEnd} dari {visible.length} hasil filter ({products.length} produk total). Harga modal mengikuti sinkronisasi katalog; harga jual manual dipertahankan, sedangkan margin harga otomatis dipertahankan ketika modal berubah. Pembelian pelanggan menggunakan Digiflazz Buyer API secara langsung.</p>
     {editing && <div className="panel" style={{ marginTop: 20 }}>
