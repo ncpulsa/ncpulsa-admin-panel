@@ -395,7 +395,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                                     color = Color(0xFF263238), fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2
                                 )
                                 Text(
-                                    text = if (product.optString("product_type") == "postpaid") "Cek tagihan dahulu"
+                                    text = if (product.optString("product_type").equals("postpaid", true)) "Cek tagihan dahulu"
                                            else rupiah(product.optLong("selling_price", 0L)),
                                     color = Color(0xFF4146D8), fontWeight = FontWeight.SemiBold, fontSize = 15.sp
                                 )
