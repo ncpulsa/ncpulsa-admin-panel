@@ -467,10 +467,9 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         brush = Brush.linearGradient(listOf(Color(0xFF102D55), Color(0xFF1677F2), Color(0xFF35A7F5)))
                     )
                 }
-            }.verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp).padding(top = 8.dp, bottom = 26.dp)
+            }.padding(horizontal = 18.dp).padding(top = 8.dp)
         } else {
-            modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState())
+            modifier.fillMaxSize().background(Color.White)
                 .padding(bottom = 24.dp)
         }),
         verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
@@ -519,6 +518,10 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
             }
         }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
+        ) {
         if (selectedCategory == null && favoritePage.isBlank()) Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(24.dp), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -831,6 +834,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 else -> CategoryProductScreen(categoryArgs)
             }
             }
+        }
         }
     }
 
