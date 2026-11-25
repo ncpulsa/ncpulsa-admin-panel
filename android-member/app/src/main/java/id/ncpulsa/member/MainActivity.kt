@@ -20,7 +20,6 @@ import android.os.Build
 import android.provider.Settings
 import android.provider.ContactsContract
 import android.content.Intent
-import android.speech.RecognizerIntent
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -349,6 +348,7 @@ private fun AuthScreen(
 
 @Composable
 private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, homeNavigationRequest: Int, onDeposit: () -> Unit, onRefresh: () -> Unit) {
+    val context = LocalContext.current
     var products by remember { mutableStateOf(emptyList<JSONObject>()) }
     var productsLoading by remember { mutableStateOf(true) }
     var productsError by remember { mutableStateOf("") }
@@ -364,20 +364,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var favoritePage by remember { mutableStateOf("") }
     var favoriteNameInput by remember { mutableStateOf("") }
     var favoritePhoneInput by remember { mutableStateOf("") }
-    var favoriteContacts by remember {
-        mutableStateOf(run {
-            val saved = context.getSharedPreferences("ncpulsa_member", 0).getString("favorite_contacts", "[]") ?: "[]"
-            try {
-                val array = org.json.JSONArray(saved)
-                (0 until array.length()).mapNotNull { index ->
-                    val item = array.optJSONObject(index) ?: return@mapNotNull null
-                    val savedName = item.optString("name").trim()
-                    val savedPhone = item.optString("phone").trim()
-                    if (savedName.isBlank() || savedPhone.isBlank()) null else savedName to savedPhone
-                }
-            } catch (_: Exception) { emptyList() }
-        })
-    }
+    var favoriteContacts by remember { mutableStateOf(FavoriteContactStore.load(context)) }
     BackHandler(enabled = (selectedCategory != null || favoritePage.isNotBlank()) && selectedProduct == null) {
         if (favoritePage.isNotBlank()) favoritePage = ""
         else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
@@ -404,7 +391,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var notificationsLoading by remember { mutableStateOf(false) }
     var showNotifications by remember { mutableStateOf(false) }
     val purchaseScope = rememberCoroutineScope()
-    val context = LocalContext.current
     val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         if (result.resultCode == Activity.RESULT_OK && uri != null) {
@@ -576,80 +562,54 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 "add" -> "Add Favorit"
                 "list" -> "Favorit"
                 else -> when (selectedCategory) {
-                "Pulsa" -> "Pulsa Isi Ulang"
-                "Paket Data" -> "Paket Data"
-                "Paket Telepon", "Paket SMS & Telepon" -> "Paket Telepon"
-                "Token PLN" -> "Token PLN"
-                "PLN Pascabayar" -> "PLN Pascabayar"
-                "Pascabayar Lainnya" -> "Lainnya"
-                else -> when {
-                    selectedCategory?.startsWith("Pascabayar:") == true -> selectedCategory!!.substringAfter(":").trim()
-                    selectedCategory == "E-Wallet" -> if (selectedWalletBrand.isBlank()) "E-Wallet" else selectedWalletBrand
-                    selectedCategory == "Game" -> if (selectedGameBrand.isBlank()) "Game" else selectedGameBrand
-                    selectedCategory == "Voucher" -> if (selectedVoucherBrand.isBlank()) "Voucher" else selectedVoucherBrand
-                    else -> selectedCategory ?: ""
-                }
-                }
-            }
-            Surface(
-                color = Color.Transparent,
-                shape = RoundedCornerShape(0.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF303FCB), Color(0xFF4146D8))))
-                        .statusBarsPadding().padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = {
-                        if (favoritePage.isNotBlank()) favoritePage = ""
-                        else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
-                        else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = ""
-                        else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = ""
-                        else {
-                            selectedCategory = null
-                            selectedWalletBrand = ""
-                            selectedGameBrand = ""
-                            selectedVoucherBrand = ""
-                            destinationConfirmed = false
-                            destination = ""
-                        }
-                    }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White) }
-                    Text(categoryTitle, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                    if (favoritePage.isBlank()) {
-                        IconButton(onClick = { productRefresh++ }, enabled = !productsLoading) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Muat ulang kategori", tint = Color.White)
-                        }
-                    } else {
-                        Spacer(Modifier.size(48.dp))
+                    "Pulsa" -> "Pulsa Isi Ulang"
+                    "Paket Data" -> "Paket Data"
+                    "Paket Telepon", "Paket SMS & Telepon" -> "Paket Telepon"
+                    "Token PLN" -> "Token PLN"
+                    "PLN Pascabayar" -> "PLN Pascabayar"
+                    "Pascabayar Lainnya" -> "Lainnya"
+                    else -> when {
+                        selectedCategory?.startsWith("Pascabayar:") == true -> selectedCategory!!.substringAfter(":").trim()
+                        selectedCategory == "E-Wallet" -> if (selectedWalletBrand.isBlank()) "E-Wallet" else selectedWalletBrand
+                        selectedCategory == "Game" -> if (selectedGameBrand.isBlank()) "Game" else selectedGameBrand
+                        selectedCategory == "Voucher" -> if (selectedVoucherBrand.isBlank()) "Voucher" else selectedVoucherBrand
+                        else -> selectedCategory ?: ""
                     }
                 }
             }
+            CategoryHeader(
+                title = categoryTitle,
+                showRefresh = favoritePage.isBlank(),
+                onBack = {
+                    if (favoritePage.isNotBlank()) favoritePage = ""
+                    else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
+                    else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = ""
+                    else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = ""
+                    else {
+                        selectedCategory = null
+                        selectedWalletBrand = ""
+                        selectedGameBrand = ""
+                        selectedVoucherBrand = ""
+                        destinationConfirmed = false
+                        destination = ""
+                    }
+                },
+                onRefresh = { productRefresh++ }
+            )
             if (favoritePage == "add") {
                 AddFavoriteScreen(
                     name = favoriteNameInput,
                     phone = favoritePhoneInput,
                     onNameChange = { favoriteNameInput = it },
                     onPhoneChange = { favoritePhoneInput = it.filter { ch -> ch.isDigit() || ch == '+' }.take(16) },
-                    onBack = { favoritePage = "" },
                     onSave = {
-                        val normalized = favoritePhoneInput.filter(Char::isDigit).let { digits ->
-                            when {
-                                digits.startsWith("62") -> "0" + digits.drop(2)
-                                digits.startsWith("8") -> "0" + digits
-                                else -> digits
-                            }
-                        }
+                        val normalized = FavoriteContactStore.normalizePhone(favoritePhoneInput)
                         if (favoriteNameInput.isNotBlank() && normalized.length in 10..13) {
-                            val updated = (favoriteContacts.filterNot { it.second == normalized } + (favoriteNameInput.trim() to normalized))
-                            favoriteContacts = updated
-                            val json = org.json.JSONArray()
-                            updated.forEach { (savedName, savedPhone) ->
-                                json.put(org.json.JSONObject().put("name", savedName).put("phone", savedPhone))
-                            }
-                            context.getSharedPreferences("ncpulsa_member", 0).edit().putString("favorite_contacts", json.toString()).apply()
+                            favoriteContacts = FavoriteContactStore.upsert(favoriteContacts, favoriteNameInput, normalized)
+                            FavoriteContactStore.save(context, favoriteContacts)
                             favoritePage = "list"
                             Toast.makeText(context, "Kontak favorit berhasil disimpan.", Toast.LENGTH_SHORT).show()
+                            purchaseError = ""
                         } else {
                             purchaseError = "Isi nama dan nomor HP yang valid (10–13 digit)."
                         }
@@ -659,7 +619,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             } else if (favoritePage == "list") {
                 FavoriteListScreen(
                     contacts = favoriteContacts,
-                    onBack = { favoritePage = "" },
                     onSelect = { phone ->
                         destination = phone
                         destinationConfirmed = false
@@ -668,12 +627,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         favoritePage = ""
                     },
                     onDelete = { phone ->
-                        favoriteContacts = favoriteContacts.filterNot { it.second == phone }
-                        val json = org.json.JSONArray()
-                        favoriteContacts.forEach { (savedName, savedPhone) ->
-                            json.put(org.json.JSONObject().put("name", savedName).put("phone", savedPhone))
-                        }
-                        context.getSharedPreferences("ncpulsa_member", 0).edit().putString("favorite_contacts", json.toString()).apply()
+                        favoriteContacts = favoriteContacts.filterNot { it.phone == phone }
+                        FavoriteContactStore.save(context, favoriteContacts)
                     }
                 )
             } else {
@@ -950,98 +905,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         )
     }
  }
-
-@Composable
-private fun AddFavoriteScreen(
-    name: String,
-    phone: String,
-    onNameChange: (String) -> Unit,
-    onPhoneChange: (String) -> Unit,
-    onBack: () -> Unit,
-    onSave: () -> Unit,
-    error: String
-) {
-    Column(
-        Modifier.fillMaxWidth().background(Color(0xFFF3F3FF)).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        OutlinedTextField(
-            value = name, onValueChange = onNameChange,
-            modifier = Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text("Nama Kontak *") },
-            placeholder = { Text("Contoh: Pulsa Ibu") },
-            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = Color(0xFF4146D8)) },
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF4146D8), focusedLabelColor = Color(0xFF4146D8))
-        )
-        OutlinedTextField(
-            value = phone, onValueChange = onPhoneChange,
-            modifier = Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text("Nomor HP *") },
-            placeholder = { Text("Masukkan nomor HP") },
-            leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF4146D8)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF4146D8), focusedLabelColor = Color(0xFF4146D8))
-        )
-        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
-        Button(
-            onClick = onSave,
-            enabled = name.isNotBlank() && phone.filter(Char::isDigit).length >= 10,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF303FCB))
-        ) {
-            Icon(Icons.Default.Save, contentDescription = null)
-            Spacer(Modifier.width(9.dp))
-            Text("Simpan Favorit", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
-        Surface(color = Color(0xFFE5E7FF), shape = RoundedCornerShape(16.dp)) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFF303FCB), modifier = Modifier.size(28.dp))
-                Spacer(Modifier.width(12.dp))
-                Text("Kontak yang disimpan akan tersedia di menu Favorit saat transaksi.", color = Color(0xFF263B83), fontSize = 13.sp)
-            }
-        }
-    }
-}
-
-@Composable
-private fun FavoriteListScreen(
-    contacts: List<Pair<String, String>>,
-    onBack: () -> Unit,
-    onSelect: (String) -> Unit,
-    onDelete: (String) -> Unit
-) {
-    Column(
-        Modifier.fillMaxWidth().background(Color(0xFFF3F3FF)).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text("Pilih kontak untuk mengisi nomor tujuan.", color = Color(0xFF64748B), fontSize = 13.sp)
-        if (contacts.isEmpty()) {
-            EmptyHistory("Belum ada favorit", "Tekan Add Favorit untuk menyimpan nama dan nomor kontak.")
-        }
-        contacts.forEach { (savedName, savedPhone) ->
-            Card(
-                modifier = Modifier.fillMaxWidth().clickable { onSelect(savedPhone) },
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = Color(0xFFE5E7FF), shape = RoundedCornerShape(12.dp)) {
-                        Icon(Icons.Default.Person, contentDescription = null, tint = Color(0xFF303FCB), modifier = Modifier.padding(10.dp))
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(savedName, color = Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text(savedPhone, color = Color(0xFF64748B), fontSize = 12.sp)
-                    }
-                    IconButton(onClick = { onDelete(savedPhone) }) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = "Hapus favorit", tint = Color(0xFFB42318))
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun AppMark() {
