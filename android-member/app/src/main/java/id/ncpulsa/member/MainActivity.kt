@@ -200,7 +200,7 @@ private fun NcPulsaApp() {
                     // Hide the main navigation completely while a transaction category is open.
                     if (!isReceiptPreview && !(selectedTab == 0 && isCategoryScreen)) {
                     Surface(color = Color.White, shadowElevation = 9.dp) {
-                        Box(Modifier.fillMaxWidth().height(84.dp).navigationBarsPadding()) {
+                        Box(Modifier.fillMaxWidth().navigationBarsPadding().height(84.dp)) {
                         Row(
                             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(66.dp).padding(horizontal = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
