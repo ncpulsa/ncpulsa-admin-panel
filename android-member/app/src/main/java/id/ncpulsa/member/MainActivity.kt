@@ -218,7 +218,8 @@ private fun NcPulsaApp() {
                     }
                 },
                 bottomBar = {
-                    if (selectedTab != 0 || !isCategoryScreen) {
+                    // Hide the main navigation completely while a transaction category is open.
+                    if (!(selectedTab == 0 && isCategoryScreen)) {
                     NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
                         val tabs = listOf(Icons.Default.Home to "Beranda", Icons.Default.History to "Riwayat", Icons.Default.Chat to "Hubungi", Icons.Default.Person to "Akun")
                         tabs.forEachIndexed { index, item ->
@@ -368,7 +369,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var favoriteNameInput by remember { mutableStateOf("") }
     var favoritePhoneInput by remember { mutableStateOf("") }
     var favoriteContacts by remember { mutableStateOf(FavoriteContactStore.load(context)) }
-    LaunchedEffect(selectedCategory, favoritePage) {
+    SideEffect {
         onCategoryScreenChange(selectedCategory != null || favoritePage.isNotBlank())
     }
     BackHandler(enabled = (selectedCategory != null || favoritePage.isNotBlank()) && selectedProduct == null) {
@@ -447,7 +448,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         }),
         verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
     ) {
-        if (selectedCategory == null) {
+        if (selectedCategory == null && favoritePage.isBlank()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(26.dp),
@@ -491,7 +492,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
             }
         }
-        if (selectedCategory == null) Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+        if (selectedCategory == null && favoritePage.isBlank()) Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
             Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF102D55), Color(0xFF1677F2), Color(0xFF35A7F5))))) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -571,7 +572,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
         } else {
             val categoryTitle = when (favoritePage) {
-                "add" -> "Add Favorit"
+                "add" -> "Tambah Favorit"
                 "list" -> "Favorit"
                 else -> when (selectedCategory) {
                     "Pulsa" -> "Pulsa Isi Ulang"
@@ -579,14 +580,18 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     "Paket Telepon", "Paket SMS & Telepon" -> "Paket Telepon"
                     "Token PLN" -> "Token PLN"
                     "PLN Pascabayar" -> "PLN Pascabayar"
-                    "Pascabayar Lainnya" -> "Lainnya"
-                    else -> when {
-                        selectedCategory?.startsWith("Pascabayar:") == true -> selectedCategory!!.substringAfter(":").trim()
-                        selectedCategory == "E-Wallet" -> if (selectedWalletBrand.isBlank()) "E-Wallet" else selectedWalletBrand
-                        selectedCategory == "Game" -> if (selectedGameBrand.isBlank()) "Game" else selectedGameBrand
-                        selectedCategory == "Voucher" -> if (selectedVoucherBrand.isBlank()) "Voucher" else selectedVoucherBrand
-                        else -> selectedCategory ?: ""
-                    }
+                    "Pascabayar Lainnya" -> "Pascabayar Lainnya"
+                    "Telepon Pascabayar" -> "Telepon Pascabayar"
+                    "Internet Pascabayar" -> "Internet Pascabayar"
+                    "E-Wallet" -> if (selectedWalletBrand.isBlank()) "E-Wallet" else selectedWalletBrand
+                    "Game" -> if (selectedGameBrand.isBlank()) "Game" else selectedGameBrand
+                    "Voucher" -> if (selectedVoucherBrand.isBlank()) "Voucher" else selectedVoucherBrand
+                    "TV" -> "TV"
+                    "Aktivasi Voucher" -> "Aktivasi Voucher"
+                    "Aktivasi Perdana" -> "Aktivasi Perdana"
+                    else -> if (selectedCategory?.startsWith("Pascabayar:") == true)
+                        selectedCategory!!.substringAfter(":").trim()
+                    else selectedCategory ?: ""
                 }
             }
             CategoryHeader(
