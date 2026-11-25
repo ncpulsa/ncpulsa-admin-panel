@@ -396,6 +396,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         }
     }
     var inquiry by remember { mutableStateOf<JSONObject?>(null) }
+    var postpaidReviewVisible by remember { mutableStateOf(false) }
     var purchaseBusy by remember { mutableStateOf(false) }
     var purchaseError by remember { mutableStateOf("") }
     var purchaseNotice by remember { mutableStateOf("") }
@@ -673,6 +674,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 onSelectProduct = { product ->
                     selectedProduct = product
                     inquiry = null
+                    postpaidReviewVisible = false
                     purchaseError = ""
                     purchaseNotice = ""
                 }
@@ -787,20 +789,22 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     val currentProduct = selectedProduct
     if (currentProduct != null && currentProduct.optString("product_type").equals("postpaid", ignoreCase = true)) {
         Dialog(
-            onDismissRequest = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; purchaseError = "" } },
+            onDismissRequest = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; postpaidReviewVisible = false; purchaseError = "" } },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
         PostpaidFlowScreen(
             modifier = Modifier.fillMaxSize(),
+            reviewMode = postpaidReviewVisible,
             product = currentProduct,
             destination = destination,
             onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
             inquiry = inquiry,
             busy = purchaseBusy,
             error = purchaseError,
-            onBack = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; purchaseError = "" } },
-            onEditNumber = { if (!purchaseBusy) { inquiry = null; purchaseError = "" } },
+            onBack = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; postpaidReviewVisible = false; purchaseError = "" } },
+            onEditNumber = { if (!purchaseBusy) { inquiry = null; postpaidReviewVisible = false; purchaseError = "" } },
             onCheck = {
+                postpaidReviewVisible = true
                 purchaseScope.launch {
                     purchaseBusy = true
                     purchaseError = ""
@@ -2480,6 +2484,7 @@ private fun InfoScreen(title: String, description: String, modifier: Modifier = 
 @Composable
 private fun PostpaidFlowScreen(
     modifier: Modifier = Modifier,
+    reviewMode: Boolean,
     product: JSONObject,
     destination: String,
     onDestinationChange: (String) -> Unit,
@@ -2502,7 +2507,7 @@ private fun PostpaidFlowScreen(
     val isWrongNumber = status in listOf("invalid", "not_found", "wrong_number", "customer_not_found") ||
         (status == "failed" && listOf("nomor", "pelanggan", "customer", "id tidak", "tidak ditemukan", "not found", "invalid").any { detailText.contains(it) })
     val isFailed = status == "failed" && !isWrongNumber
-    val title = if (inquiry == null) "Cek Tagihan" else "Review Tagihan"
+    val title = if (reviewMode) "Review Tagihan" else "Cek Tagihan"
     val customerName = inquiry?.optString("customer_name").orEmpty().ifBlank { "-" }
     val customerNo = inquiry?.optString("customer_no").orEmpty()
         .ifBlank { inquiry?.optString("destination").orEmpty().ifBlank { destination } }
@@ -2521,7 +2526,7 @@ private fun PostpaidFlowScreen(
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text(if (inquiry == null) "Masukkan ID pelanggan untuk melihat tagihan" else product.optString("name", "Pascabayar"), color = Color.White.copy(alpha = .82f), fontSize = 11.sp)
+                    Text(if (reviewMode) product.optString("name", "Pascabayar") else "Masukkan ID pelanggan untuk melihat tagihan", color = Color.White.copy(alpha = .82f), fontSize = 11.sp)
                 }
             }
         }
@@ -2530,7 +2535,7 @@ private fun PostpaidFlowScreen(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            if (inquiry == null) {
+            if (!reviewMode) {
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(1.dp)) {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(12.dp)) {
@@ -2551,6 +2556,18 @@ private fun PostpaidFlowScreen(
                     }
                 }
                 if (error.isNotBlank()) PostpaidStatusCard("CEK TAGIHAN GAGAL", error, "error")
+            } else if (inquiry == null) {
+                if (busy) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            CircularProgressIndicator(color = Blue)
+                            Text("Sedang mengecek tagihan...", color = Navy, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("Mohon tunggu, data pelanggan sedang diminta ke penyedia layanan.", color = Color(0xFF64748B), fontSize = 12.sp, textAlign = TextAlign.Center)
+                        }
+                    }
+                } else {
+                    PostpaidStatusCard("PENGECEKAN BELUM BERHASIL", error.ifBlank { "Data tagihan belum diterima. Silakan coba lagi." }, "error")
+                }
             } else {
                 when {
                     isPaid -> PostpaidStatusCard("TAGIHAN SUDAH LUNAS", "Tagihan untuk pelanggan ini sudah dibayar. Tidak ada pembayaran yang perlu dilakukan.", "success")
@@ -2600,7 +2617,7 @@ private fun PostpaidFlowScreen(
         Surface(color = Color.White, shadowElevation = 8.dp) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 when {
-                    inquiry == null -> Button(
+                    !reviewMode -> Button(
                         onClick = onCheck,
                         enabled = !busy && destination.isNotBlank(),
                         modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -2609,6 +2626,8 @@ private fun PostpaidFlowScreen(
                         if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                         else Text("CEK TAGIHAN", fontWeight = FontWeight.Bold)
                     }
+                    reviewMode && inquiry == null && busy -> Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text("MEMERIKSA TAGIHAN") }
+                    reviewMode && inquiry == null -> Button(onClick = onCheck, enabled = !busy && destination.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { Text("COBA LAGI", fontWeight = FontWeight.Bold) }
                     isPaid -> Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text("KEMBALI", fontWeight = FontWeight.Bold) }
                     isWrongNumber -> {
                         Button(onClick = onEditNumber, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text("UBAH NOMOR PELANGGAN", fontWeight = FontWeight.Bold) }
