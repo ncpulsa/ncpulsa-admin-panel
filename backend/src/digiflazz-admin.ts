@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
 import { getDigiflazzCredentials, requestDigiflazzBalance, logDigiflazzRequest } from './digiflazz-service';
+import { encryptSecret } from './security';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 
@@ -52,6 +53,23 @@ router.patch('/webhook/config', async c => {
   await c.env.DB.prepare('INSERT INTO admin_logs(id,admin_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?,?)')
     .bind(crypto.randomUUID(), String(actor.id), 'digiflazz.webhook_id_updated', 'provider', 'digiflazz', JSON.stringify({ webhookId }), now).run();
   return c.json({ ok: true, webhookIdConfigured: true, updatedAt: now });
+});
+
+router.post('/webhook/secret', async c => {
+  const actor = c.get('admin');
+  if (!['Super Admin', 'Developer'].includes(String(actor?.role || '')))
+    return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengubah Secret Webhook.' }, 403);
+  const body = await c.req.json<any>();
+  const secret = String(body.secret || '').trim();
+  if (secret.length < 32 || secret.length > 512)
+    return c.json({ error: 'Secret HMAC-SHA1 wajib 32–512 karakter.' }, 400);
+  const encrypted = await encryptSecret(secret, c.env.SESSION_SECRET);
+  const now = new Date().toISOString();
+  await c.env.DB.prepare("INSERT INTO provider_runtime_settings(provider,production_enabled,webhook_secret_encrypted,updated_by,updated_at) VALUES('digiflazz',0,?,?,?) ON CONFLICT(provider) DO UPDATE SET webhook_secret_encrypted=excluded.webhook_secret_encrypted,updated_by=excluded.updated_by,updated_at=excluded.updated_at")
+    .bind(encrypted, String(actor.id), now).run();
+  await c.env.DB.prepare('INSERT INTO admin_logs(id,admin_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?,?)')
+    .bind(crypto.randomUUID(), String(actor.id), 'digiflazz.webhook_secret_updated', 'provider', 'digiflazz', JSON.stringify({ configured: true }), now).run();
+  return c.json({ ok: true, webhookSecretConfigured: true, updatedAt: now });
 });
 
 router.get('/control', async c => {
