@@ -215,11 +215,10 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
             if (args.purchaseError.isNotBlank()) Text(args.purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
         } else {
             if (mobileCategory) {
-                Text(if (walletCategory) "Masukkan nomor akun ${args.brandFilter}" else "Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 OutlinedTextField(
                     value = args.destination,
                     onValueChange = args.onDestinationChange,
-                    modifier = Modifier.fillMaxWidth().height(76.dp), singleLine = true,
+                    modifier = Modifier.fillMaxWidth().height(62.dp), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     label = { Text(if (walletCategory) "Nomor Pengisian *" else "Nomor Pengisian *") },
                     leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF4146D8)) },
@@ -227,7 +226,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
-                        onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
+                        onClick = args.onContact, modifier = Modifier.weight(1f).height(46.dp),
                         shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                         border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                     ) {
@@ -263,7 +262,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 Text("Nomor tujuan: ${args.destination}", color = Color(0xFF64748B), fontSize = 12.sp)
                 TextButton(onClick = args.onEditDestination) { Text("Ubah nomor tujuan") }
             } else {
-                Text("Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                if (categoryKey != "token pln") Text("Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 OutlinedTextField(
                     value = args.destination,
                     onValueChange = args.onDestinationChange,
@@ -343,58 +342,66 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                     }
                 }
             }
-            if (args.productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-            if (args.productsError.isNotBlank()) Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
-            if (!args.productsLoading && args.productsError.isBlank() && visibleProducts.isEmpty()) {
-                if (walletCategory) {
-                    Text("Produk untuk ${args.brandFilter} belum tersedia di katalog aktif.", color = Color(0xFF64748B), fontSize = 12.sp)
-                } else {
-                    EmptyHistory("Produk belum tersedia", "Produk kategori ini belum tersedia di katalog.")
-                }
-            }
-            visibleProducts.forEachIndexed { index, product ->
-                val rawName = product.optString("name", "Produk")
-                val brand = product.optString("brand")
-                    .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
-                val cleanName = rawName
-                    .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
-                    .replace(Regex("\\bREGULER\\b", RegexOption.IGNORE_CASE), "")
-                    .replace(Regex("(\\d+)\\s*RB\\b", RegexOption.IGNORE_CASE)) { "${it.groupValues[1]}.000" }
-                    .replace(Regex("\\s+"), " ")
-                    .trim()
-                val displayName = when {
-                    args.category == "Pulsa" && !cleanName.startsWith("Pulsa", true) ->
-                        "Pulsa ${if (brand.isNotBlank() && !cleanName.contains(brand, true)) "$brand " else ""}$cleanName"
-                    brand.isNotBlank() && !cleanName.contains(brand, true) -> "$brand $cleanName"
-                    else -> cleanName
-                }
-                val nominal = productNominal(product)
-                val nominalText = nominal?.let {
-                    java.text.NumberFormat.getIntegerInstance(java.util.Locale("id", "ID")).format(it.toLong())
-                } ?: displayName
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable { args.onSelectProduct(product) },
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, Color(0xFFE5E8F0)),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = if (args.category == "Pulsa" || args.category == "Token PLN") nominalText else displayName,
-                            color = Color(0xFF263238), fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2
-                        )
-                        Text(
-                            text = if (product.optString("product_type") == "postpaid") "Cek tagihan dahulu"
-                                   else rupiah(product.optLong("selling_price", 0L)),
-                            color = Color(0xFF4146D8), fontWeight = FontWeight.SemiBold, fontSize = 15.sp
-                        )
-                        val description = product.optString("description").trim()
-                        if (description.isNotBlank() && args.category != "Pulsa" && args.category != "Token PLN") {
-                            Text(description, color = Color(0xFF64748B), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2)
+            Surface(
+                color = Color(0xFFF1F2FF),
+                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    if (args.productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    if (args.productsError.isNotBlank()) Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
+                    if (!args.productsLoading && args.productsError.isBlank() && visibleProducts.isEmpty()) {
+                        if (walletCategory) {
+                            Text("Produk untuk ${args.brandFilter} belum tersedia di katalog aktif.", color = Color(0xFF64748B), fontSize = 12.sp)
+                        } else {
+                            EmptyHistory("Produk belum tersedia", "Produk kategori ini belum tersedia di katalog.")
+                        }
+                    }
+                    visibleProducts.forEach { product ->
+                        val rawName = product.optString("name", "Produk")
+                        val brand = product.optString("brand")
+                            .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
+                        val cleanName = rawName
+                            .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
+                            .replace(Regex("\\bREGULER\\b", RegexOption.IGNORE_CASE), "")
+                            .replace(Regex("(\\d+)\\s*RB\\b", RegexOption.IGNORE_CASE)) { "${it.groupValues[1]}.000" }
+                            .replace(Regex("\\s+"), " ")
+                            .trim()
+                        val displayName = when {
+                            args.category == "Pulsa" && !cleanName.startsWith("Pulsa", true) ->
+                                "Pulsa ${if (brand.isNotBlank() && !cleanName.contains(brand, true)) "$brand " else ""}$cleanName"
+                            brand.isNotBlank() && !cleanName.contains(brand, true) -> "$brand $cleanName"
+                            else -> cleanName
+                        }
+                        val nominal = productNominal(product)
+                        val nominalText = nominal?.let {
+                            java.text.NumberFormat.getIntegerInstance(java.util.Locale("id", "ID")).format(it.toLong())
+                        } ?: displayName
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { args.onSelectProduct(product) },
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, Color(0xFFE5E8F0)),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = if (args.category == "Pulsa" || args.category == "Token PLN") nominalText else displayName,
+                                    color = Color(0xFF263238), fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2
+                                )
+                                Text(
+                                    text = if (product.optString("product_type") == "postpaid") "Cek tagihan dahulu"
+                                           else rupiah(product.optLong("selling_price", 0L)),
+                                    color = Color(0xFF4146D8), fontWeight = FontWeight.SemiBold, fontSize = 15.sp
+                                )
+                                val description = product.optString("description").trim()
+                                if (description.isNotBlank() && args.category != "Pulsa" && args.category != "Token PLN") {
+                                    Text(description, color = Color(0xFF64748B), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2)
+                                }
+                            }
                         }
                     }
                 }
