@@ -465,37 +465,43 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 colors = CardDefaults.cardColors(containerColor = Navy)
             ) {
                 Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF102D55), Color(0xFF1677F2), Color(0xFF35A7F5))))) {
-                    Row(
-                        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        AppMark()
-                        Spacer(Modifier.width(11.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Halo, " + name.ifBlank { "Member" }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("Selamat datang kembali di NcPulsa", color = Color.White.copy(alpha = 0.82f), fontSize = 10.sp)
-                        }
-                        IconButton(onClick = {
-                            showNotifications = true
-                            purchaseScope.launch {
-                                notificationsLoading = true
-                                try {
-                                    val response = NcPulsaApi.notifications(token)
-                                    val rows = response.optJSONArray("items")
-                                    notifications = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
-                                } catch (e: Exception) { purchaseError = e.message ?: "Notifikasi gagal dimuat." }
-                                finally { notificationsLoading = false }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AppMark()
+                            Spacer(Modifier.width(11.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("NcPulsa", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Pulsa • Data • Pembayaran", color = Color.White.copy(alpha = 0.78f), fontSize = 10.sp)
                             }
-                        }) {
-                            BadgedBox(badge = {
-                                val unread = notifications.count { it.optString("read_at").isBlank() }
-                                if (unread > 0) Badge { Text(if (unread > 9) "9+" else unread.toString()) }
+                            IconButton(onClick = {
+                                showNotifications = true
+                                purchaseScope.launch {
+                                    notificationsLoading = true
+                                    try {
+                                        val response = NcPulsaApi.notifications(token)
+                                        val rows = response.optJSONArray("items")
+                                        notifications = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+                                    } catch (e: Exception) { purchaseError = e.message ?: "Notifikasi gagal dimuat." }
+                                    finally { notificationsLoading = false }
+                                }
                             }) {
-                                Icon(Icons.Default.Notifications, contentDescription = "Notifikasi", tint = Color.White)
+                                BadgedBox(badge = {
+                                    val unread = notifications.count { it.optString("read_at").isBlank() }
+                                    if (unread > 0) Badge { Text(if (unread > 9) "9+" else unread.toString()) }
+                                }) {
+                                    Icon(Icons.Default.Notifications, contentDescription = "Notifikasi", tint = Color.White)
+                                }
+                            }
+                            IconButton(onClick = onRefresh) {
+                                Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White)
                             }
                         }
-                        IconButton(onClick = onRefresh) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White)
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Halo, " + name.ifBlank { "Member" }, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Selamat datang kembali di NcPulsa", color = Color.White.copy(alpha = 0.86f), fontSize = 11.sp)
                         }
                     }
                 }
