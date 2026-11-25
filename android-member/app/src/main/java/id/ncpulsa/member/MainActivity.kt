@@ -77,6 +77,9 @@ private val Page = Color(0xFFF4F7FB)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(22, 119, 242)
+        window.decorView.systemUiVisibility =
+            window.decorView.systemUiVisibility and android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 "ncpulsa_transaction_updates",
@@ -449,17 +452,19 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         } finally { productsLoading = false }
     }
     Column(
-        (if (selectedCategory == null) {
-            modifier.fillMaxSize().background(Color.White).drawBehind {
-                if (selectedCategory == null && favoritePage.isBlank()) {
-                    val headerHeight = 232.dp.toPx()
-                    val curveDepth = 58.dp.toPx()
+        modifier.fillMaxSize().background(Color.White),
+        verticalArrangement = Arrangement.spacedBy(0.dp)
+    ) {
+        if (selectedCategory == null && favoritePage.isBlank()) {
+            Box(
+                Modifier.fillMaxWidth().height(154.dp).drawBehind {
+                    val curveDepth = 38.dp.toPx()
                     val headerPath = Path().apply {
                         moveTo(0f, 0f)
                         lineTo(size.width, 0f)
-                        lineTo(size.width, headerHeight - curveDepth)
-                        cubicTo(size.width, headerHeight - 18.dp.toPx(), size.width - 52.dp.toPx(), headerHeight, size.width / 2f, headerHeight)
-                        cubicTo(52.dp.toPx(), headerHeight, 0f, headerHeight - 18.dp.toPx(), 0f, headerHeight - curveDepth)
+                        lineTo(size.width, size.height - curveDepth)
+                        cubicTo(size.width, size.height - 8.dp.toPx(), size.width - 58.dp.toPx(), size.height, size.width / 2f, size.height)
+                        cubicTo(58.dp.toPx(), size.height, 0f, size.height - 8.dp.toPx(), 0f, size.height - curveDepth)
                         close()
                     }
                     drawPath(
@@ -467,59 +472,44 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         brush = Brush.linearGradient(listOf(Color(0xFF102D55), Color(0xFF1677F2), Color(0xFF35A7F5)))
                     )
                 }
-            }.padding(horizontal = 18.dp).padding(top = 8.dp)
-        } else {
-            modifier.fillMaxSize().background(Color.White)
-                .padding(bottom = 24.dp)
-        }),
-        verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
-    ) {
-        if (selectedCategory == null && favoritePage.isBlank()) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
-                Box {
-                    Row(
-                        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AppMark()
-                        Spacer(Modifier.width(11.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Halo, " + name.ifBlank { "Member" }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("Selamat datang kembali di NcPulsa", color = Color.White.copy(alpha = 0.82f), fontSize = 10.sp)
+                Row(
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(start = 18.dp, end = 10.dp, top = 12.dp, bottom = 30.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AppMark()
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Halo, " + name.ifBlank { "Member" }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Selamat datang kembali di NcPulsa", color = Color.White.copy(alpha = 0.82f), fontSize = 10.sp)
+                    }
+                    IconButton(onClick = {
+                        showNotifications = true
+                        purchaseScope.launch {
+                            notificationsLoading = true
+                            try {
+                                val response = NcPulsaApi.notifications(token)
+                                val rows = response.optJSONArray("items")
+                                notifications = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+                            } catch (e: Exception) { purchaseError = e.message ?: "Notifikasi gagal dimuat." }
+                            finally { notificationsLoading = false }
                         }
-                        IconButton(onClick = {
-                            showNotifications = true
-                            purchaseScope.launch {
-                                notificationsLoading = true
-                                try {
-                                    val response = NcPulsaApi.notifications(token)
-                                    val rows = response.optJSONArray("items")
-                                    notifications = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
-                                } catch (e: Exception) { purchaseError = e.message ?: "Notifikasi gagal dimuat." }
-                                finally { notificationsLoading = false }
-                            }
+                    }) {
+                        BadgedBox(badge = {
+                            val unread = notifications.count { it.optString("read_at").isBlank() }
+                            if (unread > 0) Badge { Text(if (unread > 9) "9+" else unread.toString()) }
                         }) {
-                            BadgedBox(badge = {
-                                val unread = notifications.count { it.optString("read_at").isBlank() }
-                                if (unread > 0) Badge { Text(if (unread > 9) "9+" else unread.toString()) }
-                            }) {
-                                Icon(Icons.Default.Notifications, contentDescription = "Notifikasi", tint = Color.White)
-                            }
+                            Icon(Icons.Default.Notifications, contentDescription = "Notifikasi", tint = Color.White)
                         }
-                        IconButton(onClick = onRefresh) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White)
-                        }
+                    }
+                    IconButton(onClick = onRefresh) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White)
                     }
                 }
             }
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
         ) {
         if (selectedCategory == null && favoritePage.isBlank()) Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(24.dp), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp), modifier = Modifier.fillMaxWidth()) {
