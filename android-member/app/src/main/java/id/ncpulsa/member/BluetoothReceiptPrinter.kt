@@ -82,6 +82,13 @@ object BluetoothReceiptPrinter {
         val footerEndIndex = lines.indexOf("tanda bukti pembayaran yang sah")
         lines.forEachIndexed { index, line ->
             when (index) {
+                0, 1, 2 -> {
+                    // Header struk: nama toko, tanggal, dan judul dicetak rata tengah.
+                    output.write(byteArrayOf(0x1B, 0x61, 0x01))
+                    if (index == 0 || index == 2) output.write(byteArrayOf(0x1B, 0x45, 0x01))
+                    output.write(line.trim().toByteArray(cp437))
+                    output.write(byteArrayOf(0x0A, 0x1B, 0x45, 0x00, 0x1B, 0x61, 0x00))
+                }
                 snHeadingIndex -> {
                     output.write(byteArrayOf(0x1B, 0x61, 0x01)) // center
                     output.write(byteArrayOf(0x1B, 0x45, 0x01)) // bold
