@@ -457,7 +457,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     ) {
         if (selectedCategory == null && favoritePage.isBlank()) {
             Box(
-                Modifier.fillMaxWidth().height(154.dp).drawBehind {
+                Modifier.fillMaxWidth().height(130.dp).drawBehind {
                     val curveDepth = 38.dp.toPx()
                     val headerPath = Path().apply {
                         moveTo(0f, 0f)
@@ -474,7 +474,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
             ) {
                 Row(
-                    Modifier.fillMaxWidth().statusBarsPadding().padding(start = 18.dp, end = 10.dp, top = 12.dp, bottom = 30.dp),
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AppMark()
@@ -509,7 +509,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 8.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(top = 0.dp),
             verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
         ) {
         if (selectedCategory == null && favoritePage.isBlank()) Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(24.dp), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp), modifier = Modifier.fillMaxWidth()) {
@@ -559,17 +559,17 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 }
                 Text("PRABAYAR", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
                     CategoryShortcut("Data", Icons.Default.Language) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
                     CategoryShortcut("PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "Token PLN" }
                     CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                    CategoryShortcut("Deposit", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = ""; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                    CategoryShortcut("Deposit", Icons.Default.AccountBalanceWallet, Modifier.width(72.dp)) { destination = ""; selectedWalletBrand = ""; destinationConfirmed = false; selectedCategory = "E-Wallet" }
                 }
                 if (showAllCategories) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CategoryShortcut("SMS & Telepon", Icons.Default.PhoneInTalk) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket SMS & Telepon" }
                         CategoryShortcut("Voucher", Icons.Default.ConfirmationNumber) { destination = ""; selectedVoucherBrand = ""; destinationConfirmed = false; selectedCategory = "Voucher" }
                         CategoryShortcut("Aktivasi Voucher", Icons.Default.SimCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" }
@@ -577,7 +577,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 }
                 Text("PASCABAYAR", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CategoryShortcut("Tagihan", Icons.Default.ReceiptLong) { destination = ""; destinationConfirmed = false; selectedCategory = "PLN Pascabayar" }
                     CategoryShortcut("Internet", Icons.Default.Wifi) { destination = ""; destinationConfirmed = false; selectedCategory = "Internet Pascabayar" }
                     CategoryShortcut("Lainnya", Icons.Default.MoreHoriz) { destination = ""; destinationConfirmed = false; selectedCategory = "Pascabayar Lainnya" }
@@ -997,13 +997,13 @@ private fun PhotoBanner(imageRes: Int) {
 }
 
 @Composable
-private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+private fun RowScope.CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier.weight(1f), onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
         color = Color.White,
         shadowElevation = 6.dp,
-        modifier = Modifier.width(72.dp).height(104.dp)
+        modifier = modifier.height(104.dp)
     ) {
         Column(
             modifier = Modifier
