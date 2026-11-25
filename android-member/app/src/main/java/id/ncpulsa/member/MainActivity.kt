@@ -247,7 +247,7 @@ private fun NcPulsaApp() {
                                 shape = RoundedCornerShape(50),
                                 color = Blue,
                                 shadowElevation = 12.dp,
-                                border = androidx.compose.foundation.BorderStroke(2.dp, Color.White),
+                                border = androidx.compose.foundation.BorderStroke(2.dp, Color.Transparent),
                                 modifier = Modifier.size(52.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
