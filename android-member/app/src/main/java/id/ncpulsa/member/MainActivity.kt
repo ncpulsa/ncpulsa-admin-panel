@@ -554,7 +554,16 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
         }
         if (selectedCategory == null) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(24.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().background(Color.White).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Menu Transaksi", color = Navy, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                     Button(
@@ -594,6 +603,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
                 if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
+    
+                }
             }
         } else {
             val categoryTitle = when (favoritePage) {
