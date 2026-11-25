@@ -2589,10 +2589,7 @@ private fun PostpaidFlowScreen(
                     reviewMode && inquiry == null && busy -> Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text("MEMERIKSA TAGIHAN") }
                     reviewMode && inquiry == null -> Button(onClick = onCheck, enabled = !busy && destination.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { Text("COBA LAGI", fontWeight = FontWeight.Bold) }
                     isPaid -> Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text("KEMBALI", fontWeight = FontWeight.Bold) }
-                    isWrongNumber -> {
-                        Button(onClick = onEditNumber, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text("UBAH NOMOR PELANGGAN", fontWeight = FontWeight.Bold) }
-                        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("KEMBALI") }
-                    }
+                    isWrongNumber -> Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text("KEMBALI", fontWeight = FontWeight.Bold) }
                     isSuccess -> {
                         Button(onClick = onPay, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
                             if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
