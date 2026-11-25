@@ -239,15 +239,16 @@ private fun NcPulsaApp() {
                             Modifier.align(Alignment.TopCenter).size(62.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(Blue)
-                                    .clickable { selectedTab = 2 },
-                                contentAlignment = Alignment.Center
+                            Surface(
+                                onClick = { selectedTab = 2 },
+                                shape = RoundedCornerShape(50),
+                                color = Blue,
+                                shadowElevation = 8.dp,
+                                modifier = Modifier.size(52.dp)
                             ) {
-                                Icon(Icons.Default.Groups, contentDescription = "Referral", tint = Color.White, modifier = Modifier.size(27.dp))
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Groups, contentDescription = "Referral", tint = Color.White, modifier = Modifier.size(27.dp))
+                                }
                             }
                         }
                     }
