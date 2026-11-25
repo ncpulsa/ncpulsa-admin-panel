@@ -14,6 +14,11 @@ export default function AdminManagementPanel({ kind, request }: Props) {
   const [form, setForm] = useState<any>({});
   const [newPassword, setNewPassword] = useState('');
   const [passwordTarget, setPasswordTarget] = useState<Row | null>(null);
+  const [balanceTarget, setBalanceTarget] = useState<Row | null>(null);
+  const [balanceDirection, setBalanceDirection] = useState<'credit' | 'debit'>('credit');
+  const [balanceAmount, setBalanceAmount] = useState('');
+  const [balanceReason, setBalanceReason] = useState('');
+  const [balanceSaving, setBalanceSaving] = useState(false);
 
   async function refresh() {
     setLoading(true);
@@ -77,6 +82,46 @@ export default function AdminManagementPanel({ kind, request }: Props) {
       setMessage('Password member berhasil diperbarui. Password lama tidak ditampilkan.');
     } catch (e: any) { setMessage(e.message || 'Gagal mengganti password'); }
     finally { setSaving(false); }
+  }
+
+  function openBalance(row: Row, direction: 'credit' | 'debit') {
+    setBalanceTarget(row);
+    setBalanceDirection(direction);
+    setBalanceAmount('');
+    setBalanceReason('');
+    setMessage('');
+  }
+  async function saveBalance() {
+    if (!balanceTarget) return;
+    const amount = Number(balanceAmount);
+    const reason = balanceReason.trim();
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      setMessage('Nominal harus berupa angka bulat lebih dari 0.');
+      return;
+    }
+    if (reason.length < 5 || reason.length > 180) {
+      setMessage('Alasan wajib diisi 5 sampai 180 karakter.');
+      return;
+    }
+    const actionLabel = balanceDirection === 'credit' ? 'menambah' : 'mengurangi';
+    if (!window.confirm('Yakin ' + actionLabel + ' saldo @' + balanceTarget.username + ' sebesar Rp' + amount.toLocaleString('id-ID') + '?')) return;
+    setBalanceSaving(true);
+    setMessage('');
+    try {
+      const result = await request('/api/wallet/adjust', {
+        method: 'POST',
+        body: JSON.stringify({ user_id: balanceTarget.id, amount, direction: balanceDirection, reason })
+      });
+      setBalanceTarget(null);
+      setBalanceAmount('');
+      setBalanceReason('');
+      setMessage('Saldo member berhasil diperbarui. Saldo terbaru: ' + new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(result.balance || 0)));
+      await refresh();
+    } catch (e: any) {
+      setMessage(e.message || 'Gagal mengubah saldo member.');
+    } finally {
+      setBalanceSaving(false);
+    }
   }
 
   return <div className="panel">
