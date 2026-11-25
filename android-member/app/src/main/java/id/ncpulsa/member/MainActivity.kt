@@ -1248,7 +1248,8 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 }) { Text("Putuskan") } }
             )
         }
-    } else {
+    }
+    if (receiptPreviewItemId.isBlank()) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Riwayat transaksi", color = Navy, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -1317,6 +1318,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 }
             }
         }
+    }
     }
 }
 
