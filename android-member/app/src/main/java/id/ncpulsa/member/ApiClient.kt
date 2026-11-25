@@ -50,6 +50,12 @@ object NcPulsaApi {
 
     suspend fun me(token: String) = request("/api/member/auth/me", token = token)
 
+    suspend fun pricingSettings(token: String) = request("/api/member/pricing-settings", token = token)
+
+    suspend fun savePricingSettings(prepaidProfit: Long, postpaidProfit: Long, token: String) =
+        request("/api/member/pricing-settings", "PUT",
+            JSONObject().put("prepaid_profit", prepaidProfit).put("postpaid_profit", postpaidProfit), token)
+
     suspend fun products(token: String) = request("/api/member/products", token = token)
 
     suspend fun transactions(token: String) = request("/api/member/transactions", token = token)
