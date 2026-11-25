@@ -310,7 +310,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 ) {
                     Box {
                         Row(
-                            Modifier.fillMaxWidth().clickable(enabled = productBrands.isNotEmpty()) { productMenuExpanded = true }
+                            Modifier.fillMaxWidth().clickable(enabled = productGroups.isNotEmpty()) { productMenuExpanded = true }
                                 .padding(horizontal = 14.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
