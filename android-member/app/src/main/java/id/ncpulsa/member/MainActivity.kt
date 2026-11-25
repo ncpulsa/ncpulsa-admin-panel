@@ -826,7 +826,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             modifier = Modifier.fillMaxSize(),
             reviewMode = postpaidReviewVisible,
             product = currentProduct,
-            token = token,
             destination = destination,
             onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
             inquiry = inquiry,
@@ -881,6 +880,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         val mobileNumberValid = destination.filter(Char::isDigit).length in 10..13
         PrepaidConfirmationSheet(
             product = currentProduct,
+            token = token,
             destination = destination,
             busy = purchaseBusy,
             error = purchaseError,
