@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Contacts
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.SportsEsports
@@ -33,7 +32,8 @@ internal data class CategoryScreenArgs(
     val onBack: () -> Unit,
     val onDestinationChange: (String) -> Unit,
     val onContact: () -> Unit,
-    val onVoice: () -> Unit,
+    val onFavorite: () -> Unit,
+    val onAddFavorite: () -> Unit,
     val onContinue: () -> Unit,
     val onEditDestination: () -> Unit,
     val onSelectProduct: (JSONObject) -> Unit
@@ -171,8 +171,11 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                         Icon(Icons.Default.Contacts, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Kontak")
                     }
                 }
-                OutlinedButton(onClick = args.onVoice, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Default.Mic, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Suara")
+                OutlinedButton(onClick = args.onFavorite, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Default.Star, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Favorit")
+                }
+                OutlinedButton(onClick = args.onAddFavorite, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Default.PersonAdd, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Add Favorit")
                 }
             }
             if (args.category.lowercase().contains("pascabayar")) {
@@ -207,8 +210,11 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                     OutlinedButton(onClick = args.onContact, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Default.Contacts, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Kontak")
                     }
-                    OutlinedButton(onClick = args.onVoice, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Mic, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Suara")
+                    OutlinedButton(onClick = args.onFavorite, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Star, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Favorit")
+                    }
+                    OutlinedButton(onClick = args.onAddFavorite, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.PersonAdd, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Add Favorit")
                     }
                 }
                 if (detectedOperator == null) {
@@ -238,8 +244,11 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                             Icon(Icons.Default.Contacts, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Kontak")
                         }
                     }
-                    OutlinedButton(onClick = args.onVoice, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Mic, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Suara")
+                    OutlinedButton(onClick = args.onFavorite, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Star, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Favorit")
+                    }
+                    OutlinedButton(onClick = args.onAddFavorite, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.PersonAdd, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Add Favorit")
                     }
                 }
             }
