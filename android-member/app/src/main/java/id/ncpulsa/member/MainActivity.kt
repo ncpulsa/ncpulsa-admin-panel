@@ -2566,6 +2566,7 @@ private fun PostpaidFlowScreen(
                             leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null, tint = Blue) },
                             shape = RoundedCornerShape(12.dp)
                         )
+                        // Samakan akses kontak, favorit, dan tambah favorit dengan alur prabayar.
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = onContact, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp)) {
                                 Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(16.dp))
