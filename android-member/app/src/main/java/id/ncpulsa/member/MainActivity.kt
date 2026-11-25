@@ -876,108 +876,47 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         }
     }
     if (currentProduct != null && !currentProduct.optString("product_type").equals("postpaid", ignoreCase = true)) {
-        val postpaid = currentProduct.optString("product_type") == "postpaid"
         val mobilePurchase = selectedCategory == "Pulsa" || selectedCategory == "Paket Data" || selectedCategory == "Paket Telepon" || selectedCategory == "Paket SMS & Telepon" || selectedCategory == "E-Wallet"
         val mobileNumberValid = destination.filter(Char::isDigit).length in 10..13
-        AlertDialog(
-            onDismissRequest = { if (!purchaseBusy) selectedProduct = null },
-            title = { Text(currentProduct.optString("name", "Pembelian"), color = Navy, fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (mobilePurchase || postpaid) {
-                        Text(if (postpaid) "Nomor pelanggan: $destination" else "Nomor tujuan: $destination", color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text(if (postpaid) "Pastikan ID pelanggan sesuai dengan kategori layanan yang dipilih." else "Pastikan nomor sudah benar sebelum melanjutkan pembelian.", color = Color.Gray, fontSize = 11.sp)
-                    } else {
-                        Text(if (postpaid) "Masukkan nomor pelanggan untuk mengecek tagihan." else "Masukkan nomor tujuan pembelian.", color = Color.Gray, fontSize = 13.sp)
-                        OutlinedTextField(
-                            value = destination,
-                            onValueChange = { destination = it.filter { ch -> ch.isLetterOrDigit() || ch == '+' || ch == ',' || ch == '.' || ch == '-' }.take(80); inquiry = null; purchaseError = "" },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = { Text(if (postpaid) "Nomor pelanggan / ID" else "Nomor tujuan / Player ID") },
-                            leadingIcon = { Icon(if (postpaid) Icons.Default.ReceiptLong else Icons.Default.Phone, contentDescription = null) }
-                        )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = {
-                                contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
-                            }, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("Kontak", fontSize = 12.sp)
-                            }
-                        }
-                    }
-                    if (inquiry != null) {
-                        val bill = inquiry!!
-                        Divider()
-                        Text("Rincian tagihan", color = Navy, fontWeight = FontWeight.Bold)
-                        Text("Nama: " + bill.optString("customer_name", "-"), color = Navy, fontSize = 13.sp)
-                        Text("Tagihan: " + rupiah(bill.optLong("bill_amount")), color = Color.DarkGray, fontSize = 13.sp)
-                        Text("Biaya admin: " + rupiah(bill.optLong("admin_fee")), color = Color.DarkGray, fontSize = 13.sp)
-                        Text("Total tagihan: " + rupiah(bill.optLong("total_amount")), color = Color.DarkGray, fontSize = 13.sp)
-                        Text("Total bayar NcPulsa: " + rupiah(bill.optLong("customer_amount")), color = Blue, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                        Text("Berlaku sampai: " + bill.optString("expires_at"), color = Color.Gray, fontSize = 10.sp)
-                    }
-                    if (purchaseNotice.isNotBlank()) Text(purchaseNotice, color = Color(0xFF16803C), fontSize = 12.sp)
-                    if (purchaseError.isNotBlank()) Text(purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
-                    Text("Transaksi dikirim ke server dan status hanya berubah setelah dikonfirmasi provider.", color = Color.Gray, fontSize = 10.sp)
+        PrepaidConfirmationSheet(
+            product = currentProduct,
+            destination = destination,
+            busy = purchaseBusy,
+            error = purchaseError,
+            canBuy = destination.isNotBlank() && (!mobilePurchase || mobileNumberValid),
+            onLater = {
+                if (!purchaseBusy) {
+                    selectedProduct = null
+                    inquiry = null
+                    purchaseError = ""
                 }
             },
-            confirmButton = {
-                Button(
-                    enabled = !purchaseBusy && (if (mobilePurchase) mobileNumberValid else destination.isNotBlank()) && (!postpaid || inquiry == null || inquiry?.optString("status") == "success" || inquiry?.optString("status") == "pending" || inquiry?.optString("status") == "unknown"),
-                    onClick = {
-                        purchaseScope.launch {
-                            purchaseBusy = true
-                            purchaseError = ""
-                            purchaseNotice = ""
-                            try {
-                                if (postpaid && inquiry == null) {
-                                    val response = NcPulsaApi.postpaidInquiry(currentProduct.optString("id"), destination.trim(), token)
-                                    val saved = response.optJSONObject("inquiry")
-                                    if (saved != null) {
-                                        inquiry = saved
-                                        if (saved.optString("status") != "success")
-                                            purchaseError = "Tagihan belum terkonfirmasi. Gunakan cek ulang sebelum membayar."
-                                    } else purchaseError = "Data tagihan belum diterima dari server."
-                                } else if (postpaid && (inquiry?.optString("status") == "pending" || inquiry?.optString("status") == "unknown")) {
-                                    val response = NcPulsaApi.checkPostpaidInquiry(inquiry!!.optString("id"), token)
-                                    val saved = response.optJSONObject("inquiry")
-                                    if (saved != null) {
-                                        inquiry = saved
-                                        if (saved.optString("status") != "success")
-                                            purchaseError = "Tagihan masih belum terkonfirmasi. Jangan membayar dahulu."
-                                    }
-                                } else {
-                                    val response = if (postpaid) NcPulsaApi.payPostpaid(inquiry!!.optString("id"), token)
-                                        else NcPulsaApi.buyPrepaid(currentProduct.optString("id"), destination.trim(), token)
-                                    val tx = response.optJSONObject("transaction")
-                                    val status = tx?.optString("status", "pending") ?: "pending"
-                                    purchaseNotice = when (status) {
-                                        "success" -> "Transaksi berhasil dikonfirmasi."
-                                        "failed" -> "Transaksi gagal. Saldo dikembalikan."
-                                        else -> "Transaksi masih diproses. Periksa kembali melalui Riwayat."
-                                    }
-                                    selectedProduct = null
-                                    onRefresh()
-                                }
-                            } catch (e: Exception) {
-                                purchaseError = e.message ?: "Permintaan transaksi gagal."
-                            } finally { purchaseBusy = false }
+            onBuy = {
+                purchaseScope.launch {
+                    purchaseBusy = true
+                    purchaseError = ""
+                    purchaseNotice = ""
+                    try {
+                        val response = NcPulsaApi.buyPrepaid(currentProduct.optString("id"), destination.trim(), token)
+                        val tx = response.optJSONObject("transaction")
+                        val status = tx?.optString("status", "pending") ?: "pending"
+                        purchaseNotice = when (status.lowercase()) {
+                            "success" -> "Transaksi berhasil dikonfirmasi."
+                            "failed" -> "Transaksi gagal. Saldo dikembalikan."
+                            else -> "Transaksi masih diproses. Periksa kembali melalui Riwayat."
                         }
+                        selectedProduct = null
+                        inquiry = null
+                        onRefresh()
+                    } catch (e: Exception) {
+                        purchaseError = e.message ?: "Permintaan transaksi gagal."
+                    } finally {
+                        purchaseBusy = false
                     }
-                ) {
-                    if (purchaseBusy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                    else Text(if (postpaid && inquiry == null) "Cek tagihan" else if (postpaid && (inquiry?.optString("status") == "pending" || inquiry?.optString("status") == "unknown")) "Cek ulang tagihan" else if (postpaid && inquiry?.optString("status") != "success") "Tagihan tidak valid" else if (postpaid) "Bayar tagihan" else "Beli sekarang")
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { selectedProduct = null; inquiry = null }, enabled = !purchaseBusy) { Text("Tutup") }
-            },
-            containerColor = Color.White
+            }
         )
     }
-
     if (showNotifications) {
         AlertDialog(
             onDismissRequest = { showNotifications = false },
