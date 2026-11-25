@@ -378,8 +378,9 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             } catch (_: Exception) { emptyList() }
         })
     }
-    BackHandler(enabled = selectedCategory != null && selectedProduct == null) {
-        if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
+    BackHandler(enabled = (selectedCategory != null || favoritePage.isNotBlank()) && selectedProduct == null) {
+        if (favoritePage.isNotBlank()) favoritePage = ""
+        else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
         else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = ""
         else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = ""
         else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; selectedVoucherBrand = ""; destinationConfirmed = false; destination = ""; selectedProduct = null }
@@ -571,7 +572,10 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
             }
         } else {
-            val categoryTitle = when (selectedCategory) {
+            val categoryTitle = when (favoritePage) {
+                "add" -> "Add Favorit"
+                "list" -> "Favorit"
+                else -> when (selectedCategory) {
                 "Pulsa" -> "Pulsa Isi Ulang"
                 "Paket Data" -> "Paket Data"
                 "Paket Telepon", "Paket SMS & Telepon" -> "Paket Telepon"
@@ -585,6 +589,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     selectedCategory == "Voucher" -> if (selectedVoucherBrand.isBlank()) "Voucher" else selectedVoucherBrand
                     else -> selectedCategory ?: ""
                 }
+                }
             }
             Surface(
                 color = Color.Transparent,
@@ -597,7 +602,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = {
-                        if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
+                        if (favoritePage.isNotBlank()) favoritePage = ""
+                        else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
                         else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = ""
                         else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = ""
                         else {
@@ -610,8 +616,12 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         }
                     }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White) }
                     Text(categoryTitle, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { productRefresh++ }, enabled = !productsLoading) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Muat ulang kategori", tint = Color.White)
+                    if (favoritePage.isBlank()) {
+                        IconButton(onClick = { productRefresh++ }, enabled = !productsLoading) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Muat ulang kategori", tint = Color.White)
+                        }
+                    } else {
+                        Spacer(Modifier.size(48.dp))
                     }
                 }
             }
@@ -827,20 +837,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                 Spacer(Modifier.width(5.dp))
                                 Text("Kontak", fontSize = 12.sp)
                             }
-                            OutlinedButton(onClick = {
-                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
-                                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan nomor tujuan atau Player ID")
-                                }
-                                try { speechPicker.launch(intent) } catch (_: Exception) {
-                                    purchaseError = "Fitur suara tidak tersedia di perangkat ini."
-                                }
-                            }, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("Suara", fontSize = 12.sp)
-                            }
                         }
                     }
                     if (inquiry != null) {
@@ -954,6 +950,98 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         )
     }
  }
+
+@Composable
+private fun AddFavoriteScreen(
+    name: String,
+    phone: String,
+    onNameChange: (String) -> Unit,
+    onPhoneChange: (String) -> Unit,
+    onBack: () -> Unit,
+    onSave: () -> Unit,
+    error: String
+) {
+    Column(
+        Modifier.fillMaxWidth().background(Color(0xFFF3F3FF)).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        OutlinedTextField(
+            value = name, onValueChange = onNameChange,
+            modifier = Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("Nama Kontak *") },
+            placeholder = { Text("Contoh: Pulsa Ibu") },
+            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = Color(0xFF4146D8)) },
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF4146D8), focusedLabelColor = Color(0xFF4146D8))
+        )
+        OutlinedTextField(
+            value = phone, onValueChange = onPhoneChange,
+            modifier = Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("Nomor HP *") },
+            placeholder = { Text("Masukkan nomor HP") },
+            leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF4146D8)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF4146D8), focusedLabelColor = Color(0xFF4146D8))
+        )
+        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
+        Button(
+            onClick = onSave,
+            enabled = name.isNotBlank() && phone.filter(Char::isDigit).length >= 10,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF303FCB))
+        ) {
+            Icon(Icons.Default.Save, contentDescription = null)
+            Spacer(Modifier.width(9.dp))
+            Text("Simpan Favorit", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+        Surface(color = Color(0xFFE5E7FF), shape = RoundedCornerShape(16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFF303FCB), modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(12.dp))
+                Text("Kontak yang disimpan akan tersedia di menu Favorit saat transaksi.", color = Color(0xFF263B83), fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FavoriteListScreen(
+    contacts: List<Pair<String, String>>,
+    onBack: () -> Unit,
+    onSelect: (String) -> Unit,
+    onDelete: (String) -> Unit
+) {
+    Column(
+        Modifier.fillMaxWidth().background(Color(0xFFF3F3FF)).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Pilih kontak untuk mengisi nomor tujuan.", color = Color(0xFF64748B), fontSize = 13.sp)
+        if (contacts.isEmpty()) {
+            EmptyHistory("Belum ada favorit", "Tekan Add Favorit untuk menyimpan nama dan nomor kontak.")
+        }
+        contacts.forEach { (savedName, savedPhone) ->
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { onSelect(savedPhone) },
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Color(0xFFE5E7FF), shape = RoundedCornerShape(12.dp)) {
+                        Icon(Icons.Default.Person, contentDescription = null, tint = Color(0xFF303FCB), modifier = Modifier.padding(10.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(savedName, color = Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(savedPhone, color = Color(0xFF64748B), fontSize = 12.sp)
+                    }
+                    IconButton(onClick = { onDelete(savedPhone) }) {
+                        Icon(Icons.Default.DeleteOutline, contentDescription = "Hapus favorit", tint = Color(0xFFB42318))
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun AppMark() {
