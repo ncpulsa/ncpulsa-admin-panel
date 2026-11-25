@@ -185,7 +185,7 @@ export default function ProductPanel() {
     {message && <div className="alert">{message}</div>}
     {summary && <div className="secret-help"><b>Hasil impor Production</b><p className="muted tiny">Prabayar {summary.prepaid} · Pascabayar {summary.postpaid} · Baru {summary.inserted} · Diperbarui {summary.updated} · Nonaktif di Digiflazz {summary.inactive} · Dilewati {summary.skipped}</p></div>}
     {loading ? <div className="center">Memuat katalog dari database…</div> : !visible.length ?
-      <div className="empty">Belum ada produk yang cocok. Atur kredensial katalog Production di Pengaturan Provider, lalu impor katalog.</div> :
+      <div className="empty">Belum ada produk yang cocok. Atur kredensial katalog Production di Pengaturan Provider, lalu impor katalog.</div> : <>
       <div className="product-list-head"><b>Daftar Produk</b><span>Menampilkan {rangeStart}–{rangeEnd} dari {visible.length} produk</span></div>
       <div className="table-wrap"><table><thead><tr><th>ID Produk</th><th>Produk / SKU</th><th>ID Kategori</th><th>Kategori</th><th>Brand</th><th>Tipe</th><th>Harga modal</th><th>Harga jual</th><th>Margin</th><th>Status</th><th>Aksi</th></tr></thead>
         <tbody>{pageProducts.map(p => <tr key={p.id}>
@@ -196,7 +196,7 @@ export default function ProductPanel() {
           <td>{rupiah(Number(p.selling_price) - Number(p.cost_price))}</td>
           <td><span className="pill">{p.status === 'active' ? 'Aktif' : 'Nonaktif'}</span></td>
           <td><div className="heading-actions" style={{ gap: 6, flexWrap: 'wrap' }}><button className="mini-action" disabled={bulkBusy} onClick={() => openEdit(p)}>Edit</button><button className="mini-action" disabled={bulkBusy} onClick={() => toggleProductStatus(p)}>{p.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button><button className="mini-action" disabled={bulkBusy} onClick={() => deleteProduct(p)}>Hapus</button></div></td>
-        </tr>)}</tbody></table></div>}
+        </tr>)}</tbody></table></div></>}
     {!loading && visible.length > 0 && <div className="product-pagination"><span>Halaman {currentPage} dari {pageCount}</span><div><button disabled={currentPage===1} onClick={()=>setCurrentPage(1)} aria-label="Halaman pertama">«</button><button disabled={currentPage===1} onClick={()=>setCurrentPage(v=>v-1)} aria-label="Sebelumnya">‹</button><button className="current">{currentPage}</button><button disabled={currentPage===pageCount} onClick={()=>setCurrentPage(v=>v+1)} aria-label="Berikutnya">›</button><button disabled={currentPage===pageCount} onClick={()=>setCurrentPage(pageCount)} aria-label="Halaman terakhir">»</button></div></div>}
     <p className="muted tiny">Menampilkan {rangeStart}–{rangeEnd} dari {visible.length} hasil filter ({products.length} produk total). Harga modal mengikuti sinkronisasi katalog; harga jual manual dipertahankan, sedangkan margin harga otomatis dipertahankan ketika modal berubah. Pembelian pelanggan menggunakan Digiflazz Buyer API secara langsung.</p>
     {editing && <div className="panel" style={{ marginTop: 20 }}>
