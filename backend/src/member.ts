@@ -240,8 +240,8 @@ routes.post('/pln/inquiry', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  const customerNo = String(body.customer_no || '').replace(/\\D/g, '');
-  if (!/^\\d{10,13}$/.test(customerNo)) return c.json({ error: 'Nomor meter/ID pelanggan PLN harus 10–13 angka.' }, 400);
+  const customerNo = String(body.customer_no || '').replace(/\D/g, '');
+  if (!/^\d{10,13}$/.test(customerNo)) return c.json({ error: 'Nomor meter/ID pelanggan PLN harus 10–13 angka.' }, 400);
   if (!(await productionGate(c.env.DB))) return c.json({ error: 'Inquiry PLN Production belum dibuka. Koneksi Digiflazz API Production harus siap terlebih dahulu.' }, 503);
   const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.configured) return c.json({ error: 'Koneksi Digiflazz belum dikonfigurasi.' }, 503);
