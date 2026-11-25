@@ -258,7 +258,7 @@ private fun NcPulsaApp() {
                             finally { loading = false }
                         }
                     })
-                    1 -> TransactionsScreen(token!!, shopName, Modifier.padding(padding), onReceiptPreviewChange = { isReceiptPreview = it })
+                    1 -> TransactionsScreen(token!!, shopName, Modifier.padding(padding), onReceiptPreviewChange = { isReceiptPreview = it }, onBack = { selectedTab = 0 })
                     3 -> ProfileScreen(token!!, memberUsername, shopName, Modifier.padding(padding), onShopNameChange = { newName ->
                         shopName = newName
                         prefs.edit().putString("shop_name_" + memberUsername.lowercase(), newName).apply()
@@ -267,7 +267,7 @@ private fun NcPulsaApp() {
                         token = null
                         selectedTab = 0
                     })
-                    4 -> WalletHistoryScreen(token!!, balance, Modifier.padding(padding))
+                    4 -> WalletHistoryScreen(token!!, balance, Modifier.padding(padding), onBack = { selectedTab = 0 })
                 }
             }
         }
@@ -1164,7 +1164,7 @@ private class TornReceiptShape : Shape {
 }
 
 @Composable
-private fun TransactionsScreen(token: String, shopName: String, modifier: Modifier = Modifier, onReceiptPreviewChange: (Boolean) -> Unit) {
+private fun TransactionsScreen(token: String, shopName: String, modifier: Modifier = Modifier, onReceiptPreviewChange: (Boolean) -> Unit, onBack: () -> Unit) {
     var items by remember { mutableStateOf(emptyList<JSONObject>()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -1380,6 +1380,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke beranda", tint = Color.White) }
                 Text("Riwayat transaksi", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White) }
             }
@@ -1452,7 +1453,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
 }
 
 @Composable
-private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier = Modifier) {
+private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier = Modifier, onBack: () -> Unit) {
     var items by remember { mutableStateOf(emptyList<JSONObject>()) }
     var deposits by remember { mutableStateOf(emptyList<JSONObject>()) }
     var bankAccounts by remember { mutableStateOf(emptyList<JSONObject>()) }
@@ -1586,6 +1587,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke beranda", tint = Color.White) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Deposit", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                     Text("Isi saldo NcPulsa dengan mudah dan aman", color = Color.White.copy(alpha = 0.84f), fontSize = 12.sp)
