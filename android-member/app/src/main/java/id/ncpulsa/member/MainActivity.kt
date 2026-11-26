@@ -277,7 +277,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                                     }
                                     NavEntry(Icons.Default.History, "Riwayat", 1) { selectedTab = 1 }
                                     Spacer(Modifier.weight(1f))
-                                    NavEntry(Icons.Default.Chat, "Hubungi", 6) { showContactDialog = true }
+                                    NavEntry(Icons.Default.Chat, "Hubungi", 7) { selectedTab = 7 }
                                     NavEntry(Icons.Default.Person, "Profile", 4) { selectedTab = 4 }
                                 }
                             }
@@ -329,37 +329,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                     })
                     5 -> WalletHistoryScreen(token!!, balance, Modifier.padding(padding), onBack = { selectedTab = 0 })
                     6 -> SupportChatScreen(token!!, Modifier.padding(padding), onBack = { selectedTab = 0 }, initialTicketId = supportTicketId)
-                }
-            }
-            if (showContactDialog) {
-                AlertDialog(
-                    onDismissRequest = { showContactDialog = false },
-                    title = { Text("Hubungi Customer Service", fontWeight = FontWeight.Bold) },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Pilih cara menghubungi tim NcPulsa.")
-                            OutlinedButton(
-                                onClick = {
-                                    showContactDialog = false
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.Default.Chat, contentDescription = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("WhatsApp")
-                            }
-                            Button(
-                                onClick = {
-                                    showContactDialog = false
-                                    selectedTab = 6
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.Default.SupportAgent, contentDescription = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Live Chat NcPulsa")
-                            }
+                    7 -> ContactSupportSc     }
                         }
                     },
                     confirmButton = {},
