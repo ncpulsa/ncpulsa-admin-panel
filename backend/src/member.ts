@@ -345,7 +345,7 @@ routes.get('/transactions', async c => {
 routes.get('/wallet/ledger', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const rows = await c.env.DB.prepare('SELECT id,amount,direction,reference_type,description,created_at FROM wallet_ledger WHERE user_id=? ORDER BY created_at DESC LIMIT 100').bind(member.id).all();
+  const rows = await c.env.DB.prepare(`SELECT wl.id,wl.amount,wl.direction,wl.reference_type,wl.reference_id,wl.description,wl.created_at,t.destination,t.selling_price transaction_selling_price,p.name product_name,p.product_type FROM wallet_ledger wl LEFT JOIN transactions t ON t.id=wl.reference_id LEFT JOIN products p ON p.id=t.product_id WHERE wl.user_id=? ORDER BY wl.created_at DESC LIMIT 100`).bind(member.id).all();
   return c.json({ items: rows.results });
 });
 
