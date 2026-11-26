@@ -150,7 +150,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
         if (mobileCategory && !walletCategory) detectIndonesianOperator(args.destination) else null
     }
     var productMenuExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var selectedProductGroup by remember(args.category) { androidx.compose.runtime.mutableStateOf("") }
+    var selectedProductGroup by remember(args.category, args.destination) { androidx.compose.runtime.mutableStateOf("") }
 
     // Cache category filtering and sorting until the catalog inputs change.
     // Phone typing only filters this prepared list; it no longer sorts the full catalog.
