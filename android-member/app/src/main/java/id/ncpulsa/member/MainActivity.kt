@@ -760,6 +760,15 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 )
             } else if (selectedCategory == "Omni Pascabayar") {
                 OmniPascabayarScreen(
+                    onCodeStatus = { status ->
+                        purchaseScope.launch {
+                            try {
+                                NcPulsaApi.notifyOmniCodeStatus(status, token)
+                            } catch (error: Exception) {
+                                android.util.Log.w("NcPulsaOmni", "Gagal mengirim status kode Omni ke Firebase", error)
+                            }
+                        }
+                    },
                     onCodeDetected = { paymentCode ->
                         val omniProduct = products.firstOrNull { product ->
                             product.optString("product_type").equals("postpaid", true) &&

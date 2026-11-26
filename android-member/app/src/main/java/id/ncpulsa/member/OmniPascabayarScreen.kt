@@ -10,20 +10,13 @@ import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,35 +28,47 @@ import java.util.concurrent.atomic.AtomicBoolean
 private const val TELKOMSEL_OMNI_URL = "https://www.telkomsel.com/shops/channel/o2o/"
 
 private class OmniPaymentCodeBridge(
-    private val onCode: (String) -> Unit
+    private val onCode: (String) -> Unit,
+    private val onFailure: () -> Unit
 ) {
-    private val delivered = AtomicBoolean(false)
+    private val completed = AtomicBoolean(false)
     private val mainHandler = Handler(Looper.getMainLooper())
 
     @JavascriptInterface
     fun onPaymentCode(value: String) {
         val digits = value.filter(Char::isDigit)
-        if (digits.length == 9 && delivered.compareAndSet(false, true)) {
+        if (digits.length == 9 && completed.compareAndSet(false, true)) {
             mainHandler.post { onCode(digits) }
         }
     }
 
-    fun deliverManual(value: String) {
-        val digits = value.filter(Char::isDigit)
-        if (digits.length == 9 && delivered.compareAndSet(false, true)) onCode(digits)
+    @JavascriptInterface
+    fun onPaymentCodeFailed() {
+        if (completed.compareAndSet(false, true)) mainHandler.post { onFailure() }
     }
+
+    fun failOnce() = onPaymentCodeFailed()
 }
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun OmniPascabayarScreen(onCodeDetected: (String) -> Unit) {
-    var manualCode by remember { mutableStateOf("") }
-    var pageMessage by remember { mutableStateOf("Pilih paket Telkomsel sampai kode pembayaran ditampilkan.") }
-    val bridge = remember(onCodeDetected) {
-        OmniPaymentCodeBridge { code ->
-            pageMessage = "Kode bayar terdeteksi. NcPulsa sedang memeriksa tagihan…"
-            onCodeDetected(code)
-        }
+fun OmniPascabayarScreen(
+    onCodeDetected: (String) -> Unit,
+    onCodeStatus: (String) -> Unit
+) {
+    var pageMessage by remember { mutableStateOf("Pilih paket Telkomsel sampai kode pembayaran ditampilkan. Kode akan dikirim otomatis ke review NcPulsa.") }
+    val bridge = remember(onCodeDetected, onCodeStatus) {
+        OmniPaymentCodeBridge(
+            onCode = { code ->
+                pageMessage = "Kode bayar terdeteksi. NcPulsa sedang memeriksa tagihan…"
+                onCodeStatus("success")
+                onCodeDetected(code)
+            },
+            onFailure = {
+                pageMessage = "Gagal mengambil kode pembayaran. Pembayaran Omni tidak dapat dilanjutkan."
+                onCodeStatus("failed")
+            }
+        )
     }
 
     Column(
@@ -74,8 +79,8 @@ fun OmniPascabayarScreen(onCodeDetected: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth().background(Color.White).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text("Telkomsel Omni", style = MaterialTheme.typography.titleLarge, color = Color(0xFF123047))
-            Text(pageMessage, style = MaterialTheme.typography.bodySmall, color = Color(0xFF526477))
+            androidx.compose.material3.Text("Telkomsel Omni", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, color = Color(0xFF123047))
+            androidx.compose.material3.Text(pageMessage, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = Color(0xFF526477))
         }
 
         AndroidView(
@@ -101,6 +106,17 @@ fun OmniPascabayarScreen(onCodeDetected: (String) -> Unit) {
                             }
                         }
 
+                        override fun onReceivedError(
+                            view: WebView,
+                            request: WebResourceRequest,
+                            error: android.webkit.WebResourceError
+                        ) {
+                            if (request.isForMainFrame) {
+                                pageMessage = "Halaman Telkomsel gagal dimuat. Kode pembayaran tidak dapat diambil."
+                                bridge.failOnce()
+                            }
+                        }
+
                         override fun onPageFinished(view: WebView, url: String) {
                             val host = runCatching { URI(url).host.orEmpty().lowercase() }.getOrDefault("")
                             if (host != "telkomsel.com" && !host.endsWith(".telkomsel.com")) return
@@ -113,7 +129,13 @@ fun OmniPascabayarScreen(onCodeDetected: (String) -> Unit) {
                                       var t = (document.body && document.body.innerText) || '';
                                       if (!/Gunakan kode di bawah/i.test(t) || !/Berlaku Sampai/i.test(t)) return;
                                       var m = t.match(/(^|\D)(\d{3})\s+(\d{3})\s+(\d{3})(\D|$)/);
-                                      if (m && window.NcPulsaBridge) window.NcPulsaBridge.onPaymentCode(m[2] + m[3] + m[4]);
+                                      if (m && window.NcPulsaBridge) {
+                                        window.NcPulsaBridge.onPaymentCode(m[2] + m[3] + m[4]);
+                                        return;
+                                      }
+                                      if (/kode pembayaran (tidak ditemukan|gagal dibuat)|gagal membuat kode pembayaran|tidak dapat membuat kode pembayaran|terjadi kesalahan saat membuat kode/i.test(t) && window.NcPulsaBridge) {
+                                        window.NcPulsaBridge.onPaymentCodeFailed();
+                                      }
                                     } catch(e) {}
                                   }
                                   scan();
@@ -134,24 +156,11 @@ fun OmniPascabayarScreen(onCodeDetected: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth().background(Color.White).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text("Jika kode tidak terdeteksi otomatis", color = Color(0xFF123047), style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = manualCode,
-                    onValueChange = { manualCode = it.filter(Char::isDigit).take(9) },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    label = { Text("Masukkan 9 digit kode bayar") },
-                    placeholder = { Text("337096155") }
-                )
-                Button(
-                    onClick = { bridge.deliverManual(manualCode) },
-                    enabled = manualCode.filter(Char::isDigit).length == 9,
-                    modifier = Modifier.height(56.dp),
-                    shape = RoundedCornerShape(12.dp)
-                ) { Text("Cek") }
-            }
-            Text("Kode hanya digunakan untuk pengecekan tagihan. Saldo NcPulsa belum dipotong sampai kamu menekan Lanjut Pembayaran.", color = Color(0xFF526477), style = MaterialTheme.typography.bodySmall)
+            androidx.compose.material3.Text(
+                "Kode pembayaran harus terbaca otomatis oleh NcPulsa. Jika gagal terdeteksi, pembayaran Omni tidak dapat dilanjutkan melalui aplikasi.",
+                color = Color(0xFF526477),
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+            )
         }
     }
 }
