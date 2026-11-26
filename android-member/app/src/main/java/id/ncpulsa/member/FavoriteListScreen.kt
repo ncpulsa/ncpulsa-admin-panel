@@ -34,7 +34,7 @@ internal fun FavoriteListScreen(
             ) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(contact.name, color = Color(0xFF0B1F3A), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(contact.name, color = Color(0xFF174B55), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text(contact.phone, color = Color(0xFF64748B), fontSize = 12.sp)
                     }
                     TextButton(onClick = { onDelete(contact.phone) }) {
