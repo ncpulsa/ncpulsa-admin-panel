@@ -272,6 +272,31 @@ fun OmniPascabayarScreen(
                             })();
                         """.trimIndent()
                         view.evaluateJavascript(detector, null)
+                        // Keep focused form controls visible when Android opens the keyboard.
+                        val keyboardFix = """
+                            (function() {
+                              if (window.__ncPulsaKeyboardFix) return;
+                              window.__ncPulsaKeyboardFix = true;
+                              try {
+                                var style = document.createElement('style');
+                                style.textContent = 'html,body{height:auto!important;min-height:100%!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important}input,select,textarea,[contenteditable="true"]{scroll-margin-top:24px!important;scroll-margin-bottom:180px!important}';
+                                (document.head || document.documentElement).appendChild(style);
+                              } catch (e) {}
+                              function keepFocusedFieldVisible() {
+                                var el = document.activeElement;
+                                if (!el) return;
+                                var tag = (el.tagName || '').toLowerCase();
+                                if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !el.isContentEditable) return;
+                                window.setTimeout(function() {
+                                  try { el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' }); } catch (e) {}
+                                }, 220);
+                              }
+                              document.addEventListener('focusin', keepFocusedFieldVisible, true);
+                              window.addEventListener('resize', keepFocusedFieldVisible);
+                              if (window.visualViewport) window.visualViewport.addEventListener('resize', keepFocusedFieldVisible);
+                            })();
+                        """.trimIndent()
+                        view.evaluateJavascript(keyboardFix, null)
                     }
                 }
                 loadUrl(TELKOMSEL_OMNI_URL)
