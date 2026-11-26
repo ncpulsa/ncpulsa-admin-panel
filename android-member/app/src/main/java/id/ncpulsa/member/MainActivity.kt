@@ -105,6 +105,7 @@ private fun NcPulsaApp() {
     var isCategoryScreen by remember { mutableStateOf(false) }
     var isReceiptPreview by remember { mutableStateOf(false) }
     var homeNavigationRequest by remember { mutableIntStateOf(0) }
+    var showContactDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -229,8 +230,8 @@ private fun NcPulsaApp() {
                                 }
                                 NavEntry(Icons.Default.History, "RIWAYAT", 1) { selectedTab = 1 }
                                 Spacer(Modifier.weight(1f))
-                                NavEntry(Icons.Default.Chat, "HUBUNGI", 3) {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
+                                NavEntry(Icons.Default.Chat, "HUBUNGI", 6) {
+                                    showContactDialog = true
                                 }
                                 NavEntry(Icons.Default.Person, "AKUN", 4) { selectedTab = 4 }
                             }
@@ -282,7 +283,43 @@ private fun NcPulsaApp() {
                         selectedTab = 0
                     })
                     5 -> WalletHistoryScreen(token!!, balance, Modifier.padding(padding), onBack = { selectedTab = 0 })
+                    6 -> SupportChatScreen(token!!, Modifier.padding(padding), onBack = { selectedTab = 0 })
                 }
+            }
+            if (showContactDialog) {
+                AlertDialog(
+                    onDismissRequest = { showContactDialog = false },
+                    title = { Text("Hubungi Customer Service", fontWeight = FontWeight.Bold) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Pilih cara menghubungi tim NcPulsa.")
+                            OutlinedButton(
+                                onClick = {
+                                    showContactDialog = false
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.Chat, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("WhatsApp")
+                            }
+                            Button(
+                                onClick = {
+                                    showContactDialog = false
+                                    selectedTab = 6
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Default.SupportAgent, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Live Chat NcPulsa")
+                            }
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = { TextButton(onClick = { showContactDialog = false }) { Text("Tutup") } }
+                )
             }
         }
     }
