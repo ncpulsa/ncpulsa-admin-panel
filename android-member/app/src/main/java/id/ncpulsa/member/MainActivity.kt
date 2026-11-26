@@ -758,6 +758,44 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         FavoriteContactStore.save(context, favoriteContacts)
                     }
                 )
+            } else if (selectedCategory == "Omni Pascabayar") {
+                OmniPascabayarScreen(
+                    onCodeDetected = { paymentCode ->
+                        val omniProduct = products.firstOrNull { product ->
+                            product.optString("product_type").equals("postpaid", true) &&
+                                (product.optString("name") + " " + product.optString("brand") + " " + product.optString("category")).contains("omni", true)
+                        }
+                        if (omniProduct == null) {
+                            purchaseError = "Produk Telkomsel Omni tidak ditemukan di katalog pascabayar. Hubungi admin untuk memeriksa katalog."
+                        } else if (!purchaseBusy) {
+                            destination = paymentCode
+                            inquiry = null
+                            selectedProduct = null
+                            postpaidReviewVisible = true
+                            purchaseError = ""
+                            purchaseScope.launch {
+                                purchaseBusy = true
+                                try {
+                                    val response = NcPulsaApi.postpaidInquiry(omniProduct.optString("id"), paymentCode, token)
+                                    val saved = response.optJSONObject("inquiry")
+                                    if (saved == null) {
+                                        purchaseError = response.optString("message").ifBlank { "Kode bayar belum dapat diverifikasi." }
+                                    } else {
+                                        inquiry = saved
+                                        selectedProduct = omniProduct
+                                    }
+                                } catch (e: Exception) {
+                                    purchaseError = e.message ?: "Pengecekan kode bayar gagal."
+                                } finally {
+                                    purchaseBusy = false
+                                }
+                            }
+                        }
+                    }
+                )
+                if (purchaseError.isNotBlank()) {
+                    Text(purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
+                }
             } else {
             val categoryArgs = CategoryScreenArgs(
                 category = selectedCategory!!,
