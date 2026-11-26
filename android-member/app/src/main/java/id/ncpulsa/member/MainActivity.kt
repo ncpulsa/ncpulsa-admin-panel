@@ -550,7 +550,10 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+            Modifier.weight(1f).fillMaxWidth()
+                // Omni hosts a WebView that needs bounded height. A parent verticalScroll
+                // gives it unbounded constraints and collapses its weighted AndroidView.
+                .then(if (selectedCategory == "Omni Pascabayar") Modifier else Modifier.verticalScroll(rememberScrollState()))
                 .padding(horizontal = if (selectedCategory == null && favoritePage.isBlank()) 18.dp else 0.dp).padding(top = 0.dp),
             verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
         ) {
