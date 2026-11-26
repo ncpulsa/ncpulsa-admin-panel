@@ -105,16 +105,16 @@ internal fun PrepaidConfirmationSheet(
                         enabled = !busy,
                         modifier = Modifier.weight(1f).height(56.dp),
                         shape = RoundedCornerShape(11.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF4146D8))
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
                     ) {
-                        Text("Nanti", color = Color(0xFF4146D8), fontSize = 16.sp)
+                        Text("Nanti", color = Color(0xFF17A2B8), fontSize = 16.sp)
                     }
                     Button(
                         onClick = onBuy,
                         enabled = !busy && canBuy,
                         modifier = Modifier.weight(1f).height(56.dp),
                         shape = RoundedCornerShape(11.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4146D8))
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                     ) {
                         if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                         else Text("Beli", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)

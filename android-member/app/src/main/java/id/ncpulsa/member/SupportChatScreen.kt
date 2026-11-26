@@ -87,7 +87,7 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
 
     Column(modifier.fillMaxSize().background(Color(0xFFF4F7FB))) {
         Row(
-            Modifier.fillMaxWidth().background(Color(0xFF102D55)).statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().background(Color(0xFF17A2B8)).statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = { if (selectedTicket != null) selectedTicket = null else onBack() }) {
@@ -113,7 +113,7 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
         if (selectedTicket == null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Bantuan & percakapan", color = Color(0xFF0B1F3A), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Bantuan & percakapan", color = Color(0xFF17A2B8), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                     Text("Tim NcPulsa akan membalas melalui chat ini.", color = Color(0xFF64748B), fontSize = 12.sp)
                 }
                 Button(onClick = { showNewTicket = true }, shape = RoundedCornerShape(12.dp)) { Text("Chat baru") }
@@ -123,7 +123,7 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
             } else if (tickets.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Belum ada percakapan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("Belum ada percakapan", color = Color(0xFF17A2B8), fontWeight = FontWeight.Bold, fontSize = 17.sp)
                         Spacer(Modifier.height(6.dp))
                         Text("Tekan Chat baru untuk menghubungi Customer Service.", color = Color(0xFF64748B), fontSize = 12.sp)
                         Spacer(Modifier.height(14.dp))
@@ -136,8 +136,8 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
                         Card(onClick = { selectedTicket = ticket }, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                             Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(ticket.optString("subject", "Bantuan NcPulsa"), modifier = Modifier.weight(1f), color = Color(0xFF0B1F3A), fontWeight = FontWeight.Bold)
-                                    Text(ticket.optString("status", "new").uppercase(), color = Color(0xFF1677F2), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Text(ticket.optString("subject", "Bantuan NcPulsa"), modifier = Modifier.weight(1f), color = Color(0xFF17A2B8), fontWeight = FontWeight.Bold)
+                                    Text(ticket.optString("status", "new").uppercase(), color = Color(0xFF17A2B8), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Text(ticket.optString("last_message", "Belum ada pesan"), color = Color(0xFF64748B), fontSize = 12.sp, maxLines = 2)
                                 Text(ticket.optString("updated_at").take(16).replace("T", " "), color = Color(0xFF94A3B8), fontSize = 10.sp)
@@ -157,11 +157,11 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
                         Column(
                             Modifier.widthIn(max = 300.dp).background(
-                                if (mine) Color(0xFFDCEBFF) else Color.White,
+                                if (mine) Color(0xFFD6F1F4) else Color.White,
                                 RoundedCornerShape(14.dp)
                             ).padding(12.dp)
                         ) {
-                            Text(message.optString("message"), color = Color(0xFF0B1F3A), fontSize = 13.sp)
+                            Text(message.optString("message"), color = Color(0xFF17A2B8), fontSize = 13.sp)
                             Spacer(Modifier.height(4.dp))
                             Text(if (mine) "Anda" else "Customer Service", color = Color(0xFF64748B), fontSize = 9.sp)
                         }
@@ -195,7 +195,7 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
                             finally { sending = false }
                         }
                     }
-                ) { if (sending) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Send, contentDescription = "Kirim", tint = Color(0xFF1677F2)) }
+                ) { if (sending) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Send, contentDescription = "Kirim", tint = Color(0xFF17A2B8)) }
             }
         }
     }

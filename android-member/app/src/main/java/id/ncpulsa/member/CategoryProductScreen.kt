@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -112,6 +113,14 @@ private fun productNominal(product: JSONObject): Double? {
     return normalized?.takeIf { it.isFinite() && it >= 0.0 }
 }
 
+private data class ProductCardPresentation(
+    val product: JSONObject,
+    val title: String,
+    val price: String,
+    val description: String,
+    val showDescription: Boolean
+)
+
 private data class DetectedOperator(val name: String, val aliases: List<String>)
 
 private fun detectIndonesianOperator(rawNumber: String): DetectedOperator? {
@@ -137,48 +146,104 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon" || categoryKey == "e-wallet"
     val walletCategory = categoryKey == "e-wallet"
     val gameCategory = categoryKey == "game"
-    val detectedOperator = if (mobileCategory && !walletCategory) detectIndonesianOperator(args.destination) else null
+    val detectedOperator = remember(args.destination, mobileCategory, walletCategory) {
+        if (mobileCategory && !walletCategory) detectIndonesianOperator(args.destination) else null
+    }
     var productMenuExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var selectedProductGroup by androidx.compose.runtime.remember(args.category, args.destination) { androidx.compose.runtime.mutableStateOf("") }
-    val categoryProducts = (if ((mobileCategory && !walletCategory && detectedOperator == null)) emptyList() else args.products.filter { p ->
-        val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
-        val postpaid = p.optString("product_type").equals("postpaid", true)
-        val providerCategory = p.optString("category").trim()
-        val matchesCategory = when (categoryKey) {
-            "pulsa" -> !postpaid && providerCategory.equals("Pulsa", true)
-            "paket data" -> !postpaid && providerCategory.equals("Data", true)
-            "paket telepon", "paket sms & telepon" -> !postpaid && providerCategory.equals("Paket SMS & Telpon", true)
-            "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
-            "aktivasi voucher" -> !postpaid && providerCategory.equals("Aktivasi Voucher", true)
-            "aktivasi perdana" -> !postpaid && providerCategory.equals("Aktivasi Perdana", true)
-            "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && walletProviderName(p).equals(args.brandFilter, true)
-            "token pln" -> !postpaid && providerCategory.equals("PLN", true)
-            "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
-            "tv" -> !postpaid && providerCategory.equals("TV", true)
-            "pln pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("pln", "listrik").any(haystack::contains)
-            "internet pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
-            "telepon pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("telepon", "telkom", "speedy").any(haystack::contains)
-            "pascabayar lainnya" -> postpaid && providerCategory.equals("Pascabayar", true)
-            else -> if (categoryKey.startsWith("pascabayar:")) {
-                postpaid && providerCategory.equals(args.category.substringAfter(":", "").trim(), true)
-            } else false
+    var selectedProductGroup by remember(args.category, args.destination) { androidx.compose.runtime.mutableStateOf("") }
+
+    // Cache category filtering and sorting until the catalog inputs change.
+    // Phone typing only filters this prepared list; it no longer sorts the full catalog.
+    val baseCategoryProducts = remember(args.category, args.brandFilter, args.products, args.plnInquiry) {
+        args.products.filter { p ->
+            val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
+            val postpaid = p.optString("product_type").equals("postpaid", true)
+            val providerCategory = p.optString("category").trim()
+            val matchesCategory = when (categoryKey) {
+                "pulsa" -> !postpaid && providerCategory.equals("Pulsa", true)
+                "paket data" -> !postpaid && providerCategory.equals("Data", true)
+                "paket telepon", "paket sms & telepon" -> !postpaid && providerCategory.equals("Paket SMS & Telpon", true)
+                "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
+                "aktivasi voucher" -> !postpaid && providerCategory.equals("Aktivasi Voucher", true)
+                "aktivasi perdana" -> !postpaid && providerCategory.equals("Aktivasi Perdana", true)
+                "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && walletProviderName(p).equals(args.brandFilter, true)
+                "token pln" -> !postpaid && providerCategory.equals("PLN", true)
+                "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
+                "tv" -> !postpaid && providerCategory.equals("TV", true)
+                "pln pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("pln", "listrik").any(haystack::contains)
+                "internet pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
+                "telepon pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("telepon", "telkom", "speedy").any(haystack::contains)
+                "pascabayar lainnya" -> postpaid && providerCategory.equals("Pascabayar", true)
+                "gas pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("gas", "elpiji", "pgas").any(haystack::contains)
+                "bpjs pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("bpjs", "kesehatan", "ketenagakerjaan").any(haystack::contains)
+                "pdhm pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("pdhm", "pdam").any(haystack::contains)
+                "omni pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("omni", "omnipayment").any(haystack::contains)
+                else -> if (categoryKey.startsWith("pascabayar:")) {
+                    postpaid && providerCategory.equals(args.category.substringAfter(":", "").trim(), true)
+                } else false
+            }
+            matchesCategory && (categoryKey != "token pln" || args.plnInquiry != null)
+        }.sortedWith(compareBy<JSONObject> { productNominal(it) ?: Double.MAX_VALUE }.thenBy { it.optString("name") })
+    }
+
+    val categoryProducts = remember(baseCategoryProducts, detectedOperator, mobileCategory, walletCategory) {
+        when {
+            mobileCategory && !walletCategory && detectedOperator == null -> emptyList()
+            detectedOperator == null -> baseCategoryProducts
+            else -> baseCategoryProducts.filter { product ->
+                val haystack = "${product.optString("name")} ${product.optString("brand")} ${product.optString("category")} ${product.optString("code")}".lowercase()
+                detectedOperator.aliases.any(haystack::contains)
+            }
         }
-        matchesCategory && (categoryKey != "token pln" || args.plnInquiry != null) && (detectedOperator == null || detectedOperator.aliases.any(haystack::contains))
-    }).sortedWith(compareBy<JSONObject> { productNominal(it) ?: Double.MAX_VALUE }.thenBy { it.optString("name") })
+    }
     fun groupName(product: JSONObject): String {
         val name = product.optString("name").replace(Regex("\\d[\\d.,]*"), " ")
             .replace(Regex("\\s+"), " ").trim()
         return name.ifBlank { product.optString("brand").trim() }.ifBlank { "Produk lainnya" }
     }
-    val productGroups = categoryProducts.map(::groupName).distinct().sorted()
-    val visibleProducts = if (selectedProductGroup.isBlank()) categoryProducts
+    val productGroups = remember(categoryProducts) { categoryProducts.map(::groupName).distinct().sorted() }
+    val visibleProducts = remember(categoryProducts, selectedProductGroup) {
+        if (selectedProductGroup.isBlank()) categoryProducts
         else categoryProducts.filter { groupName(it) == selectedProductGroup }
+    }
+
+    // Prepare display strings only when the filtered catalog changes, not on every keystroke/recomposition.
+    val productCards = remember(visibleProducts, args.category) {
+        visibleProducts.map { product ->
+            val rawName = product.optString("name", "Produk")
+            val brand = product.optString("brand")
+                .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
+            val cleanName = rawName
+                .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
+                .replace(Regex("\\bREGULER\\b", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("(\\d+)\\s*RB\\b", RegexOption.IGNORE_CASE)) { "${it.groupValues[1]}.000" }
+                .replace(Regex("\\s+"), " ")
+                .trim()
+            val displayName = when {
+                args.category == "Pulsa" && !cleanName.startsWith("Pulsa", true) ->
+                    "Pulsa ${if (brand.isNotBlank() && !cleanName.contains(brand, true)) "$brand " else ""}$cleanName"
+                brand.isNotBlank() && !cleanName.contains(brand, true) -> "$brand $cleanName"
+                else -> cleanName
+            }
+            val nominalText = productNominal(product)?.let {
+                java.text.NumberFormat.getIntegerInstance(java.util.Locale("id", "ID")).format(it.toLong())
+            } ?: displayName
+            ProductCardPresentation(
+                product = product,
+                title = if (args.category == "Pulsa" || args.category == "Token PLN") nominalText else displayName,
+                price = if (product.optString("product_type").equals("postpaid", true)) "Cek tagihan dahulu"
+                    else rupiah(product.optLong("selling_price", 0L)),
+                description = product.optString("description").trim(),
+                showDescription = product.optString("description").isNotBlank() && args.category != "Pulsa" && args.category != "Token PLN"
+            )
+        }
+    }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (!args.destinationConfirmed && !mobileCategory && !gameCategory && categoryKey.contains("pascabayar")) {
-            Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             if (detectedOperator != null) {
                 Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             }
@@ -189,7 +254,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = if (args.category == "Game") KeyboardType.Text else KeyboardType.Phone),
                 label = { Text(if (args.category == "Game") "Player ID / User ID" else if (args.category.contains("Pascabayar")) "ID pelanggan / nomor meter" else "Nomor HP tujuan") },
-                leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF4146D8)) },
+                leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
                 shape = RoundedCornerShape(12.dp)
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -199,8 +264,8 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                         shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                         border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                     ) {
-                        Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF4146D8))
-                        Spacer(Modifier.width(4.dp)); Text("Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF4146D8))
+                        Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
+                        Spacer(Modifier.width(4.dp)); Text("Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                     }
                 }
                 OutlinedButton(
@@ -208,16 +273,16 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                     shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                     border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                 ) {
-                    Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF4146D8))
-                    Spacer(Modifier.width(4.dp)); Text("Favorit", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF4146D8))
+                    Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
+                    Spacer(Modifier.width(4.dp)); Text("Favorit", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                 }
                 OutlinedButton(
                     onClick = args.onAddFavorite, modifier = Modifier.weight(1f).height(54.dp),
                     shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                     border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                 ) {
-                    Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF4146D8))
-                    Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF4146D8))
+                    Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
+                    Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                 }
             }
             if (args.category.lowercase().contains("pascabayar")) {
@@ -245,7 +310,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                     modifier = Modifier.fillMaxWidth().height(62.dp), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     label = { Text(if (walletCategory) "Nomor Pengisian *" else "Nomor Pengisian *") },
-                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF4146D8)) },
+                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
                     shape = RoundedCornerShape(12.dp)
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -254,24 +319,24 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                         shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                         border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                     ) {
-                        Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF4146D8))
-                        Spacer(Modifier.width(4.dp)); Text("Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF4146D8))
+                        Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
+                        Spacer(Modifier.width(4.dp)); Text("Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                     }
                     OutlinedButton(
                         onClick = args.onFavorite, modifier = Modifier.weight(1f).height(54.dp),
                         shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                         border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                     ) {
-                        Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF4146D8))
-                        Spacer(Modifier.width(4.dp)); Text("Favorit", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF4146D8))
+                        Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
+                        Spacer(Modifier.width(4.dp)); Text("Favorit", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                     }
                     OutlinedButton(
                         onClick = args.onAddFavorite, modifier = Modifier.weight(1f).height(54.dp),
                         shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                         border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                     ) {
-                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF4146D8))
-                        Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF4146D8))
+                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
+                        Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                     }
                 }
                 if (detectedOperator == null) {
@@ -280,13 +345,13 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                     Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 }
             } else if (gameCategory) {
-                Text("Masukkan Player ID / User ID", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                OutlinedTextField(value = args.destination, onValueChange = args.onDestinationChange, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), label = { Text("Player ID / User ID") }, leadingIcon = { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Color(0xFF1677F2)) })
+                Text("Masukkan Player ID / User ID", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                OutlinedTextField(value = args.destination, onValueChange = args.onDestinationChange, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), label = { Text("Player ID / User ID") }, leadingIcon = { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Color(0xFF17A2B8)) })
             } else if (categoryKey.contains("pascabayar")) {
                 Text("Nomor tujuan: ${args.destination}", color = Color(0xFF64748B), fontSize = 12.sp)
                 TextButton(onClick = args.onEditDestination) { Text("Ubah nomor tujuan") }
             } else {
-                if (categoryKey != "token pln") Text("Masukkan nomor tujuan", color = Color(0xFF0B1F3A), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                if (categoryKey != "token pln") Text("Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 if (categoryKey == "token pln") {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
@@ -319,7 +384,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         label = { Text("Nomor Pengisian *") },
-                        leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF4146D8)) },
+                        leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
                         shape = RoundedCornerShape(12.dp)
                     )
                 }
@@ -330,8 +395,8 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                             shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                             border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                         ) {
-                            Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF4146D8))
-                            Spacer(Modifier.width(4.dp)); Text("Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF4146D8))
+                            Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
+                            Spacer(Modifier.width(4.dp)); Text("Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                         }
                     }
                     OutlinedButton(
@@ -339,23 +404,23 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                         shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                         border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                     ) {
-                        Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF4146D8))
-                        Spacer(Modifier.width(4.dp)); Text("Favorit", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF4146D8))
+                        Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
+                        Spacer(Modifier.width(4.dp)); Text("Favorit", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                     }
                     OutlinedButton(
                         onClick = args.onAddFavorite, modifier = Modifier.weight(1f).height(54.dp),
                         shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                         border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                     ) {
-                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF4146D8))
-                        Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF4146D8))
+                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
+                        Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                     }
                 }
             }
             if (args.category in listOf("Pulsa", "Paket Data", "Paket Telepon", "Paket SMS & Telepon", "Token PLN")) {
                 Surface(
-                    color = Color(0xFFF1F2FF), shape = RoundedCornerShape(15.dp),
-                    border = BorderStroke(1.dp, Color(0xFFE4E5F3)),
+                    color = Color(0xFFEAF8FA), shape = RoundedCornerShape(15.dp),
+                    border = BorderStroke(1.dp, Color(0xFFD6ECEF)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Box {
@@ -364,7 +429,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                                 .padding(horizontal = 14.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(color = Color(0xFF4146D8), shape = RoundedCornerShape(50)) {
+                            Surface(color = Color(0xFF17A2B8), shape = RoundedCornerShape(50)) {
                                 Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Color.White, modifier = Modifier.padding(11.dp).size(25.dp))
                             }
                             Spacer(Modifier.width(13.dp))
@@ -394,7 +459,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 }
             }
             Surface(
-                color = Color(0xFFF1F2FF),
+                color = Color(0xFFEAF8FA),
                 shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -408,28 +473,9 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                             EmptyHistory("Produk belum tersedia", "Produk kategori ini belum tersedia di katalog.")
                         }
                     }
-                    visibleProducts.forEach { product ->
-                        val rawName = product.optString("name", "Produk")
-                        val brand = product.optString("brand")
-                            .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
-                        val cleanName = rawName
-                            .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
-                            .replace(Regex("\\bREGULER\\b", RegexOption.IGNORE_CASE), "")
-                            .replace(Regex("(\\d+)\\s*RB\\b", RegexOption.IGNORE_CASE)) { "${it.groupValues[1]}.000" }
-                            .replace(Regex("\\s+"), " ")
-                            .trim()
-                        val displayName = when {
-                            args.category == "Pulsa" && !cleanName.startsWith("Pulsa", true) ->
-                                "Pulsa ${if (brand.isNotBlank() && !cleanName.contains(brand, true)) "$brand " else ""}$cleanName"
-                            brand.isNotBlank() && !cleanName.contains(brand, true) -> "$brand $cleanName"
-                            else -> cleanName
-                        }
-                        val nominal = productNominal(product)
-                        val nominalText = nominal?.let {
-                            java.text.NumberFormat.getIntegerInstance(java.util.Locale("id", "ID")).format(it.toLong())
-                        } ?: displayName
+                    productCards.forEach { card ->
                         Card(
-                            modifier = Modifier.fillMaxWidth().clickable { args.onSelectProduct(product) },
+                            modifier = Modifier.fillMaxWidth().clickable { args.onSelectProduct(card.product) },
                             shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(1.dp, Color(0xFFE5E8F0)),
                             colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -440,17 +486,15 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = if (args.category == "Pulsa" || args.category == "Token PLN") nominalText else displayName,
+                                    text = card.title,
                                     color = Color(0xFF263238), fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2
                                 )
                                 Text(
-                                    text = if (product.optString("product_type").equals("postpaid", true)) "Cek tagihan dahulu"
-                                           else rupiah(product.optLong("selling_price", 0L)),
-                                    color = Color(0xFF4146D8), fontWeight = FontWeight.SemiBold, fontSize = 15.sp
+                                    text = card.price,
+                                    color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 15.sp
                                 )
-                                val description = product.optString("description").trim()
-                                if (description.isNotBlank() && args.category != "Pulsa" && args.category != "Token PLN") {
-                                    Text(description, color = Color(0xFF64748B), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2)
+                                if (card.showDescription) {
+                                    Text(card.description, color = Color(0xFF64748B), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2)
                                 }
                             }
                         }

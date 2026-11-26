@@ -27,7 +27,7 @@ internal fun CategoryHeader(
 ) {
     Row(
         Modifier.fillMaxWidth()
-            .background(Brush.horizontalGradient(listOf(Color(0xFF303FCB), Color(0xFF4146D8))))
+            .background(Brush.horizontalGradient(listOf(Color(0xFF17A2B8), Color(0xFF17A2B8))))
             .statusBarsPadding().padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
