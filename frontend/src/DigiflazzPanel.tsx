@@ -34,7 +34,11 @@ function logDisplay(raw: string) {
       const rc = value.rc ? ' · RC: ' + value.rc : '';
       const event = value.event ? ' · Event: ' + value.event : '';
       const settled = value.settlementChanged === true ? ' · Settlement: berubah' : '';
-      return (labels[value.reason] || value.reason || 'Callback') + event + status + rc + settled;
+      const skuMatch = typeof value.skuMatches === 'boolean' ? ' · SKU cocok: ' + (value.skuMatches ? 'Ya' : 'Tidak') : '';
+      const customerMatch = typeof value.customerNoMatches === 'boolean' ? ' · Nomor tujuan cocok: ' + (value.customerNoMatches ? 'Ya' : 'Tidak') : '';
+      const productType = value.productType ? ' · Jenis: ' + value.productType : '';
+      const classified = value.classifiedStatus ? ' · Klasifikasi: ' + value.classifiedStatus : '';
+      return (labels[value.reason] || value.reason || 'Callback') + event + status + rc + skuMatch + customerMatch + productType + classified + settled;
     }
   } catch {}
   return raw;
