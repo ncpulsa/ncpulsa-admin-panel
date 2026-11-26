@@ -134,22 +134,39 @@ fun OmniPascabayarScreen(
                                 (function() {
                                   if (window.__ncPulsaOmniWatcher) return;
                                   window.__ncPulsaOmniWatcher = true;
-                                  function scan() {
+                                  var lastCode = '';
+                                  function scanRoot(root) {
                                     try {
-                                      var t = (document.body && document.body.innerText) || '';
-                                      if (!/Gunakan kode di bawah/i.test(t) || !/Berlaku Sampai/i.test(t)) return;
-                                      var m = t.match(/(^|\D)(\d{3})\s+(\d{3})\s+(\d{3})(\D|$)/);
+                                      var t = (root && root.body && root.body.innerText) || '';
+                                      if (!t) return;
+                                      var label = /(?:kode\\s*(?:pembayaran|bayar)|gunakan\\s*kode|payment\\s*code|payment\\s*token)/i;
+                                      var at = t.search(label);
+                                      var expiry = /berlaku\\s*sampai|valid\\s*until|expired/i.test(t);
+                                      if (at < 0 && !expiry) return;
+                                      var area = at >= 0 ? t.slice(Math.max(0, at - 100), Math.min(t.length, at + 600)) : t.slice(0, 1200);
+                                      var m = area.match(/(?:^|\\D)(\\d{3})[\\s\\u00a0-]*(\\d{3})[\\s\\u00a0-]*(\\d{3})(?:\\D|$)/);
+                                      if (!m) m = area.match(/(?:^|\\D)(\\d{9})(?:\\D|$)/);
                                       if (m && window.NcPulsaBridge) {
-                                        window.NcPulsaBridge.onPaymentCode(m[2] + m[3] + m[4]);
-                                        return;
+                                        var code = m.length === 4 ? m[1] + m[2] + m[3] : m[1];
+                                        if (code.length === 9 && code !== lastCode) {
+                                          lastCode = code;
+                                          window.NcPulsaBridge.onPaymentCode(code);
+                                          return;
+                                        }
                                       }
-                                      if (/kode pembayaran (tidak ditemukan|gagal dibuat)|gagal membuat kode pembayaran|tidak dapat membuat kode pembayaran|terjadi kesalahan saat membuat kode/i.test(t) && window.NcPulsaBridge) {
-                                        window.NcPulsaBridge.onPaymentCodeFailed();
-                                      }
+                                      if (/(kode pembayaran (?:tidak ditemukan|gagal dibuat)|gagal membuat kode pembayaran|tidak dapat membuat kode pembayaran|terjadi kesalahan saat membuat kode)/i.test(t) && window.NcPulsaBridge) window.NcPulsaBridge.onPaymentCodeFailed();
+                                    } catch(e) {}
+                                  }
+                                  function scan() {
+                                    scanRoot(document);
+                                    try {
+                                      Array.prototype.forEach.call(document.querySelectorAll('iframe'), function(f) {
+                                        try { if (f.contentDocument) scanRoot(f.contentDocument); } catch(e) {}
+                                      });
                                     } catch(e) {}
                                   }
                                   scan();
-                                  window.__ncPulsaOmniTimer = window.setInterval(scan, 900);
+                                  window.__ncPulsaOmniTimer = window.setInterval(scan, 500);
                                   new MutationObserver(scan).observe(document.documentElement, {childList:true,subtree:true,characterData:true});
                                 })();
                             """.trimIndent()
