@@ -86,12 +86,12 @@ class MainActivity : ComponentActivity() {
             ).apply { description = "Pemberitahuan transaksi berhasil atau gagal" }
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
-        setContent { NcPulsaApp() }
+        setContent { NcPulsaApp(openSupportChat = intent?.getBooleanExtra("open_support_chat", false) == true, supportTicketId = intent?.getStringExtra("support_ticket_id")) }
     }
 }
 
 @Composable
-private fun NcPulsaApp() {
+private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String? = null) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ncpulsa_member", 0) }
     var token by remember { mutableStateOf(prefs.getString("session_token", null)) }
@@ -101,7 +101,7 @@ private fun NcPulsaApp() {
     var balance by remember { mutableLongStateOf(0L) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(if (openSupportChat) 6 else 0) }
     var isCategoryScreen by remember { mutableStateOf(false) }
     var isReceiptPreview by remember { mutableStateOf(false) }
     var homeNavigationRequest by remember { mutableIntStateOf(0) }
@@ -283,7 +283,7 @@ private fun NcPulsaApp() {
                         selectedTab = 0
                     })
                     5 -> WalletHistoryScreen(token!!, balance, Modifier.padding(padding), onBack = { selectedTab = 0 })
-                    6 -> SupportChatScreen(token!!, Modifier.padding(padding), onBack = { selectedTab = 0 })
+                    6 -> SupportChatScreen(token!!, Modifier.padding(padding), onBack = { selectedTab = 0 }, initialTicketId = supportTicketId)
                 }
             }
             if (showContactDialog) {
