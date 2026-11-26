@@ -13,12 +13,7 @@ import android.webkit.WebChromeClient
 import android.webkit.CookieManager
 import android.os.Handler
 import android.os.Looper
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -26,8 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalContext
 import java.net.URI
@@ -194,105 +187,96 @@ fun OmniPascabayarScreen(
         onDispose { clipboard.removePrimaryClipChangedListener(listener) }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFFF5F8FC)),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().background(Color.White).padding(14.dp),
-        ) {
-            androidx.compose.material3.Text("Telkomsel Omni", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, color = Color(0xFF123047))
-        }
+    // The parent screen already provides the Omni header. Keep the Telkomsel
+    // WebView edge-to-edge below it so its phone-number field is not pushed down.
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { context ->
+            WebView(context).apply {
+                webViewForQr = this
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.javaScriptCanOpenWindowsAutomatically = false
+                settings.setSupportMultipleWindows(false)
+                settings.loadsImagesAutomatically = true
+                settings.useWideViewPort = true
+                settings.loadWithOverviewMode = true
+                CookieManager.getInstance().setAcceptCookie(true)
+                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                webChromeClient = WebChromeClient()
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                        // Keep Telkomsel's HTTPS payment/CDN redirects inside this WebView.
+                        val scheme = request.url.scheme.orEmpty().lowercase()
+                        return scheme != "https" && scheme != "http"
+                    }
 
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            factory = { context ->
-                WebView(context).apply {
-                    webViewForQr = this
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.javaScriptCanOpenWindowsAutomatically = false
-                    settings.setSupportMultipleWindows(false)
-                    settings.loadsImagesAutomatically = true
-                    settings.useWideViewPort = true
-                    settings.loadWithOverviewMode = true
-                    CookieManager.getInstance().setAcceptCookie(true)
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    webChromeClient = WebChromeClient()
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                            // Keep Telkomsel's HTTPS payment/CDN redirects inside this WebView.
-                            val scheme = request.url.scheme.orEmpty().lowercase()
-                            return scheme != "https" && scheme != "http"
-                        }
-
-                        override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                            val host = runCatching { URI(url).host.orEmpty().lowercase() }.getOrDefault("")
-                            if (host == "telkomsel.com" || host.endsWith(".telkomsel.com")) {
-                                view.addJavascriptInterface(bridge, "NcPulsaBridge")
-                            } else {
-                                view.removeJavascriptInterface("NcPulsaBridge")
-                            }
-                        }
-
-                        override fun onReceivedError(
-                            view: WebView,
-                            request: WebResourceRequest,
-                            error: android.webkit.WebResourceError
-                        ) {
-                            if (request.isForMainFrame) bridge.failOnce()
-                        }
-
-                        override fun onPageFinished(view: WebView, url: String) {
-                            val host = runCatching { URI(url).host.orEmpty().lowercase() }.getOrDefault("")
-                            if (host != "telkomsel.com" && !host.endsWith(".telkomsel.com")) return
-                            val detector = """
-                                (function() {
-                                  if (window.__ncPulsaOmniWatcher) return;
-                                  window.__ncPulsaOmniWatcher = true;
-                                  var lastCode = '';
-                                  function scanRoot(root) {
-                                    try {
-                                      var t = (root && root.body && root.body.innerText) || '';
-                                      if (!t) return;
-                                      var label = /(?:kode\\s*(?:pembayaran|bayar)|gunakan\\s*kode|payment\\s*code|payment\\s*token)/i;
-                                      var at = t.search(label);
-                                      var expiry = /berlaku\\s*sampai|valid\\s*until|expired/i.test(t);
-                                      if (at < 0 && !expiry) return;
-                                      var area = at >= 0 ? t.slice(Math.max(0, at - 100), Math.min(t.length, at + 600)) : t.slice(0, 1200);
-                                      var m = area.match(/(?:^|\\D)(\\d{3})[\\s\\u00a0-]*(\\d{3})[\\s\\u00a0-]*(\\d{3})(?:\\D|$)/);
-                                      if (!m) m = area.match(/(?:^|\\D)(\\d{9})(?:\\D|$)/);
-                                      if (m && window.NcPulsaBridge) {
-                                        var code = m.length === 4 ? m[1] + m[2] + m[3] : m[1];
-                                        if (code.length === 9 && code !== lastCode) {
-                                          lastCode = code;
-                                          window.NcPulsaBridge.onPaymentCode(code);
-                                          return;
-                                        }
-                                      }
-                                      if (/(kode pembayaran (?:tidak ditemukan|gagal dibuat)|gagal membuat kode pembayaran|tidak dapat membuat kode pembayaran|terjadi kesalahan saat membuat kode)/i.test(t) && window.NcPulsaBridge) window.NcPulsaBridge.onPaymentCodeFailed();
-                                    } catch(e) {}
-                                  }
-                                  function scan() {
-                                    scanRoot(document);
-                                    try {
-                                      Array.prototype.forEach.call(document.querySelectorAll('iframe'), function(f) {
-                                        try { if (f.contentDocument) scanRoot(f.contentDocument); } catch(e) {}
-                                      });
-                                    } catch(e) {}
-                                  }
-                                  scan();
-                                  window.__ncPulsaOmniTimer = window.setInterval(scan, 500);
-                                  new MutationObserver(scan).observe(document.documentElement, {childList:true,subtree:true,characterData:true});
-                                })();
-                            """.trimIndent()
-                            view.evaluateJavascript(detector, null)
+                    override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                        val host = runCatching { URI(url).host.orEmpty().lowercase() }.getOrDefault("")
+                        if (host == "telkomsel.com" || host.endsWith(".telkomsel.com")) {
+                            view.addJavascriptInterface(bridge, "NcPulsaBridge")
+                        } else {
+                            view.removeJavascriptInterface("NcPulsaBridge")
                         }
                     }
-                    loadUrl(TELKOMSEL_OMNI_URL)
+
+                    override fun onReceivedError(
+                        view: WebView,
+                        request: WebResourceRequest,
+                        error: android.webkit.WebResourceError
+                    ) {
+                        if (request.isForMainFrame) bridge.failOnce()
+                    }
+
+                    override fun onPageFinished(view: WebView, url: String) {
+                        val host = runCatching { URI(url).host.orEmpty().lowercase() }.getOrDefault("")
+                        if (host != "telkomsel.com" && !host.endsWith(".telkomsel.com")) return
+                        val detector = """
+                            (function() {
+                              if (window.__ncPulsaOmniWatcher) return;
+                              window.__ncPulsaOmniWatcher = true;
+                              var lastCode = '';
+                              function scanRoot(root) {
+                                try {
+                                  var t = (root && root.body && root.body.innerText) || '';
+                                  if (!t) return;
+                                  var label = /(?:kode\\s*(?:pembayaran|bayar)|gunakan\\s*kode|payment\\s*code|payment\\s*token)/i;
+                                  var at = t.search(label);
+                                  var expiry = /berlaku\\s*sampai|valid\\s*until|expired/i.test(t);
+                                  if (at < 0 && !expiry) return;
+                                  var area = at >= 0 ? t.slice(Math.max(0, at - 100), Math.min(t.length, at + 600)) : t.slice(0, 1200);
+                                  var m = area.match(/(?:^|\\D)(\\d{3})[\\s\\u00a0-]*(\\d{3})[\\s\\u00a0-]*(\\d{3})(?:\\D|$)/);
+                                  if (!m) m = area.match(/(?:^|\\D)(\\d{9})(?:\\D|$)/);
+                                  if (m && window.NcPulsaBridge) {
+                                    var code = m.length === 4 ? m[1] + m[2] + m[3] : m[1];
+                                    if (code.length === 9 && code !== lastCode) {
+                                      lastCode = code;
+                                      window.NcPulsaBridge.onPaymentCode(code);
+                                      return;
+                                    }
+                                  }
+                                  if (/(kode pembayaran (?:tidak ditemukan|gagal dibuat)|gagal membuat kode pembayaran|tidak dapat membuat kode pembayaran|terjadi kesalahan saat membuat kode)/i.test(t) && window.NcPulsaBridge) window.NcPulsaBridge.onPaymentCodeFailed();
+                                } catch(e) {}
+                              }
+                              function scan() {
+                                scanRoot(document);
+                                try {
+                                  Array.prototype.forEach.call(document.querySelectorAll('iframe'), function(f) {
+                                    try { if (f.contentDocument) scanRoot(f.contentDocument); } catch(e) {}
+                                  });
+                                } catch(e) {}
+                              }
+                              scan();
+                              window.__ncPulsaOmniTimer = window.setInterval(scan, 500);
+                              new MutationObserver(scan).observe(document.documentElement, {childList:true,subtree:true,characterData:true});
+                            })();
+                        """.trimIndent()
+                        view.evaluateJavascript(detector, null)
+                    }
                 }
-            },
-            update = { }
-        )
-    }
+                loadUrl(TELKOMSEL_OMNI_URL)
+            }
+        },
+        update = { }
+    )
 }
