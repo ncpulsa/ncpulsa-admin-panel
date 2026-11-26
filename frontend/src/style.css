@@ -130,3 +130,27 @@ body{background:#f3f6ff;color:#15213d}
 .wallet-search-field input:focus{outline:none}
 .wallet-search-button{height:46px;min-width:140px;justify-content:center;padding:0 18px;font-size:13px;border-radius:10px}
 @media(max-width:520px){.wallet-search{flex-direction:column;max-width:none;gap:9px}.wallet-search-field{width:100%;height:46px}.wallet-search-button{width:100%;height:46px}}
+
+/* Customer Service live chat inbox */
+.cs-layout{display:grid;grid-template-columns:minmax(260px, .82fr) minmax(0,1.6fr);gap:14px;min-height:540px}
+.cs-inbox,.cs-chat{background:#fff;border:1px solid #dce5f5;border-radius:16px;overflow:hidden;min-width:0}
+.cs-inbox-head,.cs-chat-head{padding:15px 17px;border-bottom:1px solid #e7edf7;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cs-inbox-head h3,.cs-chat-head h3{margin:0;font-size:14px;color:#172341}
+.cs-ticket-list{max-height:650px;overflow:auto}
+.cs-ticket{width:100%;display:block;text-align:left;padding:14px 16px;border:0;border-bottom:1px solid #edf1f8;background:#fff;color:#172341}
+.cs-ticket.active{background:#edf4ff;box-shadow:inset 3px 0 #1769ee}
+.cs-ticket-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.cs-ticket b{font-size:12px}.cs-ticket small{font-size:10px;color:#71809c}
+.cs-ticket p{font-size:11px;color:#687894;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:8px 0 0}
+.cs-status{font-size:9px;padding:4px 7px;border-radius:20px;background:#edf3ff;color:#2865c5;white-space:nowrap}
+.cs-status.new{background:#fff1d9;color:#9b6400}
+.cs-chat{display:flex;flex-direction:column;min-height:540px}
+.cs-chat-meta{font-size:10px;color:#71809c;margin-top:5px}
+.cs-messages{padding:18px;display:flex;flex-direction:column;gap:12px;overflow:auto;flex:1;max-height:560px;background:#f7f9fd}
+.cs-message{max-width:min(82%,560px);padding:11px 13px;border-radius:13px;background:#fff;border:1px solid #e1e8f3;align-self:flex-start;color:#1b2945;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.cs-message.admin{align-self:flex-end;background:#e8f2ff;border-color:#cfe0fa}
+.cs-message small{display:block;margin-top:6px;font-size:9px;color:#71809c}
+.cs-compose{padding:13px;border-top:1px solid #e7edf7;display:flex;gap:9px;align-items:flex-end}
+.cs-compose textarea{flex:1;min-width:0;resize:vertical;min-height:44px;max-height:130px;border:1px solid #d7e1f0;border-radius:10px;padding:11px;color:#172341;background:#fff;font:inherit;font-size:12px}
+.cs-empty{display:grid;place-items:center;flex:1;padding:30px;text-align:center;color:#71809c;font-size:12px}
+@media(max-width:760px){.cs-layout{grid-template-columns:1fr;min-height:0}.cs-ticket-list{max-height:250px}.cs-chat{min-height:460px}.cs-messages{max-height:400px}.cs-message{max-width:90%}}
