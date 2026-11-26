@@ -218,6 +218,22 @@ routes.get('/dashboard', async c => {
 
 
 
+routes.post('/omni/code-status', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const status = String(body.status || '');
+  if (!['success', 'failed'].includes(status)) return c.json({ error: 'Status kode Omni tidak valid.' }, 400);
+  const title = status === 'success'
+    ? 'Kode Telkomsel Omni berhasil terbaca'
+    : 'Gagal mengambil kode Telkomsel Omni';
+  const message = status === 'success'
+    ? 'Kode pembayaran berhasil terbaca. NcPulsa sedang menyiapkan review pembayaran.'
+    : 'Kode pembayaran tidak berhasil diambil. Pembayaran Omni tidak dapat dilanjutkan melalui NcPulsa.';
+  await notifyMember(c.env, member.id, title, message, { event: 'omni_code_status', status });
+  return c.json({ ok: true });
+});
+
 routes.post('/push-token', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
