@@ -448,6 +448,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var plnChecking by remember { mutableStateOf(false) }
     var plnDetailsVisible by remember { mutableStateOf(false) }
     var postpaidReviewVisible by remember { mutableStateOf(false) }
+    var omniReviewVisible by remember { mutableStateOf(false) }
     var purchaseBusy by remember { mutableStateOf(false) }
     var purchaseError by remember { mutableStateOf("") }
     var purchaseNotice by remember { mutableStateOf("") }
