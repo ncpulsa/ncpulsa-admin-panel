@@ -1757,7 +1757,6 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             }
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Pilih jenis riwayat transaksi", color = Color(0xFF64748B), fontSize = 12.sp, fontWeight = FontWeight.Medium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             listOf("Prabayar", "Pascabayar", "Mutasi Saldo").forEachIndexed { index, label ->
                 val active = selectedHistoryTab == index
@@ -1788,11 +1787,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             onValueChange = { historySearch = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            placeholder = { Text(when (selectedHistoryTab) {
-                0 -> "Cari produk, nomor tujuan, atau ID transaksi"
-                1 -> "Cari layanan, ID pelanggan, atau ID transaksi"
-                else -> "Cari keterangan atau nominal mutasi"
-            }, fontSize = 12.sp) },
+            placeholder = { Text("Pencairan", fontSize = 12.sp) },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cari riwayat", tint = Blue) },
             trailingIcon = {
                 if (historySearch.isNotBlank()) IconButton(onClick = { historySearch = "" }) {
