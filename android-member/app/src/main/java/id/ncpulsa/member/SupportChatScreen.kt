@@ -28,7 +28,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -> Unit) {
+fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -> Unit, initialTicketId: String? = null) {
     var tickets by remember { mutableStateOf(emptyList<JSONObject>()) }
     var selectedTicket by remember { mutableStateOf<JSONObject?>(null) }
     var messages by remember { mutableStateOf(emptyList<JSONObject>()) }
@@ -63,8 +63,11 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
         } catch (e: Exception) { error = e.message ?: "Gagal memuat pesan." }
     }
 
-    LaunchedEffect(token) {
+    LaunchedEffect(token, initialTicketId) {
         loadTickets()
+        if (!initialTicketId.isNullOrBlank()) {
+            selectedTicket = tickets.firstOrNull { it.optString("id") == initialTicketId }
+        }
         while (true) {
             delay(10000)
             loadTickets()
