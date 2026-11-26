@@ -1452,6 +1452,8 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     var pngBusyId by remember { mutableStateOf("") }
     var pngMessage by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var selectedDetailItemId by remember { mutableStateOf("") }
     var showPrinterSettings by remember { mutableStateOf(false) }
     var receiptPreviewItemId by remember { mutableStateOf("") }
     LaunchedEffect(receiptPreviewItemId) { onReceiptPreviewChange(receiptPreviewItemId.isNotBlank()) }
@@ -1527,7 +1529,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
                                 bluetoothSettingsPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
                             else scanPairedPrinters()
-                        }) { Icon(Icons.Default.Bluetooth, contentDescription = "Pengaturan printer Bluetooth", tint = Color.White, modifier = Modifier.size(27.dp)) }
+                        }) { Icon(Icons.Default.Settings, contentDescription = "Pengaturan printer Bluetooth", tint = Color.White, modifier = Modifier.size(27.dp)) }
                     }
                 }
                 Column(
@@ -1602,6 +1604,73 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 }
             }
         }
+        if (selectedDetailItemId.isNotBlank() && receiptPreviewItemId.isBlank()) {
+            val detailItem = items.firstOrNull { it.optString("id") == selectedDetailItemId }
+            if (detailItem != null) {
+                val detailStatus = detailItem.optString("status", "pending").lowercase()
+                val transactionId = detailItem.optString("provider_ref").ifBlank { detailItem.optString("id", "-") }
+                val detailDestination = detailItem.optString("destination").ifBlank { "-" }
+                val detailSn = detailItem.optString("serial_number").ifBlank { "Belum tersedia" }
+                Column(modifier.fillMaxSize().background(Page).statusBarsPadding()) {
+                    Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { selectedDetailItemId = "" }) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                            }
+                            Text("Detail Transaksi", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(detailItem.optString("product_name", "Transaksi"), color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    Text(detailStatus.uppercase(), color = when (detailStatus) { "success" -> Color(0xFF16803C); "failed" -> Color(0xFFB42318); else -> Color(0xFFB7791F) }, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                                HorizontalDivider(color = Page)
+                                BillInfoRow("ID transaksi", transactionId)
+                                BillInfoRow("Nomor tujuan", detailDestination)
+                                BillInfoRow("Tanggal / jam", detailItem.optString("created_at").ifBlank { "-" })
+                                BillInfoRow("Nominal", rupiah(detailItem.optLong("selling_price", 0L)))
+                                BillInfoRow("Serial Number (SN)", detailSn)
+                                if (detailItem.optString("provider_message").isNotBlank()) {
+                                    Text(detailItem.optString("provider_message"), color = Color.Gray, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val copyText = "KOMPLAIN TRANSAKSI NCPULSA\n\n" +
+                                    "ID Transaksi: $transactionId\n" +
+                                    "Nomor Tujuan: $detailDestination\n" +
+                                    "Tanggal/Jam: \${detailItem.optString("created_at").ifBlank { "-" }}\n" +
+                                    "Serial Number (SN): $detailSn\n\n" +
+                                    "Status: \${detailStatus.uppercase()}"
+                                clipboard.setText(AnnotatedString(copyText))
+                                Toast.makeText(context, "Detail transaksi berhasil disalin", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Salin Detail untuk Komplain", fontWeight = FontWeight.Bold)
+                        }
+                        if (detailStatus == "success") {
+                            Button(
+                                onClick = { receiptPreviewItemId = selectedDetailItemId; printerError = ""; pngMessage = "" },
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Default.ReceiptLong, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Cetak Struk", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (showPrinterSettings) {
             AlertDialog(onDismissRequest = { showPrinterSettings = false },
                 icon = { Icon(Icons.Default.Bluetooth, contentDescription = null, tint = Blue) },
@@ -1659,7 +1728,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             )
         }
     }
-    if (receiptPreviewItemId.isBlank()) {
+    if (receiptPreviewItemId.isBlank() && selectedDetailItemId.isBlank()) {
     Column(modifier.fillMaxSize().background(Page)) {
         Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1695,12 +1764,12 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             OutlinedButton(
-                                onClick = { receiptPreviewItemId = item.optString("id") },
+                                onClick = { selectedDetailItemId = item.optString("id") },
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(Icons.Default.ReceiptLong, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Cetak struk")
+                                Text("Detail transaksi")
                             }
                         }
                     }
