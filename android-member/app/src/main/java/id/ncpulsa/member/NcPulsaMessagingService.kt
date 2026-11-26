@@ -34,28 +34,30 @@ class NcPulsaMessagingService : FirebaseMessagingService() {
             ?: message.data["title"] ?: "Status transaksi NcPulsa"
         val body = message.notification?.body
             ?: message.data["body"] ?: "Ada pembaruan transaksi Anda."
-        showNotification(this, title, body, message.data["transaction_id"])
+        showNotification(this, title, body, message.data["transaction_id"], message.data["ticket_id"])
     }
 
     companion object {
         const val CHANNEL_ID = "ncpulsa_transaction_updates"
 
-        fun showNotification(context: Context, title: String, body: String, transactionId: String?) {
+        fun showNotification(context: Context, title: String, body: String, transactionId: String?, supportTicketId: String? = null) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 manager.createNotificationChannel(
                     NotificationChannel(CHANNEL_ID, "Status Transaksi", NotificationManager.IMPORTANCE_HIGH)
                         .apply {
-                            description = "Pemberitahuan transaksi berhasil atau gagal"
+                            description = "Pemberitahuan chat dan transaksi NcPulsa"
                             enableVibration(true)
                         }
                 )
             }
             val openApp = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP
                 if (!transactionId.isNullOrBlank()) putExtra("transaction_id", transactionId)
+                if (!supportTicketId.isNullOrBlank()) putExtra("support_ticket_id", supportTicketId)
+                if (!supportTicketId.isNullOrBlank()) putExtra("open_support_chat", true)
             }
-            val requestCode = transactionId?.hashCode() ?: (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
+            val requestCode = (supportTicketId ?: transactionId)?.hashCode() ?: (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
             val pending = PendingIntent.getActivity(
                 context, requestCode, openApp,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
