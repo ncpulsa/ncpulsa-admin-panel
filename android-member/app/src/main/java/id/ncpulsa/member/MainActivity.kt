@@ -922,7 +922,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     .map { (_, rows) -> rows.first() to rows.size }
                     .sortedBy { it.first.lowercase() }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Pilih penyedia layanan terlebih dahulu, seperti saat memilih game. Setelah dipilih, masukkan nomor pelanggan.", color = Color(0xFF64748B), fontSize = 12.sp)
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (postpaidCategories.isEmpty() && !productsLoading) {
                         EmptyHistory("Layanan belum tersedia", "Belum ada kategori pascabayar aktif pada katalog.")
@@ -970,7 +969,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     .distinctBy { it.lowercase() }
                     .sortedBy { it }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Pilih penyedia voucher terlebih dahulu, seperti saat memilih game.", color = Color(0xFF64748B), fontSize = 12.sp)
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (voucherBrands.isEmpty() && !productsLoading) EmptyHistory("Voucher belum tersedia", "Produk voucher belum aktif di katalog.")
                     voucherBrands.forEach { brand ->
@@ -995,7 +993,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         } else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isBlank()) {
                 val walletBrands = products.filter { isEWalletCatalogProduct(it) }.map { walletProviderName(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Pilih penyedia e-wallet terlebih dahulu.", color = Color(0xFF64748B), fontSize = 12.sp)
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (walletBrands.isEmpty() && !productsLoading) EmptyHistory("E-Wallet belum tersedia", "Produk DANA/OVO atau e-wallet lain belum aktif di katalog.")
                     walletBrands.forEach { brand -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedWalletBrand = brand; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
@@ -1003,7 +1000,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             } else if (selectedCategory == "Game" && selectedGameBrand.isBlank()) {
                 val gameBrands = products.filter { isGameCatalogProduct(it) }.map { gameProviderName(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Pilih game terlebih dahulu, lalu masukkan User ID / Player ID.", color = Color(0xFF64748B), fontSize = 12.sp)
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (gameBrands.isEmpty() && !productsLoading) EmptyHistory("Game belum tersedia", "Produk game belum aktif di katalog.")
                     gameBrands.forEach { brand -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedGameBrand = brand; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
@@ -1981,13 +1977,15 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
     }
 
     if (showHistory) {
-        Column(modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { showHistory = false }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Navy) }
-                Text("Riwayat Deposit", color = Navy, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
+        Column(modifier.fillMaxSize().background(Page)) {
+            Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { showHistory = false }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White) }
+                    Text("Riwayat Deposit", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White) }
+                }
             }
-            Text("Pantau status permintaan deposit yang pernah Anda buat.", color = Color.Gray, fontSize = 13.sp)
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (loading) CircularProgressIndicator()
             if (!loading && deposits.isEmpty()) EmptyHistory("Belum ada deposit", "Permintaan deposit yang dibuat akan tampil di halaman ini.")
             deposits.forEach { item ->
@@ -2042,6 +2040,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                         if (item.optString("admin_note").isNotBlank()) Text("Catatan: " + item.optString("admin_note"), color = Color.Gray, fontSize = 12.sp)
                     }
                 }
+            }
             }
         }
         return
