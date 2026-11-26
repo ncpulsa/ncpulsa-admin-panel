@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -137,42 +138,62 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon" || categoryKey == "e-wallet"
     val walletCategory = categoryKey == "e-wallet"
     val gameCategory = categoryKey == "game"
-    val detectedOperator = if (mobileCategory && !walletCategory) detectIndonesianOperator(args.destination) else null
+    val detectedOperator = remember(args.destination, mobileCategory, walletCategory) {
+        if (mobileCategory && !walletCategory) detectIndonesianOperator(args.destination) else null
+    }
     var productMenuExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var selectedProductGroup by androidx.compose.runtime.remember(args.category, args.destination) { androidx.compose.runtime.mutableStateOf("") }
-    val categoryProducts = (if ((mobileCategory && !walletCategory && detectedOperator == null)) emptyList() else args.products.filter { p ->
-        val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
-        val postpaid = p.optString("product_type").equals("postpaid", true)
-        val providerCategory = p.optString("category").trim()
-        val matchesCategory = when (categoryKey) {
-            "pulsa" -> !postpaid && providerCategory.equals("Pulsa", true)
-            "paket data" -> !postpaid && providerCategory.equals("Data", true)
-            "paket telepon", "paket sms & telepon" -> !postpaid && providerCategory.equals("Paket SMS & Telpon", true)
-            "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
-            "aktivasi voucher" -> !postpaid && providerCategory.equals("Aktivasi Voucher", true)
-            "aktivasi perdana" -> !postpaid && providerCategory.equals("Aktivasi Perdana", true)
-            "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && walletProviderName(p).equals(args.brandFilter, true)
-            "token pln" -> !postpaid && providerCategory.equals("PLN", true)
-            "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
-            "tv" -> !postpaid && providerCategory.equals("TV", true)
-            "pln pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("pln", "listrik").any(haystack::contains)
-            "internet pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
-            "telepon pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("telepon", "telkom", "speedy").any(haystack::contains)
-            "pascabayar lainnya" -> postpaid && providerCategory.equals("Pascabayar", true)
-            else -> if (categoryKey.startsWith("pascabayar:")) {
-                postpaid && providerCategory.equals(args.category.substringAfter(":", "").trim(), true)
-            } else false
+    var selectedProductGroup by remember(args.category) { androidx.compose.runtime.mutableStateOf("") }
+
+    // Cache category filtering and sorting until the catalog inputs change.
+    // Phone typing only filters this prepared list; it no longer sorts the full catalog.
+    val baseCategoryProducts = remember(args.category, args.brandFilter, args.products, args.plnInquiry) {
+        args.products.filter { p ->
+            val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
+            val postpaid = p.optString("product_type").equals("postpaid", true)
+            val providerCategory = p.optString("category").trim()
+            val matchesCategory = when (categoryKey) {
+                "pulsa" -> !postpaid && providerCategory.equals("Pulsa", true)
+                "paket data" -> !postpaid && providerCategory.equals("Data", true)
+                "paket telepon", "paket sms & telepon" -> !postpaid && providerCategory.equals("Paket SMS & Telpon", true)
+                "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
+                "aktivasi voucher" -> !postpaid && providerCategory.equals("Aktivasi Voucher", true)
+                "aktivasi perdana" -> !postpaid && providerCategory.equals("Aktivasi Perdana", true)
+                "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && walletProviderName(p).equals(args.brandFilter, true)
+                "token pln" -> !postpaid && providerCategory.equals("PLN", true)
+                "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
+                "tv" -> !postpaid && providerCategory.equals("TV", true)
+                "pln pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("pln", "listrik").any(haystack::contains)
+                "internet pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
+                "telepon pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("telepon", "telkom", "speedy").any(haystack::contains)
+                "pascabayar lainnya" -> postpaid && providerCategory.equals("Pascabayar", true)
+                else -> if (categoryKey.startsWith("pascabayar:")) {
+                    postpaid && providerCategory.equals(args.category.substringAfter(":", "").trim(), true)
+                } else false
+            }
+            matchesCategory && (categoryKey != "token pln" || args.plnInquiry != null)
+        }.sortedWith(compareBy<JSONObject> { productNominal(it) ?: Double.MAX_VALUE }.thenBy { it.optString("name") })
+    }
+
+    val categoryProducts = remember(baseCategoryProducts, detectedOperator, mobileCategory, walletCategory) {
+        when {
+            mobileCategory && !walletCategory && detectedOperator == null -> emptyList()
+            detectedOperator == null -> baseCategoryProducts
+            else -> baseCategoryProducts.filter { product ->
+                val haystack = "${product.optString("name")} ${product.optString("brand")} ${product.optString("category")} ${product.optString("code")}".lowercase()
+                detectedOperator.aliases.any(haystack::contains)
+            }
         }
-        matchesCategory && (categoryKey != "token pln" || args.plnInquiry != null) && (detectedOperator == null || detectedOperator.aliases.any(haystack::contains))
-    }).sortedWith(compareBy<JSONObject> { productNominal(it) ?: Double.MAX_VALUE }.thenBy { it.optString("name") })
+    }
     fun groupName(product: JSONObject): String {
         val name = product.optString("name").replace(Regex("\\d[\\d.,]*"), " ")
             .replace(Regex("\\s+"), " ").trim()
         return name.ifBlank { product.optString("brand").trim() }.ifBlank { "Produk lainnya" }
     }
-    val productGroups = categoryProducts.map(::groupName).distinct().sorted()
-    val visibleProducts = if (selectedProductGroup.isBlank()) categoryProducts
+    val productGroups = remember(categoryProducts) { categoryProducts.map(::groupName).distinct().sorted() }
+    val visibleProducts = remember(categoryProducts, selectedProductGroup) {
+        if (selectedProductGroup.isBlank()) categoryProducts
         else categoryProducts.filter { groupName(it) == selectedProductGroup }
+    }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
