@@ -1046,41 +1046,40 @@ private fun PhotoBanner(imageRes: Int) {
 private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         color = Color.White,
-        shadowElevation = 6.dp,
-        modifier = Modifier.width(72.dp).height(104.dp)
+        shadowElevation = 0.dp,
+        modifier = Modifier.width(72.dp).height(108.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Brush.linearGradient(listOf(Color.White, Color(0xFFF7FAFF))))
-                .padding(horizontal = 4.dp, vertical = 9.dp),
+                .padding(horizontal = 3.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+            verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically)
         ) {
             Surface(
-                shape = RoundedCornerShape(15.dp),
-                color = Color.White,
-                shadowElevation = 3.dp,
-                modifier = Modifier.size(48.dp)
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xFFE5DEFF),
+                shadowElevation = 0.dp,
+                modifier = Modifier.size(58.dp)
             ) {
                 Box(
                     modifier = Modifier.padding(3.dp)
-                        .background(Color(0xFFE8F2FF), RoundedCornerShape(12.dp)),
+                        .background(Brush.linearGradient(listOf(Color(0xFFECE5FF), Color(0xFFDCD5FF))), RoundedCornerShape(20.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         icon,
                         contentDescription = label,
-                        tint = Color(0xFF1677F2),
-                        modifier = Modifier.size(29.dp)
+                        tint = Color(0xFF3510B8),
+                        modifier = Modifier.size(32.dp)
                     )
                 }
             }
             Text(
                 label,
-                color = Navy,
+                color = Color(0xFF17105F),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
