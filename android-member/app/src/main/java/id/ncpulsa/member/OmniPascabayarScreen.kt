@@ -1,6 +1,10 @@
 package id.ncpulsa.member
 
 import android.annotation.SuppressLint
+import android.content.ClipboardManager
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -25,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
 import java.net.URI
 import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
@@ -64,6 +69,7 @@ fun OmniPascabayarScreen(
     onCodeDetected: (String) -> Unit,
     onCodeStatus: (String) -> Unit
 ) {
+    val context = LocalContext.current
     var pageMessage by remember { mutableStateOf("Pilih paket Telkomsel sampai kode pembayaran ditampilkan. Kode akan dikirim otomatis ke review NcPulsa.") }
     val bridge = remember(onCodeDetected, onCodeStatus) {
         OmniPaymentCodeBridge(
@@ -126,6 +132,20 @@ fun OmniPascabayarScreen(
                 scanner.close()
             }
         }
+    }
+
+    // Capture the payment token when the customer taps Telkomsel's Copy button.
+    DisposableEffect(context, bridge) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val listener = ClipboardManager.OnPrimaryClipChangedListener {
+            runCatching {
+                val clip = clipboard.primaryClip
+                val copied = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(context).toString() else ""
+                Regex("(?<!\\d)\\d{9}(?!\\d)").find(copied)?.value?.let { bridge.onPaymentCode(it) }
+            }
+        }
+        clipboard.addPrimaryClipChangedListener(listener)
+        onDispose { clipboard.removePrimaryClipChangedListener(listener) }
     }
 
     Column(
