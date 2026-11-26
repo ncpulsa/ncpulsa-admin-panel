@@ -119,7 +119,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
     val legacySessionToken = prefs.getString("session_token", null)
     if (sessionPrefs.getString("session_token", null).isNullOrBlank() && !legacySessionToken.isNullOrBlank()) {
         sessionPrefs.edit().putString("session_token", legacySessionToken).apply()
-        sessionPrefs.edit().remove("session_token").apply()
+        prefs.edit().remove("session_token").apply()
     }
     var token by remember { mutableStateOf(sessionPrefs.getString("session_token", null)) }
     var memberName by remember { mutableStateOf("") }
