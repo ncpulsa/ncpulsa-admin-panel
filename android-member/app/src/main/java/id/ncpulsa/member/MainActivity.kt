@@ -1299,7 +1299,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         field("NAMA", receiptValue(transaction, "customer_name", "name"))
         field("TRF/DAYA", receiptValue(transaction, "tariff", "segment_power", "power", "daya"))
         field("TAGIHAN", money(receiptMoney(transaction, "bill_amount", "customer_amount")))
-        field("PLN REFF", receiptValue(transaction, "pln_ref", "pln_reff", "reference_number", "pln_reference"))
+        field("PLN REFF", receiptValue(transaction, "pln_ref", "pln_reff", "reference_number", "pln_reference", "serial_number"))
         field("BL/TH", receiptValue(transaction, "bill_period", "period", "periode"))
         field("STD MTR", receiptValue(transaction, "meter_reading", "meter_start_end", "std_mtr"))
         field("DENDA", money(receiptMoney(transaction, "penalty", "denda")))
@@ -1340,16 +1340,25 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
         textSize = 20f
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
     }
-    val lineHeight = 29f
     val lines = receipt.trimEnd().split("\n")
-    val height = (padding * 2 + lines.size * lineHeight).toInt().coerceAtLeast(200)
+    val tokenHeading = lines.indexOf("-- TOKEN --")
+    val tokenLineIndices = if (tokenHeading >= 0) (tokenHeading + 2)..(tokenHeading + 3) else IntRange.EMPTY
+    val normalHeight = 29f
+    val tokenHeight = 47f
+    val contentHeight = lines.indices.sumOf { if (it in tokenLineIndices) tokenHeight.toDouble() else normalHeight.toDouble() }.toFloat()
+    val height = (padding * 2 + contentHeight).toInt().coerceAtLeast(200)
     return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
         val canvas = Canvas(bitmap)
         canvas.drawColor(android.graphics.Color.WHITE)
-        var y = padding - paint.ascent()
-        lines.forEach { line ->
-            canvas.drawText(line, padding, y, paint)
-            y += lineHeight
+        var y = padding
+        lines.forEachIndexed { index, line ->
+            val isTokenLine = index in tokenLineIndices && line.isNotBlank()
+            paint.textSize = if (isTokenLine) 34f else 20f
+            paint.typeface = Typeface.create(Typeface.MONOSPACE, if (isTokenLine) Typeface.BOLD else Typeface.NORMAL)
+            val x = if (isTokenLine) (width - paint.measureText(line)) / 2f else padding
+            y += if (isTokenLine) 38f else 24f
+            canvas.drawText(line, x.coerceAtLeast(padding), y, paint)
+            y += if (isTokenLine) 9f else 5f
         }
     }
 }
