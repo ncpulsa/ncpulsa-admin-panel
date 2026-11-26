@@ -183,7 +183,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
             } catch (e: Exception) {
                 error = e.message ?: "Gagal memuat data akun."
                 if (error.contains("Sesi member", true) || error.contains("Autentikasi", true)) {
-                    prefs.edit().remove("session_token").apply()
+                    sessionPrefs.edit().remove("session_token").apply()
                     token = null
                 }
             } finally {
@@ -224,7 +224,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         try {
                             val result = NcPulsaApi.register(username, name, phone, email, password, referralCode)
                             val newToken = result.getString("token")
-                            prefs.edit().putString("session_token", newToken).apply()
+                            sessionPrefs.edit().putString("session_token", newToken).apply()
                             token = newToken
                         } catch (e: Exception) { error = e.message ?: "Registrasi gagal." }
                         finally { loading = false }
@@ -323,7 +323,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         shopName = newName
                         prefs.edit().putString("shop_name_" + memberUsername.lowercase(), newName).apply()
                     }, onLogout = {
-                        prefs.edit().remove("session_token").apply()
+                        sessionPrefs.edit().remove("session_token").apply()
                         token = null
                         selectedTab = 0
                     })
