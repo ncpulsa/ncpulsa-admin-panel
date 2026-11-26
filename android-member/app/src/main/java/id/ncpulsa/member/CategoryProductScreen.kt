@@ -487,7 +487,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                                 )
                                 Text(
                                     text = card.price,
-                                    color = Color(0xFF4146D8), fontWeight = FontWeight.SemiBold, fontSize = 15.sp
+                                    color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 15.sp
                                 )
                                 if (card.showDescription) {
                                     Text(card.description, color = Color(0xFF64748B), fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2)
