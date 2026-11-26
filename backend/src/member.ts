@@ -312,7 +312,7 @@ routes.get('/products', async c => {
 routes.get('/transactions', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const rows = await c.env.DB.prepare('SELECT t.id,t.provider_ref,t.destination,t.selling_price,t.status,t.serial_number,t.provider_message,t.created_at,p.name product_name,p.product_type FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.user_id=? ORDER BY t.created_at DESC LIMIT 100').bind(member.id).all();
+  const rows = await c.env.DB.prepare('SELECT t.id,t.provider_ref,t.destination,t.selling_price,t.status,t.serial_number,t.provider_message,t.created_at,t.product_id,p.name product_name,p.product_type FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.user_id=? ORDER BY t.created_at DESC LIMIT 100').bind(member.id).all();
   return c.json({ items: rows.results });
 });
 
