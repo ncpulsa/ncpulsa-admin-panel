@@ -399,17 +399,18 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     ) { granted ->
         if (!granted) android.util.Log.w("NcPulsaFCM", "Izin notifikasi Omni tidak diberikan")
     }
-    LaunchedEffect(selectedCategory) {
-        if (selectedCategory == "Omni Pascabayar" && Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) omniNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
+
     val purchasePrefs = remember { context.getSharedPreferences("ncpulsa_purchase", 0) }
     var products by remember { mutableStateOf(emptyList<JSONObject>()) }
     var productsLoading by remember { mutableStateOf(true) }
     var productsError by remember { mutableStateOf("") }
     var productRefresh by remember { mutableIntStateOf(0) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(selectedCategory) {
+        if (selectedCategory == "Omni Pascabayar" && Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) omniNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
     var showAllCategories by remember { mutableStateOf(true) }
     var selectedWalletBrand by remember { mutableStateOf("") }
     var selectedGameBrand by remember { mutableStateOf("") }
