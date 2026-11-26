@@ -15,6 +15,7 @@ on:
     branches:
       - "main"
       - "feature/ncpulsa-android-member"
+      - "feature/member-live-chat-customer-service"
     paths:
       - "android-member/**"
       - "backend/**"
