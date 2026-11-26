@@ -1216,6 +1216,15 @@ private fun receiptMoney(transaction: JSONObject, vararg keys: String): Long? {
     return null
 }
 
+private fun parsePlnNominal(productName: String): Long? {
+    val match = Regex("(?<!\\d)(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,})(?!\\d)").find(productName) ?: return null
+    return match.value.replace(".", "").replace(",", "").toLongOrNull()
+}
+
+private fun formatPlnMoney(value: Long?): String = value?.let {
+    "RP. " + NumberFormat.getNumberInstance(Locale("id", "ID")).format(it) + ",00"
+} ?: "-"
+
 private fun formatReceiptDate(raw: String): String {
     return try {
         val input = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
@@ -1248,7 +1257,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         out.appendLine(prefix + lines.first())
         lines.drop(1).forEach { out.appendLine(" ".repeat(prefix.length) + it) }
     }
-    fun money(value: Long?): String = value?.let { rupiah(it) } ?: "-"
+    fun money(value: Long?): String = formatPlnMoney(value)
     val productName = transaction.optString("product_name", "")
     val productType = transaction.optString("product_type", "").lowercase()
     val isPlnPostpaid = productType == "postpaid" &&
@@ -1266,7 +1275,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         field("IDPEL", receiptValue(transaction, "customer_no", "destination"))
         field("NAMA", receiptValue(transaction, "customer_name", "name"))
         field("TRF/DAYA", receiptValue(transaction, "segment_power", "tariff", "power", "daya"))
-        val nominal = receiptMoney(transaction, "nominal", "token_amount", "product_nominal", "amount")
+        val nominal = receiptMoney(transaction, "nominal", "token_amount", "product_nominal", "amount") ?: parsePlnNominal(productName)
         val adminBank = receiptMoney(transaction, "bank_admin", "admin_bank")
         val subtotal = receiptMoney(transaction, "subtotal", "sub_total") ?: nominal?.plus(adminBank ?: 0L)
         val totalBayar = receiptMoney(transaction, "customer_amount", "total_amount") ?: price
