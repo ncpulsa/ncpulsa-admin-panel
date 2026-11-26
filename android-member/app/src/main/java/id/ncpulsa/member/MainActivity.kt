@@ -1454,6 +1454,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var selectedDetailItemId by remember { mutableStateOf("") }
+    var selectedDetailItem by remember { mutableStateOf<JSONObject?>(null) }
     var showPrinterSettings by remember { mutableStateOf(false) }
     var receiptPreviewItemId by remember { mutableStateOf("") }
     LaunchedEffect(receiptPreviewItemId) { onReceiptPreviewChange(receiptPreviewItemId.isNotBlank()) }
@@ -1605,7 +1606,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             }
         }
         if (selectedDetailItemId.isNotBlank() && receiptPreviewItemId.isBlank()) {
-            val detailItem = items.firstOrNull { it.optString("id") == selectedDetailItemId }
+            val detailItem = selectedDetailItem ?: items.firstOrNull { it.optString("id") == selectedDetailItemId }
             if (detailItem != null) {
                 val detailStatus = detailItem.optString("status", "pending").lowercase()
                 val transactionId = detailItem.optString("provider_ref").ifBlank { detailItem.optString("id", "-") }
@@ -1614,7 +1615,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 Column(modifier.fillMaxSize().background(Page).statusBarsPadding()) {
                     Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp) {
                         Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { selectedDetailItemId = "" }) {
+                            IconButton(onClick = { selectedDetailItemId = ""; selectedDetailItem = null }) {
                                 Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
                             }
                             Text("Detail Transaksi", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -1765,7 +1766,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             OutlinedButton(
-                                onClick = { selectedDetailItemId = item.optString("id") },
+                                onClick = { selectedDetailItem = item; selectedDetailItemId = item.optString("id") },
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(Icons.Default.ReceiptLong, contentDescription = null)
