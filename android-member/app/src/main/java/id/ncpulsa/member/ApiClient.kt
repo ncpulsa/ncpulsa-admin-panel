@@ -64,6 +64,9 @@ object NcPulsaApi {
     suspend fun registerFcmToken(fcmToken: String, token: String) =
         request("/api/member/push-token", "POST", JSONObject().put("token", fcmToken).put("platform", "android"), token)
 
+    suspend fun notifyOmniCodeStatus(status: String, token: String) =
+        request("/api/member/omni/code-status", "POST", JSONObject().put("status", status), token)
+
     suspend fun notifications(token: String) = request("/api/member/notifications", token = token)
     suspend fun markNotificationRead(id: String, token: String) = request("/api/member/notifications/$id/read", "POST", JSONObject(), token)
     suspend fun deposits(token: String) = request("/api/member/deposits", token = token)
