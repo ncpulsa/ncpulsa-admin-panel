@@ -27,6 +27,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -604,7 +605,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         Text(if (showAllCategories) "Tutup  ›" else "Lihat Semua  ›", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     }
                 }
-                Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp))
+                Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
                     CategoryShortcut("Data", Icons.Default.Language) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
