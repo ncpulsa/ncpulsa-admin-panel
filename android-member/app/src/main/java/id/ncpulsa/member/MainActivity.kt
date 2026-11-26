@@ -1920,7 +1920,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                 Text("Riwayat Deposit", color = Navy, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang") }
             }
-            Text("Pantau status seluruh permintaan deposit dan perubahan saldo akun.", color = Color.Gray, fontSize = 13.sp)
+            Text("Pantau status permintaan deposit yang pernah Anda buat.", color = Color.Gray, fontSize = 13.sp)
             if (loading) CircularProgressIndicator()
             if (!loading && deposits.isEmpty()) EmptyHistory("Belum ada deposit", "Permintaan deposit yang dibuat akan tampil di halaman ini.")
             deposits.forEach { item ->
