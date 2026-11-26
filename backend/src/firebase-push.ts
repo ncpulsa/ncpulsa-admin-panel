@@ -72,18 +72,8 @@ export async function sendMemberPush(
       body: JSON.stringify({
         message: {
           token: row.token,
-          notification: { title, body },
           data: { title, body, ...data },
-          android: {
-            priority: 'HIGH',
-            notification: {
-              channel_id: 'ncpulsa_transaction_updates',
-              icon: 'ic_stat_ncpulsa',
-              color: '#0D48A5',
-              sound: 'default',
-              default_vibrate_timings: true
-            }
-          }
+          android: { priority: 'HIGH' }
         }
       })
     });
