@@ -87,7 +87,7 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
 
     Column(modifier.fillMaxSize().background(Color(0xFFF4F7FB))) {
         Row(
-            Modifier.fillMaxWidth().background(Color(0xFF126A78)).statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().background(Color(0xFF17A2B8)).statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = { if (selectedTicket != null) selectedTicket = null else onBack() }) {
@@ -113,7 +113,7 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
         if (selectedTicket == null) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Bantuan & percakapan", color = Color(0xFF174B55), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Bantuan & percakapan", color = Color(0xFF17A2B8), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                     Text("Tim NcPulsa akan membalas melalui chat ini.", color = Color(0xFF64748B), fontSize = 12.sp)
                 }
                 Button(onClick = { showNewTicket = true }, shape = RoundedCornerShape(12.dp)) { Text("Chat baru") }
@@ -123,7 +123,7 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
             } else if (tickets.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Belum ada percakapan", color = Color(0xFF174B55), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text("Belum ada percakapan", color = Color(0xFF17A2B8), fontWeight = FontWeight.Bold, fontSize = 17.sp)
                         Spacer(Modifier.height(6.dp))
                         Text("Tekan Chat baru untuk menghubungi Customer Service.", color = Color(0xFF64748B), fontSize = 12.sp)
                         Spacer(Modifier.height(14.dp))
@@ -136,7 +136,7 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
                         Card(onClick = { selectedTicket = ticket }, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                             Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(ticket.optString("subject", "Bantuan NcPulsa"), modifier = Modifier.weight(1f), color = Color(0xFF174B55), fontWeight = FontWeight.Bold)
+                                    Text(ticket.optString("subject", "Bantuan NcPulsa"), modifier = Modifier.weight(1f), color = Color(0xFF17A2B8), fontWeight = FontWeight.Bold)
                                     Text(ticket.optString("status", "new").uppercase(), color = Color(0xFF17A2B8), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Text(ticket.optString("last_message", "Belum ada pesan"), color = Color(0xFF64748B), fontSize = 12.sp, maxLines = 2)
@@ -161,7 +161,7 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
                                 RoundedCornerShape(14.dp)
                             ).padding(12.dp)
                         ) {
-                            Text(message.optString("message"), color = Color(0xFF174B55), fontSize = 13.sp)
+                            Text(message.optString("message"), color = Color(0xFF17A2B8), fontSize = 13.sp)
                             Spacer(Modifier.height(4.dp))
                             Text(if (mine) "Anda" else "Customer Service", color = Color(0xFF64748B), fontSize = 9.sp)
                         }
