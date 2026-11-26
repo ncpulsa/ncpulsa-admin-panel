@@ -637,6 +637,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
                 }
             }
+        }
         } else {
             val categoryTitle = when (favoritePage) {
                 "add" -> "Tambah Favorit"
