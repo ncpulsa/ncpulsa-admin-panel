@@ -123,7 +123,7 @@ fun OmniPascabayarScreen(
                                 }
                         }
                     }
-                    handler.postDelayed(this, 1200)
+                    handler.postDelayed(this, 350)
                 }
             }
             handler.post(scanTask)
