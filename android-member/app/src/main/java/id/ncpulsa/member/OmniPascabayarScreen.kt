@@ -71,16 +71,13 @@ fun OmniPascabayarScreen(
 ) {
     val context = LocalContext.current
     var webViewForQr by remember { mutableStateOf<WebView?>(null) }
-    var pageMessage by remember { mutableStateOf("Pilih paket Telkomsel sampai kode pembayaran ditampilkan. Kode akan dikirim otomatis ke review NcPulsa.") }
     val bridge = remember(onCodeDetected, onCodeStatus) {
         OmniPaymentCodeBridge(
             onCode = { code ->
-                pageMessage = "Kode bayar terdeteksi. NcPulsa sedang memeriksa tagihan…"
                 onCodeStatus("success")
                 onCodeDetected(code)
             },
             onFailure = {
-                pageMessage = "Gagal mengambil kode pembayaran. Pembayaran Omni tidak dapat dilanjutkan."
                 onCodeStatus("failed")
             }
         )
@@ -155,10 +152,8 @@ fun OmniPascabayarScreen(
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().background(Color.White).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             androidx.compose.material3.Text("Telkomsel Omni", style = androidx.compose.material3.MaterialTheme.typography.titleLarge, color = Color(0xFF123047))
-            androidx.compose.material3.Text(pageMessage, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = Color(0xFF526477))
         }
 
         AndroidView(
@@ -199,7 +194,6 @@ fun OmniPascabayarScreen(
                             error: android.webkit.WebResourceError
                         ) {
                             if (request.isForMainFrame) {
-                                pageMessage = "Halaman Omni gagal dimuat (${error.errorCode}: ${error.description}). Periksa koneksi internet lalu coba muat ulang."
                                 bridge.failOnce()
                             }
                         }
