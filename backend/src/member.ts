@@ -230,8 +230,8 @@ routes.post('/omni/code-status', async c => {
   const message = status === 'success'
     ? 'Kode pembayaran berhasil terbaca. NcPulsa sedang menyiapkan review pembayaran.'
     : 'Kode pembayaran tidak berhasil diambil. Pembayaran Omni tidak dapat dilanjutkan melalui NcPulsa.';
-  await notifyMember(c.env, member.id, title, message, { event: 'omni_code_status', status });
-  return c.json({ ok: true });
+  const pushSent = await notifyMember(c.env, member.id, title, message, { event: 'omni_code_status', status });
+  return c.json({ ok: true, push_sent: pushSent });
 });
 
 routes.post('/push-token', async c => {
