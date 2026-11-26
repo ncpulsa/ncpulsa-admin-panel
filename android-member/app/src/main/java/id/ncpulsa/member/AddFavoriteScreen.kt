@@ -23,7 +23,7 @@ internal fun AddFavoriteScreen(
     error: String
 ) {
     Column(
-        Modifier.fillMaxWidth().background(Color(0xFFF3F3FF)).padding(18.dp),
+        Modifier.fillMaxWidth().background(Color(0xFFEAF8FA)).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         OutlinedTextField(
@@ -45,7 +45,7 @@ internal fun AddFavoriteScreen(
             enabled = name.isNotBlank() && phone.filter(Char::isDigit).length >= 10,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF303FCB))
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
         ) {
             Text("Simpan Favorit", fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
