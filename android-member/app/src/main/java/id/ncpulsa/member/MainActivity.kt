@@ -1442,6 +1442,10 @@ private class TornReceiptShape : Shape {
 @Composable
 private fun TransactionsScreen(token: String, shopName: String, modifier: Modifier = Modifier, onReceiptPreviewChange: (Boolean) -> Unit, onBack: () -> Unit) {
     var items by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var walletItems by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var walletLoading by remember { mutableStateOf(false) }
+    var walletError by remember { mutableStateOf("") }
+    var selectedHistoryTab by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
@@ -1504,6 +1508,21 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
         } catch (e: Exception) {
             error = e.message ?: "Riwayat transaksi gagal dimuat."
         } finally { loading = false }
+    }
+    LaunchedEffect(token, refresh, selectedHistoryTab) {
+        if (selectedHistoryTab == 2) {
+            walletLoading = true
+            walletError = ""
+            try {
+                val response = NcPulsaApi.walletLedger(token)
+                val rows = response.optJSONArray("items")
+                walletItems = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+            } catch (e: Exception) {
+                walletError = e.message ?: "Mutasi saldo gagal dimuat."
+            } finally {
+                walletLoading = false
+            }
+        }
     }
     if (receiptPreviewItemId.isNotBlank()) {
         val receiptItem = items.firstOrNull { it.optString("id") == receiptPreviewItemId }
@@ -1740,11 +1759,51 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             }
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Data transaksi akun Anda dari server NcPulsa.", color = Color.Gray, fontSize = 13.sp)
+        Text("Pilih jenis riwayat yang ingin Anda lihat.", color = Color.Gray, fontSize = 13.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Prabayar", "Pascabayar", "Mutasi Saldo").forEachIndexed { index, label ->
+                FilterChip(
+                    selected = selectedHistoryTab == index,
+                    onClick = { selectedHistoryTab = index },
+                    label = { Text(label, maxLines = 1, fontSize = 11.sp) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        if (selectedHistoryTab == 2) {
+            if (walletLoading) CircularProgressIndicator()
+            if (walletError.isNotBlank()) Text(walletError, color = Color(0xFFB42318), fontSize = 13.sp)
+            if (!walletLoading && walletError.isBlank() && walletItems.isEmpty()) {
+                EmptyHistory("Belum ada mutasi saldo", "Penambahan dan pemakaian saldo akan tercatat di sini.")
+            }
+            walletItems.forEach { entry ->
+                val positive = entry.optString("direction", "").equals("credit", true)
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (positive) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward, contentDescription = null, tint = if (positive) Color(0xFF16803C) else Color(0xFFB42318))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(entry.optString("description", "Mutasi saldo"), color = Navy, fontWeight = FontWeight.SemiBold)
+                            Text(entry.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
+                        }
+                        Text((if (positive) "+" else "-") + rupiah(kotlin.math.abs(entry.optLong("amount", 0L))), color = if (positive) Color(0xFF16803C) else Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        } else {
+        val visibleItems = items.filter { item ->
+            val postpaid = item.optString("product_type").equals("postpaid", true)
+            if (selectedHistoryTab == 1) postpaid else !postpaid
+        }
         if (loading) CircularProgressIndicator()
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
-        if (!loading && error.isBlank() && items.isEmpty()) EmptyHistory("Belum ada transaksi", "Transaksi yang sudah dibuat akan muncul di sini.")
-        items.forEach { item ->
+        if (!loading && error.isBlank() && visibleItems.isEmpty()) {
+            EmptyHistory(
+                if (selectedHistoryTab == 1) "Belum ada transaksi pascabayar" else "Belum ada transaksi prabayar",
+                if (selectedHistoryTab == 1) "Pembayaran tagihan yang Anda lakukan akan muncul di sini." else "Pembelian pulsa dan produk digital Anda akan muncul di sini."
+            )
+        }
+        visibleItems.forEach { item ->
             val status = item.optString("status", "pending").lowercase()
             val statusColor = when (status) { "success" -> Color(0xFF16803C); "failed" -> Color(0xFFB42318); else -> Color(0xFFB7791F) }
             Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1804,13 +1863,13 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             }
         }
         }
+        }
     }
     }
 }
 
 @Composable
 private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier = Modifier, onBack: () -> Unit) {
-    var items by remember { mutableStateOf(emptyList<JSONObject>()) }
     var deposits by remember { mutableStateOf(emptyList<JSONObject>()) }
     var bankAccounts by remember { mutableStateOf(emptyList<JSONObject>()) }
     var bankError by remember { mutableStateOf("") }
@@ -1835,9 +1894,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
         loading = true
         error = ""
         try {
-            val walletResponse = NcPulsaApi.walletLedger(token)
-            val walletRows = walletResponse.optJSONArray("items")
-            items = (0 until (walletRows?.length() ?: 0)).mapNotNull { walletRows?.optJSONObject(it) }
             val depositResponse = NcPulsaApi.deposits(token)
             val depositRows = depositResponse.optJSONArray("items")
             deposits = (0 until (depositRows?.length() ?: 0)).mapNotNull { depositRows?.optJSONObject(it) }
@@ -1917,22 +1973,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                             Text("Batas pembayaran: " + item.optString("expires_at"), color = Color.Gray, fontSize = 11.sp)
                         }
                         if (item.optString("admin_note").isNotBlank()) Text("Catatan: " + item.optString("admin_note"), color = Color.Gray, fontSize = 12.sp)
-                    }
-                }
-            }
-            Text("Mutasi saldo", color = Navy, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            if (!loading && items.isEmpty()) EmptyHistory("Belum ada mutasi saldo", "Penambahan dan pemakaian saldo akan tercatat di sini.")
-            items.forEach { item ->
-                val positive = item.optString("direction", "").equals("credit", true)
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (positive) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward, contentDescription = null, tint = if (positive) Color(0xFF16803C) else Color(0xFFB42318))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(item.optString("description", "Mutasi saldo"), color = Navy, fontWeight = FontWeight.SemiBold)
-                            Text(item.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
-                        }
-                        Text((if (positive) "+" else "-") + rupiah(kotlin.math.abs(item.optLong("amount", 0L))), color = if (positive) Color(0xFF16803C) else Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
             }
