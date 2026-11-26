@@ -1198,6 +1198,33 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
     }
 }
 
+private fun receiptValue(transaction: JSONObject, vararg keys: String): String {
+    for (key in keys) {
+        val value = transaction.optString(key).trim()
+        if (value.isNotBlank() && value != "null" && value != "0") return value
+    }
+    return "-"
+}
+
+private fun receiptMoney(transaction: JSONObject, vararg keys: String): Long? {
+    for (key in keys) {
+        if (transaction.has(key) && !transaction.isNull(key)) {
+            val value = transaction.optLong(key, Long.MIN_VALUE)
+            if (value != Long.MIN_VALUE) return value
+        }
+    }
+    return null
+}
+
+private fun formatReceiptDate(raw: String): String {
+    return try {
+        val input = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+        input.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        val date = input.parse(raw.take(19)) ?: return raw
+        java.text.SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.US).format(date) + " (CU)"
+    } catch (_: Exception) { raw }
+}
+
 private fun formatThermalReceipt(shopName: String, transaction: JSONObject, price: Long, columns: Int): String {
     val width = columns.coerceIn(24, 48)
     val labelWidth = 12
@@ -1221,13 +1248,74 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         out.appendLine(prefix + lines.first())
         lines.drop(1).forEach { out.appendLine(" ".repeat(prefix.length) + it) }
     }
-    centered(shopName.ifBlank { "NC PULSA" }.uppercase())
-    centered(transaction.optString("created_at", "-"))
+    fun money(value: Long?): String = value?.let { rupiah(it) } ?: "-"
+    val productName = transaction.optString("product_name", "")
+    val productType = transaction.optString("product_type", "").lowercase()
+    val isPlnPostpaid = productType == "postpaid" &&
+        (productName.contains("pln", true) || productName.contains("listrik", true))
+    val isPlnToken = productType != "postpaid" &&
+        (productName.contains("token", true) || productName.contains("pln", true) || productName.contains("listrik", true))
+    val date = formatReceiptDate(transaction.optString("created_at", "-"))
+    centered("** " + (shopName.ifBlank { "NC PULSA" }.uppercase()) + " **")
+    centered(date)
+
+    if (isPlnToken) {
+        centered("STRUK PEMBELIAN LISTRIK")
+        centered("PRABAYAR")
+        out.appendLine()
+        field("IDPEL", receiptValue(transaction, "customer_no", "destination"))
+        field("NAMA", receiptValue(transaction, "customer_name", "name"))
+        field("TRF/DAYA", receiptValue(transaction, "segment_power", "tariff", "power", "daya"))
+        val nominal = receiptMoney(transaction, "nominal", "token_amount", "product_nominal", "amount")
+        val adminBank = receiptMoney(transaction, "bank_admin", "admin_bank")
+        val subtotal = receiptMoney(transaction, "subtotal", "sub_total") ?: nominal?.plus(adminBank ?: 0L)
+        val totalBayar = receiptMoney(transaction, "customer_amount", "total_amount") ?: price
+        val jasa = receiptMoney(transaction, "outlet_fee", "service_fee") ?: subtotal?.let { (totalBayar - it).coerceAtLeast(0L) }
+        field("NOMINAL", money(nominal))
+        field("RP TOKEN", money(nominal))
+        field("JML KWH", receiptValue(transaction, "kwh", "kwh_amount", "quantity_kwh"))
+        field("ADM BANK", money(adminBank))
+        field("SUB TOTAL", money(subtotal))
+        out.appendLine("-".repeat(width))
+        field("JASA OUTLET", money(jasa))
+        field("TOTAL BAYAR", money(totalBayar))
+        out.appendLine()
+        centered("-- TOKEN --")
+        out.appendLine()
+        val token = receiptValue(transaction, "serial_number", "token", "pln_token")
+        val tokenParts = token.chunked(16)
+        tokenParts.forEach { centered(it) }
+        out.appendLine()
+        centered("Info Hubungi Call Center 123")
+        centered("Atau Hubungi PLN Terdekat")
+        return out.toString()
+    }
+
+    if (isPlnPostpaid) {
+        centered("STRUK PEMBAYARAN TAGIHAN")
+        centered("LISTRIK")
+        out.appendLine()
+        field("IDPEL", receiptValue(transaction, "customer_no", "destination"))
+        field("NAMA", receiptValue(transaction, "customer_name", "name"))
+        field("TRF/DAYA", receiptValue(transaction, "tariff", "segment_power", "power", "daya"))
+        field("TAGIHAN", money(receiptMoney(transaction, "bill_amount", "customer_amount")))
+        field("PLN REFF", receiptValue(transaction, "pln_ref", "pln_reff", "reference_number", "pln_reference"))
+        field("BL/TH", receiptValue(transaction, "bill_period", "period", "periode"))
+        field("STD MTR", receiptValue(transaction, "meter_reading", "meter_start_end", "std_mtr"))
+        field("DENDA", money(receiptMoney(transaction, "penalty", "denda")))
+        field("BIAYA ADM", money(receiptMoney(transaction, "admin_fee", "admin")))
+        field("TOTAL BAYAR", money(receiptMoney(transaction, "customer_amount", "total_amount") ?: price))
+        out.appendLine()
+        centered("Info Hubungi Call Center 123")
+        centered("Atau Hubungi PLN Terdekat")
+        return out.toString()
+    }
+
     centered("STRUK PEMBELIAN")
     out.appendLine("-".repeat(width))
     field("NO RESI", transaction.optString("provider_ref", "-"))
     field("NO TUJUAN", transaction.optString("destination", "-"))
-    field("PRODUK", transaction.optString("product_name", "-"))
+    field("PRODUK", productName.ifBlank { "-" })
     field("KETERANGAN", transaction.optString("provider_message").ifBlank { "Transaksi berhasil" })
     field("STATUS", "SUKSES")
     out.appendLine("-".repeat(width))
