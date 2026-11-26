@@ -27,6 +27,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
@@ -101,7 +103,25 @@ class MainActivity : ComponentActivity() {
 private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String? = null) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ncpulsa_member", 0) }
-    var token by remember { mutableStateOf(prefs.getString("session_token", null)) }
+    val sessionPrefs = remember {
+        val masterKey = MasterKey.Builder(context)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+        EncryptedSharedPreferences.create(
+            context,
+            "ncpulsa_member_session",
+            masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+    }
+    // Migrate existing plaintext session once, then remove the old copy.
+    val legacySessionToken = prefs.getString("session_token", null)
+    if (sessionPrefs.getString("session_token", null).isNullOrBlank() && !legacySessionToken.isNullOrBlank()) {
+        sessionPrefs.edit().putString("session_token", legacySessionToken).apply()
+        sessionPrefs.edit().remove("session_token").apply()
+    }
+    var token by remember { mutableStateOf(sessionPrefs.getString("session_token", null)) }
     var memberName by remember { mutableStateOf("") }
     var memberUsername by remember { mutableStateOf("") }
     var shopName by remember { mutableStateOf("NC PULSA") }
@@ -140,7 +160,21 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
         if (!token.isNullOrBlank()) {
             loading = true
             try {
-                val data = NcPulsaApi.dashboard(token!!)
+                var activeToken = token!!
+                // Silent renewal is member-only. The server renews only when
+                // fewer than 30 days remain, preventing a refresh loop.
+                try {
+                    val refreshed = NcPulsaApi.refreshSession(activeToken).optString("token", activeToken)
+                    if (refreshed.isNotBlank() && refreshed != activeToken) {
+                        activeToken = refreshed
+                        sessionPrefs.edit().putString("session_token", refreshed).apply()
+                        token = refreshed
+                    }
+                } catch (_: Exception) {
+                    // Keep the existing token; the normal authenticated request
+                    // below will decide whether the session is still valid.
+                }
+                val data = NcPulsaApi.dashboard(activeToken)
                 memberName = data.optJSONObject("member")?.optString("name").orEmpty()
                 memberUsername = data.optJSONObject("member")?.optString("username").orEmpty()
                 shopName = prefs.getString("shop_name_" + memberUsername.lowercase(), "NC PULSA") ?: "NC PULSA"
@@ -168,7 +202,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         try {
                             val result = NcPulsaApi.login(username, password)
                             val newToken = result.getString("token")
-                            prefs.edit().putString("session_token", newToken).apply()
+                            sessionPrefs.edit().putString("session_token", newToken).apply()
                             token = newToken
                             if (Build.VERSION.SDK_INT >= 33 &&
                                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
