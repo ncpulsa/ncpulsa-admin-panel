@@ -1605,6 +1605,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 }
             }
         }
+    }
         if (selectedDetailItemId.isNotBlank() && receiptPreviewItemId.isBlank()) {
             val detailItem = selectedDetailItem ?: items.firstOrNull { it.optString("id") == selectedDetailItemId }
             if (detailItem != null) {
@@ -1729,7 +1730,6 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 }) { Text("Putuskan") } }
             )
         }
-    }
     if (receiptPreviewItemId.isBlank() && selectedDetailItemId.isBlank()) {
     Column(modifier.fillMaxSize().background(Page)) {
         Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
