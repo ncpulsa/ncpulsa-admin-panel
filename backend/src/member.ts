@@ -36,7 +36,7 @@ async function maybeGeminiSupportReply(env:Env,ticketId:string):Promise<void>{
    env.DB.prepare("INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,'ai','gemini',?,?)").bind(id,ticketId,result.text.slice(0,4000),now),
    env.DB.prepare("UPDATE support_tickets SET updated_at=? WHERE id=?").bind(now,ticketId)
   ]);
-  await notifyMember(env,ticketOwner.user_id,'Balasan NcPulsa AI',result.text.slice(0,180),{event:'support_reply',ticket_id:ticketId,sender_type:'ai'});
+  await notifyMember(env,ticketOwner.user_id,'Balasan Admin NcPulsa',result.text.slice(0,180),{event:'support_reply',ticket_id:ticketId,sender_type:'ai'});
  }catch(error){console.error('GEMINI_SUPPORT_EXCEPTION',error instanceof Error?error.message:String(error));}
 }
 
