@@ -5,6 +5,8 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
+import android.webkit.CookieManager
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.background
@@ -91,10 +93,18 @@ fun OmniPascabayarScreen(
                     settings.domStorageEnabled = true
                     settings.javaScriptCanOpenWindowsAutomatically = false
                     settings.setSupportMultipleWindows(false)
+                    settings.loadsImagesAutomatically = true
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    webChromeClient = WebChromeClient()
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                            val host = request.url.host.orEmpty().lowercase()
-                            return !(host == "telkomsel.com" || host.endsWith(".telkomsel.com"))
+                            // Telkomsel's purchase flow may redirect through HTTPS payment/CDN hosts.
+                            // Keep web navigation inside this WebView, but block non-web schemes.
+                            val scheme = request.url.scheme.orEmpty().lowercase()
+                            return scheme != "https" && scheme != "http"
                         }
 
                         override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
@@ -112,7 +122,7 @@ fun OmniPascabayarScreen(
                             error: android.webkit.WebResourceError
                         ) {
                             if (request.isForMainFrame) {
-                                pageMessage = "Halaman Telkomsel gagal dimuat. Kode pembayaran tidak dapat diambil."
+                                pageMessage = "Halaman Omni gagal dimuat (${error.errorCode}: ${error.description}). Periksa koneksi internet lalu coba muat ulang."
                                 bridge.failOnce()
                             }
                         }
