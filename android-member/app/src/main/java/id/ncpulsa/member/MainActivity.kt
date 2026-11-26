@@ -1343,8 +1343,12 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             items = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
             val activeName = context.getSharedPreferences("ncpulsa_purchase", 0).getString("active_product_name", null)
             val activeDestination = context.getSharedPreferences("ncpulsa_purchase", 0).getString("active_destination", null)
-            if (!activeName.isNullOrBlank() && !activeDestination.isNullOrBlank() && items.any { it.optString("product_name") == activeName && it.optString("destination") == activeDestination && (it.optString("status").equals("success", true) || it.optString("status").equals("failed", true)) }) {
-                context.getSharedPreferences("ncpulsa_purchase", 0).edit().remove("prepaid_" + (items.first { it.optString("product_name") == activeName && it.optString("destination") == activeDestination && (it.optString("status").equals("success", true) || it.optString("status").equals("failed", true)) }.optString("product_id") + "|" + activeDestination).hashCode()).remove("active_product_name").remove("active_destination").apply()
+            val latestMatchingAttempt = items.firstOrNull { it.optString("product_name") == activeName && it.optString("destination") == activeDestination }
+            if (!activeName.isNullOrBlank() && !activeDestination.isNullOrBlank() && latestMatchingAttempt != null &&
+                (latestMatchingAttempt.optString("status").equals("success", true) || latestMatchingAttempt.optString("status").equals("failed", true))) {
+                context.getSharedPreferences("ncpulsa_purchase", 0).edit()
+                    .remove("prepaid_" + (latestMatchingAttempt.optString("product_id") + "|" + activeDestination).hashCode())
+                    .remove("active_product_name").remove("active_destination").apply()
             }
         } catch (e: Exception) {
             error = e.message ?: "Riwayat transaksi gagal dimuat."
