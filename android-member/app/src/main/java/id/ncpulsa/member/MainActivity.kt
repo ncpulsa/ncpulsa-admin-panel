@@ -2715,7 +2715,7 @@ private fun OmniReviewScreen(
     val serviceType = inquiry?.optString("service_type").orEmpty()
         .ifBlank { inquiry?.optString("service_name").orEmpty() }
         .ifBlank { product.optString("category").ifBlank { "Telkomsel Omni" } }
-    val total = inquiry?.optLong("customer_amount", inquiry.optLong("total_amount", inquiry.optLong("bill_amount"))) ?: 0L
+    val total = inquiry?.let { it.optLong("customer_amount", it.optLong("total_amount", it.optLong("bill_amount"))) } ?: 0L
 
     Column(modifier.fillMaxSize().background(Page)) {
         Surface(color = Blue, shadowElevation = 3.dp) {
