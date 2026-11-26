@@ -57,21 +57,22 @@ export async function sendMemberPush(
     console.warn('FCM_NOT_CONFIGURED: push notification skipped');
     return;
   }
-  const tokens = await env.DB.prepare('SELECT token FROM member_push_tokens WHERE user_id=?')
-    .bind(userId).all<{ token: string }>();
-  if (!tokens.results.length) {
-    console.warn('FCM_NO_DEVICE_TOKEN: push notification skipped for member', userId);
-    return;
-  }
-  const access = await accessToken(env);
-  const expired: string[] = [];
-  await Promise.all(tokens.results.map(async row => {
+  try {
+    // Gunakan satu token perangkat terbaru agar jumlah subrequest selalu terkendali.
+    const device = await env.DB.prepare(
+      'SELECT token FROM member_push_tokens WHERE user_id=? ORDER BY updated_at DESC LIMIT 1'
+    ).bind(userId).first<{ token: string }>();
+    if (!device?.token) {
+      console.warn('FCM_NO_DEVICE_TOKEN: push notification skipped for member', userId);
+      return;
+    }
+    const access = await accessToken(env);
     const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/messages:send`, {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         message: {
-          token: row.token,
+          token: device.token,
           data: { title, body, ...data },
           android: { priority: 'HIGH' }
         }
@@ -79,14 +80,17 @@ export async function sendMemberPush(
     });
     if (!response.ok) {
       const detail = await response.text();
-      if (response.status === 404 || response.status === 400 && /UNREGISTERED|registration-token-not-registered/i.test(detail))
-        expired.push(row.token);
-      else console.error('FCM_SEND_FAILED', response.status, detail.slice(0, 500));
+      console.error('FCM_SEND_FAILED', response.status, detail.slice(0, 500));
+      if (response.status === 404 || response.status === 400 && /UNREGISTERED|registration-token-not-registered/i.test(detail)) {
+        await env.DB.prepare('DELETE FROM member_push_tokens WHERE token=?').bind(device.token).run();
+        console.warn('FCM_INVALID_DEVICE_TOKEN_REMOVED');
+      }
+    } else {
+      console.log('FCM_SEND_SUCCESS', { userId, event: data.event || 'notification' });
     }
-  }));
-  if (expired.length) {
-    for (const token of expired)
-      await env.DB.prepare('DELETE FROM member_push_tokens WHERE token=?').bind(token).run();
+  } catch (error) {
+    // Push adalah fitur tambahan; kegagalannya tidak boleh menggagalkan chat atau transaksi.
+    console.error('FCM_SEND_EXCEPTION', error instanceof Error ? error.message : String(error));
   }
 }
 
@@ -99,7 +103,11 @@ export async function notifyMember(
 ): Promise<void> {
   await env.DB.prepare('INSERT INTO notifications(id,user_id,title,message,channel,status,created_at) VALUES(?,?,?,?,"push","sent",?)')
     .bind(crypto.randomUUID(), userId, title, body, new Date().toISOString()).run();
-  await sendMemberPush(env, userId, title, body, data);
+  try {
+    await sendMemberPush(env, userId, title, body, data);
+  } catch (error) {
+    console.error('FCM_NOTIFY_NON_FATAL', error instanceof Error ? error.message : String(error));
+  }
 }
 
 export async function sendTransactionPush(
