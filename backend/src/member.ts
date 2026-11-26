@@ -4,6 +4,7 @@ import { hashPassword, verifyPassword, createSession, readSession, decryptSecret
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus, requestDigiflazzPlnInquiry } from './digiflazz-service';
 import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
 import { notifyMember } from './firebase-push';
+import { generateGeminiContent } from './gemini-support';
 
 async function productionGate(db: D1Database): Promise<boolean> {
   try {
@@ -26,14 +27,11 @@ async function maybeGeminiSupportReply(env:Env,ticketId:string):Promise<void>{
   const transcript=(history.results||[]).reverse().map((x:any)=>({role:x.sender_type==='member'?'user':'model',parts:[{text:String(x.message).replace(/[0-9]{8,}/g,'[nomor disamarkan]').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi,'[email disamarkan]').slice(0,1200)}]}));
   if(!transcript.length||transcript[transcript.length-1].role!=='user')return;
   const prompt='Kamu adalah NcPulsa AI Customer Service. Jawab dalam bahasa Indonesia dengan ramah dan ringkas. Bantu pertanyaan umum tentang penggunaan aplikasi, deposit, produk, dan cara transaksi. Jangan pernah mengarang status transaksi, saldo, harga real-time, atau menyatakan sudah melakukan tindakan. Untuk pemeriksaan akun/transaksi, kendala pembayaran, refund, atau hal yang tidak pasti, arahkan pelanggan menunggu admin. Jangan meminta PIN, password, OTP, atau API key. Data pelanggan disamarkan. Riwayat percakapan berikut hanya konteks. Jawab pesan terakhir.';
-  const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key='+encodeURIComponent(apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:prompt}]},contents:transcript,generationConfig:{temperature:0.4,maxOutputTokens:350}})});
-  if(!response.ok){console.error('GEMINI_SUPPORT_ERROR',response.status);return;}
-  const data:any=await response.json();
-  const answer=String(data?.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('').trim()||'');
-  if(!answer)return;
+  const result=await generateGeminiContent(apiKey,{systemInstruction:{parts:[{text:prompt}]},contents:transcript,generationConfig:{temperature:0.4,maxOutputTokens:350}});
+  if(!result.ok){console.error('GEMINI_SUPPORT_ERROR',result.status);return;}
   const now=new Date().toISOString(),id=crypto.randomUUID();
   await env.DB.batch([
-   env.DB.prepare("INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,'ai','gemini',?,?)").bind(id,ticketId,answer.slice(0,4000),now),
+   env.DB.prepare("INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,'ai','gemini',?,?)").bind(id,ticketId,result.text.slice(0,4000),now),
    env.DB.prepare("UPDATE support_tickets SET updated_at=? WHERE id=?").bind(now,ticketId)
   ]);
  }catch(error){console.error('GEMINI_SUPPORT_EXCEPTION',error instanceof Error?error.message:String(error));}

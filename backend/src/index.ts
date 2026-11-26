@@ -1,5 +1,6 @@
 import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import {notifyMember} from './firebase-push';
 import {reconcilePendingDigiflazz} from './digiflazz-reconcile';
+import {generateGeminiContent} from './gemini-support';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 function isAllowedAppOrigin(origin:string|undefined,configuredOrigin:string):boolean{
  if(!origin)return false;
@@ -238,7 +239,7 @@ app.get('/api/reports/transactions.csv',async c=>{const from=c.req.query('from')
 app.get('/api/support/ai-settings',async c=>{
  const row=await c.env.DB.prepare("SELECT config_json FROM provider_settings WHERE provider='gemini-ai' AND mode='support'").first<any>();
  let config:any={};try{config=row?.config_json?JSON.parse(row.config_json):{};}catch{}
- return c.json({configured:!!config.api_key_encrypted,enabled:!!config.enabled,model:'gemini-2.0-flash'});
+ return c.json({configured:!!config.api_key_encrypted,enabled:!!config.enabled,model:'gemini-3.8-flash',fallback_model:'gemini-3.5-flash-lite'});
 });
 app.put('/api/support/ai-settings',async c=>{
  if(c.get('admin')?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengatur API AI'},403);
@@ -263,9 +264,9 @@ app.post('/api/support/ai-settings/test',async c=>{
  if(!config.api_key_encrypted)return c.json({error:'API key Gemini belum disimpan.'},400);
  try{
   const key=await decryptSecret(String(config.api_key_encrypted),c.env.SESSION_SECRET);
-  const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:'Balas hanya: OK'}]}],generationConfig:{maxOutputTokens:8}})});
-  if(!response.ok){const data:any=await response.json().catch(()=>({}));return c.json({error:data?.error?.message||'Google Gemini menolak permintaan ('+response.status+').' },502);}
-  return c.json({ok:true,message:'Koneksi Gemini berhasil.'});
+  const result=await generateGeminiContent(key,{contents:[{role:'user',parts:[{text:'Balas hanya: OK'}]}],generationConfig:{maxOutputTokens:8}});
+  if(!result.ok)return c.json({error:result.error,status:result.status},502);
+  return c.json({ok:true,message:'Koneksi berhasil menggunakan '+result.model+'.',model:result.model});
  }catch{return c.json({error:'Tidak dapat menghubungi Gemini. Periksa API key dan koneksi.'},502);}
 });
 app.get('/api/support/tickets',async c=>{
