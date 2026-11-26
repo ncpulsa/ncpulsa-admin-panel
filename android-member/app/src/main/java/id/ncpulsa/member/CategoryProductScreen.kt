@@ -239,7 +239,7 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (!args.destinationConfirmed && !mobileCategory && !gameCategory && categoryKey.contains("pascabayar")) {
-            Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF174B55), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             if (detectedOperator != null) {
                 Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             }
@@ -341,13 +341,13 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                     Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 }
             } else if (gameCategory) {
-                Text("Masukkan Player ID / User ID", color = Color(0xFF174B55), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text("Masukkan Player ID / User ID", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 OutlinedTextField(value = args.destination, onValueChange = args.onDestinationChange, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), label = { Text("Player ID / User ID") }, leadingIcon = { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Color(0xFF17A2B8)) })
             } else if (categoryKey.contains("pascabayar")) {
                 Text("Nomor tujuan: ${args.destination}", color = Color(0xFF64748B), fontSize = 12.sp)
                 TextButton(onClick = args.onEditDestination) { Text("Ubah nomor tujuan") }
             } else {
-                if (categoryKey != "token pln") Text("Masukkan nomor tujuan", color = Color(0xFF174B55), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                if (categoryKey != "token pln") Text("Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 if (categoryKey == "token pln") {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
