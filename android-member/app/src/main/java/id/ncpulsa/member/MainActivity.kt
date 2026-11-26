@@ -394,6 +394,16 @@ private fun AuthScreen(
 @Composable
 private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, homeNavigationRequest: Int, onCategoryScreenChange: (Boolean) -> Unit, onDeposit: () -> Unit, onOpenHistory: () -> Unit, onRefresh: () -> Unit) {
     val context = LocalContext.current
+    val omniNotificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) android.util.Log.w("NcPulsaFCM", "Izin notifikasi Omni tidak diberikan")
+    }
+    LaunchedEffect(selectedCategory) {
+        if (selectedCategory == "Omni Pascabayar" && Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) omniNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
     val purchasePrefs = remember { context.getSharedPreferences("ncpulsa_purchase", 0) }
     var products by remember { mutableStateOf(emptyList<JSONObject>()) }
     var productsLoading by remember { mutableStateOf(true) }
@@ -765,10 +775,16 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 OmniPascabayarScreen(
                     onCodeStatus = { status ->
                         purchaseScope.launch {
+                            val title = if (status == "success") "Kode Telkomsel Omni berhasil terbaca" else "Gagal mengambil kode Telkomsel Omni"
+                            val message = if (status == "success") "Kode pembayaran berhasil terbaca. NcPulsa sedang menyiapkan review pembayaran." else "Kode pembayaran tidak berhasil diambil. Pembayaran Omni tidak dapat dilanjutkan melalui NcPulsa."
                             try {
-                                NcPulsaApi.notifyOmniCodeStatus(status, token)
+                                val result = NcPulsaApi.notifyOmniCodeStatus(status, token)
+                                if (!result.optBoolean("push_sent", false)) {
+                                    NcPulsaMessagingService.showNotification(context, title, message, null)
+                                }
                             } catch (error: Exception) {
                                 android.util.Log.w("NcPulsaOmni", "Gagal mengirim status kode Omni ke Firebase", error)
+                                NcPulsaMessagingService.showNotification(context, title, message, null)
                             }
                         }
                     },
