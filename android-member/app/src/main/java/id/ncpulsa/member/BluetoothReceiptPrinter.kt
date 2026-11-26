@@ -78,7 +78,7 @@ object BluetoothReceiptPrinter {
         val cp437 = Charset.forName("CP437")
         val lines = receipt.split('\n')
         val snHeadingIndex = lines.indexOf("-- SN/TOKEN/NO.REF --")
-        val tokenHeadingIndex = lines.indexOf("-- TOKEN --")
+        val tokenHeadingIndex = lines.indexOf("-- TOKEN --").takeIf { it >= 0 } ?: Int.MIN_VALUE
         val footerStartIndex = lines.indexOf("Harap Simpan struk ini sebagai")
         val footerEndIndex = lines.indexOf("tanda bukti pembayaran yang sah")
         lines.forEachIndexed { index, line ->
@@ -105,7 +105,7 @@ object BluetoothReceiptPrinter {
                     output.write(byteArrayOf(0x0A, 0x1B, 0x21, 0x00, 0x1B, 0x45, 0x00))
                     output.write(byteArrayOf(0x1B, 0x61, 0x00))
                 }
-                tokenHeadingIndex >= 0 && index in (tokenHeadingIndex + 2)..(tokenHeadingIndex + 3) -> {
+                in (tokenHeadingIndex + 2)..(tokenHeadingIndex + 3) -> {
                     output.write(byteArrayOf(0x1B, 0x61, 0x01)) // center
                     output.write(byteArrayOf(0x1B, 0x45, 0x01)) // bold
                     output.write(byteArrayOf(0x1B, 0x21, 0x10)) // double height
