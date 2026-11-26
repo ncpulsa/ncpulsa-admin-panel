@@ -1,6 +1,8 @@
 package id.ncpulsa.member
 
 import android.annotation.SuppressLint
+import android.content.ClipboardManager
+import android.content.Context
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -24,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
 import java.net.URI
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -58,6 +62,7 @@ fun OmniPascabayarScreen(
     onCodeDetected: (String) -> Unit,
     onCodeStatus: (String) -> Unit
 ) {
+    val context = LocalContext.current
     var pageMessage by remember { mutableStateOf("Pilih paket Telkomsel sampai kode pembayaran ditampilkan. Kode akan dikirim otomatis ke review NcPulsa.") }
     val bridge = remember(onCodeDetected, onCodeStatus) {
         OmniPaymentCodeBridge(
@@ -71,6 +76,22 @@ fun OmniPascabayarScreen(
                 onCodeStatus("failed")
             }
         )
+    }
+
+    // Telkomsel's Copy button may expose the token only through the clipboard.
+    // Observe clipboard changes while Omni is visible and accept only a 9-digit token.
+    DisposableEffect(context, bridge) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val listener = ClipboardManager.OnPrimaryClipChangedListener {
+            runCatching {
+                val clip = clipboard.primaryClip
+                val copied = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(context).toString() else ""
+                val match = Regex("(?<!\\d)\\d{9}(?!\\d)").find(copied)
+                if (match != null) bridge.onPaymentCode(match.value)
+            }
+        }
+        clipboard.addPrimaryClipChangedListener(listener)
+        onDispose { clipboard.removePrimaryClipChangedListener(listener) }
     }
 
     Column(
