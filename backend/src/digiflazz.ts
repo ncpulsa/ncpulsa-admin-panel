@@ -144,12 +144,15 @@ router.post('/webhook', async c => {
     return c.text('UNKNOWN TRANSACTION', 404);
   }
   const storedProductSku = String(tx.provider_sku || '').trim();
-  if (storedProductSku !== sku || String(tx.destination) !== customerNo) {
+  // SKU codes are case-insensitive identifiers; normalize both sides before comparing.
+  const normalizedCallbackSku = sku.toUpperCase();
+  const normalizedStoredProductSku = storedProductSku.toUpperCase();
+  if (normalizedStoredProductSku !== normalizedCallbackSku || String(tx.destination) !== customerNo) {
     // SKU values are safe product identifiers; never log customerNo or the raw payload.
     // Include both sides of the comparison so an operator can identify whether the
     // callback SKU differs from the product SKU linked to this transaction.
     await diagnostic(409, 'rejected', 'transaction_data_mismatch', {
-      skuMatches: storedProductSku === sku,
+      skuMatches: normalizedStoredProductSku === normalizedCallbackSku,
       callbackSku: sku.slice(0, 100) || null,
       storedProductSku: storedProductSku.slice(0, 100) || null,
       customerNoMatches: String(tx.destination) === customerNo
