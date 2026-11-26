@@ -100,6 +100,7 @@ object NcPulsaApi {
     suspend fun checkPostpaid(transactionId: String, token: String) =
         request("/api/member/postpaid/transactions/$transactionId/check", "POST", JSONObject(), token)
 
+    // Live chat member endpoints; authorization is attached by the shared request client.
     suspend fun supportTickets(token: String) = request("/api/member/support/tickets", token = token)
 
     suspend fun createSupportTicket(subject: String, message: String, token: String) =
