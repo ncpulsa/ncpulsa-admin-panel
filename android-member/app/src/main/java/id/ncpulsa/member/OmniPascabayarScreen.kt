@@ -70,6 +70,7 @@ fun OmniPascabayarScreen(
     onCodeStatus: (String) -> Unit
 ) {
     val context = LocalContext.current
+    var webViewForQr by remember { mutableStateOf<WebView?>(null) }
     var pageMessage by remember { mutableStateOf("Pilih paket Telkomsel sampai kode pembayaran ditampilkan. Kode akan dikirim otomatis ke review NcPulsa.") }
     val bridge = remember(onCodeDetected, onCodeStatus) {
         OmniPaymentCodeBridge(
