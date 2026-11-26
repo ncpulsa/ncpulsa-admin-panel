@@ -241,7 +241,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 topBar = {},
                 bottomBar = {
                     // Navigasi bawah bergaya gradasi NcPulsa. Semua aksi tetap memakai route lama.
-                    if (!isReceiptPreview && !(selectedTab == 0 && isCategoryScreen)) {
+                    if (!isReceiptPreview && selectedTab != 6 && !(selectedTab == 0 && isCategoryScreen)) {
                         Box(Modifier.fillMaxWidth().navigationBarsPadding().height(70.dp)) {
                             Surface(
                                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(70.dp),
