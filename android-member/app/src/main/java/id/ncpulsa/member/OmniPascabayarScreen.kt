@@ -250,15 +250,5 @@ fun OmniPascabayarScreen(
             update = { }
         )
 
-        Column(
-            modifier = Modifier.fillMaxWidth().background(Color.White).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            androidx.compose.material3.Text(
-                "Kode pembayaran harus terbaca otomatis oleh NcPulsa. Jika gagal terdeteksi, pembayaran Omni tidak dapat dilanjutkan melalui aplikasi.",
-                color = Color(0xFF526477),
-                style = androidx.compose.material3.MaterialTheme.typography.bodySmall
-            )
-        }
     }
 }
