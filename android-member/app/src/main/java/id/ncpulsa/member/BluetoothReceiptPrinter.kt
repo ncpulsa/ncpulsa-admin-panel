@@ -105,7 +105,7 @@ object BluetoothReceiptPrinter {
                     output.write(byteArrayOf(0x0A, 0x1B, 0x21, 0x00, 0x1B, 0x45, 0x00))
                     output.write(byteArrayOf(0x1B, 0x61, 0x00))
                 }
-                in (tokenHeadingIndex + 2)..(tokenHeadingIndex + 3) -> {
+                tokenHeadingIndex >= 0 && index in (tokenHeadingIndex + 2)..(tokenHeadingIndex + 3) -> {
                     output.write(byteArrayOf(0x1B, 0x61, 0x01)) // center
                     output.write(byteArrayOf(0x1B, 0x45, 0x01)) // bold
                     output.write(byteArrayOf(0x1B, 0x21, 0x10)) // double height
