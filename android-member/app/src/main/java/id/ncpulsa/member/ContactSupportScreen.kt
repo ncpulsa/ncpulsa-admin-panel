@@ -61,7 +61,7 @@ fun ContactSupportScreen(
                 icon = { Icon(Icons.Default.SupportAgent, contentDescription = null, tint = Color(0xFF1687C5), modifier = Modifier.size(27.dp)) },
                 iconBackground = Color(0xFFE8F4FC),
                 title = "Live Chat",
-                description = "Kirim pesan dan pantau balasan admin langsung dari aplikasi.",
+                description = "Kirim pertanyaan melalui percakapan di aplikasi.",
                 actionLabel = "Mulai percakapan",
                 actionColor = Color(0xFF1687C5),
                 onClick = onLiveChat
