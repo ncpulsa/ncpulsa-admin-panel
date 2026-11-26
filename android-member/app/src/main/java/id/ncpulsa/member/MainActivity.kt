@@ -199,61 +199,65 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 // Jangan tampilkan header Scaffold tambahan agar tidak dobel.
                 topBar = {},
                 bottomBar = {
-                    // Hide the main navigation completely while a transaction category is open.
+                    // Navigasi bawah bergaya gradasi NcPulsa. Semua aksi tetap memakai route lama.
                     if (!isReceiptPreview && !(selectedTab == 0 && isCategoryScreen)) {
-                    // Ruang transparan di atas navbar memberi tempat tombol Referral mengambang tanpa terpotong.
-                    Box(Modifier.fillMaxWidth().navigationBarsPadding().height(96.dp)) {
-                        Surface(
-                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(66.dp),
-                            color = Color.White,
-                            shadowElevation = 9.dp
-                        ) {
-                            Row(
-                                Modifier.fillMaxWidth().height(66.dp).padding(horizontal = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                        Box(Modifier.fillMaxWidth().navigationBarsPadding().height(96.dp)) {
+                            Surface(
+                                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(70.dp),
+                                shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                                color = Color(0xFF17105F),
+                                shadowElevation = 12.dp
                             ) {
-                                @Composable
-                                fun NavEntry(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tab: Int, action: () -> Unit) {
-                                    Column(
-                                        Modifier.weight(1f).fillMaxHeight().clickable(onClick = action).padding(top = 8.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
+                                Row(
+                                    Modifier.fillMaxWidth().height(70.dp).background(
+                                        Brush.horizontalGradient(listOf(Color(0xFF17105F), Color(0xFF3210A8), Color(0xFF17105F)))
+                                    ).padding(horizontal = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    @Composable
+                                    fun NavEntry(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tab: Int, action: () -> Unit) {
+                                        Column(
+                                            Modifier.weight(1f).fillMaxHeight().clickable(onClick = action).padding(top = 8.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Icon(icon, contentDescription = label, tint = if (selectedTab == tab) Color.White else Color(0xFFCAC6E8), modifier = Modifier.size(25.dp))
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(label, fontSize = 9.sp, fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium, color = Color.White, maxLines = 1)
+                                            if (selectedTab == tab) {
+                                                Spacer(Modifier.height(3.dp))
+                                                Box(Modifier.width(30.dp).height(3.dp).background(Color(0xFF9B35FF), RoundedCornerShape(8.dp)))
+                                            }
+                                        }
+                                    }
+                                    NavEntry(Icons.Default.Home, "Home", 0) {
+                                        if (selectedTab == 0) homeNavigationRequest++
+                                        selectedTab = 0
+                                    }
+                                    NavEntry(Icons.Default.History, "Riwayat", 1) { selectedTab = 1 }
+                                    Spacer(Modifier.weight(1f))
+                                    NavEntry(Icons.Default.Chat, "Hubungi", 6) { showContactDialog = true }
+                                    NavEntry(Icons.Default.Person, "Profile", 4) { selectedTab = 4 }
+                                }
+                            }
+                            Box(Modifier.align(Alignment.TopCenter).size(72.dp), contentAlignment = Alignment.Center) {
+                                Surface(
+                                    onClick = { selectedTab = 2 },
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(0xFF3510C7),
+                                    shadowElevation = 10.dp,
+                                    border = BorderStroke(4.dp, Color.White),
+                                    modifier = Modifier.size(66.dp)
+                                ) {
+                                    Box(
+                                        Modifier.background(Brush.linearGradient(listOf(Color(0xFF5C19E8), Color(0xFF1710A0)))),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(icon, contentDescription = label, tint = if (selectedTab == tab) Blue else Color(0xFF64748B), modifier = Modifier.size(22.dp))
-                                        Spacer(Modifier.height(3.dp))
-                                        Text(label, fontSize = 9.sp, fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium, color = if (selectedTab == tab) Blue else Color(0xFF64748B), maxLines = 1)
+                                        Icon(Icons.Default.Groups, contentDescription = "Referral", tint = Color.White, modifier = Modifier.size(29.dp))
                                     }
                                 }
-                                NavEntry(Icons.Default.Home, "BERANDA", 0) {
-                                    if (selectedTab == 0) homeNavigationRequest++
-                                    selectedTab = 0
-                                }
-                                NavEntry(Icons.Default.History, "RIWAYAT", 1) { selectedTab = 1 }
-                                Spacer(Modifier.weight(1f))
-                                NavEntry(Icons.Default.Chat, "HUBUNGI", 6) {
-                                    showContactDialog = true
-                                }
-                                NavEntry(Icons.Default.Person, "AKUN", 4) { selectedTab = 4 }
                             }
                         }
-                        // Tombol berada di ruang transparan, bukan di luar batas bottomBar.
-                        Box(
-                            Modifier.align(Alignment.TopCenter).size(62.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Surface(
-                                onClick = { selectedTab = 2 },
-                                shape = RoundedCornerShape(50),
-                                color = Blue,
-                                shadowElevation = 8.dp,
-                                modifier = Modifier.size(52.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Groups, contentDescription = "Referral", tint = Color.White, modifier = Modifier.size(27.dp))
-                                }
-                            }
-                        }
-                    }
                     }
                 }
             ) { padding ->
@@ -579,17 +583,28 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
         }
         if (selectedCategory == null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+            ) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Menu Transaksi", color = Navy, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                    Button(
-                        onClick = { showAllCategories = !showAllCategories },
-                        shape = RoundedCornerShape(28.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
-                    ) {
-                        Text(if (showAllCategories) "Tutup  ›" else "Lihat Semua  ›", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Row(
+                    Modifier.fillMaxWidth().background(
+                        Brush.horizontalGradient(listOf(Color(0xFF3210A8), Color(0xFF0759E8))),
+                        RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+                    ).padding(horizontal = 14.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.GridView, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(9.dp))
+                    Text("Produk & Layanan", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { showAllCategories = !showAllCategories }, contentPadding = PaddingValues(horizontal = 5.dp)) {
+                        Text(if (showAllCategories) "Tutup  ›" else "Lihat Semua  ›", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     }
                 }
+                Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
                     CategoryShortcut("Data", Icons.Default.Language) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
@@ -619,6 +634,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
                 if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
+                }
             }
         } else {
             val categoryTitle = when (favoritePage) {
