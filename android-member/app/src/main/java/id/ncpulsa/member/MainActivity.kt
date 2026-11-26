@@ -72,7 +72,7 @@ import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
 
-private val Navy = Color(0xFF174B55)
+private val Navy = Color(0xFF17A2B8)
 private val Blue = Color(0xFF17A2B8)
 private val Page = Color(0xFFF4F7FB)
 
@@ -158,7 +158,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
         }
     }
 
-    MaterialTheme(colorScheme = lightColorScheme(primary = Blue, secondary = Color(0xFF55C5D4), background = Page, surface = Color.White)) {
+    MaterialTheme(colorScheme = lightColorScheme(primary = Blue, secondary = Color(0xFF17A2B8), background = Page, surface = Color.White)) {
         if (token.isNullOrBlank()) {
             AuthScreen(
                 onLogin = { username, password ->
@@ -498,7 +498,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
                 drawPath(
                     path = headerPath,
-                    brush = Brush.linearGradient(listOf(Color(0xFF126A78), Color(0xFF17A2B8), Color(0xFF35B7C8)))
+                    brush = Brush.linearGradient(listOf(Color(0xFF17A2B8), Color(0xFF17A2B8), Color(0xFF17A2B8)))
                 )
             }
         },
@@ -554,7 +554,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
         ) {
         if (selectedCategory == null && favoritePage.isBlank()) Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
-            Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF126A78), Color(0xFF17A2B8), Color(0xFF35B7C8))))) {
+            Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF17A2B8), Color(0xFF17A2B8), Color(0xFF17A2B8))))) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color.White.copy(alpha = 0.9f))
@@ -1056,7 +1056,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
 private fun AppMark() {
     Box(
         Modifier.size(54.dp).background(
-            Brush.linearGradient(listOf(Color(0xFF174B55), Color(0xFF17A2B8), Color(0xFF35B7C8))),
+            Brush.linearGradient(listOf(Color(0xFF17A2B8), Color(0xFF17A2B8), Color(0xFF17A2B8))),
             RoundedCornerShape(17.dp)
         ),
         contentAlignment = Alignment.Center
@@ -1706,7 +1706,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             shape = RoundedCornerShape(20.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF126A78), Color(0xFF17A2B8)))).padding(20.dp)) {
+            Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF17A2B8), Color(0xFF17A2B8)))).padding(20.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color.White)
@@ -2044,7 +2044,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         ) {
             Box(
                 Modifier.fillMaxWidth()
-                    .background(Brush.linearGradient(listOf(Color(0xFF12515D), Color(0xFF17A2B8), Color(0xFF55C5D4))))
+                    .background(Brush.linearGradient(listOf(Color(0xFF17A2B8), Color(0xFF17A2B8), Color(0xFF17A2B8))))
                     .padding(20.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
