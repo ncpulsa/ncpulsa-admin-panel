@@ -142,15 +142,22 @@ export default function DigiflazzPanel() {
   }
 
   async function testWebhookPing() {
-    setWebhookPingLoading(true); setMessage('');
+    setWebhookPingLoading(true);
+    setMessage('Mengirim permintaan ping ke Digiflazz…');
     try {
       const result = await request('/api/provider/digiflazz/webhook/ping', { method: 'POST', body: JSON.stringify({}) });
-      await refresh();
+      // Show the ping response immediately. A full refresh also checks the live
+      // balance and can delay or hide this result if an unrelated request stalls.
       setMessage(result.message || 'Ping telah diminta. Periksa riwayat callback untuk hasil penerimaannya.');
+      await refreshLogs().catch((e: any) => {
+        setMessage((result.message || 'Ping telah diminta.') + ' Namun riwayat belum berhasil dimuat: ' + (e.message || 'gagal memuat log.'));
+      });
     } catch (e: any) {
-      await refreshLogs().catch(() => undefined);
       setMessage(e.message || 'Tes ping webhook gagal.');
-    } finally { setWebhookPingLoading(false); }
+      await refreshLogs().catch(() => undefined);
+    } finally {
+      setWebhookPingLoading(false);
+    }
   }
 
   async function loadBalance() {
