@@ -72,8 +72,8 @@ import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
 
-private val Navy = Color(0xFF0B1F3A)
 private val Navy = Color(0xFF174B55)
+private val Blue = Color(0xFF17A2B8)
 private val Page = Color(0xFFF4F7FB)
 
 class MainActivity : ComponentActivity() {
