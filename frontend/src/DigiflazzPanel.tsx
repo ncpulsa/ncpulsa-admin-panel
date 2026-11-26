@@ -60,7 +60,8 @@ export default function DigiflazzPanel() {
 
   async function refreshLogs() {
     const [logData, callbackData] = await Promise.all([
-      request('/api/provider/digiflazz/logs')
+      request('/api/provider/digiflazz/logs'),
+      request('/api/provider/digiflazz/callback/status')
     ]);
     setLogs(logData.items || []);
     setCallbacks(callbackData.recent || []);
