@@ -99,4 +99,18 @@ object NcPulsaApi {
 
     suspend fun checkPostpaid(transactionId: String, token: String) =
         request("/api/member/postpaid/transactions/$transactionId/check", "POST", JSONObject(), token)
+
+    // Live chat member endpoints; authorization is attached by the shared request client.
+    suspend fun supportTickets(token: String) = request("/api/member/support/tickets", token = token)
+
+    suspend fun createSupportTicket(subject: String, message: String, token: String) =
+        request("/api/member/support/tickets", "POST",
+            JSONObject().put("subject", subject).put("message", message), token)
+
+    suspend fun supportMessages(ticketId: String, token: String) =
+        request("/api/member/support/tickets/${java.net.URLEncoder.encode(ticketId, "UTF-8")}/messages", token = token)
+
+    suspend fun sendSupportMessage(ticketId: String, message: String, token: String) =
+        request("/api/member/support/tickets/${java.net.URLEncoder.encode(ticketId, "UTF-8")}/messages",
+            "POST", JSONObject().put("message", message), token)
 }

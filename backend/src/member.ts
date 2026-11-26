@@ -826,4 +826,64 @@ routes.post('/postpaid/transactions/:id/check', async c => {
   return c.json({ ok: true, transaction: latest });
 });
 
+
+/** Member customer service chat. Every query is scoped to the authenticated member. */
+routes.get('/support/tickets', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const rows = await c.env.DB.prepare(`
+    SELECT t.id,t.subject,t.status,t.created_at,t.updated_at,
+      (SELECT m.message FROM support_messages m WHERE m.ticket_id=t.id ORDER BY m.created_at DESC LIMIT 1) last_message,
+      (SELECT m.created_at FROM support_messages m WHERE m.ticket_id=t.id ORDER BY m.created_at DESC LIMIT 1) last_message_at
+    FROM support_tickets t WHERE t.user_id=? ORDER BY t.updated_at DESC LIMIT 100
+  `).bind(member.id).all();
+  return c.json({ items: rows.results || [] });
+});
+
+routes.post('/support/tickets', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const subject = String(body.subject || 'Bantuan NcPulsa').trim().slice(0, 120);
+  const message = String(body.message || '').trim();
+  if (subject.length < 3 || message.length < 1 || message.length > 5000)
+    return c.json({ error: 'Judul minimal 3 karakter dan pesan wajib 1-5000 karakter.' }, 400);
+  const id = crypto.randomUUID(), messageId = crypto.randomUUID(), now = new Date().toISOString();
+  await c.env.DB.batch([
+    c.env.DB.prepare('INSERT INTO support_tickets(id,user_id,subject,status,created_at,updated_at) VALUES(?,?,?,\'new\',?,?)').bind(id, member.id, subject, now, now),
+    c.env.DB.prepare('INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,\'member\',?,?,?)').bind(messageId, id, member.id, message, now)
+  ]);
+  return c.json({ id, message_id: messageId }, 201);
+});
+
+routes.get('/support/tickets/:id/messages', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const ticket = await c.env.DB.prepare('SELECT id FROM support_tickets WHERE id=? AND user_id=?')
+    .bind(c.req.param('id'), member.id).first();
+  if (!ticket) return c.json({ error: 'Percakapan tidak ditemukan.' }, 404);
+  const rows = await c.env.DB.prepare('SELECT id,sender_type,sender_id,message,attachment_key,created_at FROM support_messages WHERE ticket_id=? ORDER BY created_at ASC')
+    .bind(c.req.param('id')).all();
+  return c.json({ items: rows.results || [] });
+});
+
+routes.post('/support/tickets/:id/messages', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const ticketId = c.req.param('id');
+  const ticket = await c.env.DB.prepare('SELECT id,status FROM support_tickets WHERE id=? AND user_id=?')
+    .bind(ticketId, member.id).first<any>();
+  if (!ticket) return c.json({ error: 'Percakapan tidak ditemukan.' }, 404);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const message = String(body.message || '').trim();
+  if (message.length < 1 || message.length > 5000)
+    return c.json({ error: 'Pesan wajib 1-5000 karakter.' }, 400);
+  const id = crypto.randomUUID(), now = new Date().toISOString();
+  await c.env.DB.batch([
+    c.env.DB.prepare('INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,\'member\',?,?,?)').bind(id, ticketId, member.id, message, now),
+    c.env.DB.prepare("UPDATE support_tickets SET status='new',updated_at=? WHERE id=?").bind(now, ticketId)
+  ]);
+  return c.json({ id }, 201);
+});
+
 export default routes;
