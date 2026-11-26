@@ -34,14 +34,39 @@ router.post('/webhook', async c => {
   const event = String(c.req.header('X-Digiflazz-Event') || '').trim().toLowerCase();
   const userAgent = String(c.req.header('User-Agent') || '').trim().slice(0, 120);
   const signature = c.req.header('X-Hub-Signature') || '';
+  const receivedAt = new Date().toISOString();
+  const contentType = String(c.req.header('Content-Type') || '').slice(0, 100);
+  const contentLength = Number(c.req.header('Content-Length') || 0) || raw.length;
   let payload: any = null;
   try { payload = JSON.parse(raw); } catch {
     await logDigiflazzRequest(c.env.DB, 'webhook:invalid-json', 400, JSON.stringify({
       type: 'webhook_diagnostic', result: 'rejected', reason: 'invalid_json',
-      event: event || null, userAgent, signaturePresent: Boolean(signature)
+      event: event || null, userAgent, signaturePresent: Boolean(signature),
+      receivedAt, contentType, bodyBytes: raw.length, contentLength
     }), 0).catch(() => undefined);
     return c.text('INVALID JSON', 400);
   }
+
+  // Log receipt before authentication and transaction lookup. This is deliberately
+  // metadata-only: never persist raw JSON, customer_no, phone, SN, signature, or secret.
+  const data = payload?.data && typeof payload.data === 'object' ? payload.data : null;
+  const refId = String(data?.ref_id || '').trim().slice(0, 128);
+  const providerStatus = String(data?.status || '').trim().slice(0, 40);
+  const rc = String(data?.rc || '').trim().slice(0, 20);
+  const receiptMeta = {
+    type: 'webhook_diagnostic', result: 'received', reason: 'callback_received_unverified',
+    receivedAt, event: event || null, userAgent, signaturePresent: Boolean(signature),
+    signatureFormatValid: /^(?:sha1=)?[a-f0-9]{40}$/i.test(signature.trim()),
+    contentType, bodyBytes: raw.length, contentLength,
+    payloadIsObject: !!payload && typeof payload === 'object' && !Array.isArray(payload),
+    dataPresent: Boolean(data), refId: refId || null,
+    providerStatus: providerStatus || null, rc: rc || null,
+    classifiedStatus: data ? classifyWebhook(data) : 'unknown',
+    skuPresent: Boolean(data?.buyer_sku_code), customerNoPresent: Boolean(data?.customer_no),
+    serialNumberPresent: Boolean(data?.sn)
+  };
+  await logDigiflazzRequest(c.env.DB, 'webhook:received:' + (refId || 'unknown') + ':' + (event || 'no-event'), 100, JSON.stringify(receiptMeta), 0)
+    .catch(error => console.error('DIGIFLAZZ_WEBHOOK_RECEIPT_LOG_ERROR', error instanceof Error ? error.message : String(error)));
 
   const secretRow = await c.env.DB.prepare("SELECT webhook_secret_encrypted FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>().catch(() => null);
   let secret = '';
@@ -85,10 +110,6 @@ router.post('/webhook', async c => {
     return pingValid ? c.text('OK', 200) : c.text('INVALID WEBHOOK PING', 401);
   }
 
-  const data = payload?.data && typeof payload.data === 'object' ? payload.data : null;
-  const refId = String(data?.ref_id || '').trim().slice(0, 128);
-  const providerStatus = String(data?.status || '').trim().slice(0, 40);
-  const rc = String(data?.rc || '').trim().slice(0, 20);
   const safeRef = refId || 'unknown';
   const isPostpaid = userAgent.toLowerCase().startsWith('digiflazz-pasca-hookshot');
   const isPrepaid = userAgent.toLowerCase().startsWith('digiflazz-hookshot') && !isPostpaid;
@@ -96,7 +117,9 @@ router.post('/webhook', async c => {
     await logDigiflazzRequest(c.env.DB, 'webhook:' + safeRef + ':' + (event || 'no-event'), httpStatus, JSON.stringify({
       type: 'webhook_diagnostic', result, reason,
       event: event || null, userAgent, signaturePresent: Boolean(signature),
+      receivedAt, contentType, bodyBytes: raw.length,
       refId: refId || null, providerStatus: providerStatus || null, rc: rc || null,
+      classifiedStatus: data ? classifyWebhook(data) : 'unknown',
       productType: isPostpaid ? 'postpaid' : isPrepaid ? 'prepaid' : 'unknown',
       ...extra
     }), 0).catch(error => console.error('DIGIFLAZZ_WEBHOOK_LOG_ERROR', error instanceof Error ? error.message : String(error)));
@@ -127,17 +150,25 @@ router.post('/webhook', async c => {
     return c.text('MISSING TRANSACTION FIELDS', 400);
   }
 
-  const tx = isPostpaid
-    ? await c.env.DB.prepare(`SELECT t.id,t.status,t.destination,p.provider_sku
-        FROM postpaid_inquiries pi
-        JOIN transactions t ON t.id=pi.paid_transaction_id
-        JOIN products p ON p.id=t.product_id
-        WHERE pi.inquiry_ref=? AND t.provider_mode='production' AND p.product_type='postpaid'`)
-        .bind(refId).first<any>()
-    : await c.env.DB.prepare(`SELECT t.id,t.status,t.destination,p.provider_sku
-        FROM transactions t JOIN products p ON p.id=t.product_id
-        WHERE t.provider_ref=? AND t.provider_mode='production' AND p.product_type='prepaid'`)
-        .bind(refId).first<any>();
+  let tx: any = null;
+  try {
+    tx = isPostpaid
+      ? await c.env.DB.prepare(`SELECT t.id,t.status,t.destination,p.provider_sku
+          FROM postpaid_inquiries pi
+          JOIN transactions t ON t.id=pi.paid_transaction_id
+          JOIN products p ON p.id=t.product_id
+          WHERE pi.inquiry_ref=? AND t.provider_mode='production' AND p.product_type='postpaid'`)
+          .bind(refId).first<any>()
+      : await c.env.DB.prepare(`SELECT t.id,t.status,t.destination,p.provider_sku
+          FROM transactions t JOIN products p ON p.id=t.product_id
+          WHERE t.provider_ref=? AND t.provider_mode='production' AND p.product_type='prepaid'`)
+          .bind(refId).first<any>();
+  } catch (error) {
+    await diagnostic(500, 'error', 'transaction_lookup_failed', {
+      error: error instanceof Error ? error.message.slice(0, 240) : 'unknown_error'
+    });
+    return c.text('TRANSACTION LOOKUP FAILED', 500);
+  }
 
   if (!tx) {
     await diagnostic(404, 'rejected', 'transaction_not_found');
