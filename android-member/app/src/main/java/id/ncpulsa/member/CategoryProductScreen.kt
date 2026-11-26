@@ -174,6 +174,10 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                 "internet pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
                 "telepon pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("telepon", "telkom", "speedy").any(haystack::contains)
                 "pascabayar lainnya" -> postpaid && providerCategory.equals("Pascabayar", true)
+                "gas pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("gas", "elpiji", "pgas").any(haystack::contains)
+                "bpjs pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("bpjs", "kesehatan", "ketenagakerjaan").any(haystack::contains)
+                "pdhm pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("pdhm", "pdam").any(haystack::contains)
+                "omni pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("omni", "omnipayment").any(haystack::contains)
                 else -> if (categoryKey.startsWith("pascabayar:")) {
                     postpaid && providerCategory.equals(args.category.substringAfter(":", "").trim(), true)
                 } else false
