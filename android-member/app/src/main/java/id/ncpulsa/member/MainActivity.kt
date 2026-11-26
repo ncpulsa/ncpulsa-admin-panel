@@ -1446,6 +1446,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     var walletLoading by remember { mutableStateOf(false) }
     var walletError by remember { mutableStateOf("") }
     var selectedHistoryTab by remember { mutableIntStateOf(0) }
+    var historySearch by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
@@ -1759,48 +1760,123 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             }
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Pilih jenis riwayat yang ingin Anda lihat.", color = Color.Gray, fontSize = 13.sp)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Pilih jenis riwayat transaksi", color = Color(0xFF64748B), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             listOf("Prabayar", "Pascabayar", "Mutasi Saldo").forEachIndexed { index, label ->
-                FilterChip(
-                    selected = selectedHistoryTab == index,
-                    onClick = { selectedHistoryTab = index },
-                    label = { Text(label, maxLines = 1, fontSize = 11.sp) },
-                    modifier = Modifier.weight(1f)
-                )
+                val active = selectedHistoryTab == index
+                Surface(
+                    onClick = { selectedHistoryTab = index; historySearch = "" },
+                    modifier = Modifier.weight(1f).height(43.dp),
+                    shape = RoundedCornerShape(13.dp),
+                    color = if (active) Blue else Color.White,
+                    border = if (active) null else BorderStroke(1.dp, Color(0xFFDCE8F0)),
+                    shadowElevation = if (active) 3.dp else 0.dp
+                ) {
+                    Row(Modifier.fillMaxSize().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        if (active) {
+                            Icon(
+                                when (index) { 0 -> Icons.Default.Smartphone; 1 -> Icons.Default.ReceiptLong; else -> Icons.Default.AccountBalanceWallet },
+                                contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                        }
+                        Text(label, maxLines = 1, fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                            color = if (active) Color.White else Color(0xFF557080))
+                    }
+                }
             }
         }
+        OutlinedTextField(
+            value = historySearch,
+            onValueChange = { historySearch = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text(when (selectedHistoryTab) {
+                0 -> "Cari produk, nomor tujuan, atau ID transaksi"
+                1 -> "Cari layanan, ID pelanggan, atau ID transaksi"
+                else -> "Cari keterangan atau nominal mutasi"
+            }, fontSize = 12.sp) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Cari riwayat", tint = Blue) },
+            trailingIcon = {
+                if (historySearch.isNotBlank()) IconButton(onClick = { historySearch = "" }) {
+                    Icon(Icons.Default.Close, contentDescription = "Hapus pencarian", tint = Color.Gray)
+                }
+            },
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Blue,
+                unfocusedBorderColor = Color(0xFFDCE8F0),
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = Color.White
+            )
+        )
         if (selectedHistoryTab == 2) {
             if (walletLoading) CircularProgressIndicator()
             if (walletError.isNotBlank()) Text(walletError, color = Color(0xFFB42318), fontSize = 13.sp)
             if (!walletLoading && walletError.isBlank() && walletItems.isEmpty()) {
                 EmptyHistory("Belum ada mutasi saldo", "Penambahan dan pemakaian saldo akan tercatat di sini.")
             }
-            walletItems.forEach { entry ->
+            val filteredWalletItems = walletItems.filter { entry ->
+                val q = historySearch.trim().lowercase()
+                val refType = entry.optString("reference_type").lowercase()
+                val safeTitle = when {
+                    refType == "transaction_purchase" -> entry.optString("product_name").ifBlank { "Pembelian Produk" }
+                    refType.contains("refund") || (entry.optString("direction") == "credit" && refType.contains("transaction")) -> "Pengembalian Dana"
+                    refType.contains("deposit") -> "Deposit Saldo"
+                    entry.optString("direction").equals("credit", true) -> "Penambahan Saldo"
+                    else -> "Pemakaian Saldo"
+                }
+                q.isBlank() || listOf(safeTitle, entry.optString("destination"), entry.optString("created_at"),
+                    rupiah(kotlin.math.abs(entry.optLong("amount", 0L))), entry.optString("reference_id")).any { it.lowercase().contains(q) }
+            }
+            if (!walletLoading && walletError.isBlank() && walletItems.isNotEmpty() && filteredWalletItems.isEmpty()) {
+                EmptyHistory("Mutasi tidak ditemukan", "Coba kata kunci atau nominal yang berbeda.")
+            }
+            filteredWalletItems.forEach { entry ->
                 val positive = entry.optString("direction", "").equals("credit", true)
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (positive) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward, contentDescription = null, tint = if (positive) Color(0xFF16803C) else Color(0xFFB42318))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(entry.optString("description", "Mutasi saldo"), color = Navy, fontWeight = FontWeight.SemiBold)
-                            Text(entry.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
+                val refType = entry.optString("reference_type").lowercase()
+                val title = when {
+                    refType == "transaction_purchase" -> entry.optString("product_name").ifBlank { "Pembelian Produk" }
+                    refType.contains("refund") || (positive && refType.contains("transaction")) -> "Pengembalian Dana"
+                    refType.contains("deposit") -> "Deposit Saldo"
+                    positive -> "Penambahan Saldo"
+                    else -> "Pemakaian Saldo"
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(17.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(shape = RoundedCornerShape(13.dp), color = if (positive) Color(0xFFE8F7EE) else Color(0xFFE8F1FF), modifier = Modifier.size(43.dp)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(if (positive) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
+                                    contentDescription = null, tint = if (positive) Color(0xFF16803C) else Blue, modifier = Modifier.size(21.dp))
+                            }
                         }
-                        Text((if (positive) "+" else "-") + rupiah(kotlin.math.abs(entry.optLong("amount", 0L))), color = if (positive) Color(0xFF16803C) else Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Spacer(Modifier.width(11.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(title, color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            if (entry.optString("destination").isNotBlank()) Text("Tujuan: " + entry.optString("destination"), color = Color(0xFF64748B), fontSize = 11.sp)
+                            Text(entry.optString("created_at"), color = Color.Gray, fontSize = 10.sp)
+                        }
+                        Text((if (positive) "+" else "−") + rupiah(kotlin.math.abs(entry.optLong("amount", 0L))),
+                            color = if (positive) Color(0xFF16803C) else Color(0xFFB42318), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                     }
                 }
             }
         } else {
         val visibleItems = items.filter { item ->
             val postpaid = item.optString("product_type").equals("postpaid", true)
-            if (selectedHistoryTab == 1) postpaid else !postpaid
+            val inTab = if (selectedHistoryTab == 1) postpaid else !postpaid
+            val q = historySearch.trim().lowercase()
+            inTab && (q.isBlank() || listOf(item.optString("product_name"), item.optString("destination"),
+                item.optString("provider_ref"), item.optString("id"), item.optString("customer_name"),
+                item.optString("created_at"), item.optString("status")).any { it.lowercase().contains(q) })
         }
         if (loading) CircularProgressIndicator()
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
         if (!loading && error.isBlank() && visibleItems.isEmpty()) {
             EmptyHistory(
-                if (selectedHistoryTab == 1) "Belum ada transaksi pascabayar" else "Belum ada transaksi prabayar",
-                if (selectedHistoryTab == 1) "Pembayaran tagihan yang Anda lakukan akan muncul di sini." else "Pembelian pulsa dan produk digital Anda akan muncul di sini."
+                if (historySearch.isNotBlank()) "Riwayat tidak ditemukan" else if (selectedHistoryTab == 1) "Belum ada transaksi pascabayar" else "Belum ada transaksi prabayar",
+                if (historySearch.isNotBlank()) "Coba kata kunci atau nomor tujuan yang berbeda." else if (selectedHistoryTab == 1) "Pembayaran tagihan yang Anda lakukan akan muncul di sini." else "Pembelian pulsa dan produk digital Anda akan muncul di sini."
             )
         }
         visibleItems.forEach { item ->
