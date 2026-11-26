@@ -1,5 +1,5 @@
 export type GeminiResult = { ok: true; model: string; text: string } | { ok: false; status: number; error: string };
-const MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
 export async function generateGeminiContent(apiKey: string, body: Record<string, unknown>): Promise<GeminiResult> {
  let lastStatus=503,lastError='Layanan Gemini sedang sibuk. Silakan coba lagi beberapa saat.';
  for(const model of MODELS){
