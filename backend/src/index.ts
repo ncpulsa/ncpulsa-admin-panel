@@ -1,4 +1,4 @@
-import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import {notifyMember} from './firebase-push';
+import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import {notifyMember} from './firebase-push';
 import {reconcilePendingDigiflazz} from './digiflazz-reconcile';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 function isAllowedAppOrigin(origin:string|undefined,configuredOrigin:string):boolean{
@@ -262,7 +262,7 @@ app.post('/api/support/ai-settings/test',async c=>{
  let config:any={};try{config=row?.config_json?JSON.parse(row.config_json):{};}catch{}
  if(!config.api_key_encrypted)return c.json({error:'API key Gemini belum disimpan.'},400);
  try{
-  const key=await (await import('./security')).decryptSecret(String(config.api_key_encrypted),c.env.SESSION_SECRET);
+  const key=await decryptSecret(String(config.api_key_encrypted),c.env.SESSION_SECRET);
   const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:'Balas hanya: OK'}]}],generationConfig:{maxOutputTokens:8}})});
   if(!response.ok){const data:any=await response.json().catch(()=>({}));return c.json({error:data?.error?.message||'Google Gemini menolak permintaan ('+response.status+').' },502);}
   return c.json({ok:true,message:'Koneksi Gemini berhasil.'});
