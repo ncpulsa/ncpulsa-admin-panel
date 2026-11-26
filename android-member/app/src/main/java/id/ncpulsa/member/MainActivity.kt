@@ -1643,9 +1643,9 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                                 val copyText = "KOMPLAIN TRANSAKSI NCPULSA\n\n" +
                                     "ID Transaksi: $transactionId\n" +
                                     "Nomor Tujuan: $detailDestination\n" +
-                                    "Tanggal/Jam: \${detailItem.optString("created_at").ifBlank { "-" }}\n" +
+                                    "Tanggal/Jam: ${detailItem.optString("created_at").ifBlank { "-" }}\n" +
                                     "Serial Number (SN): $detailSn\n\n" +
-                                    "Status: \${detailStatus.uppercase()}"
+                                    "Status: ${detailStatus.uppercase()}"
                                 clipboard.setText(AnnotatedString(copyText))
                                 Toast.makeText(context, "Detail transaksi berhasil disalin", Toast.LENGTH_SHORT).show()
                             },
