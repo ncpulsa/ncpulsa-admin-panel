@@ -92,7 +92,7 @@ router.post('/webhook/ping', async c => {
   try {
     const response = await fetch(
       'https://api.digiflazz.com/v1/report/hooks/' + encodeURIComponent(webhookId) + '/pings',
-      { method: 'POST', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) }
+      { method: 'POST', headers: { Accept: '*/*' }, signal: AbortSignal.timeout(15000) }
     );
     const raw = await response.text();
     let payload: any = null;
@@ -100,18 +100,32 @@ router.post('/webhook/ping', async c => {
     const data = payload && typeof payload === 'object' ? payload : {};
     const pingValid = response.ok && String(data.hook_id || '') === webhookId &&
       Boolean(data.sed) && Boolean(data.hook && typeof data.hook === 'object');
+
+    // Digiflazz documents a JSON ping response (normally HTTP 200). Some
+    // upstream responses may acknowledge the trigger with HTTP 204 and no
+    // body. Treat 204 as "trigger accepted, callback not yet verified" rather
+    // than reporting a transport failure or claiming the callback succeeded.
+    const acknowledgedWithoutPayload = response.status === 204;
+    const result = pingValid ? 'requested' : acknowledgedWithoutPayload ? 'accepted_no_content' : 'rejected';
     await logDigiflazzRequest(c.env.DB, 'webhook:ping-test:' + webhookId, response.status,
-      JSON.stringify({ type: 'webhook_ping_test', result: pingValid ? 'requested' : 'rejected',
+      JSON.stringify({ type: 'webhook_ping_test', result,
         providerHttpStatus: response.status, pingPayloadReceived: Boolean(data.sed),
         hookIdMatches: String(data.hook_id || '') === webhookId,
         hookUrl: typeof data.hook?.url === 'string' ? data.hook.url : null,
+        callbackVerification: pingValid ? 'payload_received' : acknowledgedWithoutPayload ? 'pending_callback' : 'not_confirmed',
         durationMs: Date.now() - started }), Date.now() - started).catch(() => undefined);
+
+    if (acknowledgedWithoutPayload) {
+      return c.json({ ok: true, pingRequested: true, callbackVerified: false, webhookId,
+        providerHttpStatus: response.status,
+        message: 'Digiflazz menerima pemicu ping (HTTP 204), tetapi tidak mengirim payload pada respons API. Periksa Riwayat Callback untuk memastikan event ping benar-benar masuk ke Worker dan mendapat HTTP 200.' }, 202);
+    }
     if (!response.ok || !pingValid)
-      return c.json({ ok: false, message: 'Digiflazz belum mengembalikan payload ping yang valid.',
+      return c.json({ ok: false, message: 'Respons Ping Digiflazz tidak berisi payload ping yang valid; callback belum dapat dinyatakan teruji.',
         providerHttpStatus: response.status, detail: raw.slice(0, 500) }, 502);
-    return c.json({ ok: true, pingRequested: true, webhookId,
+    return c.json({ ok: true, pingRequested: true, callbackVerified: false, webhookId,
       callbackUrl: String(data.hook.url || ''), providerHttpStatus: response.status,
-      message: 'Ping berhasil diminta. Periksa Riwayat Callback; status valid muncul setelah Digiflazz mengirim ping ke Worker.' });
+      message: 'Digiflazz mengembalikan payload ping. Periksa Riwayat Callback untuk memastikan Worker menerima event ping dengan HTTP 200.' });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Ping webhook gagal.';
     await logDigiflazzRequest(c.env.DB, 'webhook:ping-test:' + webhookId, 502,
