@@ -664,6 +664,12 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                 CategoryShortcut("TV Kabel", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
                                 CategoryShortcut("Telepon", Icons.Default.Phone) { destination = ""; destinationConfirmed = false; selectedCategory = "Telepon Pascabayar" }
                             }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                CategoryShortcut("GAS", Icons.Default.LocalFireDepartment) { destination = ""; destinationConfirmed = false; selectedCategory = "GAS Pascabayar" }
+                                CategoryShortcut("BPJS", Icons.Default.HealthAndSafety) { destination = ""; destinationConfirmed = false; selectedCategory = "BPJS Pascabayar" }
+                                CategoryShortcut("PDHM", Icons.Default.WaterDrop) { destination = ""; destinationConfirmed = false; selectedCategory = "PDHM Pascabayar" }
+                                CategoryShortcut("Omni", Icons.Default.Public) { destination = ""; destinationConfirmed = false; selectedCategory = "Omni Pascabayar" }
+                            }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 CategoryShortcut("Lainnya", Icons.Default.MoreHoriz) { destination = ""; destinationConfirmed = false; selectedCategory = "Pascabayar Lainnya" }
                             }
