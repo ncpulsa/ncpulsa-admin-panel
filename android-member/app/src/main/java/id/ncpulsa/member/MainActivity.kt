@@ -1005,9 +1005,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         val target = destination.trim()
                         val attemptKey = "prepaid_" + (productId + "|" + target).hashCode()
                         val idempotencyKey = purchasePrefs.getString(attemptKey, null) ?: ("APP_" + java.util.UUID.randomUUID().toString().replace("-", "")).also {
-                            purchasePrefs.edit().putString(attemptKey, it)
-                                .putString("active_product_name", currentProduct.optString("name"))
-                                .putString("active_destination", target).apply()
+                            purchasePrefs.edit().putString(attemptKey, it).apply()
                         }
                         val response = NcPulsaApi.buyPrepaid(productId, target, idempotencyKey, token)
                         val tx = response.optJSONObject("transaction")
@@ -1341,14 +1339,12 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             val response = NcPulsaApi.transactions(token)
             val rows = response.optJSONArray("items")
             items = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
-            val activeName = context.getSharedPreferences("ncpulsa_purchase", 0).getString("active_product_name", null)
-            val activeDestination = context.getSharedPreferences("ncpulsa_purchase", 0).getString("active_destination", null)
-            val latestMatchingAttempt = items.firstOrNull { it.optString("product_name") == activeName && it.optString("destination") == activeDestination }
-            if (!activeName.isNullOrBlank() && !activeDestination.isNullOrBlank() && latestMatchingAttempt != null &&
-                (latestMatchingAttempt.optString("status").equals("success", true) || latestMatchingAttempt.optString("status").equals("failed", true))) {
-                context.getSharedPreferences("ncpulsa_purchase", 0).edit()
-                    .remove("prepaid_" + (latestMatchingAttempt.optString("product_id") + "|" + activeDestination).hashCode())
-                    .remove("active_product_name").remove("active_destination").apply()
+            val attemptPrefs = context.getSharedPreferences("ncpulsa_purchase", 0)
+            items.groupBy { it.optString("product_id") + "|" + it.optString("destination") }.values.forEach { matching ->
+                val latest = matching.firstOrNull()
+                if (latest != null && (latest.optString("status").equals("success", true) || latest.optString("status").equals("failed", true))) {
+                    attemptPrefs.edit().remove("prepaid_" + (latest.optString("product_id") + "|" + latest.optString("destination")).hashCode()).apply()
+                }
             }
         } catch (e: Exception) {
             error = e.message ?: "Riwayat transaksi gagal dimuat."
