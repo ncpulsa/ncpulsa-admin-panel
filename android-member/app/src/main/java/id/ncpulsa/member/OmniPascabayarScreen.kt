@@ -36,9 +36,33 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.util.concurrent.atomic.AtomicBoolean
 
 private const val TELKOMSEL_OMNI_URL = "https://www.telkomsel.com/shops/channel/o2o/"
+
+/**
+ * OCR is deliberately context-gated: it only accepts a 9-digit sequence found
+ * immediately after a payment-code label, never an arbitrary number on screen.
+ */
+private fun findOmniPaymentCodeFromOcr(text: String): String? {
+    val normalized = text.replace('\u00A0', ' ')
+    val label = Regex(
+        "(?i)(kode\\s*(?:pembayaran|bayar)|gunakan\\s*kode|payment\\s*(?:code|token))"
+    ).find(normalized) ?: return null
+
+    val start = (label.range.last + 1).coerceAtLeast(0)
+    val end = (start + 450).coerceAtMost(normalized.length)
+    if (start >= end) return null
+
+    val nearbyText = normalized.substring(start, end)
+    val candidate = Regex("(?<!\\d)(\\d(?:[\\s-]*\\d){8})(?!\\d)")
+        .find(nearbyText)?.groupValues?.get(1)
+        ?: return null
+
+    return candidate.filter(Char::isDigit).takeIf { it.length == 9 }
+}
 
 private class OmniPaymentCodeBridge(
     private val onCode: (String) -> Unit,
@@ -83,8 +107,8 @@ fun OmniPascabayarScreen(
         )
     }
 
-    // Scan the rendered WebView surface for QR codes (not only DOM text).
-    // The scanner runs locally on-device and forwards only a valid 9-digit token.
+    // QR is checked frequently; OCR runs as a slower fallback on every fourth frame.
+    // Both ML Kit detectors work locally on-device and share the captured WebView frame.
     DisposableEffect(webViewForQr, bridge) {
         val webView = webViewForQr
         if (webView == null) {
@@ -94,9 +118,12 @@ fun OmniPascabayarScreen(
                 .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
                 .build()
             val scanner: BarcodeScanner = BarcodeScanning.getClient(options)
+            val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
             val handler = Handler(Looper.getMainLooper())
             var busy = false
             var active = true
+            var frameCount = 0
+
             val scanTask = object : Runnable {
                 override fun run() {
                     if (!active) return
@@ -106,28 +133,49 @@ fun OmniPascabayarScreen(
                                 webView.draw(Canvas(it))
                             }
                         }.getOrNull()
+
                         if (bitmap != null) {
                             busy = true
-                            scanner.process(InputImage.fromBitmap(bitmap, 0))
+                            frameCount += 1
+                            val runOcr = frameCount % 4 == 0
+                            var pending = if (runOcr) 2 else 1
+
+                            fun finishFrame() {
+                                pending -= 1
+                                if (pending == 0) {
+                                    bitmap.recycle()
+                                    busy = false
+                                }
+                            }
+
+                            val inputImage = InputImage.fromBitmap(bitmap, 0)
+                            scanner.process(inputImage)
                                 .addOnSuccessListener { barcodes ->
                                     barcodes.asSequence().mapNotNull { it.rawValue }
                                         .mapNotNull { raw -> Regex("(?<!\\d)\\d{9}(?!\\d)").find(raw)?.value }
                                         .firstOrNull()?.let { bridge.onPaymentCode(it) }
                                 }
-                                .addOnCompleteListener {
-                                    bitmap.recycle()
-                                    busy = false
-                                }
+                                .addOnCompleteListener { finishFrame() }
+
+                            if (runOcr) {
+                                textRecognizer.process(inputImage)
+                                    .addOnSuccessListener { result ->
+                                        findOmniPaymentCodeFromOcr(result.text)?.let { bridge.onPaymentCode(it) }
+                                    }
+                                    .addOnCompleteListener { finishFrame() }
+                            }
                         }
                     }
                     handler.postDelayed(this, 350)
                 }
             }
+
             handler.post(scanTask)
             onDispose {
                 active = false
                 handler.removeCallbacks(scanTask)
                 scanner.close()
+                textRecognizer.close()
             }
         }
     }
@@ -173,8 +221,7 @@ fun OmniPascabayarScreen(
                     webChromeClient = WebChromeClient()
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                            // Telkomsel's purchase flow may redirect through HTTPS payment/CDN hosts.
-                            // Keep web navigation inside this WebView, but block non-web schemes.
+                            // Keep Telkomsel's HTTPS payment/CDN redirects inside this WebView.
                             val scheme = request.url.scheme.orEmpty().lowercase()
                             return scheme != "https" && scheme != "http"
                         }
@@ -193,9 +240,7 @@ fun OmniPascabayarScreen(
                             request: WebResourceRequest,
                             error: android.webkit.WebResourceError
                         ) {
-                            if (request.isForMainFrame) {
-                                bridge.failOnce()
-                            }
+                            if (request.isForMainFrame) bridge.failOnce()
                         }
 
                         override fun onPageFinished(view: WebView, url: String) {
@@ -210,13 +255,13 @@ fun OmniPascabayarScreen(
                                     try {
                                       var t = (root && root.body && root.body.innerText) || '';
                                       if (!t) return;
-                                      var label = /(?:kode\s*(?:pembayaran|bayar)|gunakan\s*kode|payment\s*code|payment\s*token)/i;
+                                      var label = /(?:kode\\s*(?:pembayaran|bayar)|gunakan\\s*kode|payment\\s*code|payment\\s*token)/i;
                                       var at = t.search(label);
-                                      var expiry = /berlaku\s*sampai|valid\s*until|expired/i.test(t);
+                                      var expiry = /berlaku\\s*sampai|valid\\s*until|expired/i.test(t);
                                       if (at < 0 && !expiry) return;
                                       var area = at >= 0 ? t.slice(Math.max(0, at - 100), Math.min(t.length, at + 600)) : t.slice(0, 1200);
-                                      var m = area.match(/(?:^|\D)(\d{3})[\s\u00a0-]*(\d{3})[\s\u00a0-]*(\d{3})(?:\D|$)/);
-                                      if (!m) m = area.match(/(?:^|\D)(\d{9})(?:\D|$)/);
+                                      var m = area.match(/(?:^|\\D)(\\d{3})[\\s\\u00a0-]*(\\d{3})[\\s\\u00a0-]*(\\d{3})(?:\\D|$)/);
+                                      if (!m) m = area.match(/(?:^|\\D)(\\d{9})(?:\\D|$)/);
                                       if (m && window.NcPulsaBridge) {
                                         var code = m.length === 4 ? m[1] + m[2] + m[3] : m[1];
                                         if (code.length === 9 && code !== lastCode) {
@@ -249,6 +294,5 @@ fun OmniPascabayarScreen(
             },
             update = { }
         )
-
     }
 }
