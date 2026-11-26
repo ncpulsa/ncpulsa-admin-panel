@@ -269,7 +269,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 }
             ) { padding ->
                 when (selectedTab) {
-                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { selectedTab = 5 }, onRefresh = {
+                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { selectedTab = 5 }, onOpenHistory = { selectedTab = 1 }, onRefresh = {
                         scope.launch {
                             loading = true
                             try {
@@ -392,8 +392,9 @@ private fun AuthScreen(
 }
 
 @Composable
-private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, homeNavigationRequest: Int, onCategoryScreenChange: (Boolean) -> Unit, onDeposit: () -> Unit, onRefresh: () -> Unit) {
+private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, homeNavigationRequest: Int, onCategoryScreenChange: (Boolean) -> Unit, onDeposit: () -> Unit, onOpenHistory: () -> Unit, onRefresh: () -> Unit) {
     val context = LocalContext.current
+    val purchasePrefs = remember { context.getSharedPreferences("ncpulsa_purchase", 0) }
     var products by remember { mutableStateOf(emptyList<JSONObject>()) }
     var productsLoading by remember { mutableStateOf(true) }
     var productsError by remember { mutableStateOf("") }
@@ -967,8 +968,10 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         inquiry = null
                         onRefresh()
                         Toast.makeText(context, purchaseNotice, Toast.LENGTH_LONG).show()
+                        onOpenHistory()
                     } catch (e: Exception) {
                         purchaseError = e.message ?: "Pembayaran gagal dikirim."
+                        onOpenHistory()
                     } finally { purchaseBusy = false }
                 }
             }
@@ -998,7 +1001,15 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     purchaseError = ""
                     purchaseNotice = ""
                     try {
-                        val response = NcPulsaApi.buyPrepaid(currentProduct.optString("id"), destination.trim(), token)
+                        val productId = currentProduct.optString("id")
+                        val target = destination.trim()
+                        val attemptKey = "prepaid_" + (productId + "|" + target).hashCode()
+                        val idempotencyKey = purchasePrefs.getString(attemptKey, null) ?: ("APP_" + java.util.UUID.randomUUID().toString().replace("-", "")).also {
+                            purchasePrefs.edit().putString(attemptKey, it)
+                                .putString("active_product_name", currentProduct.optString("name"))
+                                .putString("active_destination", target).apply()
+                        }
+                        val response = NcPulsaApi.buyPrepaid(productId, target, idempotencyKey, token)
                         val tx = response.optJSONObject("transaction")
                         val status = tx?.optString("status", "pending") ?: "pending"
                         purchaseNotice = when (status.lowercase()) {
@@ -1006,11 +1017,16 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             "failed" -> "Transaksi gagal. Saldo dikembalikan."
                             else -> "Transaksi masih diproses. Periksa kembali melalui Riwayat."
                         }
+                        if (status.equals("success", true) || status.equals("failed", true)) {
+                            purchasePrefs.edit().remove(attemptKey).remove("active_product_name").remove("active_destination").apply()
+                        }
                         selectedProduct = null
                         inquiry = null
                         onRefresh()
+                        onOpenHistory()
                     } catch (e: Exception) {
                         purchaseError = e.message ?: "Permintaan transaksi gagal."
+                        onOpenHistory()
                     } finally {
                         purchaseBusy = false
                     }
@@ -1325,6 +1341,11 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             val response = NcPulsaApi.transactions(token)
             val rows = response.optJSONArray("items")
             items = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+            val activeName = context.getSharedPreferences("ncpulsa_purchase", 0).getString("active_product_name", null)
+            val activeDestination = context.getSharedPreferences("ncpulsa_purchase", 0).getString("active_destination", null)
+            if (!activeName.isNullOrBlank() && !activeDestination.isNullOrBlank() && items.any { it.optString("product_name") == activeName && it.optString("destination") == activeDestination && (it.optString("status").equals("success", true) || it.optString("status").equals("failed", true)) }) {
+                context.getSharedPreferences("ncpulsa_purchase", 0).edit().remove("prepaid_" + (items.first { it.optString("product_name") == activeName && it.optString("destination") == activeDestination && (it.optString("status").equals("success", true) || it.optString("status").equals("failed", true)) }.optString("product_id") + "|" + activeDestination).hashCode()).remove("active_product_name").remove("active_destination").apply()
+            }
         } catch (e: Exception) {
             error = e.message ?: "Riwayat transaksi gagal dimuat."
         } finally { loading = false }
