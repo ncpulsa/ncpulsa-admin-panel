@@ -51,11 +51,11 @@ export async function sendMemberPush(
   title: string,
   body: string,
   data: Record<string, string> = {}
-): Promise<void> {
+): Promise<boolean> {
   const projectId = String(env.FCM_PROJECT_ID || '').trim();
   if (!projectId || !env.FCM_CLIENT_EMAIL || !env.FCM_PRIVATE_KEY) {
     console.warn('FCM_NOT_CONFIGURED: push notification skipped');
-    return;
+    return false;
   }
   try {
     // Gunakan satu token perangkat terbaru agar jumlah subrequest selalu terkendali.
@@ -64,7 +64,7 @@ export async function sendMemberPush(
     ).bind(userId).first<{ token: string }>();
     if (!device?.token) {
       console.warn('FCM_NO_DEVICE_TOKEN: push notification skipped for member', userId);
-      return;
+      return false;
     }
     const access = await accessToken(env);
     const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/messages:send`, {
@@ -85,12 +85,15 @@ export async function sendMemberPush(
         await env.DB.prepare('DELETE FROM member_push_tokens WHERE token=?').bind(device.token).run();
         console.warn('FCM_INVALID_DEVICE_TOKEN_REMOVED');
       }
+      return false;
     } else {
       console.log('FCM_SEND_SUCCESS', { userId, event: data.event || 'notification' });
+      return true;
     }
   } catch (error) {
     // Push adalah fitur tambahan; kegagalannya tidak boleh menggagalkan chat atau transaksi.
     console.error('FCM_SEND_EXCEPTION', error instanceof Error ? error.message : String(error));
+    return false;
   }
 }
 
@@ -100,13 +103,14 @@ export async function notifyMember(
   title: string,
   body: string,
   data: Record<string, string> = {}
-): Promise<void> {
+): Promise<boolean> {
   await env.DB.prepare('INSERT INTO notifications(id,user_id,title,message,channel,status,created_at) VALUES(?,?,?,?,"push","sent",?)')
     .bind(crypto.randomUUID(), userId, title, body, new Date().toISOString()).run();
   try {
-    await sendMemberPush(env, userId, title, body, data);
+    return await sendMemberPush(env, userId, title, body, data);
   } catch (error) {
     console.error('FCM_NOTIFY_NON_FATAL', error instanceof Error ? error.message : String(error));
+    return false;
   }
 }
 
