@@ -114,7 +114,7 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Bantuan & percakapan", color = Color(0xFF17A2B8), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Tim NcPulsa akan membalas melalui chat ini.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    
                 }
                 Button(onClick = { showNewTicket = true }, shape = RoundedCornerShape(12.dp)) { Text("Chat baru") }
             }
