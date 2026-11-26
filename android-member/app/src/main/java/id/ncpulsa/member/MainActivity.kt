@@ -628,6 +628,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                     CategoryShortcut("Aktivasi Voucher", Icons.Default.SimCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" }
                                 }
                             }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                CategoryShortcut("OVO", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = "OVO"; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                                CategoryShortcut("DANA", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = "DANA"; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                                CategoryShortcut("GoPay", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = "GoPay"; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                            }
                             if (showAllCategories) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                     CategoryShortcut("Perdana", Icons.Default.AddCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" }
