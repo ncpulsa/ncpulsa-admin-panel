@@ -53,22 +53,28 @@ export default function DigiflazzPanel() {
   const [webhookSecretSaving, setWebhookSecretSaving] = useState(false);
   const [webhookPingLoading, setWebhookPingLoading] = useState(false);
   const [logs, setLogs] = useState<any[]>([]);
+  const [callbacks, setCallbacks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [balanceLoading, setBalanceLoading] = useState(false);
   const [message, setMessage] = useState('');
 
   async function refreshLogs() {
-    const logData = await request('/api/provider/digiflazz/logs');
+    const [logData, callbackData] = await Promise.all([
+      request('/api/provider/digiflazz/logs'),
+      request('/api/provider/digiflazz/callback/status')
+    ]);
     setLogs(logData.items || []);
+    setCallbacks(callbackData.recent || []);
   }
 
   async function refresh() {
-    const [credentialData, statusData, controlData, webhookData, logData] = await Promise.all([
+    const [credentialData, statusData, controlData, webhookData, logData, callbackData] = await Promise.all([
       request('/api/provider/digiflazz/credentials'),
       request('/api/provider/digiflazz/status'),
       request('/api/provider/digiflazz/control'),
       request('/api/provider/digiflazz/webhook/status'),
-      request('/api/provider/digiflazz/logs')
+      request('/api/provider/digiflazz/logs'),
+      request('/api/provider/digiflazz/callback/status')
     ]);
     setCredentials(credentialData);
     setProviderStatus(statusData);
@@ -218,6 +224,23 @@ export default function DigiflazzPanel() {
       <button className="primary" style={{marginTop:10}} disabled={webhookSaving || webhookIdInput.trim().length < 4} onClick={saveWebhookId}>{webhookSaving ? 'Menyimpan…' : 'Simpan ID Webhook'}</button>
       <p className="muted tiny">ID disimpan di database NcPulsa. Tidak perlu membuka Cloudflare untuk mengisi ID. Kesiapan webhook: <b>{webhook?.ready ? 'Siap' : 'Belum siap'}</b>. Signature HMAC-SHA1 diverifikasi sebelum status transaksi diproses.</p>
       <p className="muted tiny">Webhook membantu menerima status sukses/gagal secara realtime. Jika webhook belum dikonfigurasi, status tetap dapat diperiksa melalui endpoint status Digiflazz sesuai batas interval provider.</p>
+    </div>
+
+    <div className="secret-help">
+      <div className="panel-head">
+        <b>Riwayat Callback Masuk Digiflazz</b>
+        <button className="mini-action" disabled={loading} onClick={() => refreshLogs().catch(e => setMessage(e.message))}>Periksa callback</button>
+      </div>
+      <p className="muted tiny">Daftar ini hanya menampilkan request yang benar-benar masuk ke endpoint webhook Worker, terpisah dari permintaan API keluar seperti Tes Ping.</p>
+      {!callbacks.length ? <p className="muted tiny">Belum ada callback masuk yang tercatat.</p> :
+        <div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Ref / Jenis</th><th>HTTP</th><th>Hasil pemeriksaan</th></tr></thead><tbody>
+          {callbacks.map((item: any) => <tr key={item.id}>
+            <td>{new Date(item.created_at).toLocaleString('id-ID')}</td>
+            <td>{item.request_ref}</td>
+            <td><b>{item.http_status}</b></td>
+            <td style={{maxWidth:360,whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{logDisplay(String(item.response_body || ''))}</td>
+          </tr>)}
+        </tbody></table></div>}
     </div>
 
     <div className="secret-help">
