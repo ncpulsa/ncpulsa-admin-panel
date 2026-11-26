@@ -206,12 +206,12 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                             Surface(
                                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(70.dp),
                                 shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
-                                color = Color(0xFF17105F),
+                                color = Navy,
                                 shadowElevation = 12.dp
                             ) {
                                 Row(
                                     Modifier.fillMaxWidth().height(70.dp).background(
-                                        Brush.horizontalGradient(listOf(Color(0xFF17105F), Color(0xFF3210A8), Color(0xFF17105F)))
+                                        Brush.horizontalGradient(listOf(Navy, Navy, Navy))
                                     ).padding(horizontal = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -245,13 +245,13 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                                 Surface(
                                     onClick = { selectedTab = 2 },
                                     shape = RoundedCornerShape(50),
-                                    color = Color(0xFF3510C7),
+                                    color = Blue,
                                     shadowElevation = 10.dp,
                                     border = BorderStroke(4.dp, Color.White),
                                     modifier = Modifier.size(66.dp)
                                 ) {
                                     Box(
-                                        Modifier.background(Brush.linearGradient(listOf(Color(0xFF5C19E8), Color(0xFF1710A0)))),
+                                        Modifier.background(Brush.linearGradient(listOf(Blue, Navy))),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(Icons.Default.Groups, contentDescription = "Referral", tint = Color.White, modifier = Modifier.size(29.dp))
@@ -584,60 +584,90 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
         }
         if (selectedCategory == null) {
-            Card(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().background(
-                        Brush.horizontalGradient(listOf(Color(0xFF3210A8), Color(0xFF0759E8))),
-                        RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
-                    ).padding(horizontal = 14.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                // Menu prabayar dipisah dari pascabayar, dengan warna asli NcPulsa.
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
-                    Icon(Icons.Default.GridView, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(9.dp))
-                    Text("Produk & Layanan", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { showAllCategories = !showAllCategories }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                        Text(if (showAllCategories) "Tutup  ›" else "Lihat Semua  ›", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().background(
+                                Brush.horizontalGradient(listOf(Navy, Blue)),
+                                RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+                            ).padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.SimCard, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(9.dp))
+                            Text("Prabayar", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { showAllCategories = !showAllCategories }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                Text(if (showAllCategories) "Tutup  ›" else "Lihat Semua  ›", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            }
+                        }
+                        Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
+                                CategoryShortcut("Data", Icons.Default.Language) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
+                                CategoryShortcut("Token PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "Token PLN" }
+                                CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                CategoryShortcut("E-Wallet", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = ""; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                                if (showAllCategories) {
+                                    CategoryShortcut("SMS & Telepon", Icons.Default.PhoneInTalk) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket SMS & Telepon" }
+                                    CategoryShortcut("Voucher", Icons.Default.ConfirmationNumber) { destination = ""; selectedVoucherBrand = ""; destinationConfirmed = false; selectedCategory = "Voucher" }
+                                    CategoryShortcut("Aktivasi Voucher", Icons.Default.SimCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" }
+                                }
+                            }
+                            if (showAllCategories) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    CategoryShortcut("Perdana", Icons.Default.AddCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" }
+                                }
+                            }
+                            if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                            if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
+                        }
                     }
                 }
-                Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
-                    CategoryShortcut("Data", Icons.Default.Language) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
-                    CategoryShortcut("PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "Token PLN" }
-                    CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    CategoryShortcut("Deposit", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = ""; destinationConfirmed = false; selectedCategory = "E-Wallet" }
-                    CategoryShortcut("Tagihan", Icons.Default.ReceiptLong) { destination = ""; destinationConfirmed = false; selectedCategory = "PLN Pascabayar" }
-                    CategoryShortcut("Internet", Icons.Default.Wifi) { destination = ""; destinationConfirmed = false; selectedCategory = "Internet Pascabayar" }
-                    CategoryShortcut("Lainnya", Icons.Default.MoreHoriz) { destination = ""; destinationConfirmed = false; selectedCategory = "Pascabayar Lainnya" }
-                }
-                if (showAllCategories) {
-                    Divider(color = Color(0xFFE5EAF2), thickness = 1.dp)
-                    Text("KATEGORI LAINNYA", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text("Pilih layanan tambahan untuk melihat produk.", color = Color(0xFF64748B), fontSize = 11.sp)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        CategoryShortcut("SMS & Telepon", Icons.Default.PhoneInTalk) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket SMS & Telepon" }
-                        CategoryShortcut("Voucher", Icons.Default.ConfirmationNumber) { destination = ""; selectedVoucherBrand = ""; destinationConfirmed = false; selectedCategory = "Voucher" }
-                        CategoryShortcut("Aktivasi Voucher", Icons.Default.SimCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" }
-                        CategoryShortcut("Perdana", Icons.Default.AddCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().background(
+                                Brush.horizontalGradient(listOf(Navy, Blue)),
+                                RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+                            ).padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(9.dp))
+                            Text("Pascabayar", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                CategoryShortcut("Bayar PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "PLN Pascabayar" }
+                                CategoryShortcut("Internet", Icons.Default.Wifi) { destination = ""; destinationConfirmed = false; selectedCategory = "Internet Pascabayar" }
+                                CategoryShortcut("TV Kabel", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
+                                CategoryShortcut("Telepon", Icons.Default.Phone) { destination = ""; destinationConfirmed = false; selectedCategory = "Telepon Pascabayar" }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CategoryShortcut("Lainnya", Icons.Default.MoreHoriz) { destination = ""; destinationConfirmed = false; selectedCategory = "Pascabayar Lainnya" }
+                            }
+                        }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CategoryShortcut("TV", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
-                        CategoryShortcut("Telepon", Icons.Default.Phone) { destination = ""; destinationConfirmed = false; selectedCategory = "Telepon Pascabayar" }
-                    }
-                }
-                if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
                 }
             }
-        }
         } else {
             val categoryTitle = when (favoritePage) {
                 "add" -> "Tambah Favorit"
@@ -1062,26 +1092,26 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
         ) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = Color(0xFFE5DEFF),
+                color = Color(0xFFE8F2FF),
                 shadowElevation = 0.dp,
                 modifier = Modifier.size(58.dp)
             ) {
                 Box(
                     modifier = Modifier.padding(3.dp)
-                        .background(Brush.linearGradient(listOf(Color(0xFFECE5FF), Color(0xFFDCD5FF))), RoundedCornerShape(20.dp)),
+                        .background(Brush.linearGradient(listOf(Color(0xFFE8F2FF), Color(0xFFDCEBFF))), RoundedCornerShape(20.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         icon,
                         contentDescription = label,
-                        tint = Color(0xFF3510B8),
+                        tint = Blue,
                         modifier = Modifier.size(32.dp)
                     )
                 }
             }
             Text(
                 label,
-                color = Color(0xFF17105F),
+                color = Navy,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
