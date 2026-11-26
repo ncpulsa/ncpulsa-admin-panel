@@ -242,7 +242,13 @@ export default function DigiflazzPanel() {
             <td>{new Date(item.created_at).toLocaleString('id-ID')}</td>
             <td>{item.request_ref}</td>
             <td><b>{item.http_status}</b></td>
-            <td style={{maxWidth:360,whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{logDisplay(String(item.response_body || ''))}</td>
+            <td style={{minWidth:240,maxWidth:420,whiteSpace:'normal',overflowWrap:'anywhere'}}>
+              <div style={{fontWeight:600,marginBottom:6}}>{logDisplay(String(item.response_body || ''))}</div>
+              <details>
+                <summary style={{cursor:'pointer',color:'var(--primary,#2563eb)',fontWeight:600}}>Buka log lengkap</summary>
+                <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxWidth:'min(78vw,560px)',maxHeight:320,overflowY:'auto',padding:10,marginTop:8,borderRadius:8,background:'var(--surface,#f3f6fb)',fontSize:12}}>{(() => { try { return JSON.stringify(JSON.parse(String(item.response_body || '')), null, 2); } catch { return String(item.response_body || 'Tidak ada detail respons'); } })()}</pre>
+              </details>
+            </td>
           </tr>)}
         </tbody></table></div>}
     </div>
