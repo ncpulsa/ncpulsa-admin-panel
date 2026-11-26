@@ -202,12 +202,12 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 bottomBar = {
                     // Navigasi bawah bergaya gradasi NcPulsa. Semua aksi tetap memakai route lama.
                     if (!isReceiptPreview && !(selectedTab == 0 && isCategoryScreen)) {
-                        Box(Modifier.fillMaxWidth().navigationBarsPadding().height(96.dp)) {
+                        Box(Modifier.fillMaxWidth().navigationBarsPadding().height(70.dp)) {
                             Surface(
                                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(70.dp),
                                 shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
                                 color = Navy,
-                                shadowElevation = 12.dp
+                                shadowElevation = 0.dp
                             ) {
                                 Row(
                                     Modifier.fillMaxWidth().height(70.dp).background(
@@ -241,7 +241,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                                     NavEntry(Icons.Default.Person, "Profile", 4) { selectedTab = 4 }
                                 }
                             }
-                            Box(Modifier.align(Alignment.TopCenter).size(72.dp), contentAlignment = Alignment.Center) {
+                            Box(Modifier.align(Alignment.TopCenter).offset(y = (-26).dp).size(72.dp), contentAlignment = Alignment.Center) {
                                 Surface(
                                     onClick = { selectedTab = 2 },
                                     shape = RoundedCornerShape(50),
