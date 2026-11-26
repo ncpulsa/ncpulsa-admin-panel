@@ -28,29 +28,47 @@ import java.util.concurrent.atomic.AtomicBoolean
 private const val TELKOMSEL_OMNI_URL = "https://www.telkomsel.com/shops/channel/o2o/"
 
 private class OmniPaymentCodeBridge(
-    private val onCode: (String) -> Unit
+    private val onCode: (String) -> Unit,
+    private val onFailure: () -> Unit
 ) {
-    private val delivered = AtomicBoolean(false)
+    private val completed = AtomicBoolean(false)
     private val mainHandler = Handler(Looper.getMainLooper())
 
     @JavascriptInterface
     fun onPaymentCode(value: String) {
         val digits = value.filter(Char::isDigit)
-        if (digits.length == 9 && delivered.compareAndSet(false, true)) {
+        if (digits.length == 9 && completed.compareAndSet(false, true)) {
             mainHandler.post { onCode(digits) }
         }
     }
+
+    @JavascriptInterface
+    fun onPaymentCodeFailed() {
+        if (completed.compareAndSet(false, true)) mainHandler.post { onFailure() }
+    }
+
+    fun failOnce() = onPaymentCodeFailed()
 }
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun OmniPascabayarScreen(onCodeDetected: (String) -> Unit) {
+fun OmniPascabayarScreen(
+    onCodeDetected: (String) -> Unit,
+    onCodeStatus: (String) -> Unit
+) {
     var pageMessage by remember { mutableStateOf("Pilih paket Telkomsel sampai kode pembayaran ditampilkan. Kode akan dikirim otomatis ke review NcPulsa.") }
-    val bridge = remember(onCodeDetected) {
-        OmniPaymentCodeBridge { code ->
-            pageMessage = "Kode bayar terdeteksi. NcPulsa sedang memeriksa tagihan…"
-            onCodeDetected(code)
-        }
+    val bridge = remember(onCodeDetected, onCodeStatus) {
+        OmniPaymentCodeBridge(
+            onCode = { code ->
+                pageMessage = "Kode bayar terdeteksi. NcPulsa sedang memeriksa tagihan…"
+                onCodeStatus("success")
+                onCodeDetected(code)
+            },
+            onFailure = {
+                pageMessage = "Gagal mengambil kode pembayaran. Pembayaran Omni tidak dapat dilanjutkan."
+                onCodeStatus("failed")
+            }
+        )
     }
 
     Column(
@@ -88,6 +106,17 @@ fun OmniPascabayarScreen(onCodeDetected: (String) -> Unit) {
                             }
                         }
 
+                        override fun onReceivedError(
+                            view: WebView,
+                            request: WebResourceRequest,
+                            error: android.webkit.WebResourceError
+                        ) {
+                            if (request.isForMainFrame) {
+                                pageMessage = "Halaman Telkomsel gagal dimuat. Kode pembayaran tidak dapat diambil."
+                                bridge.failOnce()
+                            }
+                        }
+
                         override fun onPageFinished(view: WebView, url: String) {
                             val host = runCatching { URI(url).host.orEmpty().lowercase() }.getOrDefault("")
                             if (host != "telkomsel.com" && !host.endsWith(".telkomsel.com")) return
@@ -99,8 +128,14 @@ fun OmniPascabayarScreen(onCodeDetected: (String) -> Unit) {
                                     try {
                                       var t = (document.body && document.body.innerText) || '';
                                       if (!/Gunakan kode di bawah/i.test(t) || !/Berlaku Sampai/i.test(t)) return;
-                                      var m = t.match(/(^|\\D)(\\d{3})\\s+(\\d{3})\\s+(\\d{3})(\\D|$)/);
-                                      if (m && window.NcPulsaBridge) window.NcPulsaBridge.onPaymentCode(m[2] + m[3] + m[4]);
+                                      var m = t.match(/(^|\D)(\d{3})\s+(\d{3})\s+(\d{3})(\D|$)/);
+                                      if (m && window.NcPulsaBridge) {
+                                        window.NcPulsaBridge.onPaymentCode(m[2] + m[3] + m[4]);
+                                        return;
+                                      }
+                                      if (/kode pembayaran (tidak ditemukan|gagal dibuat)|gagal membuat kode pembayaran|tidak dapat membuat kode pembayaran|terjadi kesalahan saat membuat kode/i.test(t) && window.NcPulsaBridge) {
+                                        window.NcPulsaBridge.onPaymentCodeFailed();
+                                      }
                                     } catch(e) {}
                                   }
                                   scan();
