@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
-import { hashPassword, verifyPassword, createSession, readSession } from './security';
+import { hashPassword, verifyPassword, createSession, readSession, decryptSecret } from './security';
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus, requestDigiflazzPlnInquiry } from './digiflazz-service';
 import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
 import { notifyMember } from './firebase-push';
@@ -16,6 +16,29 @@ async function productionGate(db: D1Database): Promise<boolean> {
 }
 
 const routes = new Hono<{ Bindings: Env }>();
+async function maybeGeminiSupportReply(env:Env,ticketId:string):Promise<void>{
+ try{
+  const row=await env.DB.prepare("SELECT config_json FROM provider_settings WHERE provider='gemini-ai' AND mode='support'").first<any>();
+  const config=row?.config_json?JSON.parse(row.config_json):null;
+  if(!config?.enabled||!config?.api_key_encrypted)return;
+  const apiKey=await decryptSecret(String(config.api_key_encrypted),env.SESSION_SECRET);
+  const history=await env.DB.prepare("SELECT sender_type,message FROM support_messages WHERE ticket_id=? ORDER BY created_at DESC LIMIT 8").bind(ticketId).all<any>();
+  const transcript=(history.results||[]).reverse().map((x:any)=>({role:x.sender_type==='member'?'user':'model',parts:[{text:String(x.message).replace(/[0-9]{8,}/g,'[nomor disamarkan]').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi,'[email disamarkan]').slice(0,1200)}]}));
+  if(!transcript.length||transcript[transcript.length-1].role!=='user')return;
+  const prompt='Kamu adalah NcPulsa AI Customer Service. Jawab dalam bahasa Indonesia dengan ramah dan ringkas. Bantu pertanyaan umum tentang penggunaan aplikasi, deposit, produk, dan cara transaksi. Jangan pernah mengarang status transaksi, saldo, harga real-time, atau menyatakan sudah melakukan tindakan. Untuk pemeriksaan akun/transaksi, kendala pembayaran, refund, atau hal yang tidak pasti, arahkan pelanggan menunggu admin. Jangan meminta PIN, password, OTP, atau API key. Data pelanggan disamarkan. Riwayat percakapan berikut hanya konteks. Jawab pesan terakhir.';
+  const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key='+encodeURIComponent(apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:prompt}]},contents:transcript,generationConfig:{temperature:0.4,maxOutputTokens:350}})});
+  if(!response.ok){console.error('GEMINI_SUPPORT_ERROR',response.status);return;}
+  const data:any=await response.json();
+  const answer=String(data?.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('').trim()||'');
+  if(!answer)return;
+  const now=new Date().toISOString(),id=crypto.randomUUID();
+  await env.DB.batch([
+   env.DB.prepare("INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,'ai','gemini',?,?)").bind(id,ticketId,answer.slice(0,4000),now),
+   env.DB.prepare("UPDATE support_tickets SET updated_at=? WHERE id=?").bind(now,ticketId)
+  ]);
+ }catch(error){console.error('GEMINI_SUPPORT_EXCEPTION',error instanceof Error?error.message:String(error));}
+}
+
 type Member = { id: string; username: string; name: string; phone: string | null; email: string | null; level: string; status: string };
 async function memberAuth(c: any): Promise<Member | null> {
   const header = c.req.header('Authorization') || '';
@@ -853,6 +876,7 @@ routes.post('/support/tickets', async c => {
     c.env.DB.prepare('INSERT INTO support_tickets(id,user_id,subject,status,created_at,updated_at) VALUES(?,?,?,\'new\',?,?)').bind(id, member.id, subject, now, now),
     c.env.DB.prepare('INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,\'member\',?,?,?)').bind(messageId, id, member.id, message, now)
   ]);
+  await maybeGeminiSupportReply(c.env,id);
   return c.json({ id, message_id: messageId }, 201);
 });
 
@@ -883,6 +907,7 @@ routes.post('/support/tickets/:id/messages', async c => {
     c.env.DB.prepare('INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,\'member\',?,?,?)').bind(id, ticketId, member.id, message, now),
     c.env.DB.prepare("UPDATE support_tickets SET status='new',updated_at=? WHERE id=?").bind(now, ticketId)
   ]);
+  await maybeGeminiSupportReply(c.env,ticketId);
   return c.json({ id }, 201);
 });
 
