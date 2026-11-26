@@ -73,7 +73,7 @@ import java.text.NumberFormat
 import java.util.Locale
 
 private val Navy = Color(0xFF0B1F3A)
-private val Blue = Color(0xFF1677F2)
+private val Navy = Color(0xFF174B55)
 private val Page = Color(0xFFF4F7FB)
 
 class MainActivity : ComponentActivity() {
@@ -152,7 +152,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
         }
     }
 
-    MaterialTheme(colorScheme = lightColorScheme(primary = Blue, secondary = Color(0xFF36BFFA), background = Page, surface = Color.White)) {
+    MaterialTheme(colorScheme = lightColorScheme(primary = Blue, secondary = Color(0xFF55C5D4), background = Page, surface = Color.White)) {
         if (token.isNullOrBlank()) {
             AuthScreen(
                 onLogin = { username, password ->
@@ -492,7 +492,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
                 drawPath(
                     path = headerPath,
-                    brush = Brush.linearGradient(listOf(Color(0xFF102D55), Color(0xFF1677F2), Color(0xFF35A7F5)))
+                    brush = Brush.linearGradient(listOf(Color(0xFF126A78), Color(0xFF17A2B8), Color(0xFF35B7C8)))
                 )
             }
         },
@@ -548,7 +548,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
         ) {
         if (selectedCategory == null && favoritePage.isBlank()) Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
-            Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF102D55), Color(0xFF1677F2), Color(0xFF35A7F5))))) {
+            Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF126A78), Color(0xFF17A2B8), Color(0xFF35B7C8))))) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color.White.copy(alpha = 0.9f))
@@ -1017,7 +1017,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     if (!notificationsLoading && notifications.isEmpty())
                         Text("Belum ada notifikasi transaksi.", color = Color.Gray, fontSize = 13.sp)
                     notifications.forEach { note ->
-                        Card(colors = CardDefaults.cardColors(containerColor = if (note.optString("read_at").isBlank()) Color(0xFFEAF2FF) else Color(0xFFF8FAFC))) {
+                        Card(colors = CardDefaults.cardColors(containerColor = if (note.optString("read_at").isBlank()) Color(0xFFE4F7F9) else Color(0xFFF8FAFC))) {
                             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(note.optString("title"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 Text(note.optString("message"), color = Color.DarkGray, fontSize = 12.sp)
@@ -1050,7 +1050,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
 private fun AppMark() {
     Box(
         Modifier.size(54.dp).background(
-            Brush.linearGradient(listOf(Color(0xFF0B1F3A), Color(0xFF1677F2), Color(0xFF35A7F5))),
+            Brush.linearGradient(listOf(Color(0xFF174B55), Color(0xFF17A2B8), Color(0xFF35B7C8))),
             RoundedCornerShape(17.dp)
         ),
         contentAlignment = Alignment.Center
@@ -1347,7 +1347,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         .padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(13.dp)
                 ) {
-                    Surface(color = Color(0xFFE7F0FF), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                         Text(receiptItem.optString("product_name", "Transaksi"), color = Navy, fontWeight = FontWeight.Bold,
                             fontSize = 17.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
                     }
@@ -1362,7 +1362,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             fontSize = 10.5.sp, lineHeight = 15.5.sp
                         )
                     }
-                    Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             OutlinedTextField(
                                 value = sellingPriceText,
@@ -1440,7 +1440,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                                         printerError = printerSettingsMessage
                                     }
                                 }
-                            }, color = if (selectedPrinterAddress == printer.address) Color(0xFFEAF2FF) else Color(0xFFF8FAFC), shape = RoundedCornerShape(12.dp)) {
+                            }, color = if (selectedPrinterAddress == printer.address) Color(0xFFE4F7F9) else Color(0xFFF8FAFC), shape = RoundedCornerShape(12.dp)) {
                                 Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text(printer.name, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -1699,15 +1699,15 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             shape = RoundedCornerShape(20.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF0B3975), Color(0xFF1677F2)))).padding(20.dp)) {
+            Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF126A78), Color(0xFF17A2B8)))).padding(20.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color.White)
                         Spacer(Modifier.width(8.dp))
-                        Text("SALDO TERSEDIA", color = Color(0xFFDCEBFF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("SALDO TERSEDIA", color = Color(0xFFD6F1F4), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                     Text(rupiah(balance), color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Saldo akan bertambah setelah pembayaran terverifikasi.", color = Color(0xFFDCEBFF), fontSize = 11.sp)
+                    Text("Saldo akan bertambah setelah pembayaran terverifikasi.", color = Color(0xFFD6F1F4), fontSize = 11.sp)
                 }
             }
         }
@@ -1725,9 +1725,9 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                 val selected = amountText.toLongOrNull() == value
                                 Surface(
                                     onClick = { amountText = value.toString(); error = ""; notice = "" },
-                                    color = if (selected) Color(0xFFEAF2FF) else Page,
+                                    color = if (selected) Color(0xFFE4F7F9) else Page,
                                     shape = RoundedCornerShape(12.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Blue else Color(0xFFE5EAF2)),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Blue else Color(0xFFDDECEF)),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Column(Modifier.padding(vertical = 13.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1753,7 +1753,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             }
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE4F7F9)), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
                 Icon(Icons.Default.Info, contentDescription = null, tint = Blue)
                 Spacer(Modifier.width(9.dp))
@@ -1944,7 +1944,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(12.dp)) {
+                Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(12.dp)) {
                     Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Blue, modifier = Modifier.padding(11.dp))
                 }
                 Spacer(Modifier.width(12.dp))
@@ -2037,7 +2037,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         ) {
             Box(
                 Modifier.fillMaxWidth()
-                    .background(Brush.linearGradient(listOf(Color(0xFF092B55), Color(0xFF1677F2), Color(0xFF36A5F8))))
+                    .background(Brush.linearGradient(listOf(Color(0xFF12515D), Color(0xFF17A2B8), Color(0xFF55C5D4))))
                     .padding(20.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
@@ -2054,7 +2054,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                         Spacer(Modifier.width(13.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(displayName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text("@$username", color = Color(0xFFDCEBFF), fontSize = 12.sp)
+                            Text("@$username", color = Color(0xFFD6F1F4), fontSize = 12.sp)
                         }
                         Icon(Icons.Default.VerifiedUser, contentDescription = "Akun NcPulsa", tint = Color.White, modifier = Modifier.size(23.dp))
                     }
@@ -2134,7 +2134,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                     },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(11.dp)) {
+                    Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(11.dp)) {
                         Icon(Icons.Default.Storefront, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp))
                     }
                     Spacer(Modifier.width(11.dp))
@@ -2192,7 +2192,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                     },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(11.dp)) {
+                    Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(11.dp)) {
                         Icon(Icons.Default.AttachMoney, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp))
                     }
                     Spacer(Modifier.width(11.dp))
@@ -2273,7 +2273,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
 
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clickable { showReferral = true }) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(12.dp)) { Icon(Icons.Default.GroupAdd, contentDescription = null, tint = Blue, modifier = Modifier.padding(11.dp)) }
+                Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(12.dp)) { Icon(Icons.Default.GroupAdd, contentDescription = null, tint = Blue, modifier = Modifier.padding(11.dp)) }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("Referral & Komisi", color = Navy, fontWeight = FontWeight.Bold)
@@ -2290,7 +2290,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(11.dp)) {
+                    Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(11.dp)) {
                         Icon(Icons.Default.Shield, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp))
                     }
                     Spacer(Modifier.width(11.dp))
@@ -2302,7 +2302,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                 }
                 HorizontalDivider(color = Color(0xFFF0F3F8))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(11.dp)) {
+                    Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(11.dp)) {
                         Icon(Icons.Default.Info, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp))
                     }
                     Spacer(Modifier.width(11.dp))
@@ -2315,7 +2315,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         }
 
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE4F7F9)),
             shape = RoundedCornerShape(15.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -2393,7 +2393,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                     TextButton(onClick = { refresh++ }) { Text("Coba lagi") }
                 }
                 if (data != null) {
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF2FF)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE4F7F9)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("KODE REFERRAL ANDA", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text(code, color = Navy, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
@@ -2495,7 +2495,7 @@ private fun ProfileDetailRow(icon: androidx.compose.ui.graphics.vector.ImageVect
         Modifier.fillMaxWidth().padding(vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Surface(color = Color(0xFFF1F6FF), shape = RoundedCornerShape(11.dp)) {
+        Surface(color = Color(0xFFF0FAFB), shape = RoundedCornerShape(11.dp)) {
             Icon(icon, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp).size(18.dp))
         }
         Spacer(Modifier.width(12.dp))
@@ -2596,7 +2596,7 @@ private fun PostpaidFlowScreen(
             if (!reviewMode) {
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), elevation = CardDefaults.cardElevation(1.dp)) {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Surface(color = Color(0xFFEAF2FF), shape = RoundedCornerShape(12.dp)) {
+                        Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(12.dp)) {
                             Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Blue, modifier = Modifier.padding(12.dp).size(28.dp))
                         }
                         Text(product.optString("name", "Pascabayar"), color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold)
