@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
-import { hashPassword, verifyPassword, createSession, readSession, decryptSecret } from './security';
+import { hashPassword, verifyPassword, createSession, readSession, refreshSession, decryptSecret } from './security';
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus, requestDigiflazzPlnInquiry } from './digiflazz-service';
 import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
 import { notifyMember } from './firebase-push';
@@ -114,6 +114,16 @@ routes.post('/auth/login', async c => {
     console.error('MEMBER_LOGIN_NOTIFICATION_ERROR', error instanceof Error ? error.message : String(error));
   }
   return c.json({ token, member: safeMember(row as Member) });
+});
+
+routes.post('/auth/refresh', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Sesi member tidak valid atau kedaluwarsa.' }, 401);
+  const header = c.req.header('Authorization') || '';
+  const currentToken = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  const token = await refreshSession(c.env, currentToken, 'member');
+  if (!token) return c.json({ error: 'Sesi member tidak valid atau kedaluwarsa.' }, 401);
+  return c.json({ token, member: safeMember(member) });
 });
 
 routes.get('/auth/me', async c => {
