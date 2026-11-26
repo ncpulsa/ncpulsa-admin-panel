@@ -114,7 +114,7 @@ fun OmniPascabayarScreen(onCodeDetected: (String) -> Unit) {
                                     try {
                                       var t = (document.body && document.body.innerText) || '';
                                       if (!/Gunakan kode di bawah/i.test(t) || !/Berlaku Sampai/i.test(t)) return;
-                                      var m = t.match(/(^|\\D)(\\d{3})\\s+(\\d{3})\\s+(\\d{3})(\\D|$)/);
+                                      var m = t.match(/(^|\D)(\d{3})\s+(\d{3})\s+(\d{3})(\D|$)/);
                                       if (m && window.NcPulsaBridge) window.NcPulsaBridge.onPaymentCode(m[2] + m[3] + m[4]);
                                     } catch(e) {}
                                   }
