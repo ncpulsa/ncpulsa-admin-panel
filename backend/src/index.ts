@@ -1,4 +1,4 @@
-import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import {notifyMember} from './firebase-push';
+import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import {notifyMember} from './firebase-push';
 import {reconcilePendingDigiflazz} from './digiflazz-reconcile';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 function isAllowedAppOrigin(origin:string|undefined,configuredOrigin:string):boolean{
@@ -235,6 +235,27 @@ app.post('/api/promotions/validate',async c=>{const b=await c.req.json<any>(),co
 app.get('/api/reports/summary',async c=>{const from=c.req.query('from')||'1970-01-01',to=c.req.query('to')||'9999-12-31';const [tx,dep,comm,users,top]=await Promise.all([c.env.DB.prepare('SELECT status,COUNT(*) count,COALESCE(SUM(selling_price),0) sales,COALESCE(SUM(profit),0) profit FROM transactions WHERE date(created_at) BETWEEN date(?) AND date(?) GROUP BY status').bind(from,to).all(),c.env.DB.prepare('SELECT status,COUNT(*) count,COALESCE(SUM(amount),0) amount FROM deposits WHERE date(created_at) BETWEEN date(?) AND date(?) GROUP BY status').bind(from,to).all(),c.env.DB.prepare('SELECT status,COALESCE(SUM(amount),0) amount,COUNT(*) count FROM commissions WHERE date(created_at) BETWEEN date(?) AND date(?) GROUP BY status').bind(from,to).all(),c.env.DB.prepare('SELECT level,COUNT(*) count FROM users GROUP BY level').all(),c.env.DB.prepare('SELECT p.name,COUNT(*) sold,SUM(t.selling_price) revenue FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.status="success" AND date(t.created_at) BETWEEN date(?) AND date(?) GROUP BY p.id ORDER BY sold DESC LIMIT 10').bind(from,to).all()]);return c.json({period:{from,to},transactions:tx.results,deposits:dep.results,commissions:comm.results,users:users.results,best_sellers:top.results});});
 app.get('/api/reports/transactions.csv',async c=>{const from=c.req.query('from')||'1970-01-01',to=c.req.query('to')||'9999-12-31';const rows=await c.env.DB.prepare('SELECT t.id,t.provider_ref,u.username,p.name product,t.destination,t.cost_price,t.selling_price,t.profit,t.status,t.serial_number,t.created_at FROM transactions t JOIN users u ON u.id=t.user_id JOIN products p ON p.id=t.product_id WHERE date(t.created_at) BETWEEN date(?) AND date(?) ORDER BY t.created_at DESC LIMIT 10000').bind(from,to).all<any>();const cols=['id','provider_ref','username','product','destination','cost_price','selling_price','profit','status','serial_number','created_at'];const csv=[cols.join(','),...rows.results.map((r:any)=>cols.map(k=>'"'+String(r[k]??'').replaceAll('"','""')+'"').join(','))].join('\r\n');c.header('Content-Type','text/csv; charset=utf-8');c.header('Content-Disposition','attachment; filename="ncpulsa-transactions.csv"');return c.body('\uFEFF'+csv);});
 
+app.get('/api/support/ai-settings',async c=>{
+ const row=await c.env.DB.prepare("SELECT config_json FROM provider_settings WHERE provider='gemini-ai' AND mode='support'").first<any>();
+ let config:any={};try{config=row?.config_json?JSON.parse(row.config_json):{};}catch{}
+ return c.json({configured:!!config.api_key_encrypted,enabled:!!config.enabled,model:'gemini-2.0-flash'});
+});
+app.put('/api/support/ai-settings',async c=>{
+ if(c.get('admin')?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengatur API AI'},403);
+ const body=await c.req.json<any>().catch(()=>({}));
+ const key=String(body.api_key||'').trim();
+ if(key&&(key.length<20||key.length>500))return c.json({error:'API key Gemini tidak valid.'},400);
+ const existing=await c.env.DB.prepare("SELECT config_json FROM provider_settings WHERE provider='gemini-ai' AND mode='support'").first<any>();
+ let config:any={};try{config=existing?.config_json?JSON.parse(existing.config_json):{};}catch{}
+ if(key)config.api_key_encrypted=await encryptSecret(key,c.env.SESSION_SECRET);
+ if(typeof body.enabled==='boolean')config.enabled=body.enabled;
+ if(!config.api_key_encrypted&&config.enabled)return c.json({error:'Masukkan API key Gemini terlebih dahulu.'},400);
+ const now=new Date().toISOString();
+ await c.env.DB.prepare("INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at")
+ .bind(crypto.randomUUID(),'gemini-ai','support',JSON.stringify(config),now).run();
+ await audit(c,'support.ai_settings.update','provider','gemini-ai',{enabled:!!config.enabled,key_updated:!!key});
+ return c.json({ok:true,configured:!!config.api_key_encrypted,enabled:!!config.enabled});
+});
 app.get('/api/support/tickets',async c=>{
  const limit=Math.min(100,Math.max(1,Number(c.req.query('limit')||50)));
  const status=String(c.req.query('status')||'').trim();
