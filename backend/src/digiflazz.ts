@@ -143,9 +143,15 @@ router.post('/webhook', async c => {
     await diagnostic(404, 'rejected', 'transaction_not_found');
     return c.text('UNKNOWN TRANSACTION', 404);
   }
-  if (String(tx.provider_sku) !== sku || String(tx.destination) !== customerNo) {
+  const storedProductSku = String(tx.provider_sku || '').trim();
+  if (storedProductSku !== sku || String(tx.destination) !== customerNo) {
+    // SKU values are safe product identifiers; never log customerNo or the raw payload.
+    // Include both sides of the comparison so an operator can identify whether the
+    // callback SKU differs from the product SKU linked to this transaction.
     await diagnostic(409, 'rejected', 'transaction_data_mismatch', {
-      skuMatches: String(tx.provider_sku) === sku,
+      skuMatches: storedProductSku === sku,
+      callbackSku: sku.slice(0, 100) || null,
+      storedProductSku: storedProductSku.slice(0, 100) || null,
       customerNoMatches: String(tx.destination) === customerNo
     });
     return c.text('TRANSACTION MISMATCH', 409);
