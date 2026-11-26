@@ -1083,19 +1083,20 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(Brush.linearGradient(listOf(Color.White, Color(0xFFF2FAFB))))
                 .padding(horizontal = 3.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically)
         ) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = Color(0xFFE8F2FF),
+                color = Color(0xFFE4F7F9),
                 shadowElevation = 0.dp,
                 modifier = Modifier.size(58.dp)
             ) {
                 Box(
                     modifier = Modifier.padding(3.dp)
-                        .background(Brush.linearGradient(listOf(Color(0xFFE8F2FF), Color(0xFFDCEBFF))), RoundedCornerShape(20.dp)),
+                        .background(Brush.linearGradient(listOf(Color(0xFFE4F7F9), Color(0xFFD6F1F4))), RoundedCornerShape(20.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
