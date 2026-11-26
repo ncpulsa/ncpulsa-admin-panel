@@ -1330,7 +1330,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     field("NO RESI", transaction.optString("provider_ref", "-"))
     field("NO TUJUAN", transaction.optString("destination", "-"))
     field("PRODUK", transaction.optString("product_name", "-"))
-    field("KETERANGAN", transaction.optString("provider_message").ifBlank { "Transaksi berhasil" })
+    field("KETERANGAN", "Transaksi berhasil diproses")
     field("STATUS", "SUKSES")
     out.appendLine("-".repeat(width))
     centered("-- SN/TOKEN/NO.REF --")
@@ -1655,9 +1655,6 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                                 BillInfoRow("Tanggal / jam", detailItem.optString("created_at").ifBlank { "-" })
                                 BillInfoRow("Nominal", rupiah(detailItem.optLong("selling_price", 0L)))
                                 BillInfoRow("Serial Number (SN)", detailSn)
-                                if (detailItem.optString("provider_message").isNotBlank()) {
-                                    Text(detailItem.optString("provider_message"), color = Color.Gray, fontSize = 12.sp)
-                                }
                             }
                         }
                         OutlinedButton(
@@ -1892,7 +1889,6 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                     Text("Tujuan: " + item.optString("destination", "-"), color = Color.DarkGray, fontSize = 13.sp)
                     Text("Nominal: " + rupiah(item.optLong("selling_price", 0L)), color = Navy, fontWeight = FontWeight.SemiBold)
                     if (item.optString("serial_number").isNotBlank()) Text("SN: " + item.optString("serial_number"), color = Color.Gray, fontSize = 12.sp)
-                    if (item.optString("provider_message").isNotBlank()) Text(item.optString("provider_message"), color = Color.Gray, fontSize = 12.sp)
                     Text(item.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
                     if (status == "success") {
                         Row(
