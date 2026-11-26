@@ -393,7 +393,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var productsError by remember { mutableStateOf("") }
     var productRefresh by remember { mutableIntStateOf(0) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
-    var showAllCategories by remember { mutableStateOf(false) }
+    var showAllCategories by remember { mutableStateOf(true) }
     var selectedWalletBrand by remember { mutableStateOf("") }
     var selectedGameBrand by remember { mutableStateOf("") }
     var selectedVoucherBrand by remember { mutableStateOf("") }
@@ -606,9 +606,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             Icon(Icons.Default.SimCard, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(9.dp))
                             Text("Prabayar", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { showAllCategories = !showAllCategories }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                                Text(if (showAllCategories) "Tutup  ›" else "Lihat Semua  ›", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            }
                         }
                         Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
