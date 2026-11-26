@@ -51,6 +51,7 @@ export default function DigiflazzPanel() {
   const [webhookSaving, setWebhookSaving] = useState(false);
   const [webhookSecretInput, setWebhookSecretInput] = useState('');
   const [webhookSecretSaving, setWebhookSecretSaving] = useState(false);
+  const [webhookPingLoading, setWebhookPingLoading] = useState(false);
   const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [balanceLoading, setBalanceLoading] = useState(false);
@@ -130,6 +131,18 @@ export default function DigiflazzPanel() {
     finally { setWebhookSecretSaving(false); }
   }
 
+  async function testWebhookPing() {
+    setWebhookPingLoading(true); setMessage('');
+    try {
+      const result = await request('/api/provider/digiflazz/webhook/ping', { method: 'POST', body: JSON.stringify({}) });
+      await refresh();
+      setMessage(result.message || 'Ping telah diminta. Periksa riwayat callback untuk hasil penerimaannya.');
+    } catch (e: any) {
+      await refreshLogs().catch(() => undefined);
+      setMessage(e.message || 'Tes ping webhook gagal.');
+    } finally { setWebhookPingLoading(false); }
+  }
+
   async function loadBalance() {
     setBalanceLoading(true); setMessage('');
     try { setBalance(await request('/api/provider/digiflazz/balance')); }
@@ -197,6 +210,8 @@ export default function DigiflazzPanel() {
       </label>
       <button className="primary" style={{marginTop:10}} disabled={webhookSecretSaving || webhookSecretInput.trim().length < 32} onClick={saveWebhookSecret}>{webhookSecretSaving ? 'Menyimpan…' : webhook?.webhookSecretConfigured ? 'Ganti Secret Webhook' : 'Simpan Secret Webhook'}</button>
       <p className="muted tiny">Status Secret: <b>{webhook?.webhookSecretConfigured ? 'Sudah tersimpan terenkripsi' : 'Belum tersimpan'}</b>. Secret tidak pernah dikirim kembali ke browser setelah disimpan.</p>
+      <button className="primary" style={{marginTop:10}} disabled={webhookPingLoading || !webhook?.webhookIdConfigured} onClick={testWebhookPing}>{webhookPingLoading ? 'Mengirim ping…' : 'Tes Ping Webhook Digiflazz'}</button>
+      <p className="muted tiny">Tes ini memanggil Ping Endpoint resmi Digiflazz. Keberhasilan permintaan ping belum dianggap callback berfungsi sampai riwayat menunjukkan ping diterima Worker dengan HTTP 200.</p>
       <label style={{display:'block',marginTop:12}}>ID webhook terdaftar
         <input value={webhookIdInput} onChange={e=>setWebhookIdInput(e.target.value)} placeholder="Masukkan ID webhook Digiflazz" maxLength={128} />
       </label>

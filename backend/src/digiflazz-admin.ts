@@ -80,6 +80,47 @@ router.post('/webhook/secret', async c => {
   return c.json({ ok: true, webhookSecretConfigured: true, updatedAt: now });
 });
 
+router.post('/webhook/ping', async c => {
+  const actor = c.get('admin');
+  if (!['Super Admin', 'Developer'].includes(String(actor?.role || '')))
+    return c.json({ error: 'Hanya Super Admin atau Developer yang dapat menguji webhook.' }, 403);
+  const webhookId = await readWebhookId(c.env.DB);
+  if (!/^[A-Za-z0-9_-]{4,128}$/.test(webhookId))
+    return c.json({ error: 'ID webhook Digiflazz belum valid. Simpan ID webhook terlebih dahulu.' }, 409);
+
+  const started = Date.now();
+  try {
+    const response = await fetch(
+      'https://api.digiflazz.com/v1/report/hooks/' + encodeURIComponent(webhookId) + '/pings',
+      { method: 'POST', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) }
+    );
+    const raw = await response.text();
+    let payload: any = null;
+    try { payload = JSON.parse(raw); } catch {}
+    const data = payload && typeof payload === 'object' ? payload : {};
+    const pingValid = response.ok && String(data.hook_id || '') === webhookId &&
+      Boolean(data.sed) && Boolean(data.hook && typeof data.hook === 'object');
+    await logDigiflazzRequest(c.env.DB, 'webhook:ping-test:' + webhookId, response.status,
+      JSON.stringify({ type: 'webhook_ping_test', result: pingValid ? 'requested' : 'rejected',
+        providerHttpStatus: response.status, pingPayloadReceived: Boolean(data.sed),
+        hookIdMatches: String(data.hook_id || '') === webhookId,
+        hookUrl: typeof data.hook?.url === 'string' ? data.hook.url : null,
+        durationMs: Date.now() - started }), Date.now() - started).catch(() => undefined);
+    if (!response.ok || !pingValid)
+      return c.json({ ok: false, message: 'Digiflazz belum mengembalikan payload ping yang valid.',
+        providerHttpStatus: response.status, detail: raw.slice(0, 500) }, 502);
+    return c.json({ ok: true, pingRequested: true, webhookId,
+      callbackUrl: String(data.hook.url || ''), providerHttpStatus: response.status,
+      message: 'Ping berhasil diminta. Periksa Riwayat Callback; status valid muncul setelah Digiflazz mengirim ping ke Worker.' });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Ping webhook gagal.';
+    await logDigiflazzRequest(c.env.DB, 'webhook:ping-test:' + webhookId, 502,
+      JSON.stringify({ type: 'webhook_ping_test', result: 'error', error: message.slice(0, 240) }),
+      Date.now() - started).catch(() => undefined);
+    return c.json({ ok: false, message: 'Tidak dapat menghubungi endpoint ping Digiflazz.', detail: message }, 502);
+  }
+});
+
 router.get('/control', async c => {
   const enabled = await readProductionSwitch(c.env.DB);
   const row = await c.env.DB.prepare("SELECT updated_at, updated_by FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>().catch(() => null);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseDigiflazzInquiry, parseDigiflazzPayment, parseDigiflazzPrepaid } from '../src/digiflazz-service';
+import { parseDigiflazzInquiry, parseDigiflazzPayment, parseDigiflazzPrepaid, verifyDigiflazzWebhook } from '../src/digiflazz-service';
 import { jakartaDayExpiry } from '../src/transaction-settlement';
 
 describe('Digiflazz Buyer API prepaid response parser', () => {
@@ -48,5 +48,33 @@ describe('Postpaid inquiry expiry', () => {
   it('expires at the end of the same Jakarta calendar day', () => {
     const date = new Date('2026-11-23T02:00:00.000Z');
     expect(jakartaDayExpiry(date)).toBe('2026-11-23T17:00:00.000Z');
+  });
+});
+
+
+describe('Digiflazz webhook HMAC-SHA1 verification', () => {
+  async function signature(body: string, secret: string) {
+    const key = await crypto.subtle.importKey(
+      'raw', new TextEncoder().encode(secret),
+      { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']
+    );
+    const bytes = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body)));
+    return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+  }
+
+  it('accepts the official sha1=<hex> header for the exact raw JSON body', async () => {
+    const body = '{ "data": { "ref_id": "123", "status": "Sukses" } }';
+    const secret = 'nc-pulsa-webhook-secret-test-1234567890';
+    const digest = await signature(body, secret);
+    await expect(verifyDigiflazzWebhook(body, 'sha1=' + digest, secret)).resolves.toBe(true);
+  });
+
+  it('rejects a changed body, missing signature, or wrong secret', async () => {
+    const body = '{"data":{"ref_id":"123","status":"Sukses"}}';
+    const secret = 'nc-pulsa-webhook-secret-test-1234567890';
+    const digest = await signature(body, secret);
+    await expect(verifyDigiflazzWebhook(body + ' ', 'sha1=' + digest, secret)).resolves.toBe(false);
+    await expect(verifyDigiflazzWebhook(body, '', secret)).resolves.toBe(false);
+    await expect(verifyDigiflazzWebhook(body, 'sha1=' + digest, secret + '-wrong')).resolves.toBe(false);
   });
 });
