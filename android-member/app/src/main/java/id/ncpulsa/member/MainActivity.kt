@@ -802,6 +802,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             inquiry = null
                             selectedProduct = null
                             postpaidReviewVisible = true
+                            omniReviewVisible = true
                             purchaseError = ""
                             purchaseScope.launch {
                                 purchaseBusy = true
@@ -988,7 +989,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     val currentProduct = selectedProduct
     if (currentProduct != null && currentProduct.optString("product_type").equals("postpaid", ignoreCase = true)) {
         Dialog(
-            onDismissRequest = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; postpaidReviewVisible = false; purchaseError = "" } },
+            onDismissRequest = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
         PostpaidFlowScreen(
