@@ -992,7 +992,56 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             onDismissRequest = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-        PostpaidFlowScreen(
+        if (omniReviewVisible) {
+            OmniReviewScreen(
+                modifier = Modifier.fillMaxSize(),
+                product = currentProduct,
+                paymentCode = destination,
+                inquiry = inquiry,
+                busy = purchaseBusy,
+                error = purchaseError,
+                onBack = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; omniReviewVisible = false; postpaidReviewVisible = false; purchaseError = "" } },
+                onRetry = {
+                    purchaseScope.launch {
+                        purchaseBusy = true
+                        purchaseError = ""
+                        try {
+                            val response = NcPulsaApi.postpaidInquiry(currentProduct.optString("id"), destination.trim(), token)
+                            val saved = response.optJSONObject("inquiry")
+                            if (saved == null) purchaseError = response.optString("message").ifBlank { "Kode pembayaran belum dapat diverifikasi." }
+                            else inquiry = saved
+                        } catch (e: Exception) { purchaseError = e.message ?: "Pengecekan kode pembayaran gagal." }
+                        finally { purchaseBusy = false }
+                    }
+                },
+                onPay = {
+                    purchaseScope.launch {
+                        purchaseBusy = true
+                        purchaseError = ""
+                        try {
+                            val response = NcPulsaApi.payPostpaid(inquiry!!.optString("id"), token)
+                            val tx = response.optJSONObject("transaction")
+                            val status = tx?.optString("status", "pending") ?: "pending"
+                            purchaseNotice = when (status.lowercase()) {
+                                "success" -> "Pembayaran Omni berhasil dikonfirmasi."
+                                "failed" -> "Pembayaran Omni gagal. Periksa Riwayat."
+                                else -> "Pembayaran Omni sedang diproses. Periksa Riwayat."
+                            }
+                            selectedProduct = null
+                            inquiry = null
+                            omniReviewVisible = false
+                            postpaidReviewVisible = false
+                            onRefresh()
+                            Toast.makeText(context, purchaseNotice, Toast.LENGTH_LONG).show()
+                            onOpenHistory()
+                        } catch (e: Exception) {
+                            purchaseError = e.message ?: "Pembayaran Omni gagal dikirim."
+                            onOpenHistory()
+                        } finally { purchaseBusy = false }
+                    }
+                }
+            )
+        } else PostpaidFlowScreen(
             modifier = Modifier.fillMaxSize(),
             reviewMode = postpaidReviewVisible,
             product = currentProduct,
@@ -1001,8 +1050,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             inquiry = inquiry,
             busy = purchaseBusy,
             error = purchaseError,
-            onBack = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; postpaidReviewVisible = false; purchaseError = "" } },
-            onEditNumber = { if (!purchaseBusy) { inquiry = null; postpaidReviewVisible = false; purchaseError = "" } },
+            onBack = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
+            onEditNumber = { if (!purchaseBusy) { inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
             onCheck = {
                 postpaidReviewVisible = true
                 purchaseScope.launch {
@@ -2641,6 +2690,95 @@ private fun InfoScreen(title: String, description: String, modifier: Modifier = 
 }
 
 
+
+@Composable
+private fun OmniReviewScreen(
+    modifier: Modifier = Modifier,
+    product: JSONObject,
+    paymentCode: String,
+    inquiry: JSONObject?,
+    busy: Boolean,
+    error: String,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onPay: () -> Unit
+) {
+    val status = inquiry?.optString("status").orEmpty().lowercase()
+    val ready = status == "success"
+    val paid = status in listOf("paid", "settled", "completed", "already_paid", "lunas")
+    val failed = status in listOf("failed", "invalid", "not_found", "wrong_number")
+    val packageName = product.optString("name").ifBlank { "Paket Telkomsel Omni" }
+    val paymentId = inquiry?.optString("payment_id").orEmpty()
+        .ifBlank { inquiry?.optString("customer_no").orEmpty() }
+        .ifBlank { inquiry?.optString("destination").orEmpty() }
+        .ifBlank { paymentCode }
+    val serviceType = inquiry?.optString("service_type").orEmpty()
+        .ifBlank { inquiry?.optString("service_name").orEmpty() }
+        .ifBlank { product.optString("category").ifBlank { "Telkomsel Omni" } }
+    val total = inquiry?.optLong("customer_amount", inquiry.optLong("total_amount", inquiry.optLong("bill_amount"))) ?: 0L
+
+    Column(modifier.fillMaxSize().background(Page)) {
+        Surface(color = Blue, shadowElevation = 3.dp) {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack, enabled = !busy) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Review Pembayaran Omni", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Periksa detail sebelum saldo dipotong", color = Color.White.copy(alpha = .82f), fontSize = 11.sp)
+                }
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (inquiry == null) {
+                if (busy) PostpaidStatusCard("MEMERIKSA KODE", "Mohon tunggu, kode pembayaran sedang diverifikasi.", "warning")
+                else PostpaidStatusCard("KODE BELUM TERVERIFIKASI", error.ifBlank { "Kode pembayaran belum dapat diverifikasi." }, "error")
+            } else if (paid) {
+                PostpaidStatusCard("PEMBAYARAN SUDAH LUNAS", "Kode pembayaran ini sudah digunakan. Saldo tidak akan dipotong lagi.", "success")
+            } else if (failed) {
+                PostpaidStatusCard("KODE PEMBAYARAN TIDAK VALID", inquiry.optString("provider_message").ifBlank { error.ifBlank { "Kode pembayaran tidak dapat diproses." } }, "error")
+            } else if (ready) {
+                PostpaidStatusCard("KODE PEMBAYARAN TERVERIFIKASI", "Periksa detail paket sebelum melanjutkan pembayaran.", "success")
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("DETAIL PEMBELIAN", color = Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        BillInfoRow("Nama paket", packageName)
+                        BillInfoRow("ID pembayaran", paymentId)
+                        BillInfoRow("Jenis layanan", serviceType)
+                    }
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Text("RINCIAN PEMBAYARAN", color = Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        BillInfoRow("Harga paket", rupiah(inquiry.optLong("bill_amount", total)))
+                        if (inquiry.optLong("admin_fee") > 0) BillInfoRow("Biaya admin", rupiah(inquiry.optLong("admin_fee")))
+                        Divider(color = Color(0xFFE6EAF0), thickness = 1.dp)
+                        BillInfoRow("TOTAL PEMBAYARAN", rupiah(total), total = true)
+                    }
+                }
+                Text("Saldo hanya dipotong setelah Anda menekan BAYAR SEKARANG.", color = Color(0xFF64748B), fontSize = 11.sp)
+            } else {
+                PostpaidStatusCard("STATUS BELUM PASTI", inquiry.optString("provider_message").ifBlank { "Status kode pembayaran belum dikonfirmasi." }, "warning")
+            }
+        }
+        Surface(color = Color.White, shadowElevation = 8.dp) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                when {
+                    inquiry == null && busy -> Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(50.dp)) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White) }
+                    inquiry == null || failed -> Button(onClick = onRetry, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("COBA VERIFIKASI LAGI") }
+                    ready -> {
+                        Button(onClick = onPay, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                            if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White)
+                            else Text("BAYAR SEKARANG", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("BATAL / KEMBALI") }
+                    }
+                    else -> Button(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("KEMBALI") }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun PostpaidFlowScreen(
