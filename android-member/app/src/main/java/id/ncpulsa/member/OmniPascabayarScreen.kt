@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -25,6 +26,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import java.net.URI
+import com.google.mlkit.vision.barcode.BarcodeScanner
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.atomic.AtomicBoolean
 
 private const val TELKOMSEL_OMNI_URL = "https://www.telkomsel.com/shops/channel/o2o/"
@@ -73,6 +79,55 @@ fun OmniPascabayarScreen(
         )
     }
 
+    // Scan the rendered WebView surface for QR codes (not only DOM text).
+    // The scanner runs locally on-device and forwards only a valid 9-digit token.
+    DisposableEffect(webViewForQr, bridge) {
+        val webView = webViewForQr
+        if (webView == null) {
+            onDispose { }
+        } else {
+            val options = BarcodeScannerOptions.Builder()
+                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                .build()
+            val scanner: BarcodeScanner = BarcodeScanning.getClient(options)
+            val handler = Handler(Looper.getMainLooper())
+            var busy = false
+            var active = true
+            val scanTask = object : Runnable {
+                override fun run() {
+                    if (!active) return
+                    if (!busy && webView.width > 0 && webView.height > 0) {
+                        val bitmap = runCatching {
+                            Bitmap.createBitmap(webView.width, webView.height, Bitmap.Config.ARGB_8888).also {
+                                webView.draw(Canvas(it))
+                            }
+                        }.getOrNull()
+                        if (bitmap != null) {
+                            busy = true
+                            scanner.process(InputImage.fromBitmap(bitmap, 0))
+                                .addOnSuccessListener { barcodes ->
+                                    barcodes.asSequence().mapNotNull { it.rawValue }
+                                        .mapNotNull { raw -> Regex("(?<!\\d)\\d{9}(?!\\d)").find(raw)?.value }
+                                        .firstOrNull()?.let { bridge.onPaymentCode(it) }
+                                }
+                                .addOnCompleteListener {
+                                    bitmap.recycle()
+                                    busy = false
+                                }
+                        }
+                    }
+                    handler.postDelayed(this, 1200)
+                }
+            }
+            handler.post(scanTask)
+            onDispose {
+                active = false
+                handler.removeCallbacks(scanTask)
+                scanner.close()
+            }
+        }
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().background(Color(0xFFF5F8FC)),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -89,6 +144,7 @@ fun OmniPascabayarScreen(
             modifier = Modifier.fillMaxWidth().weight(1f),
             factory = { context ->
                 WebView(context).apply {
+                    webViewForQr = this
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.javaScriptCanOpenWindowsAutomatically = false
