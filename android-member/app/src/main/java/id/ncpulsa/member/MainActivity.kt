@@ -1292,7 +1292,11 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         centered("-- TOKEN --")
         out.appendLine()
         val token = receiptValue(transaction, "serial_number", "token", "pln_token")
-        val tokenParts = token.chunked(16)
+        val tokenDigits = token.filter { it.isDigit() }
+        val tokenParts = if (tokenDigits.length >= 16 && token.all { it.isDigit() || it == '-' || it.isWhitespace() }) {
+            val groups = tokenDigits.chunked(4)
+            listOf(groups.take(2).joinToString("-"), groups.drop(2).joinToString("-"))
+        } else token.chunked(16)
         tokenParts.forEach { centered(it) }
         out.appendLine()
         centered("Info Hubungi Call Center 123")
