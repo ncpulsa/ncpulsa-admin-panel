@@ -52,7 +52,7 @@ class NcPulsaMessagingService : FirebaseMessagingService() {
                 )
             }
             val openApp = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP
                 if (!transactionId.isNullOrBlank()) putExtra("transaction_id", transactionId)
                 if (!supportTicketId.isNullOrBlank()) putExtra("support_ticket_id", supportTicketId)
                 if (!supportTicketId.isNullOrBlank()) putExtra("open_support_chat", true)
