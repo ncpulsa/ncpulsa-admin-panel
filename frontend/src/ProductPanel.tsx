@@ -239,6 +239,8 @@ export default function ProductPanel() {
     {editing && <div className="panel" style={{ marginTop: 20 }}>
       <div className="panel-head"><h3>Edit Produk</h3><button className="mini-action" onClick={() => setEditing(null)}>Tutup</button></div>
       <div className="form-grid">
+        <label>SKU Provider (Digiflazz)<input value={editing.provider_sku || 'SKU tidak tersedia'} readOnly aria-readonly="true" /></label>
+        <label>ID Produk Internal<input value={editing.id} readOnly aria-readonly="true" /></label>
         <label>Nama produk<input value={editForm.name} onChange={e => setEditForm({ ...editForm, name: e.target.value })}/></label>
         <label>Brand<input value={editForm.brand} onChange={e => setEditForm({ ...editForm, brand: e.target.value })}/></label>
         <label>Harga modal<input type="number" min="0" value={editForm.cost_price} onChange={e => setEditForm({ ...editForm, cost_price: e.target.value })}/></label>
