@@ -636,6 +636,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         }
                     }
                 }
+            }
             Surface(
                 color = Color(0xFFEAF8FA),
                 shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
