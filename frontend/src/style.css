@@ -154,3 +154,98 @@ body{background:#f3f6ff;color:#15213d}
 .cs-compose textarea{flex:1;min-width:0;resize:vertical;min-height:44px;max-height:130px;border:1px solid #d7e1f0;border-radius:10px;padding:11px;color:#172341;background:#fff;font:inherit;font-size:12px}
 .cs-empty{display:grid;place-items:center;flex:1;padding:30px;text-align:center;color:#71809c;font-size:12px}
 @media(max-width:760px){.cs-layout{grid-template-columns:1fr;min-height:0}.cs-ticket-list{max-height:250px}.cs-chat{min-height:460px}.cs-messages{max-height:400px}.cs-message{max-width:90%}}
+
+
+/* NcPulsa Serpul-inspired UI safety pass — CSS only, no business logic changes */
+:root{
+  color-scheme:light;
+  --np-bg:#f3f6fc;
+  --np-surface:#ffffff;
+  --np-sidebar:#14264b;
+  --np-sidebar-deep:#101d3b;
+  --np-primary:#1769d2;
+  --np-primary-hover:#1258b7;
+  --np-text:#17243d;
+  --np-muted:#65748d;
+  --np-border:#d9e2ef;
+  --np-focus:#75a9f7;
+}
+html{background:var(--np-bg)}
+body{background:var(--np-bg);color:var(--np-text)}
+button,a,input,select,textarea{ -webkit-tap-highlight-color:transparent }
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:3px solid #75a9f7 !important;outline-offset:2px
+}
+.sidebar{background:linear-gradient(180deg,var(--np-sidebar),var(--np-sidebar-deep));}
+.nav-item{color:#d1dcef}
+.nav-item:hover{background:#203b69;color:#fff}
+.nav-item.active{background:#1769d2;color:#fff;box-shadow:inset 3px 0 #9bc4ff}
+.nav-label{color:#a9bddc}
+.topbar{color:var(--np-text)}
+.content{color:var(--np-text)}
+.panel,.stat{background:var(--np-surface);color:var(--np-text);border-color:var(--np-border)}
+.panel h3,.panel h4,.page-heading h1,.stat strong{color:#172b50}
+.muted,.breadcrumb{color:var(--np-muted)}
+/* One readable control palette across every form and panel */
+input:not([type="checkbox"]):not([type="radio"]),
+select,textarea,
+.login-card input,.search input,
+.heading-actions select,.form-grid select,.form-grid input,
+.panel>label input,.product-filters input,.product-filters select{
+  color:#17243d !important;
+  background-color:#fff !important;
+  border:1px solid #cbd7e7 !important;
+  border-radius:9px;
+  caret-color:#1769d2;
+}
+input::placeholder,textarea::placeholder,.search input::placeholder,
+.product-filters input::placeholder{color:#7b879b !important;opacity:1}
+select option{color:#17243d;background:#fff}
+input:disabled,select:disabled,textarea:disabled{
+  color:#66758d !important;background:#edf1f7 !important;opacity:1;cursor:not-allowed
+}
+input:focus,select:focus,textarea:focus{
+  border-color:#4c8de8 !important;
+  box-shadow:0 0 0 3px #1769d21c !important;
+  outline:none
+}
+input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus{
+  -webkit-text-fill-color:#17243d;
+  box-shadow:0 0 0 1000px #fff inset;
+}
+.login-card input{color:#17243d !important;background:#fff !important}
+.login-card label,.form-grid label,.panel>label{color:#40516d}
+.primary{background:linear-gradient(135deg,#247cf5,#1459df);color:#fff}
+.primary:hover{background:linear-gradient(135deg,#176be0,#104fc9);filter:none}
+.primary:disabled{background:#9aacc5;box-shadow:none;color:#fff;cursor:not-allowed}
+.mini-action{cursor:pointer}
+.mini-action.approve{background:#e4f8ef;color:#13784f}
+.mini-action.reject{background:#fff0f0;color:#b42332}
+.table-wrap{background:#fff;border-color:var(--np-border);overscroll-behavior-x:contain}
+table{color:#263650}
+th{background:#edf3fc;color:#344968}
+td{color:#34435f}
+tr:hover td{background:#f6f9ff}
+.alert.success{background:#eafaf3;color:#137b58;border-color:#bcebd5}
+.alert.error{background:#fff0f0;color:#b42332;border-color:#f3c6ca}
+.mobile-dock{background:rgba(20,38,75,.97);border-color:#2e4b78}
+.dock-item{color:#d0dcef}
+.dock-item.active{background:#24518e;color:#fff}
+.product-card{background:#fff;color:#17243d;border-color:#d9e2ef}
+.product-card-top h4,.product-card-prices b{color:#172b50}
+.product-card-meta span{background:#edf3fc;color:#52637d}
+@media(max-width:900px){
+  .sidebar{max-width:min(300px,86vw)}
+  .content{padding-left:16px;padding-right:16px}
+  .topbar{padding-left:14px;padding-right:14px}
+  .form-grid{grid-template-columns:1fr}
+  .table-wrap{max-width:100%;overflow-x:auto}
+  .table-wrap table{min-width:600px}
+}
+@media(max-width:520px){
+  .page-heading h1{font-size:21px}
+  .panel{padding:13px}
+  .form-grid label,.panel>label{font-size:12px}
+  input:not([type="checkbox"]):not([type="radio"]),select,textarea{min-height:42px}
+  .primary{min-height:42px}
+}
