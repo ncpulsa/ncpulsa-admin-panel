@@ -25,7 +25,24 @@ app.get('/api/public/catalog',async c=>{
  if(category){where.push("cat.slug=?");args.push(category);}
  const clause=' WHERE '+where.join(' AND ');
  const [rows,total,categories]=await Promise.all([
-  c.env.DB.prepare("SELECT p.id,p.provider_sku,p.name,p.brand,p.selling_price,p.product_type,p.provider_stock,p.provider_unlimited_stock,cat.name category_name,cat.slug category_slug FROM products p JOIN categories cat ON cat.id=p.category_id"+clause+" ORDER BY cat.sort_order ASC,p.name COLLATE NOCASE ASC LIMIT ? OFFSET ?").bind(...args,limit,offset).all<any>(),
+  c.env.DB.prepare(`SELECT p.id,p.provider_sku,p.name,p.brand,
+   MAX(COALESCE(p.cost_price,0),COALESCE((
+     SELECT CASE
+       WHEN pr.markup_type='fixed' THEN COALESCE(p.cost_price,0)+pr.markup_value
+       WHEN pr.markup_type='percent' THEN -CAST(-(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)) AS INTEGER)
+       WHEN pr.markup_type='manual' THEN pr.markup_value
+       ELSE p.selling_price
+     END
+     FROM price_rules pr
+     WHERE (pr.scope='product' AND pr.scope_id=p.id)
+        OR (pr.scope='category' AND pr.scope_id=p.category_id)
+        OR (pr.scope='brand' AND pr.scope_id=p.brand)
+        OR pr.scope='default'
+     ORDER BY CASE pr.scope WHEN 'product' THEN 1 WHEN 'category' THEN 2 WHEN 'brand' THEN 3 ELSE 4 END
+     LIMIT 1
+   ),p.selling_price)) AS selling_price,
+   p.product_type,p.provider_stock,p.provider_unlimited_stock,cat.name category_name,cat.slug category_slug
+   FROM products p JOIN categories cat ON cat.id=p.category_id`+clause+` ORDER BY cat.sort_order ASC,p.name COLLATE NOCASE ASC LIMIT ? OFFSET ?`).bind(...args,limit,offset).all<any>(),
   c.env.DB.prepare("SELECT COUNT(*) total FROM products p JOIN categories cat ON cat.id=p.category_id"+clause).bind(...args).first<any>(),
   c.env.DB.prepare("SELECT DISTINCT cat.name,cat.slug,cat.sort_order FROM categories cat JOIN products p ON p.category_id=cat.id WHERE cat.status='active' AND p.status='active' AND (p.provider_active=1 OR p.provider_sku IS NULL) ORDER BY cat.sort_order ASC,cat.name COLLATE NOCASE ASC").all<any>()
  ]);
