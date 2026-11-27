@@ -225,7 +225,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && walletProviderName(p).equals(args.brandFilter, true)
                 "token pln" -> !postpaid && providerCategory.equals("PLN", true)
                 "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
-                "tv" -> !postpaid && providerCategory.equals("TV", true)
+                "tv" -> providerCategory.equals("TV", true)
                 "pln pascabayar" -> postpaid && listOf("pln", "listrik").any(haystack::contains)
                 "internet pascabayar" -> postpaid && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
                 "telepon pascabayar" -> postpaid && listOf("telepon", "telkom").any(haystack::contains)
@@ -307,7 +307,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (!args.destinationConfirmed && !mobileCategory && !gameCategory && categoryKey.contains("pascabayar")) {
+        if (!args.destinationConfirmed && !mobileCategory && !gameCategory && categoryKey.contains("pascabayar") == false) {
             Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             if (detectedOperator != null) {
                 Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
@@ -415,8 +415,17 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 Text("Masukkan Player ID / User ID", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 OutlinedTextField(value = args.destination, onValueChange = args.onDestinationChange, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), label = { Text("Player ID / User ID") }, leadingIcon = { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Color(0xFF17A2B8)) })
             } else if (categoryKey.contains("pascabayar")) {
-                Text("Nomor tujuan: ${args.destination}", color = Color(0xFF64748B), fontSize = 12.sp)
-                TextButton(onClick = args.onEditDestination) { Text("Ubah nomor tujuan") }
+                Text("Masukkan ID pelanggan untuk mengecek tagihan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                OutlinedTextField(
+                    value = args.destination,
+                    onValueChange = args.onDestinationChange,
+                    modifier = Modifier.fillMaxWidth().height(62.dp),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    label = { Text("ID pelanggan / nomor meter") },
+                    leadingIcon = { Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Color(0xFF17A2B8)) },
+                    shape = RoundedCornerShape(12.dp)
+                )
             } else {
                 val phoneTargetCategory = categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana")
                 val tvTargetCategory = categoryKey == "tv"
