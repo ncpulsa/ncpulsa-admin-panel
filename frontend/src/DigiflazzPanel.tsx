@@ -2,9 +2,16 @@ import { useEffect, useState } from 'react';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
 async function request(path: string, options: RequestInit = {}) {
-  const response = await fetch(API + path, { ...options, method: options.method || 'GET', credentials: 'include', headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
+  const method = (options.method || 'GET').toUpperCase();
+  const response = await fetch(API + path, { ...options, method, credentials: 'include', headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
   const data = await response.json().catch(() => ({ error: 'Respons server tidak valid' }));
-  if (!response.ok) throw new Error(data.error || data.message || data.detail || `Permintaan gagal (HTTP ${response.status})`);
+  const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(method);
+  if (!response.ok || data?.ok === false || data?.success === false) {
+    const message = data.error || data.message || data.detail || `Permintaan gagal (HTTP ${response.status})`;
+    if (mutating) window.dispatchEvent(new CustomEvent('ncpulsa:toast', { detail: { type: 'error', message } }));
+    throw new Error(message);
+  }
+  if (mutating) window.dispatchEvent(new CustomEvent('ncpulsa:toast', { detail: { type: 'success', message: 'Pengaturan provider berhasil diperbarui' } }));
   return data;
 }
 function rupiah(value: number) { return 'Rp ' + value.toLocaleString('id-ID'); }
@@ -179,7 +186,7 @@ export default function DigiflazzPanel() {
     ['Secret webhook HMAC-SHA1', providerStatus?.checks?.webhookSecret],
     ['ID webhook terdaftar', providerStatus?.checks?.webhookId]
   ];
-  return <section className="panel" style={{ marginTop: 24 }}>
+  return <section className="panel provider-settings" style={{ marginTop: 24 }}>
     <h3>Jalur Transaksi · Digiflazz Buyer API Production</h3>
     <p className="muted">Seluruh request Buyer API Production—katalog, cek saldo, transaksi prabayar, inquiry dan pembayaran pascabayar—dikirim melalui PHP relay NcPulsa. Webhook status masuk langsung ke Cloudflare Worker.</p>
 

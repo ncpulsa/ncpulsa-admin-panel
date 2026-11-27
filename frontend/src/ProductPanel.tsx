@@ -2,12 +2,19 @@ import { useEffect, useMemo, useState } from 'react';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
 async function request(path: string, options: RequestInit = {}) {
+  const method = (options.method || 'GET').toUpperCase();
   const response = await fetch(API + path, {
     ...options, credentials: 'include',
     headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
   });
   const data = await response.json().catch(() => ({ error: 'Respons server tidak valid' }));
-  if (!response.ok) throw new Error(data.error || 'Permintaan gagal');
+  const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(method);
+  if (!response.ok || data?.ok === false || data?.success === false) {
+    const message = data.error || data.message || 'Permintaan gagal';
+    if (mutating) window.dispatchEvent(new CustomEvent('ncpulsa:toast', { detail: { type: 'error', message } }));
+    throw new Error(message);
+  }
+  if (mutating) window.dispatchEvent(new CustomEvent('ncpulsa:toast', { detail: { type: 'success', message: method === 'DELETE' ? 'Produk berhasil dihapus' : 'Perubahan produk berhasil disimpan' } }));
   return data;
 }
 const rupiah = (value: unknown) => 'Rp ' + Number(value || 0).toLocaleString('id-ID');
@@ -237,19 +244,21 @@ export default function ProductPanel() {
     </div>
     {!loading && visible.length > 0 && <div className="product-pagination"><span>Halaman {currentPage} dari {pageCount}</span><div><button disabled={currentPage===1} onClick={()=>setCurrentPage(1)} aria-label="Halaman pertama">«</button><button disabled={currentPage===1} onClick={()=>setCurrentPage(v=>v-1)} aria-label="Sebelumnya">‹</button><button className="current">{currentPage}</button><button disabled={currentPage===pageCount} onClick={()=>setCurrentPage(v=>v+1)} aria-label="Berikutnya">›</button><button disabled={currentPage===pageCount} onClick={()=>setCurrentPage(pageCount)} aria-label="Halaman terakhir">»</button></div></div>}
     <p className="muted tiny">Menampilkan {rangeStart}–{rangeEnd} dari {visible.length} hasil filter ({products.length} produk total). Harga modal mengikuti sinkronisasi katalog; harga jual manual dipertahankan, sedangkan margin harga otomatis dipertahankan ketika modal berubah. Pembelian pelanggan menggunakan Digiflazz Buyer API secara langsung.</p>
-    {editing && <div className="panel" style={{ marginTop: 20 }}>
-      <div className="panel-head"><h3>Edit Produk</h3><button className="mini-action" onClick={() => setEditing(null)}>Tutup</button></div>
-      <div className="form-grid">
-        <label>SKU Provider (Digiflazz)<input value={editing.provider_sku || 'SKU tidak tersedia'} readOnly aria-readonly="true" /></label>
-        <label>ID Produk Internal<input value={editing.id} readOnly aria-readonly="true" /></label>
-        <label>Nama produk<input value={editForm.name} onChange={e => setEditForm({ ...editForm, name: e.target.value })}/></label>
-        <label>Brand<input value={editForm.brand} onChange={e => setEditForm({ ...editForm, brand: e.target.value })}/></label>
-        <label>Harga modal<input type="number" min="0" value={editForm.cost_price} onChange={e => setEditForm({ ...editForm, cost_price: e.target.value })}/></label>
-        <label>Harga jual<input type="number" min="0" value={editForm.selling_price} onChange={e => setEditForm({ ...editForm, selling_price: e.target.value })}/></label>
-        <label>Mode harga<select value={editForm.pricing_mode} onChange={e => setEditForm({ ...editForm, pricing_mode: e.target.value })}><option value="automatic">Otomatis</option><option value="manual">Manual</option></select></label>
-        <label>Status<select value={editForm.status} onChange={e => setEditForm({ ...editForm, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
-      </div>
-      <button className="primary" disabled={saving || !editForm.name.trim()} onClick={saveEdit}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button>
+    {editing && <div className="product-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !saving) setEditing(null); }}>
+      <section className="product-modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
+        <div className="product-modal-head"><div><h3 id="product-modal-title">Edit Produk</h3><p>Perbarui informasi produk tanpa meninggalkan daftar</p></div><button className="icon-btn" disabled={saving} onClick={() => setEditing(null)} aria-label="Tutup">×</button></div>
+        <div className="product-modal-form">
+          <label>SKU Provider (Digiflazz)<input value={editing.provider_sku || 'SKU tidak tersedia'} readOnly aria-readonly="true" /></label>
+          <label>ID Produk Internal<input value={editing.id} readOnly aria-readonly="true" /></label>
+          <label>Nama produk<input value={editForm.name} onChange={e => setEditForm({ ...editForm, name: e.target.value })}/></label>
+          <label>Brand<input value={editForm.brand} onChange={e => setEditForm({ ...editForm, brand: e.target.value })}/></label>
+          <label>Harga modal<input type="number" min="0" value={editForm.cost_price} onChange={e => setEditForm({ ...editForm, cost_price: e.target.value })}/></label>
+          <label>Harga jual<input type="number" min="0" value={editForm.selling_price} onChange={e => setEditForm({ ...editForm, selling_price: e.target.value })}/></label>
+          <label>Mode harga<select value={editForm.pricing_mode} onChange={e => setEditForm({ ...editForm, pricing_mode: e.target.value })}><option value="automatic">Otomatis</option><option value="manual">Manual</option></select></label>
+          <label>Status<select value={editForm.status} onChange={e => setEditForm({ ...editForm, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
+        </div>
+        <div className="product-modal-actions"><button className="secondary" disabled={saving} onClick={() => setEditing(null)}>Batal</button><button className="primary" disabled={saving || !editForm.name.trim()} onClick={saveEdit}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button></div>
+      </section>
     </div>}
   </div>;
 }
