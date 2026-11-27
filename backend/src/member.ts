@@ -532,6 +532,7 @@ routes.post('/transactions', async c => {
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const productId = String(body.product_id || '').trim();
   const destination = String(body.destination || '').trim();
+  const expectedSellingPrice = Number(body.expected_selling_price);
   const idempotencyKey = safeIdempotencyKey(body.idempotency_key);
   if (!productId || destination.length < 5 || destination.length > 40 || !/^[0-9A-Za-z.+-]+$/.test(destination) || !idempotencyKey)
     return c.json({ error: 'Produk, nomor tujuan, dan idempotency_key yang valid wajib diisi.' }, 400);
@@ -545,6 +546,8 @@ routes.post('/transactions', async c => {
   catch (e) { return c.json({ error: e instanceof Error ? e.message : 'Harga produk tidak valid.' }, 400); }
   if (String(quote.product.product_type || 'prepaid') !== 'prepaid')
     return c.json({ error: 'Produk pascabayar harus melalui alur inquiry dan pembayaran. Endpoint ini hanya untuk prabayar.' }, 400);
+  if (!Number.isSafeInteger(expectedSellingPrice) || expectedSellingPrice !== Number(quote.selling))
+    return c.json({ error: 'Harga produk telah berubah. Muat ulang daftar produk dan periksa harga terbaru sebelum membeli.' }, 409);
 
   const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.configured)
