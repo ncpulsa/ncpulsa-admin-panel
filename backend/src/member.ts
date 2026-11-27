@@ -354,14 +354,29 @@ routes.get('/products', async c => {
              OR pr.scope='default'
           ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END
           LIMIT 1) = 'percent'
-        THEN CAST(CEIL(p.cost_price * (1 + COALESCE((SELECT pr.markup_value FROM price_rules pr
+        THEN CAST(p.cost_price * (1 + COALESCE((SELECT pr.markup_value FROM price_rules pr
           WHERE (pr.scope='level' AND pr.level=u.level)
              OR (pr.scope='product' AND pr.scope_id=p.id)
              OR (pr.scope='category' AND pr.scope_id=p.category_id)
              OR (pr.scope='brand' AND pr.scope_id=p.brand)
              OR pr.scope='default'
-          ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN pr.scope='brand' THEN 4 ELSE 5 END
-          LIMIT 1),0) / 100.0)) AS INTEGER)
+          ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END
+          LIMIT 1),0) / 100.0) AS INTEGER)
+          + CASE WHEN p.cost_price * (1 + COALESCE((SELECT pr.markup_value FROM price_rules pr
+          WHERE (pr.scope='level' AND pr.level=u.level)
+             OR (pr.scope='product' AND pr.scope_id=p.id)
+             OR (pr.scope='category' AND pr.scope_id=p.category_id)
+             OR (pr.scope='brand' AND pr.scope_id=p.brand)
+             OR pr.scope='default'
+          ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN pr.scope='product' THEN 2 WHEN pr.scope='category' THEN 3 WHEN pr.scope='brand' THEN 4 ELSE 5 END
+          LIMIT 1),0) / 100.0) > CAST(p.cost_price * (1 + COALESCE((SELECT pr.markup_value FROM price_rules pr
+          WHERE (pr.scope='level' AND pr.level=u.level)
+             OR (pr.scope='product' AND pr.scope_id=p.id)
+             OR (pr.scope='category' AND pr.scope_id=p.category_id)
+             OR (pr.scope='brand' AND pr.scope_id=p.brand)
+             OR pr.scope='default'
+          ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN pr.scope='product' THEN 2 WHEN pr.scope='category' THEN 3 WHEN pr.scope='brand' THEN 4 ELSE 5 END
+          LIMIT 1),0) / 100.0) AS INTEGER) THEN 1 ELSE 0 END
         WHEN (SELECT pr.markup_type FROM price_rules pr
           WHERE (pr.scope='level' AND pr.level=u.level)
              OR (pr.scope='product' AND pr.scope_id=p.id)
