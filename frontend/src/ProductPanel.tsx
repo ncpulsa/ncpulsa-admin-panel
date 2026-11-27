@@ -9,8 +9,8 @@ async function request(path: string, options: RequestInit = {}) {
   });
   const data = await response.json().catch(() => ({ error: 'Respons server tidak valid' }));
   const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(method);
-  if (!response.ok) {
-    const message = data.error || 'Permintaan gagal';
+  if (!response.ok || data?.ok === false || data?.success === false) {
+    const message = data.error || data.message || 'Permintaan gagal';
     if (mutating) window.dispatchEvent(new CustomEvent('ncpulsa:toast', { detail: { type: 'error', message } }));
     throw new Error(message);
   }
