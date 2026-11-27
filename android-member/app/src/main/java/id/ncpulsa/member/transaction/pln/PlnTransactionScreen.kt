@@ -3,6 +3,7 @@ package id.ncpulsa.member.transaction.pln
 import id.ncpulsa.member.CategoryProductScreen
 import id.ncpulsa.member.CategoryScreenArgs
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -68,12 +69,16 @@ private fun PlnDetailRow(label: String, value: String, alignColumns: Boolean = f
             )
             Text(
                 value,
-                modifier = Modifier.weight(0.58f),
+                modifier = Modifier.weight(0.58f).basicMarquee(
+                    iterations = Int.MAX_VALUE,
+                    initialDelayMillis = 1000
+                ),
                 color = Color(0xFF263238),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.End,
-                maxLines = 2
+                maxLines = 1,
+                softWrap = false
             )
         } else {
             Text(label, color = Color(0xFF263238), fontSize = 14.sp)
