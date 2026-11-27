@@ -198,6 +198,39 @@ app.patch('/api/products/:id',async c=>{const id=c.req.param('id'),b=await c.req
 app.get('/api/wallets',async c=>{const search=String(c.req.query('search')||'').trim().slice(0,100),limit=Math.min(100,Math.max(1,Number(c.req.query('limit')||50))),offset=Math.max(0,Number(c.req.query('offset')||0)),term='%'+search+'%';const rows=await c.env.DB.prepare('SELECT u.id,u.username,u.name,u.email,u.phone,u.level,u.status,COALESCE(w.balance,0) balance FROM users u LEFT JOIN wallets w ON w.user_id=u.id WHERE (? = \'\' OR u.username LIKE ? OR u.email LIKE ? OR u.phone LIKE ? OR u.name LIKE ?) ORDER BY u.created_at DESC LIMIT ? OFFSET ?').bind(search,term,term,term,term,limit,offset).all<any>();return c.json({items:rows.results||[],limit,offset,search});});
 app.post('/api/wallet/adjust',async c=>{const b=await c.req.json<any>(),userId=String(b.user_id||''),amount=Math.trunc(Number(b.amount)),reason=typeof b.reason==='string'?b.reason.trim():'';if(!userId||!Number.isSafeInteger(amount)||amount<=0||!['credit','debit'].includes(b.direction)||reason.length<5||reason.length>180)return c.json({error:'Member, nominal positif, jenis perubahan, dan alasan 5-180 karakter wajib diisi'},400);const member=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(userId).first();if(!member)return c.json({error:'Member tidak ditemukan'},404);const id=crypto.randomUUID(),now=new Date().toISOString(),delta=b.direction==='debit'?-amount:amount;let result;if(b.direction==='credit'){result=await c.env.DB.batch([c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET balance=wallets.balance+excluded.balance,updated_at=excluded.updated_at').bind(crypto.randomUUID(),userId,amount,now),c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) VALUES(?,?,?,\'credit\',\'admin_adjustment\',?,?,?)').bind(id,userId,amount,id,reason,now)]);}else{result=await c.env.DB.batch([c.env.DB.prepare('UPDATE wallets SET balance=balance-?,updated_at=? WHERE user_id=? AND balance>=?').bind(amount,now,userId,amount),c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,? ,\'debit\',\'admin_adjustment\',?,?,? WHERE changes()=1').bind(id,userId,amount,id,reason,now)]);if(!result[0].meta.changes)return c.json({error:'Saldo member tidak mencukupi untuk dikurangi'},409);}await audit(c,'wallet.adjust','user',userId,{amount:delta,reason,direction:b.direction});const wallet=await c.env.DB.prepare('SELECT balance FROM wallets WHERE user_id=?').bind(userId).first<any>();return c.json({ok:true,ledger_id:id,balance:Number(wallet?.balance||0)});});
 app.post('/api/deposits/:id/decision',async c=>{const id=c.req.param('id'),b=await c.req.json<any>();if(!['approved','rejected'].includes(b.decision))return c.json({error:'Keputusan tidak valid'},400);const dep=await c.env.DB.prepare('SELECT * FROM deposits WHERE id=?').bind(id).first<any>();if(!dep||dep.status!=='pending')return c.json({error:'Deposit tidak ditemukan atau sudah diproses'},409);if(dep.expires_at&&Date.parse(dep.expires_at)<=Date.now())return c.json({error:'Kode deposit sudah kedaluwarsa. Jangan setujui transfer ini.'},409);const now=new Date().toISOString();if(b.decision==='approved'){const ledger=crypto.randomUUID();const results=await c.env.DB.batch([c.env.DB.prepare('UPDATE deposits SET status="approved",admin_note=?,reviewed_at=?,updated_at=? WHERE id=? AND status="pending"').bind(b.note||null,now,now,id),c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) SELECT ?,?,?,? WHERE changes()=1 ON CONFLICT(user_id) DO UPDATE SET balance=wallets.balance+excluded.balance,updated_at=excluded.updated_at').bind(crypto.randomUUID(),dep.user_id,dep.amount,now),c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,"credit","deposit",?,?,? WHERE changes()=1').bind(ledger,dep.user_id,dep.amount,id,'Deposit disetujui',now)]);if(!results[0].meta.changes||!results[1].meta.changes||!results[2].meta.changes)return c.json({error:'Gagal memproses deposit; periksa wallet pengguna'},409);}else{await c.env.DB.prepare('UPDATE deposits SET status="rejected",admin_note=?,reviewed_at=? WHERE id=? AND status="pending"').bind(b.note||null,now,id).run();}await audit(c,`deposit.${b.decision}`,'deposit',id);try{const title=b.decision==='approved'?'Deposit berhasil diterima':'Deposit ditolak';const body=b.decision==='approved'?'Deposit sebesar '+new Intl.NumberFormat('id-ID').format(Number(dep.amount))+' berhasil masuk ke saldo NcPulsa.':'Permintaan deposit Anda ditolak.'+(b.note?' Catatan: '+String(b.note).slice(0,180):'');await notifyMember(c.env,dep.user_id,title,body,{event:'deposit_'+b.decision,deposit_id:id,status:b.decision});}catch(error){console.error('DEPOSIT_DECISION_NOTIFICATION_ERROR',error instanceof Error?error.message:String(error));}return c.json({ok:true});});
+// Persistent price rules: one active rule for each scope/target.
+app.get('/api/pricing/rules',async c=>{
+ const rows=await c.env.DB.prepare("SELECT id,scope,scope_id,level,markup_type,markup_value,created_at,updated_at FROM price_rules ORDER BY CASE scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END,updated_at DESC").all<any>();
+ return c.json({items:rows.results||[]});
+});
+app.post('/api/pricing/rules',async c=>{
+ const b=await c.req.json<any>();
+ const scope=String(b.scope||''),type=String(b.markup_type||''),value=Number(b.markup_value);
+ if(!['default','level','product','category','brand'].includes(scope))return c.json({error:'Pilihan cakupan aturan tidak valid'},400);
+ if(!['fixed','percent','manual'].includes(type))return c.json({error:'Jenis harga tidak valid'},400);
+ if(!Number.isSafeInteger(value)||value<0||value>1000000000)return c.json({error:'Nilai harus angka bulat dari 0 sampai 1.000.000.000'},400);
+ const level=scope==='level'?String(b.level||'').trim().toLowerCase():'';
+ const scopeId=['product','category','brand'].includes(scope)?String(b.scope_id||'').trim():'';
+ if(scope==='level'&&!level)return c.json({error:'Nama level wajib diisi'},400);
+ if(['product','category','brand'].includes(scope)&&!scopeId)return c.json({error:'ID atau nama target wajib diisi'},400);
+ if(scope==='product'){
+  const found=await c.env.DB.prepare('SELECT id FROM products WHERE id=?').bind(scopeId).first();
+  if(!found)return c.json({error:'ID produk tidak ditemukan'},404);
+ }
+ if(scope==='category'){
+  const found=await c.env.DB.prepare('SELECT id FROM categories WHERE id=?').bind(scopeId).first();
+  if(!found)return c.json({error:'ID kategori tidak ditemukan'},404);
+ }
+ const id=crypto.randomUUID(),now=new Date().toISOString();
+ const remove=scope==='default'
+  ?c.env.DB.prepare("DELETE FROM price_rules WHERE scope='default'")
+  :scope==='level'
+   ?c.env.DB.prepare("DELETE FROM price_rules WHERE scope='level' AND level=?").bind(level)
+   :c.env.DB.prepare("DELETE FROM price_rules WHERE scope=? AND scope_id=?").bind(scope,scopeId);
+ await c.env.DB.batch([remove,c.env.DB.prepare('INSERT INTO price_rules(id,scope,scope_id,level,markup_type,markup_value,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').bind(id,scope,scopeId||null,level||null,type,value,now,now)]);
+ await audit(c,'pricing.rule_saved','price_rule',id,{scope,scope_id:scopeId||null,level:level||null,markup_type:type,markup_value:value});
+ return c.json({ok:true,id});
+});
 // --- Pricing engine: explicit priority user > level > product/category/brand > default.
 async function quotePrice(db:D1Database,userId:string,productId:string){
  const row=await db.prepare(`SELECT p.*,u.level FROM products p JOIN users u ON u.id=? WHERE p.id=? AND p.status='active' AND u.status='active'`).bind(userId,productId).first<any>();
