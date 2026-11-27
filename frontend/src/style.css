@@ -444,3 +444,26 @@ body:has(.bank-edit-modal)::after{
   border-color:#475569!important;
 }
 .sidebar .icon-btn:hover{background:#334155!important;color:#ffffff!important}
+
+
+/* Improve text contrast across admin screens */
+:root{--text:#14213d;--muted:#52627d}
+body,.main{color:#172541}
+.breadcrumb,.muted,.page-heading p{color:#596a86}
+.eyebrow,.nav-label{color:#365f9d}
+.stat-top{color:#435574}
+.stat small,.activity small,.integration,.tiny,.product-list-head span,.product-pagination>span{color:#5e6f8b}
+th{color:#344866}
+td{color:#263957}
+.empty,.center{color:#526582}
+footer{color:#5c6d88}
+.form-grid label,.panel>label,.login-card label{color:#405372}
+.login-card small{color:#5e6f89}
+.secret-help{color:#405675}
+.secret-help code{color:#145dcc}
+.quote small{color:#526b91}
+.product-card-meta span{color:#405575}
+.product-card-prices small{color:#5b6d89}
+.cs-ticket small,.cs-ticket p,.cs-chat-meta,.cs-message small{color:#526582}
+input::placeholder,textarea::placeholder{color:#71819b;opacity:1}
+button:disabled{color:#65748d}
