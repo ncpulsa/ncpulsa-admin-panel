@@ -1122,7 +1122,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             onBack = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
             onEditNumber = { if (!purchaseBusy) { inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
             onCheck = {
-                postpaidReviewVisible = true
                 purchaseScope.launch {
                     purchaseBusy = true
                     purchaseError = ""
@@ -1131,8 +1130,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         val response = if (current == null) NcPulsaApi.postpaidInquiry(currentProduct.optString("id"), destination.trim(), token)
                             else NcPulsaApi.checkPostpaidInquiry(current.optString("id"), token)
                         val saved = response.optJSONObject("inquiry")
-                        if (saved == null) purchaseError = response.optString("message").ifBlank { "Data tagihan belum diterima dari server." }
-                        else inquiry = saved
+                        if (saved == null) {
+                            purchaseError = response.optString("message").ifBlank { "Data tagihan belum diterima dari server." }
+                        } else {
+                            inquiry = saved
+                            // Open the review screen only after the server returns a saved inquiry.
+                            postpaidReviewVisible = true
+                        }
                     } catch (e: Exception) {
                         purchaseError = e.message ?: "Pengecekan tagihan gagal. Periksa koneksi lalu coba lagi."
                     } finally { purchaseBusy = false }
