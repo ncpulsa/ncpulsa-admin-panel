@@ -232,7 +232,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         // Every category starts with the picker closed. Members must explicitly
         // open "Pilih Produk" before any denomination/package cards are shown.
         // PLN still has no available choices until its customer inquiry succeeds.
-        androidx.compose.runtime.mutableStateOf("")
+        androidx.compose.runtime.mutableStateOf(if (walletCategory) "__ALL__" else "")
     }
 
     // Cache category filtering and sorting until the catalog inputs change.
@@ -594,7 +594,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 Text("Pilih Produk", color = Color(0xFF84949A), fontSize = 12.sp)
                                 Text(
                                     selectedProductGroup.takeUnless { it == "__ALL__" }.orEmpty().ifBlank {
-                                        if (selectedProductGroup == "__ALL__") "Semua produk" else "Pilih produk"
+                                        if (walletCategory) "Lihat semua nominal" else "Pilih produk"
                                     },
                                     color = Color(0xFF263238), fontSize = 15.sp, fontWeight = FontWeight.Medium,
                                     maxLines = 1
