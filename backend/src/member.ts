@@ -331,7 +331,7 @@ routes.get('/products', async c => {
     JOIN categories c ON c.id=p.category_id
     JOIN users u ON u.id=?
     WHERE p.status='active' AND c.status='active' AND p.provider_active=1 AND p.provider_sku IS NOT NULL
-    ORDER BY c.sort_order,p.name LIMIT 500`).bind(member.id).all();
+    ORDER BY c.sort_order,p.name`).bind(member.id).all();
   return c.json({ items: rows.results });
 });
 
