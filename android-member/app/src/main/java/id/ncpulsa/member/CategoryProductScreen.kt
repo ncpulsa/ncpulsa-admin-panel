@@ -6,6 +6,7 @@ import id.ncpulsa.member.transaction.pulsa.PulsaDestinationEntry
 import id.ncpulsa.member.transaction.pulsa.PulsaProductPicker
 import id.ncpulsa.member.transaction.pulsa.PulsaProductList
 import id.ncpulsa.member.transaction.pulsa.PulsaOperatorStatus
+import id.ncpulsa.member.transaction.pulsa.PulsaProductPage
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
@@ -457,6 +458,22 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 }
                 if (args.purchaseError.isNotBlank()) Text(args.purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
             }
+        } else if (mobileCategory) {
+            // The Pulsa product catalog is a dedicated page component. It only
+            // receives prepared catalog data and selection callbacks; payment
+            // remains in the existing confirmation flow after an explicit tap.
+            PulsaProductPage(
+                destination = args.destination,
+                operatorName = detectedOperator?.name,
+                productGroups = productGroups,
+                selectedProductGroup = selectedProductGroup,
+                productsLoading = args.productsLoading,
+                productsError = args.productsError,
+                products = pulsaProductItems,
+                onSelectGroup = { selectedProductGroup = it },
+                onEditDestination = args.onEditDestination,
+                onSelectProduct = args.onSelectProduct
+            )
         } else {
             if (phoneNumberCategory) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
