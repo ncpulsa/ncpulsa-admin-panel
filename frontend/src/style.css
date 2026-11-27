@@ -527,3 +527,74 @@ button:disabled{color:#65748d}
 @media(max-width:650px){
   .promo-form-grid{grid-template-columns:1fr;gap:12px}
 }
+
+
+/* Provider settings: compact layout with high-contrast dark history panels */
+.provider-settings{
+  padding:18px!important;
+}
+.provider-settings>h3{
+  font-size:15px!important;
+  margin:0 0 8px!important;
+}
+.provider-settings>p.muted{
+  font-size:11px!important;
+  line-height:1.55!important;
+  margin:0 0 14px!important;
+}
+.provider-settings>.secret-help{
+  padding:13px!important;
+  margin:10px 0!important;
+  gap:5px!important;
+  border-radius:9px!important;
+}
+.provider-settings .secret-help .panel-head{
+  margin-bottom:8px!important;
+}
+.provider-settings .secret-help p{
+  margin:5px 0!important;
+}
+.provider-settings .secret-help h2{
+  font-size:21px!important;
+  margin:7px 0!important;
+}
+.provider-settings .provider-history{
+  background:#111827!important;
+  border:1px solid #263449!important;
+  color:#f8fafc!important;
+}
+.provider-settings .provider-history b,
+.provider-settings .provider-history strong,
+.provider-settings .provider-history th,
+.provider-settings .provider-history td,
+.provider-settings .provider-history summary,
+.provider-settings .provider-history pre{
+  color:#f8fafc!important;
+}
+.provider-settings .provider-history .muted,
+.provider-settings .provider-history p{
+  color:#cbd5e1!important;
+}
+.provider-settings .provider-history table{
+  background:#111827!important;
+  color:#f8fafc!important;
+}
+.provider-settings .provider-history th{
+  background:#1f2937!important;
+  border-bottom:1px solid #475569!important;
+}
+.provider-settings .provider-history td{
+  background:#111827!important;
+  border-bottom:1px solid #334155!important;
+}
+.provider-settings .provider-history pre{
+  background:#020617!important;
+  border:1px solid #334155!important;
+}
+.provider-settings .provider-history summary{
+  color:#93c5fd!important;
+}
+.provider-settings .provider-history .table-wrap{
+  border-radius:7px;
+  overflow:auto;
+}
