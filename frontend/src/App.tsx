@@ -6,6 +6,7 @@ import LiveTransactionTestPanel from './LiveTransactionTestPanel';
 import AdminAccountsPanel from './AdminAccountsPanel';
 import CatalogPanel from './CatalogPanel';
 import ProductPanel from './ProductPanel';
+import PublicCatalog from './PublicCatalog';
 import BankAccountsPanel from './BankAccountsPanel';
 import AdminManagementPanel from './AdminManagementPanel';
 import ResellerCommissionPanel from './ResellerCommissionPanel';
@@ -21,6 +22,7 @@ useEffect(()=>{if(!user)return;setBusy(true);const path=page==='Ringkasan'?'/api
 async function doLogin(e:FormEvent){e.preventDefault();setError('');try{const x=await request('/api/auth/login',{method:'POST',body:JSON.stringify(login)});setUser(x.admin);}catch(e:any){setError(e.message);}}
 async function logout(){await request('/api/auth/logout',{method:'POST'}).catch(()=>{});setUser(null);setData(null);}
 async function decideDeposit(id:string,decision:'approved'|'rejected'){const note=window.prompt(decision==='approved'?'Catatan persetujuan (opsional)':'Alasan penolakan deposit');if(note===null)return;try{await request(`/api/deposits/${id}/decision`,{method:'POST',body:JSON.stringify({decision,note})});setNotice(`Deposit ${decision==='approved'?'disetujui':'ditolak'}.`);const fresh=await request('/api/deposits');setData(fresh);}catch(e:any){setError(e.message);}}
+if(window.location.pathname.replace(/\/+$/, '')==='/katalog')return <PublicCatalog/>;
 if(loading)return <div className="center">Memuat NcPulsa Admin…</div>;
 if(!user)return <div className="login-shell"><div className="login-card"><div className="brand-mark"><Command size={25}/></div><p className="eyebrow">NCPULSA MANAGEMENT</p><h1>Masuk ke Admin Panel</h1><p className="muted">Kelola transaksi, produk, saldo, dan jaringan reseller.</p><form onSubmit={doLogin}><label>Username atau email</label><input autoComplete="username" value={login.username} onChange={e=>setLogin({...login,username:e.target.value})} required/><label>Password</label><input type="password" autoComplete="current-password" value={login.password} onChange={e=>setLogin({...login,password:e.target.value})} required/><button className="primary full">Masuk <ArrowUpRight size={17}/></button></form>{error&&<p className="error">{error}</p>}<small>Super Admin pertama dibuat melalui perintah bootstrap CLI. Tidak ada password bawaan.</small></div></div>;
 const title=page==='Ringkasan'?'Ringkasan Bisnis':page;
