@@ -164,10 +164,16 @@ fun OmniPascabayarScreen(
                                       }
                                     }
                                   }
+                                  var observer = null;
                                   function routeChanged() {
                                     if (!isSuccess()) return;
                                     try { window.NcPulsaBridge.onUrlChanged(location.href); } catch(e) {}
                                     reportCode();
+                                    if (!sent && !observer) {
+                                      observer = new MutationObserver(function() { reportCode(); });
+                                      observer.observe(document.documentElement, {subtree:true, childList:true, characterData:true});
+                                      setTimeout(function() { if (!sent && observer) observer.disconnect(); }, 15000);
+                                    }
                                   }
                                   ['pushState','replaceState'].forEach(function(name) {
                                     var original = history[name];
@@ -179,13 +185,7 @@ fun OmniPascabayarScreen(
                                   });
                                   window.addEventListener('popstate', routeChanged);
                                   window.addEventListener('hashchange', routeChanged);
-                                  if (isSuccess()) {
-                                    routeChanged();
-                                    var observer = new MutationObserver(function() { reportCode(); });
-                                    observer.observe(document.documentElement, {subtree:true, childList:true, characterData:true});
-                                    // Stop observing as soon as code is captured; bounded timeout is a safety stop.
-                                    setTimeout(function() { if (!sent) observer.disconnect(); }, 15000);
-                                  }
+                                  routeChanged();
                                 })();
                             """.trimIndent()
                             view.evaluateJavascript(routeWatcher, null)
