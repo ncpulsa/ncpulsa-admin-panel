@@ -638,7 +638,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 .padding(horizontal = if (selectedCategory == null && favoritePage.isBlank()) 18.dp else 0.dp).padding(top = 0.dp),
             verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
         ) {
-        if (selectedCategory == null && favoritePage.isBlank()) Card(colors = CardDefaults.cardColors(containerColor = Navy), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+        if (selectedCategory == null && favoritePage.isBlank()) Card(
+            colors = CardDefaults.cardColors(containerColor = Navy),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(2.dp, Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF17A2B8), Color(0xFF17A2B8), Color(0xFF17A2B8))))) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
