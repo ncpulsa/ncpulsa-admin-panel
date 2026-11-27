@@ -144,7 +144,45 @@ private fun detectIndonesianOperator(rawNumber: String): DetectedOperator? {
 }
 
 @Composable
-internal fun CategoryProductScreen(args: CategoryScreenArgs) {
+internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
+    // Keep keystrokes local to this screen. Updating MainActivity's destination on
+    // every character caused the entire home screen to recompose while typing.
+    var localDestination by remember(incomingArgs.category, incomingArgs.brandFilter) {
+        androidx.compose.runtime.mutableStateOf(incomingArgs.destination)
+    }
+    androidx.compose.runtime.LaunchedEffect(incomingArgs.destination) {
+        if (incomingArgs.destination != localDestination) {
+            localDestination = incomingArgs.destination
+        }
+    }
+    val args = incomingArgs.copy(
+        destination = localDestination,
+        onDestinationChange = { localDestination = it },
+        onContact = {
+            incomingArgs.onDestinationChange(localDestination)
+            incomingArgs.onContact()
+        },
+        onFavorite = {
+            incomingArgs.onDestinationChange(localDestination)
+            incomingArgs.onFavorite()
+        },
+        onAddFavorite = {
+            incomingArgs.onDestinationChange(localDestination)
+            incomingArgs.onAddFavorite()
+        },
+        onContinue = {
+            incomingArgs.onDestinationChange(localDestination)
+            incomingArgs.onContinue()
+        },
+        onCheckPln = {
+            incomingArgs.onDestinationChange(localDestination)
+            incomingArgs.onCheckPln()
+        },
+        onSelectProduct = { product ->
+            incomingArgs.onDestinationChange(localDestination)
+            incomingArgs.onSelectProduct(product)
+        }
+    )
     val categoryKey = args.category.lowercase()
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon" || categoryKey == "e-wallet"
     val walletCategory = categoryKey == "e-wallet"
