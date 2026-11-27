@@ -214,9 +214,14 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     // Phone typing only filters this prepared list; it no longer sorts the full catalog.
     val baseCategoryProducts = remember(args.category, args.brandFilter, args.products, args.plnInquiry) {
         args.products.filter { p ->
-            val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
-            val postpaid = p.optString("product_type").equals("postpaid", true)
+            val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")} ${p.optString("description")}".lowercase()
+            val rawType = p.optString("product_type").trim().lowercase()
+            val postpaid = rawType in setOf("postpaid", "pasca", "pascabayar", "post-paid")
             val providerCategory = p.optString("category").trim()
+            val tvKeywords = listOf("televisi", "indovision", "matrix", "k-vision", "kvision", "top tv", "toptv", "transvision", "nex parabola", "nexparabola", "mola tv", "orange tv")
+            val tvRelated = providerCategory.contains("tv", true) ||
+                providerCategory.contains("matrix", true) ||
+                tvKeywords.any(haystack::contains)
             val matchesCategory = when (categoryKey) {
                 "pulsa" -> !postpaid && providerCategory.equals("Pulsa", true)
                 "paket data" -> !postpaid && providerCategory.equals("Data", true)
@@ -227,8 +232,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 "e-wallet" -> !postpaid && isEWalletCatalogProduct(p)
                 "token pln" -> !postpaid && providerCategory.equals("PLN", true)
                 "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
-                "tv" -> postpaid && (providerCategory.contains("TV", true) || haystack.contains("indovision"))
-                "tv kabel" -> !postpaid && (providerCategory.contains("TV", true) || providerCategory.contains("Matrix", true) || haystack.contains("matrix"))
+                "tv" -> postpaid && tvRelated
+                "tv kabel" -> !postpaid && tvRelated
                 "pln pascabayar" -> postpaid && listOf("pln", "listrik").any(haystack::contains)
                 "internet pascabayar" -> postpaid && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
                 "telepon pascabayar" -> postpaid && listOf("telepon", "telkom").any(haystack::contains)
