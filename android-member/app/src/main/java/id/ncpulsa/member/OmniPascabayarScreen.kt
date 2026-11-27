@@ -198,8 +198,8 @@ fun OmniPascabayarScreen(
                                     if (!isSuccess() || !document.body) return;
                                     var bodyText = document.body.innerText || '';
                                     var patterns = [
-                                      /(?:kode(?:\\s+pembayaran)?|kode\\s+bayar|payment\\s*code|payment\\s+number)[^\\d]{0,80}(\\d{3}[\\s\\u00a0-]*\\d{3}[\\s\\u00a0-]*\\d{3})/i,
-                                      /(\\d{3}[\\s\\u00a0-]*\\d{3}[\\s\\u00a0-]*\\d{3})[^\\d]{0,80}(?:salin|copy)/i
+                                      /(?:kode(?:\s+pembayaran)?|kode\s+bayar|payment\s*code|payment\s+number)[^\d]{0,80}(\d{3}[\s\u00a0-]*\d{3}[\s\u00a0-]*\d{3})/i,
+                                      /(\d{3}[\s\u00a0-]*\d{3}[\s\u00a0-]*\d{3})[^\d]{0,80}(?:salin|copy)/i
                                     ];
                                     for (var p = 0; p < patterns.length; p++) {
                                       var match = bodyText.match(patterns[p]);
@@ -209,7 +209,7 @@ fun OmniPascabayarScreen(
                                     for (var i = 0; i < buttons.length; i++) {
                                       var label = ((buttons[i].innerText || buttons[i].textContent || buttons[i].value || '') + '').trim();
                                       if (/^(salin|copy)$/i.test(label) && buttons[i].parentElement) {
-                                        var nearby = buttons[i].parentElement.innerText.match(/\\d{3}[\\s\\u00a0-]*\\d{3}[\\s\\u00a0-]*\\d{3}/);
+                                        var nearby = buttons[i].parentElement.innerText.match(/\d{3}[\s\u00a0-]*\d{3}[\s\u00a0-]*\d{3}/);
                                         if (nearby) { send(nearby[0]); return; }
                                       }
                                     }
