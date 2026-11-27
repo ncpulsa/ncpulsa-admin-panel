@@ -413,18 +413,19 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 TextButton(onClick = args.onEditDestination) { Text("Ubah nomor tujuan") }
             } else {
                 val phoneTargetCategory = categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana")
+                val tvTargetCategory = categoryKey == "tv"
                 if (categoryKey != "token pln") Text(
-                    if (phoneTargetCategory) "Masukkan nomor HP tujuan" else "Masukkan nomor tujuan",
+                    if (phoneTargetCategory) "Masukkan nomor HP tujuan" else if (tvTargetCategory) "Masukkan nomor pelanggan TV" else "Masukkan nomor tujuan",
                     color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp
                 )
-                if (phoneTargetCategory) {
+                if (phoneTargetCategory || tvTargetCategory) {
                     OutlinedTextField(
                         value = args.destination,
-                        onValueChange = { args.onDestinationChange(it.filter(Char::isDigit).take(13)) },
+                        onValueChange = { value -> args.onDestinationChange(if (phoneTargetCategory) value.filter(Char::isDigit).take(13) else value.take(40)) },
                         modifier = Modifier.fillMaxWidth().height(62.dp),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        label = { Text("Nomor HP tujuan *") },
+                        label = { Text(if (tvTargetCategory) "Nomor pelanggan TV *" else "Nomor HP tujuan *") },
                         leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
                         shape = RoundedCornerShape(12.dp)
                     )
@@ -515,7 +516,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             }
-            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "e-wallet", "game", "voucher", "aktivasi voucher", "aktivasi perdana")) {
+            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "e-wallet", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv")) {
                 Surface(
                     color = Color(0xFFEAF8FA), shape = RoundedCornerShape(15.dp),
                     border = BorderStroke(1.dp, Color(0xFFD6ECEF)),
