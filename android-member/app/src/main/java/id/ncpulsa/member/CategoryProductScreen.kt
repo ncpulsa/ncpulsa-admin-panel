@@ -190,6 +190,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon" || categoryKey == "e-wallet"
     val walletCategory = categoryKey == "e-wallet"
     val gameCategory = categoryKey == "game"
+    // Keep mobile category behavior current while the remaining category flows match APK 45940212578.
     // Resolve the operator only when the normalized four-digit prefix changes.
     // This keeps product filtering stable while the member types the rest of the number.
     val operatorPrefix = remember(args.destination) {
