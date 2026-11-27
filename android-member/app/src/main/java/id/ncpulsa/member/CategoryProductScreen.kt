@@ -187,11 +187,21 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon" || categoryKey == "e-wallet"
     val walletCategory = categoryKey == "e-wallet"
     val gameCategory = categoryKey == "game"
-    val detectedOperator = remember(args.destination, mobileCategory, walletCategory) {
-        if (mobileCategory && !walletCategory) detectIndonesianOperator(args.destination) else null
+    // Resolve the operator only when the normalized four-digit prefix changes.
+    // Further digits must not trigger another full catalog filter while typing.
+    val operatorPrefix = remember(args.destination) {
+        var digits = args.destination.filter(Char::isDigit)
+        if (digits.startsWith("62")) digits = "0" + digits.drop(2)
+        digits.take(4)
     }
-    var productMenuExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var selectedProductGroup by remember(args.category, args.destination) { androidx.compose.runtime.mutableStateOf("") }
+    val detectedOperator = remember(operatorPrefix, mobileCategory, walletCategory) {
+        if (mobileCategory && !walletCategory && operatorPrefix.length == 4)
+            detectIndonesianOperator(operatorPrefix) else null
+    }
+    var productMenuExpanded by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var selectedProductGroup by remember(args.category, detectedOperator?.name) {
+        androidx.compose.runtime.mutableStateOf("")
+    }
 
     // Cache category filtering and sorting until the catalog inputs change.
     // Phone typing only filters this prepared list; it no longer sorts the full catalog.
@@ -243,9 +253,14 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         return name.ifBlank { product.optString("brand").trim() }.ifBlank { "Produk lainnya" }
     }
     val productGroups = remember(categoryProducts) { categoryProducts.map(::groupName).distinct().sorted() }
+    // Never expose the product list until the user explicitly chooses a group.
+    // "__ALL__" is selected only from the picker, never used as the initial state.
     val visibleProducts = remember(categoryProducts, selectedProductGroup) {
-        if (selectedProductGroup.isBlank()) categoryProducts
-        else categoryProducts.filter { groupName(it) == selectedProductGroup }
+        when {
+            selectedProductGroup.isBlank() -> emptyList()
+            selectedProductGroup == "__ALL__" -> categoryProducts
+            else -> categoryProducts.filter { groupName(it) == selectedProductGroup }
+        }
     }
 
     // Prepare display strings only when the filtered catalog changes, not on every keystroke/recomposition.
@@ -498,7 +513,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text("Produk", color = Color(0xFF84949A), fontSize = 12.sp)
                                 Text(
-                                    selectedProductGroup.ifBlank { productGroups.firstOrNull() ?: "Pilih produk" },
+                                    selectedProductGroup.takeUnless { it == "__ALL__" }.orEmpty().ifBlank {
+                                        if (selectedProductGroup == "__ALL__") "Semua produk" else "Pilih produk"
+                                    },
                                     color = Color(0xFF263238), fontSize = 15.sp, fontWeight = FontWeight.Medium,
                                     maxLines = 1
                                 )
@@ -508,7 +525,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         DropdownMenu(expanded = productMenuExpanded, onDismissRequest = { productMenuExpanded = false }) {
                             DropdownMenuItem(
                                 text = { Text("Semua produk") },
-                                onClick = { selectedProductGroup = ""; productMenuExpanded = false }
+                                onClick = { selectedProductGroup = "__ALL__"; productMenuExpanded = false }
                             )
                             productGroups.forEach { groupName ->
                                 DropdownMenuItem(
@@ -528,12 +545,20 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     if (args.productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (args.productsError.isNotBlank()) Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
-                    if (!args.productsLoading && args.productsError.isBlank() && visibleProducts.isEmpty()) {
+                    if (!args.productsLoading && args.productsError.isBlank() && selectedProductGroup.isNotBlank() && visibleProducts.isEmpty()) {
                         if (walletCategory) {
                             Text("Produk untuk ${args.brandFilter} belum tersedia di katalog aktif.", color = Color(0xFF64748B), fontSize = 12.sp)
                         } else {
                             EmptyHistory("Produk belum tersedia", "Produk kategori ini belum tersedia di katalog.")
                         }
+                    }
+                    if (selectedProductGroup.isBlank() && !args.productsLoading && args.productsError.isBlank()) {
+                        Text(
+                            if (mobileCategory && detectedOperator == null)
+                                "Masukkan nomor tujuan untuk mendeteksi operator, lalu tekan Pilih Produk."
+                            else "Tekan Pilih Produk untuk melihat daftar produk yang tersedia.",
+                            color = Color(0xFF64748B), fontSize = 12.sp
+                        )
                     }
                     productCards.forEach { card ->
                         Card(
