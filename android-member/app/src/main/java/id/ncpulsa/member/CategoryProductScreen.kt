@@ -321,6 +321,15 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         if (walletCategory) return walletProviderName(product).ifBlank { "E-Wallet lainnya" }
         val name = product.optString("name").replace(Regex("\\d[\\d.,]*"), " ")
             .replace(Regex("\\s+"), " ").trim()
+        if (categoryKey == "pascabayar lainnya") {
+            val brand = product.optString("brand").trim()
+            val providerCategory = product.optString("category").trim()
+            val genericCategory = normalizeCatalogKey(providerCategory) in setOf("pascabayar", "postpaid", "postpaidproduct")
+            return brand
+                .ifBlank { providerCategory.takeUnless { genericCategory }.orEmpty() }
+                .ifBlank { name }
+                .ifBlank { "Layanan lainnya" }
+        }
         return name.ifBlank { product.optString("brand").trim() }.ifBlank { "Produk lainnya" }
     }
     val productGroups = remember(categoryProducts) { categoryProducts.map(::groupName).distinct().sorted() }
@@ -674,7 +683,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             DropdownMenu(expanded = productMenuExpanded && !walletCategory && !tvProductCategory, onDismissRequest = { productMenuExpanded = false }) {
                                 if (productGroups.isEmpty()) {
                                     DropdownMenuItem(
-                                        text = { Text("Produk belum tersedia di katalog") },
+                                        text = { Text(if (categoryKey == "pascabayar lainnya") "Layanan belum tersedia di katalog" else "Produk belum tersedia di katalog") },
                                         enabled = false,
                                         onClick = {}
                                     )
