@@ -214,6 +214,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     // but its provider is chosen from the product catalog, never inferred from the prefix.
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon"
     val walletCategory = categoryKey == "e-wallet"
+    val tvCategory = categoryKey in setOf("tv", "tv kabel", "tv pascabayar")
     val phoneNumberCategory = mobileCategory || walletCategory
     val gameCategory = categoryKey == "game"
     // Resolve the operator only when the normalized four-digit prefix changes.
@@ -229,10 +230,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     }
     var productMenuExpanded by remember { androidx.compose.runtime.mutableStateOf(false) }
     var selectedProductGroup by remember(args.category, args.brandFilter, detectedOperator?.name) {
-        // Every category starts with the picker closed. Members must explicitly
-        // open "Pilih Produk" before any denomination/package cards are shown.
-        // PLN still has no available choices until its customer inquiry succeeds.
-        androidx.compose.runtime.mutableStateOf(if (walletCategory) "__ALL__" else "")
+        // E-Wallet and TV products are visible immediately, like the legacy APK.
+        // Other categories retain the explicit product picker; PLN still waits for inquiry.
+        androidx.compose.runtime.mutableStateOf(if (walletCategory || tvCategory) "__ALL__" else "")
     }
 
     // Cache category filtering and sorting until the catalog inputs change.
