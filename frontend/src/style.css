@@ -317,3 +317,35 @@ input,select,textarea,.search input,.login-card input,.form-grid input,.form-gri
 }
 input::placeholder,textarea::placeholder{color:#8492a6!important;opacity:1}
 select option{background:#fff;color:#24364b}
+
+
+/* NcPulsa dashboard visual matching approved reference mockup */
+.stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.stat-grid>.stat:nth-child(6n+1){background:linear-gradient(135deg,#0879ed,#0757c8)!important;border-color:#0879ed!important;color:#fff!important}
+.stat-grid>.stat:nth-child(6n+2){background:linear-gradient(135deg,#10b96b,#07894d)!important;border-color:#10b96b!important;color:#fff!important}
+.stat-grid>.stat:nth-child(6n+3){background:linear-gradient(135deg,#ffb12f,#f28a00)!important;border-color:#ffb12f!important;color:#fff!important}
+.stat-grid>.stat:nth-child(6n+4){background:linear-gradient(135deg,#8b5cf6,#6d3edb)!important;border-color:#8b5cf6!important;color:#fff!important}
+.stat-grid>.stat:nth-child(6n+5){background:linear-gradient(135deg,#0ea5e9,#0877b9)!important;border-color:#0ea5e9!important;color:#fff!important}
+.stat-grid>.stat:nth-child(6n){background:linear-gradient(135deg,#e05275,#bd2850)!important;border-color:#e05275!important;color:#fff!important}
+.stat-grid>.stat .stat-top,.stat-grid>.stat .stat-top span,.stat-grid>.stat strong,.stat-grid>.stat small{color:#fff!important}
+.stat-grid>.stat .stat-top{opacity:.96}
+.stat-grid>.stat strong{font-size:25px!important;font-weight:800!important}
+.stat-grid>.stat small{opacity:.86!important}
+.stat-grid>.stat .stat-icon{background:#ffffff26!important;color:#fff!important;border:1px solid #ffffff30}
+.panel-head{border-bottom:1px solid #e5edf7;padding-bottom:12px;margin-bottom:14px}
+.panel-head h3{font-size:16px!important;font-weight:800!important;color:#17345b!important}
+.panel-head .pill{font-weight:700}
+.table-wrap{border-radius:8px!important;overflow:auto}
+th{background:#eaf2fc!important;color:#17345b!important;font-weight:800!important}
+td{background:#fff}
+.primary,.link-button{min-height:36px}
+button.approve,.btn-success,.success-button{background:#198754!important;color:#fff!important;border:1px solid #198754!important}
+button.reject,.btn-danger,.danger-button{background:#dc3545!important;color:#fff!important;border:1px solid #dc3545!important}
+button.warning,.btn-warning,.warning-button{background:#f0ad4e!important;color:#fff!important;border:1px solid #f0ad4e!important}
+button.secondary,.btn-secondary,.secondary-button{background:#6c757d!important;color:#fff!important;border:1px solid #6c757d!important}
+button.approve:hover,.btn-success:hover,.success-button:hover{background:#146c43!important}
+button.reject:hover,.btn-danger:hover,.danger-button:hover{background:#bb2d3b!important}
+button.warning:hover,.btn-warning:hover,.warning-button:hover{background:#d89432!important}
+button.secondary:hover,.btn-secondary:hover,.secondary-button:hover{background:#565e64!important}
+@media(max-width:900px){.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:520px){.stat-grid>.stat strong{font-size:19px!important}.stat-grid>.stat{min-height:106px!important}}
