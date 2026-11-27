@@ -74,51 +74,24 @@ object BluetoothReceiptPrinter {
             throw IllegalStateException("Printer belum terhubung. Pilih printer dan tunggu status Terhubung.")
         }
         val output = socket.outputStream
-        output.write(byteArrayOf(0x1B, 0x40)) // ESC @: initialize printer
+        output.write(byteArrayOf(0x1B, 0x40)) // ESC @: reset printer ke mode normal
+        output.write(byteArrayOf(0x1B, 0x61, 0x00)) // rata kiri; posisi tengah sudah dihitung di teks preview
+        output.write(byteArrayOf(0x1B, 0x21, 0x00)) // ukuran huruf normal
+        output.write(byteArrayOf(0x1B, 0x45, 0x00)) // tanpa bold tambahan
+
+        // Kirim setiap baris persis seperti formatThermalReceipt().
+        // Spasi di depan baris dipertahankan agar judul dan token tetap di tengah
+        // sama seperti yang terlihat pada preview aplikasi.
         val cp437 = Charset.forName("CP437")
-        val lines = receipt.split('\n')
-        val snHeadingIndex = lines.indexOf("-- SN/TOKEN/NO.REF --")
-        val footerStartIndex = lines.indexOf("Harap Simpan struk ini sebagai")
-        val footerEndIndex = lines.indexOf("tanda bukti pembayaran yang sah")
-        lines.forEachIndexed { index, line ->
-            when (index) {
-                0, 1, 2 -> {
-                    // Header struk: nama toko, tanggal, dan judul dicetak rata tengah.
-                    output.write(byteArrayOf(0x1B, 0x61, 0x01))
-                    if (index == 0 || index == 2) output.write(byteArrayOf(0x1B, 0x45, 0x01))
-                    output.write(line.trim().toByteArray(cp437))
-                    output.write(byteArrayOf(0x0A, 0x1B, 0x45, 0x00, 0x1B, 0x61, 0x00))
-                }
-                snHeadingIndex -> {
-                    output.write(byteArrayOf(0x1B, 0x61, 0x01)) // center
-                    output.write(byteArrayOf(0x1B, 0x45, 0x01)) // bold
-                    output.write(line.toByteArray(cp437))
-                    output.write(byteArrayOf(0x0A, 0x1B, 0x45, 0x00))
-                    output.write(byteArrayOf(0x1B, 0x61, 0x00))
-                }
-                snHeadingIndex + 2 -> {
-                    output.write(byteArrayOf(0x1B, 0x61, 0x01)) // center
-                    output.write(byteArrayOf(0x1B, 0x45, 0x01)) // bold
-                    output.write(byteArrayOf(0x1B, 0x21, 0x10)) // double height
-                    output.write(line.toByteArray(cp437))
-                    output.write(byteArrayOf(0x0A, 0x1B, 0x21, 0x00, 0x1B, 0x45, 0x00))
-                    output.write(byteArrayOf(0x1B, 0x61, 0x00))
-                }
-                footerStartIndex, footerEndIndex -> {
-                    output.write(byteArrayOf(0x1B, 0x61, 0x01)) // center
-                    output.write(byteArrayOf(0x1B, 0x45, 0x01)) // bold
-                    output.write(line.toByteArray(cp437))
-                    output.write(byteArrayOf(0x0A, 0x1B, 0x45, 0x00))
-                    output.write(byteArrayOf(0x1B, 0x61, 0x00))
-                }
-                else -> {
-                    output.write(line.toByteArray(cp437))
-                    output.write(byteArrayOf(0x0A))
-                }
-            }
+        val lines = receipt.trimEnd().split('\n')
+        lines.forEach { line ->
+            output.write(line.toByteArray(cp437))
+            output.write(byteArrayOf(0x0A))
         }
+        // Sisakan feed untuk ruang sobek/cutter; ini tidak mengubah isi struk.
         output.write(byteArrayOf(0x0A, 0x0A, 0x0A))
         output.write(byteArrayOf(0x1D, 0x56, 0x41, 0x10)) // partial cut
         output.flush()
+
     }
 }
