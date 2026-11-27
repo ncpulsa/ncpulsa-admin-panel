@@ -202,7 +202,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             detectIndonesianOperator(operatorPrefix) else null
     }
     var productMenuExpanded by remember { androidx.compose.runtime.mutableStateOf(false) }
-    var selectedProductGroup by remember(args.category, detectedOperator?.name) {
+    var selectedProductGroup by remember(args.category, args.brandFilter, detectedOperator?.name) {
         // Pascabayar shows its available products immediately; prepaid categories
         // keep the explicit product-group selection to avoid filtering while typing.
         androidx.compose.runtime.mutableStateOf(if (categoryKey.contains("pascabayar")) "__ALL__" else "")
@@ -595,7 +595,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 "Masukkan nomor tujuan untuk mendeteksi operator, lalu tekan Pilih Produk."
                             else if (gameCategory)
                                 "Masukkan Player ID, lalu tekan Pilih Produk untuk melihat voucher game."
-                            else "Tekan Pilih Produk untuk melihat daftar produk yang tersedia.",
+                            else "Buka pilihan Produk untuk melihat daftar produk yang tersedia.",
                             color = Color(0xFF64748B), fontSize = 12.sp
                         )
                     }
