@@ -706,25 +706,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                 CategoryShortcut("Token PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "Token PLN" }
                                 CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
                             }
-                            // Empat shortcut per baris. Provider utama E-Wallet
-                            // dapat dibuka langsung tanpa melewati daftar penyedia.
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                CategoryShortcut("DANA", Icons.Default.AccountBalanceWallet) {
-                                    destination = ""; destinationConfirmed = false
-                                    selectedWalletBrand = "DANA"; selectedCategory = "E-Wallet"
-                                }
-                                CategoryShortcut("OVO", Icons.Default.AccountBalanceWallet) {
-                                    destination = ""; destinationConfirmed = false
-                                    selectedWalletBrand = "OVO"; selectedCategory = "E-Wallet"
-                                }
-                                CategoryShortcut("GoPay", Icons.Default.AccountBalanceWallet) {
-                                    destination = ""; destinationConfirmed = false
-                                    selectedWalletBrand = "GoPay"; selectedCategory = "E-Wallet"
-                                }
-                                CategoryShortcut("E-Wallet\nLainnya", Icons.Default.Wallet) {
-                                    destination = ""; destinationConfirmed = false
-                                    selectedWalletBrand = ""; selectedCategory = "E-Wallet"
-                                }
+                                CategoryShortcut("E-Wallet", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = ""; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                                CategoryShortcut("OVO", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = "OVO"; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                                CategoryShortcut("DANA", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = "DANA"; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                                CategoryShortcut("GoPay", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = "GoPay"; destinationConfirmed = false; selectedCategory = "E-Wallet" }
                             }
                             if (showAllCategories) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -732,9 +718,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                     CategoryShortcut("Voucher", Icons.Default.ConfirmationNumber) { destination = ""; selectedVoucherBrand = ""; destinationConfirmed = false; selectedCategory = "Voucher" }
                                     CategoryShortcut("Aktivasi Voucher", Icons.Default.SimCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" }
                                     CategoryShortcut("Perdana", Icons.Default.AddCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" }
-                                }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    CategoryShortcut("TV Kabel", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV Kabel" }
                                 }
                             }
                             if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
@@ -765,7 +748,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 CategoryShortcut("Bayar PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "PLN Pascabayar" }
                                 CategoryShortcut("Internet", Icons.Default.Wifi) { destination = ""; destinationConfirmed = false; selectedCategory = "Internet Pascabayar" }
-                                CategoryShortcut("TV Pascabayar", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
+                                CategoryShortcut("TV Kabel", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
                                 CategoryShortcut("Telepon", Icons.Default.Phone) { destination = ""; destinationConfirmed = false; selectedCategory = "Telepon Pascabayar" }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -878,7 +861,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     },
                     onCodeDetected = { paymentCode ->
                         val omniProduct = products.firstOrNull { product ->
-                            isPostpaidCatalogProduct(product) &&
+                            product.optString("product_type").equals("postpaid", true) &&
                                 (product.optString("name") + " " + product.optString("brand") + " " + product.optString("category")).contains("omni", true)
                         }
                         if (omniProduct == null) {
@@ -916,12 +899,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             } else {
             val categoryArgs = CategoryScreenArgs(
                 category = selectedCategory!!,
-                brandFilter = when (selectedCategory) {
-                    "Game" -> selectedGameBrand
-                    "Voucher" -> selectedVoucherBrand
-                    "E-Wallet" -> selectedWalletBrand
-                    else -> ""
-                },
+                brandFilter = when (selectedCategory) { "Game" -> selectedGameBrand; "Voucher" -> selectedVoucherBrand; else -> selectedWalletBrand },
                 destination = destination,
                 destinationConfirmed = destinationConfirmed,
                 products = products,
@@ -973,13 +951,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             )
             if (selectedCategory == "Pascabayar Lainnya") {
                 val postpaidCategories = products
-                    // PLN already has its own "Bayar PLN" menu; do not duplicate it here.
-                    .filter {
-                        isPostpaidCatalogProduct(it) &&
-                            !it.optString("category").trim().lowercase().let { category ->
-                                category.contains("pln") || category.contains("listrik")
-                            }
-                    }
+                    .filter { it.optString("product_type").equals("postpaid", true) }
                     .map { it.optString("category").trim() }
                     .filter { it.isNotBlank() }
                     .groupBy { it.lowercase() }
@@ -1081,7 +1053,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     }
 
     val currentProduct = selectedProduct
-    if (currentProduct != null && isPostpaidCatalogProduct(currentProduct)) {
+    if (currentProduct != null && currentProduct.optString("product_type").equals("postpaid", ignoreCase = true)) {
         Dialog(
             onDismissRequest = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -1147,6 +1119,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             onBack = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
             onEditNumber = { if (!purchaseBusy) { inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
             onCheck = {
+                postpaidReviewVisible = true
                 purchaseScope.launch {
                     purchaseBusy = true
                     purchaseError = ""
@@ -1155,13 +1128,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         val response = if (current == null) NcPulsaApi.postpaidInquiry(currentProduct.optString("id"), destination.trim(), token)
                             else NcPulsaApi.checkPostpaidInquiry(current.optString("id"), token)
                         val saved = response.optJSONObject("inquiry")
-                        if (saved == null) {
-                            purchaseError = response.optString("message").ifBlank { "Data tagihan belum diterima dari server." }
-                        } else {
-                            inquiry = saved
-                            // Open the review screen only after the server returns a saved inquiry.
-                            postpaidReviewVisible = true
-                        }
+                        if (saved == null) purchaseError = response.optString("message").ifBlank { "Data tagihan belum diterima dari server." }
+                        else inquiry = saved
                     } catch (e: Exception) {
                         purchaseError = e.message ?: "Pengecekan tagihan gagal. Periksa koneksi lalu coba lagi."
                     } finally { purchaseBusy = false }
@@ -1194,8 +1162,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         )
         }
     }
-    if (currentProduct != null && !isPostpaidCatalogProduct(currentProduct)) {
-        val mobilePurchase = selectedCategory == "Pulsa" || selectedCategory == "Paket Data" || selectedCategory == "Paket Telepon" || selectedCategory == "Paket SMS & Telepon" || selectedCategory == "E-Wallet" || selectedCategory == "Voucher" || selectedCategory == "Aktivasi Voucher" || selectedCategory == "Aktivasi Perdana"
+    if (currentProduct != null && !currentProduct.optString("product_type").equals("postpaid", ignoreCase = true)) {
+        val mobilePurchase = selectedCategory == "Pulsa" || selectedCategory == "Paket Data" || selectedCategory == "Paket Telepon" || selectedCategory == "Paket SMS & Telepon" || selectedCategory == "E-Wallet"
         val mobileNumberValid = destination.filter(Char::isDigit).length in 10..13
         PrepaidConfirmationSheet(
             product = currentProduct,
@@ -2081,7 +2049,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             }
         } else {
         val visibleItems = items.filter { item ->
-            val postpaid = isPostpaidCatalogProduct(item)
+            val postpaid = item.optString("product_type").equals("postpaid", true)
             val inTab = if (selectedHistoryTab == 1) postpaid else !postpaid
             val q = historySearch.trim().lowercase()
             inTab && (q.isBlank() || listOf(item.optString("product_name"), item.optString("destination"),
@@ -2133,7 +2101,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                                 checkMessage = ""
                                 scope.launch {
                                     try {
-                                        if (isPostpaidCatalogProduct(item))
+                                        if (item.optString("product_type") == "postpaid")
                                             NcPulsaApi.checkPostpaid(checkingId, token)
                                         else NcPulsaApi.checkPrepaid(checkingId, token)
                                         checkMessage = "Status transaksi diperbarui dari server."
@@ -3251,25 +3219,18 @@ private fun PostpaidFlowScreen(
                     }
                     reviewMode && inquiry == null && busy -> Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text("MEMERIKSA TAGIHAN") }
                     reviewMode && inquiry == null -> Button(onClick = onCheck, enabled = !busy && destination.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { Text("COBA LAGI", fontWeight = FontWeight.Bold) }
-                    isPaid -> {
-                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("CEK ID PELANGGAN LAIN") }
-                    }
-                    isWrongNumber -> {
-                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
-                    }
+                    isPaid -> Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text("KEMBALI", fontWeight = FontWeight.Bold) }
+                    isWrongNumber -> Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text("KEMBALI", fontWeight = FontWeight.Bold) }
                     isSuccess -> {
                         Button(onClick = onPay, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
                             if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                            else Text("BAYAR SEKARANG", fontWeight = FontWeight.Bold)
+                            else Text("LANJUT PEMBAYARAN", fontWeight = FontWeight.Bold)
                         }
-                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
+                        OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("KEMBALI") }
                     }
-                    else -> {
-                        Button(onClick = onCheck, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
-                            if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                            else Text("CEK ULANG TAGIHAN", fontWeight = FontWeight.Bold)
-                        }
-                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
+                    else -> Button(onClick = onCheck, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
+                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                        else Text("COBA CEK LAGI", fontWeight = FontWeight.Bold)
                     }
                 }
             }
