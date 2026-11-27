@@ -400,3 +400,16 @@ body:has(.secret-help[style*="marginTop:18px"])::after{
  .panel[style*="marginTop: 20px"],
  .secret-help[style*="marginTop:18px"]{padding:16px!important;width:calc(100vw - 20px)!important}
 }
+
+
+/* Dialog untuk ubah rekening bank */
+body:has(.bank-edit-modal)::after{
+ content:"";position:fixed;inset:0;background:rgba(12,25,46,.48);backdrop-filter:blur(3px);z-index:90;
+}
+.bank-edit-modal{
+ position:fixed!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;
+ z-index:91!important;width:min(620px,calc(100vw - 28px))!important;
+ max-height:calc(100dvh - 36px)!important;overflow-y:auto!important;margin:0!important;
+ border:1px solid #d5e1f1!important;border-radius:14px!important;
+ box-shadow:0 24px 80px #10284b38!important;background:#fff!important;
+}
