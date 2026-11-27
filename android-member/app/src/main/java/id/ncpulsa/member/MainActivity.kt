@@ -973,7 +973,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             )
             if (selectedCategory == "Pascabayar Lainnya") {
                 val postpaidCategories = products
-                    .filter { isPostpaidCatalogProduct(it) }
+                    // PLN already has its own "Bayar PLN" menu; do not duplicate it here.
+                    .filter {
+                        isPostpaidCatalogProduct(it) &&
+                            !it.optString("category").trim().lowercase().let { category ->
+                                category.contains("pln") || category.contains("listrik")
+                            }
+                    }
                     .map { it.optString("category").trim() }
                     .filter { it.isNotBlank() }
                     .groupBy { it.lowercase() }
