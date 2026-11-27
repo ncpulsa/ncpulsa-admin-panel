@@ -3219,18 +3219,26 @@ private fun PostpaidFlowScreen(
                     }
                     reviewMode && inquiry == null && busy -> Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text("MEMERIKSA TAGIHAN") }
                     reviewMode && inquiry == null -> Button(onClick = onCheck, enabled = !busy && destination.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { Text("COBA LAGI", fontWeight = FontWeight.Bold) }
-                    isPaid -> Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text("KEMBALI", fontWeight = FontWeight.Bold) }
-                    isWrongNumber -> Button(onClick = onBack, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp)) { Text("KEMBALI", fontWeight = FontWeight.Bold) }
+                    isPaid -> {
+                        PostpaidStatusCard("TAGIHAN SUDAH LUNAS", "Tidak perlu melakukan pembayaran lagi.", "success")
+                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("CEK ID PELANGGAN LAIN") }
+                    }
+                    isWrongNumber -> {
+                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
+                    }
                     isSuccess -> {
                         Button(onClick = onPay, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
                             if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                            else Text("LANJUT PEMBAYARAN", fontWeight = FontWeight.Bold)
+                            else Text("BAYAR SEKARANG", fontWeight = FontWeight.Bold)
                         }
-                        OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("KEMBALI") }
+                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
                     }
-                    else -> Button(onClick = onCheck, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
-                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                        else Text("COBA CEK LAGI", fontWeight = FontWeight.Bold)
+                    else -> {
+                        Button(onClick = onCheck, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
+                            if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                            else Text("CEK ULANG TAGIHAN", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
                     }
                 }
             }
