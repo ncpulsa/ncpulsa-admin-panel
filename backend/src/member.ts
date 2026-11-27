@@ -391,7 +391,7 @@ routes.get('/products', async c => {
              OR (pr.scope='category' AND pr.scope_id=p.category_id)
              OR (pr.scope='brand' AND pr.scope_id=p.brand)
              OR pr.scope='default'
-          ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN pr.scope='brand' THEN 4 ELSE 5 END
+          ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END
           LIMIT 1)
         ELSE p.selling_price
       END
@@ -401,6 +401,7 @@ routes.get('/products', async c => {
     JOIN categories c ON c.id=p.category_id
     JOIN users u ON u.id=?
     WHERE p.status='active' AND c.status='active' AND p.provider_active=1 AND p.provider_sku IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM user_prices invalid_up WHERE invalid_up.user_id=u.id AND invalid_up.product_id=p.id AND (invalid_up.selling_price IS NULL OR invalid_up.selling_price < p.cost_price))
     ORDER BY c.sort_order,p.name`).bind(member.id).all();
   return c.json({ items: rows.results });
 });
