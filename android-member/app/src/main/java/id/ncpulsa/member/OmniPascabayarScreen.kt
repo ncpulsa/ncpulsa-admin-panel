@@ -29,8 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import java.net.URLDecoder
-import java.util.concurrent.atomic.AtomicReference
 
 private const val TELKOMSEL_OMNI_URL = "https://www.telkomsel.com/shops/channel/o2o/"
 
@@ -40,36 +38,12 @@ private const val TELKOMSEL_OMNI_URL = "https://www.telkomsel.com/shops/channel/
  * - extract the 9-digit payment code from URL path/query only
  * - no QR, OCR, clipboard, DOM polling or response interception
  */
-private fun extractSmartServerOmniCode(rawUrl: String): String? {
-    val uri = runCatching { Uri.parse(rawUrl) }.getOrNull() ?: return null
-    val host = uri.host.orEmpty().lowercase()
-    if (host != "telkomsel.com" && !host.endsWith(".telkomsel.com")) return null
-    val path = uri.path.orEmpty()
-    if (!path.contains("/success", ignoreCase = true)) return null
-
-    val candidates = buildList {
-        add(path)
-        add(uri.encodedQuery.orEmpty())
-        add(uri.query.orEmpty())
-        uri.queryParameterNames.forEach { key ->
-            add(key)
-            add(uri.getQueryParameter(key).orEmpty())
-        }
-    }
-    return candidates.asSequence()
-        .flatMap { value ->
-            val decoded = runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
-            Regex("(?<!\\d)\\d{9}(?!\\d)").findAll(decoded).map { it.value }
-        }
-        .firstOrNull()
-}
-
 private class OmniPaymentCodeBridge(
     private val onCode: (String) -> Unit,
     private val onFailure: () -> Unit,
     private val onProcessing: () -> Unit
 ) {
-    private val lastCode = AtomicReference<String?>(null)
+    private var lastCode: String? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
     @JavascriptInterface
@@ -80,18 +54,15 @@ private class OmniPaymentCodeBridge(
             uri.path.orEmpty().contains("/success", ignoreCase = true)
         ) {
             mainHandler.post { onProcessing() }
-            acceptUrl(url)
         }
     }
 
-    fun acceptUrl(url: String): Boolean {
-        val code = extractSmartServerOmniCode(url) ?: return false
-        val digits = code.filter(Char::isDigit)
-        if (digits.length == 9 && lastCode.getAndSet(digits) != digits) {
-            mainHandler.post { onCode(digits) }
-            return true
-        }
-        return false
+    @JavascriptInterface
+    fun onPaymentCode(raw: String) {
+        val digits = raw.filter(Char::isDigit)
+        if (digits.length != 9 || digits == lastCode) return
+        lastCode = digits
+        mainHandler.post { onCode(digits) }
     }
 
     fun reportFailure() {
@@ -173,25 +144,50 @@ fun OmniPascabayarScreen(
                             // Watch only URL transitions; no QR/OCR or continuous page scanning.
                             val routeWatcher = """
                                 (function() {
-                                  if (window.__ncOmniRouteWatcher) {
-                                    try { window.NcPulsaBridge.onUrlChanged(location.href); } catch(e) {}
-                                    return;
+                                  if (window.__ncOmniWatcherInstalled) return;
+                                  window.__ncOmniWatcherInstalled = true;
+                                  var sent = false;
+                                  function isSuccess() {
+                                    return /\\/shops\\/channel\\/o2o\\/\\d+\\/success(?:[?#]|$)/i.test(location.href);
                                   }
-                                  window.__ncOmniRouteWatcher = true;
-                                  function report() {
-                                    try { if (window.NcPulsaBridge) window.NcPulsaBridge.onUrlChanged(location.href); } catch(e) {}
+                                  function reportCode() {
+                                    if (sent || !isSuccess()) return;
+                                    var text = (document.body && (document.body.innerText || document.body.textContent)) || '';
+                                    // Accept only the 9-digit code adjacent to the visible Salin/Copy action.
+                                    var m = text.match(/(\\d{3}[ \\u00a0]*\\d{3}[ \\u00a0]*\\d{3})[\\s\\S]{0,80}(?:Salin|Copy)/i);
+                                    if (!m) {
+                                      m = text.match(/(?:Salin|Copy)[\\s\\S]{0,80}(\\d{3}[ \\u00a0]*\\d{3}[ \\u00a0]*\\d{3})/i);
+                                    }
+                                    if (m && window.NcPulsaBridge) {
+                                      var code = m[1].replace(/\\D/g, '');
+                                      if (code.length === 9) {
+                                        sent = true;
+                                        window.NcPulsaBridge.onPaymentCode(code);
+                                      }
+                                    }
+                                  }
+                                  function routeChanged() {
+                                    if (!isSuccess()) return;
+                                    try { window.NcPulsaBridge.onUrlChanged(location.href); } catch(e) {}
+                                    reportCode();
                                   }
                                   ['pushState','replaceState'].forEach(function(name) {
                                     var original = history[name];
                                     history[name] = function() {
                                       var result = original.apply(this, arguments);
-                                      report();
+                                      routeChanged();
                                       return result;
                                     };
                                   });
-                                  window.addEventListener('popstate', report);
-                                  window.addEventListener('hashchange', report);
-                                  report();
+                                  window.addEventListener('popstate', routeChanged);
+                                  window.addEventListener('hashchange', routeChanged);
+                                  if (isSuccess()) {
+                                    routeChanged();
+                                    var observer = new MutationObserver(function() { reportCode(); });
+                                    observer.observe(document.documentElement, {subtree:true, childList:true, characterData:true});
+                                    // Stop observing as soon as code is captured; bounded timeout is a safety stop.
+                                    setTimeout(function() { if (!sent) observer.disconnect(); }, 15000);
+                                  }
                                 })();
                             """.trimIndent()
                             view.evaluateJavascript(routeWatcher, null)
