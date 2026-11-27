@@ -205,7 +205,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     var selectedProductGroup by remember(args.category, args.brandFilter, detectedOperator?.name) {
         // Pascabayar shows its available products immediately; prepaid categories
         // keep the explicit product-group selection to avoid filtering while typing.
-        androidx.compose.runtime.mutableStateOf(if (categoryKey.contains("pascabayar") || categoryKey in listOf("voucher", "token pln")) "__ALL__" else "")
+        androidx.compose.runtime.mutableStateOf(if (categoryKey.contains("pascabayar") || categoryKey in listOf("voucher", "token pln", "tv", "tv kabel")) "__ALL__" else "")
     }
 
     // Cache category filtering and sorting until the catalog inputs change.
@@ -225,7 +225,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || walletProviderName(p).equals(args.brandFilter, true))
                 "token pln" -> !postpaid && providerCategory.equals("PLN", true)
                 "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
-                "tv" -> providerCategory.equals("TV", true)
+                "tv", "tv kabel" -> providerCategory.equals("TV", true) || providerCategory.equals("TV Kabel", true)
                 "pln pascabayar" -> postpaid && listOf("pln", "listrik").any(haystack::contains)
                 "internet pascabayar" -> postpaid && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
                 "telepon pascabayar" -> postpaid && listOf("telepon", "telkom").any(haystack::contains)
@@ -428,7 +428,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 )
             } else {
                 val phoneTargetCategory = categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana")
-                val tvTargetCategory = categoryKey == "tv"
+                val tvTargetCategory = categoryKey == "tv" || categoryKey == "tv kabel"
                 if (categoryKey != "token pln") Text(
                     if (phoneTargetCategory) "Masukkan nomor HP tujuan" else if (tvTargetCategory) "Masukkan nomor pelanggan TV" else "Masukkan nomor tujuan",
                     color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp
@@ -503,7 +503,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     )
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "token pln")) {
+                    if (categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln")) {
                         OutlinedButton(
                             onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
                             shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
@@ -531,7 +531,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             }
-            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "e-wallet", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv") || categoryKey.contains("pascabayar")) {
+            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "e-wallet", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || categoryKey.contains("pascabayar")) {
                 Surface(
                     color = Color(0xFFEAF8FA), shape = RoundedCornerShape(15.dp),
                     border = BorderStroke(1.dp, Color(0xFFD6ECEF)),
