@@ -61,20 +61,23 @@ private class OmniPaymentCodeBridge(
     private val onCode: (String) -> Unit,
     private val onFailure: () -> Unit
 ) {
-    private val completed = AtomicBoolean(false)
+    private val lastCode = java.util.concurrent.atomic.AtomicReference<String?>(null)
+    private val failureReported = AtomicBoolean(false)
     private val mainHandler = Handler(Looper.getMainLooper())
 
     @JavascriptInterface
     fun onPaymentCode(value: String) {
         val digits = value.filter(Char::isDigit)
-        if (digits.length == 9 && completed.compareAndSet(false, true)) {
+        if (digits.length == 9 && lastCode.getAndSet(digits) != digits) {
+            failureReported.set(false)
             mainHandler.post { onCode(digits) }
         }
     }
 
     @JavascriptInterface
     fun onPaymentCodeFailed() {
-        if (completed.compareAndSet(false, true)) mainHandler.post { onFailure() }
+        // Temporary page errors must not block a later valid payment code.
+        if (failureReported.compareAndSet(false, true)) mainHandler.post { onFailure() }
     }
 
     fun failOnce() = onPaymentCodeFailed()
@@ -130,7 +133,7 @@ fun OmniPascabayarScreen(
                         if (bitmap != null) {
                             busy = true
                             frameCount += 1
-                            val runOcr = frameCount % 4 == 0
+                            val runOcr = frameCount % 5 == 0
                             var pending = if (runOcr) 2 else 1
 
                             fun finishFrame() {
@@ -159,7 +162,7 @@ fun OmniPascabayarScreen(
                             }
                         }
                     }
-                    handler.postDelayed(this, 350)
+                    handler.postDelayed(this, 1200)
                 }
             }
 
@@ -236,26 +239,59 @@ fun OmniPascabayarScreen(
                               if (window.__ncPulsaOmniWatcher) return;
                               window.__ncPulsaOmniWatcher = true;
                               var lastCode = '';
+                              var labelPattern = /(?:kode\\s*(?:pembayaran|bayar)|gunakan\\s*kode|payment\\s*(?:code|token)|billing\\s*code)/i;
+                              function emit(code) {
+                                code = String(code || '').replace(/\\D/g, '');
+                                if (code.length === 9 && code !== lastCode && window.NcPulsaBridge) {
+                                  lastCode = code;
+                                  window.NcPulsaBridge.onPaymentCode(code);
+                                  return true;
+                                }
+                                return false;
+                              }
+                              function inspectText(text) {
+                                if (!text || typeof text !== 'string') return false;
+                                var at = text.search(labelPattern);
+                                if (at < 0) return false;
+                                var area = text.slice(Math.max(0, at - 80), Math.min(text.length, at + 700));
+                                var m = area.match(/(?:^|\\D)(\\d{3})[\\s\\u00a0-]*(\\d{3})[\\s\\u00a0-]*(\\d{3})(?:\\D|$)/);
+                                if (!m) m = area.match(/(?:^|\\D)(\\d{9})(?:\\D|$)/);
+                                return m ? emit(m.length === 4 ? m[1] + m[2] + m[3] : m[1]) : false;
+                              }
+                              function inspectStructured(value, depth) {
+                                if (depth > 5 || value == null) return false;
+                                if (typeof value === 'string') return inspectText(value);
+                                if (Array.isArray(value)) {
+                                  for (var i = 0; i < value.length; i++) if (inspectStructured(value[i], depth + 1)) return true;
+                                } else if (typeof value === 'object') {
+                                  for (var key in value) {
+                                    if (!Object.prototype.hasOwnProperty.call(value, key)) continue;
+                                    var v = value[key];
+                                    if (/(payment.?code|bill.?code|payment.?token|bill.?token|kode.?bayar|kode.?pembayaran|pay.?code)/i.test(key)) {
+                                      var digits = String(v == null ? '' : v).replace(/\\D/g, '');
+                                      if (digits.length === 9 && emit(digits)) return true;
+                                    }
+                                    if (inspectStructured(v, depth + 1)) return true;
+                                  }
+                                }
+                                return false;
+                              }
                               function scanRoot(root) {
                                 try {
                                   var t = (root && root.body && root.body.innerText) || '';
-                                  if (!t) return;
-                                  var label = /(?:kode\\s*(?:pembayaran|bayar)|gunakan\\s*kode|payment\\s*code|payment\\s*token)/i;
-                                  var at = t.search(label);
-                                  var expiry = /berlaku\\s*sampai|valid\\s*until|expired/i.test(t);
-                                  if (at < 0 && !expiry) return;
-                                  var area = at >= 0 ? t.slice(Math.max(0, at - 100), Math.min(t.length, at + 600)) : t.slice(0, 1200);
-                                  var m = area.match(/(?:^|\\D)(\\d{3})[\\s\\u00a0-]*(\\d{3})[\\s\\u00a0-]*(\\d{3})(?:\\D|$)/);
-                                  if (!m) m = area.match(/(?:^|\\D)(\\d{9})(?:\\D|$)/);
-                                  if (m && window.NcPulsaBridge) {
-                                    var code = m.length === 4 ? m[1] + m[2] + m[3] : m[1];
-                                    if (code.length === 9 && code !== lastCode) {
-                                      lastCode = code;
-                                      window.NcPulsaBridge.onPaymentCode(code);
-                                      return;
+                                  inspectText(t);
+                                  if (root && root.querySelectorAll) {
+                                    var nodes = root.querySelectorAll('[data-payment-code],[data-bill-code],[class*="payment"],[id*="payment"]');
+                                    for (var i = 0; i < nodes.length; i++) {
+                                      var n = nodes[i];
+                                      inspectText((n.innerText || n.textContent || '') + ' ' +
+                                        (n.getAttribute('data-payment-code') || '') + ' ' +
+                                        (n.getAttribute('data-bill-code') || ''));
                                     }
                                   }
-                                  if (/(kode pembayaran (?:tidak ditemukan|gagal dibuat)|gagal membuat kode pembayaran|tidak dapat membuat kode pembayaran|terjadi kesalahan saat membuat kode)/i.test(t) && window.NcPulsaBridge) window.NcPulsaBridge.onPaymentCodeFailed();
+                                  if (/(kode pembayaran (?:tidak ditemukan|gagal dibuat)|gagal membuat kode pembayaran|tidak dapat membuat kode pembayaran)/i.test(t) && window.NcPulsaBridge) {
+                                    window.NcPulsaBridge.onPaymentCodeFailed();
+                                  }
                                 } catch(e) {}
                               }
                               function scan() {
@@ -267,8 +303,53 @@ fun OmniPascabayarScreen(
                                 } catch(e) {}
                               }
                               scan();
-                              window.__ncPulsaOmniTimer = window.setInterval(scan, 500);
-                              new MutationObserver(scan).observe(document.documentElement, {childList:true,subtree:true,characterData:true});
+                              window.__ncPulsaOmniTimer = window.setInterval(scan, 900);
+                              try {
+                                new MutationObserver(scan).observe(document.documentElement, {childList:true,subtree:true,characterData:true,attributes:true});
+                              } catch(e) {}
+                              document.addEventListener('click', function() {
+                                [100, 350, 800, 1500].forEach(function(ms) { setTimeout(scan, ms); });
+                              }, true);
+                              window.addEventListener('popstate', scan);
+                              window.addEventListener('hashchange', scan);
+                              try {
+                                var originalPushState = history.pushState;
+                                history.pushState = function() {
+                                  var result = originalPushState.apply(this, arguments);
+                                  setTimeout(scan, 100);
+                                  return result;
+                                };
+                              } catch(e) {}
+                              // Watch page responses; only labeled payment-code data is accepted.
+                              try {
+                                if (window.fetch) {
+                                  var originalFetch = window.fetch;
+                                  window.fetch = function() {
+                                    return originalFetch.apply(this, arguments).then(function(response) {
+                                      try {
+                                        response.clone().text().then(function(body) {
+                                          if (!body) return;
+                                          try { inspectStructured(JSON.parse(body), 0); } catch(e) { inspectText(body); }
+                                        }).catch(function() {});
+                                      } catch(e) {}
+                                      return response;
+                                    });
+                                  };
+                                }
+                              } catch(e) {}
+                              try {
+                                var originalOpen = XMLHttpRequest.prototype.open;
+                                XMLHttpRequest.prototype.open = function() {
+                                  this.addEventListener('load', function() {
+                                    try {
+                                      var body = this.responseText || '';
+                                      if (!body) return;
+                                      try { inspectStructured(JSON.parse(body), 0); } catch(e) { inspectText(body); }
+                                    } catch(e) {}
+                                  });
+                                  return originalOpen.apply(this, arguments);
+                                };
+                              } catch(e) {}
                             })();
                         """.trimIndent()
                         view.evaluateJavascript(detector, null)
