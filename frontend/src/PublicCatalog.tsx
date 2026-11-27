@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 const PREVIEW_PAGE_HOST = 'fix-public-catalog-effective.ncpulsa-admin-panel.pages.dev';
-const PREVIEW_API = 'https://fix-public-catalog-effective-prices.ncpulsa-api.ncpulsa.workers.dev';
+const PREVIEW_API = 'https://fix-public-catalog-effective-prices-ncpulsa-api.ncpulsa.workers.dev';
 const PRODUCTION_API = 'https://ncpulsa-api.ncpulsa.workers.dev';
 const configuredApi = import.meta.env.VITE_API_BASE_URL;
 const API = configuredApi || (window.location.hostname === PREVIEW_PAGE_HOST ? PREVIEW_API : PRODUCTION_API);
