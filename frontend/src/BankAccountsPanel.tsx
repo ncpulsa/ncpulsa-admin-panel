@@ -24,7 +24,7 @@ export default function BankAccountsPanel({request}:Props) {
   const field:CSSProperties={display:'block',width:'100%',padding:'12px',marginTop:6,border:'1px solid #dbe4f0',borderRadius:10,background:'#fff',color:'#172b4d',boxSizing:'border-box'};
   const label:React.CSSProperties={display:'block',fontSize:13,fontWeight:600,color:'#334155',marginBottom:12};
   return <div style={{display:'grid',gap:18}}>
-    <section className="panel">
+    <section className={`panel ${editing ? "bank-edit-modal" : ""}`}>
       <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:8}}><Landmark size={22}/><h3 style={{margin:0}}>{editing?'Ubah rekening bank':'Tambah rekening bank'}</h3></div>
       <p className="muted">Rekening aktif akan ditampilkan kepada member pada menu Deposit.</p>
       <form onSubmit={save}>
