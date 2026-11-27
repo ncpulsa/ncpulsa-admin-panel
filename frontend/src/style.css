@@ -598,3 +598,24 @@ button:disabled{color:#65748d}
   border-radius:7px;
   overflow:auto;
 }
+
+
+/* Audit Log data: match the dark, white-text provider history treatment */
+.audit-history{
+  background:#111827!important;
+  border:1px solid #263449!important;
+  border-radius:8px!important;
+  overflow:auto;
+}
+.audit-history table{background:#111827!important;color:#f8fafc!important}
+.audit-history th{
+  background:#1f2937!important;
+  color:#f8fafc!important;
+  border-bottom:1px solid #475569!important;
+}
+.audit-history td{
+  background:#111827!important;
+  color:#f8fafc!important;
+  border-bottom:1px solid #334155!important;
+}
+.audit-history tr:hover td{background:#1e293b!important}
