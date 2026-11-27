@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 
-const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
+const PREVIEW_PAGE_HOST = 'fix-public-catalog-effective.ncpulsa-admin-panel.pages.dev';
+const PREVIEW_API = 'https://fix-public-catalog-effective-prices.ncpulsa-api.ncpulsa.workers.dev';
+const PRODUCTION_API = 'https://ncpulsa-api.ncpulsa.workers.dev';
+const configuredApi = import.meta.env.VITE_API_BASE_URL;
+const API = configuredApi || (window.location.hostname === PREVIEW_PAGE_HOST ? PREVIEW_API : PRODUCTION_API);
 type Category = { name: string; slug: string };
 type Product = { id: string; provider_sku?: string; name: string; brand?: string; selling_price: number; product_type: string; provider_stock?: number | null; provider_unlimited_stock?: number; category_name: string; category_slug: string };
 const money = (value: number) => 'Rp ' + Number(value || 0).toLocaleString('id-ID');
