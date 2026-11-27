@@ -587,7 +587,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         OutlinedTextField(
                             value = args.destination,
                             onValueChange = { args.onDestinationChange(it.filter(Char::isDigit).take(13)) },
-                            modifier = Modifier.weight(1f), singleLine = true,
+                            modifier = Modifier.weight(1f).height(56.dp), singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             label = { Text("Nomor Pengisian *") },
                             trailingIcon = {
@@ -597,14 +597,25 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             },
                             shape = RoundedCornerShape(12.dp)
                         )
-                        OutlinedButton(
+                        Button(
                             onClick = args.onCheckPln,
                             enabled = args.destination.filter(Char::isDigit).length in 10..13 && !args.plnChecking,
-                            modifier = Modifier.height(56.dp),
-                            shape = RoundedCornerShape(12.dp)
+                            modifier = Modifier.height(56.dp).widthIn(min = 84.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF1769E0),
+                                contentColor = Color.White,
+                                disabledContainerColor = Color(0xFFE2E8F0),
+                                disabledContentColor = Color(0xFF94A3B8)
+                            ),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp)
                         ) {
-                            if (args.plnChecking) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            else Text("Cek")
+                            if (args.plnChecking) CircularProgressIndicator(
+                                Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = Color.White
+                            )
+                            else Text("Cek", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     if (args.plnInquiry != null) {
