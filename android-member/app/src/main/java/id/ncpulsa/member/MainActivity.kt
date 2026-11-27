@@ -475,7 +475,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
         else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = ""
         else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = ""
-        else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; selectedVoucherBrand = ""; destinationConfirmed = false; destination = ""; selectedProduct = null; plnInquiry = null; plnDetailsVisible = false }
+        else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; selectedVoucherBrand = ""; destinationConfirmed = false; destination = ""; selectedProduct = null }
     }
     LaunchedEffect(homeNavigationRequest) {
         if (homeNavigationRequest > 0) {
@@ -486,8 +486,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             destinationConfirmed = false
             destination = ""
             selectedProduct = null
-            plnInquiry = null
-            plnDetailsVisible = false
         }
     }
     var inquiry by remember { mutableStateOf<JSONObject?>(null) }
@@ -1007,7 +1005,21 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 productsLoading = productsLoading,
                 productsError = productsError,
                 purchaseError = purchaseError,
-                onBack = { if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = "" else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = "" else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = "" else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; selectedVoucherBrand = ""; destinationConfirmed = false; destination = "" } },
+                onBack = {
+                    if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
+                    else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = ""
+                    else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = ""
+                    else {
+                        selectedCategory = null
+                        selectedWalletBrand = ""
+                        selectedGameBrand = ""
+                        selectedVoucherBrand = ""
+                        destinationConfirmed = false
+                        destination = ""
+                        plnInquiry = null
+                        plnDetailsVisible = false
+                    }
+                },
                 onDestinationChange = { destination = it; inquiry = null; plnInquiry = null; purchaseError = "" },
                 onContact = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) },
                 onFavorite = { favoritePage = "list" },
