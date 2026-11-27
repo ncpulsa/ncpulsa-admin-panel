@@ -1,0 +1,42 @@
+import {useEffect,useState} from 'react';
+
+type Props={request:(path:string,opts?:RequestInit)=>Promise<any>};
+type HistoryItem={id:string;title:string;message:string;status:string;created_at:string};
+
+export default function PromoPanel({request}:Props){
+ const [form,setForm]=useState({title:'',message:'',image_url:''});
+ const [items,setItems]=useState<HistoryItem[]>([]);
+ const [busy,setBusy]=useState(false);
+ const [notice,setNotice]=useState('');
+ const [error,setError]=useState('');
+ async function load(){const result=await request('/api/promotions');setItems(result.items||[]);}
+ useEffect(()=>{load().catch(e=>setError(e.message||'Gagal memuat riwayat notifikasi.'));},[]);
+ async function send(){
+  if(!form.title.trim()||!form.message.trim()){setError('Judul dan isi notifikasi wajib diisi.');return;}
+  if(form.image_url.trim()&&!/^https:\/\//i.test(form.image_url.trim())){setError('URL gambar harus diawali https://');return;}
+  if(!window.confirm('Kirim notifikasi ini ke semua perangkat member NcPulsa?'))return;
+  setBusy(true);setError('');setNotice('');
+  try{
+   const result=await request('/api/promotions/notify',{method:'POST',body:JSON.stringify(form)});
+   setNotice(`Notifikasi diproses: ${result.sent} dari ${result.total} perangkat berhasil menerima.`);
+   setForm({title:'',message:'',image_url:''});
+   await load();
+  }catch(e:any){setError(e.message||'Gagal mengirim notifikasi.');}
+  finally{setBusy(false);}
+ }
+ return <div className="panel">
+  <div className="panel-head"><div><h3>Kirim notifikasi Firebase</h3><p className="muted">Kirim pengumuman atau promo ke perangkat member yang sudah terdaftar.</p></div><span className="pill">FCM</span></div>
+  {error&&<div className="alert error">{error}</div>}{notice&&<div className="alert success">{notice}</div>}
+  <div className="form-grid">
+   <label>Judul notifikasi<input maxLength={80} value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Contoh: Promo spesial hari ini"/></label>
+   <label>URL Gambar <span className="muted tiny">(Opsional)</span><input type="url" value={form.image_url} onChange={e=>setForm({...form,image_url:e.target.value})} placeholder="https://contoh.com/banner-promo.jpg"/></label>
+  </div>
+  <label>Isi pesan<textarea rows={4} maxLength={500} value={form.message} onChange={e=>setForm({...form,message:e.target.value})} placeholder="Tulis pesan yang akan diterima member…"/></label>
+  {form.image_url.trim().startsWith('https://')&&<div style={{margin:'12px 0'}}><small className="muted">Pratinjau gambar</small><img src={form.image_url} alt="Pratinjau gambar promo" style={{display:'block',marginTop:8,maxWidth:320,maxHeight:180,objectFit:'cover',borderRadius:12}} onError={e=>{e.currentTarget.style.display='none';}}/></div>}
+  <p className="muted tiny">URL gambar tidak wajib. Jika dikosongkan, notifikasi tetap dikirim tanpa gambar. Gunakan tautan HTTPS langsung yang dapat diakses publik.</p>
+  <button className="primary" disabled={busy||!form.title.trim()||!form.message.trim()} onClick={send}>{busy?'Mengirim…':'Kirim Notifikasi'}</button>
+  <hr/>
+  <div className="panel-head"><h3>Riwayat notifikasi</h3><button className="mini-action" onClick={()=>load().catch(e=>setError(e.message))}>Muat ulang</button></div>
+  {!items.length?<p className="muted">Belum ada notifikasi yang dikirim.</p>:<div className="table-wrap"><table><thead><tr><th>Judul</th><th>Pesan</th><th>Status</th><th>Waktu</th></tr></thead><tbody>{items.map(item=><tr key={item.id}><td>{item.title}</td><td>{item.message}</td><td>{item.status==='sent'?'Diproses':'Gagal'}</td><td>{new Date(item.created_at).toLocaleString('id-ID')}</td></tr>)}</tbody></table></div>}
+ </div>;
+}
