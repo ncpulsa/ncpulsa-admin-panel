@@ -29,7 +29,7 @@ app.get('/api/public/catalog',async c=>{
    MAX(COALESCE(p.cost_price,0),COALESCE((
      SELECT CASE
        WHEN pr.markup_type='fixed' THEN COALESCE(p.cost_price,0)+pr.markup_value
-       WHEN pr.markup_type='percent' THEN CAST(CEIL(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)) AS INTEGER)
+       WHEN pr.markup_type='percent' THEN -CAST(-(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)) AS INTEGER)
        WHEN pr.markup_type='manual' THEN pr.markup_value
        ELSE p.selling_price
      END
