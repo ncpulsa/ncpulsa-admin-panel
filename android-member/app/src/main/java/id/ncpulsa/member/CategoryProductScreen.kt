@@ -203,7 +203,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     }
     var productMenuExpanded by remember { androidx.compose.runtime.mutableStateOf(false) }
     var selectedProductGroup by remember(args.category, detectedOperator?.name) {
-        androidx.compose.runtime.mutableStateOf("")
+        // Pascabayar shows its available products immediately; prepaid categories
+        // keep the explicit product-group selection to avoid filtering while typing.
+        androidx.compose.runtime.mutableStateOf(if (categoryKey.contains("pascabayar")) "__ALL__" else "")
     }
 
     // Cache category filtering and sorting until the catalog inputs change.
@@ -224,16 +226,20 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 "token pln" -> !postpaid && providerCategory.equals("PLN", true)
                 "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
                 "tv" -> !postpaid && providerCategory.equals("TV", true)
-                "pln pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("pln", "listrik").any(haystack::contains)
-                "internet pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
-                "telepon pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("telepon", "telkom", "speedy").any(haystack::contains)
-                "pascabayar lainnya" -> postpaid && providerCategory.equals("Pascabayar", true)
-                "gas pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("gas", "elpiji", "pgas").any(haystack::contains)
-                "bpjs pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("bpjs", "kesehatan", "ketenagakerjaan").any(haystack::contains)
-                "pdhm pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("pdhm", "pdam").any(haystack::contains)
-                "omni pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("omni", "omnipayment").any(haystack::contains)
+                "pln pascabayar" -> postpaid && listOf("pln", "listrik").any(haystack::contains)
+                "internet pascabayar" -> postpaid && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
+                "telepon pascabayar" -> postpaid && listOf("telepon", "telkom").any(haystack::contains)
+                "pascabayar lainnya" -> postpaid
+                "gas pascabayar" -> postpaid && listOf("gas", "elpiji", "pgas").any(haystack::contains)
+                "bpjs pascabayar" -> postpaid && listOf("bpjs", "kesehatan", "ketenagakerjaan").any(haystack::contains)
+                "pdhm pascabayar" -> postpaid && listOf("pdhm", "pdam", "air").any(haystack::contains)
+                "omni pascabayar" -> postpaid && listOf("omni", "omnipayment").any(haystack::contains)
                 else -> if (categoryKey.startsWith("pascabayar:")) {
-                    postpaid && providerCategory.equals(args.category.substringAfter(":", "").trim(), true)
+                    val selectedCategoryName = args.category.substringAfter(":", "").trim()
+                    postpaid && (
+                        providerCategory.equals(selectedCategoryName, true) ||
+                            haystack.contains(selectedCategoryName.lowercase())
+                    )
                 } else false
             }
             matchesCategory && (categoryKey != "token pln" || args.plnInquiry != null)
@@ -476,7 +482,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     } else {
                         Text("Masukkan nomor meter/ID pelanggan, lalu tekan Cek untuk mengetahui nama dan tarif daya.", color = Color(0xFF64748B), fontSize = 12.sp)
                     }
-                } else {
+                } else if (!phoneTargetCategory && !tvTargetCategory) {
                     OutlinedTextField(
                         value = args.destination,
                         onValueChange = args.onDestinationChange,
@@ -516,7 +522,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             }
-            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "e-wallet", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv")) {
+            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "e-wallet", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv") || categoryKey.contains("pascabayar")) {
                 Surface(
                     color = Color(0xFFEAF8FA), shape = RoundedCornerShape(15.dp),
                     border = BorderStroke(1.dp, Color(0xFFD6ECEF)),
