@@ -1,1 +1,1 @@
-import React from 'react'; import {createRoot} from 'react-dom/client'; import App from './App'; import './style.css'; createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);
+import React from 'react'; import {createRoot} from 'react-dom/client'; import App from './App'; import PublicPriceList from './PublicPriceList'; import './style.css'; createRoot(document.getElementById('root')!).render(<React.StrictMode>{window.location.pathname === '/harga' ? <PublicPriceList/> : <App/>}</React.StrictMode>);
