@@ -116,8 +116,12 @@ async function sign(value: string, secret: string) {
 }
 
 export async function createSession(env: Env, adminId: string, audience: 'admin' | 'member' = 'admin') {
-  const exp = Math.floor(Date.now() / 1000) +
-    Number(env.SESSION_TTL_SECONDS || 28800);
+  // Member sessions are isolated from the admin TTL: the member APK keeps
+  // its login for 180 days, while admin sessions retain the configured TTL.
+  const ttlSeconds = audience === 'member'
+    ? 180 * 24 * 60 * 60
+    : Number(env.SESSION_TTL_SECONDS || 28800);
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
 
   const payload = b64(
     enc.encode(
@@ -131,6 +135,22 @@ export async function createSession(env: Env, adminId: string, audience: 'admin'
   );
 
   return `${payload}.${await sign(payload, env.SESSION_SECRET)}`;
+}
+
+export async function refreshSession(env: Env, token: string, audience: 'admin' | 'member' = 'member') {
+  const id = await readSession(env, token, audience);
+  if (!id) return null;
+  try {
+    const payload = token.split('.')[0];
+    const claims = JSON.parse(new TextDecoder().decode(unb64(payload)));
+    const remaining = Number(claims.exp) - Math.floor(Date.now() / 1000);
+    // Avoid rotating on every app launch; renew when fewer than 30 days remain.
+    return remaining <= 30 * 24 * 60 * 60
+      ? await createSession(env, id, audience)
+      : token;
+  } catch {
+    return null;
+  }
 }
 
 export async function readSession(env: Env, token: string, audience: 'admin' | 'member' = 'admin') {

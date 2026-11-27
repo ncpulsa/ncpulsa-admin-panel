@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
-import { hashPassword, verifyPassword, createSession, readSession, decryptSecret } from './security';
+import { hashPassword, verifyPassword, createSession, readSession, refreshSession, decryptSecret } from './security';
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus, requestDigiflazzPlnInquiry } from './digiflazz-service';
 import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
 import { notifyMember } from './firebase-push';
@@ -36,7 +36,7 @@ async function maybeGeminiSupportReply(env:Env,ticketId:string):Promise<void>{
    env.DB.prepare("INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,'ai','gemini',?,?)").bind(id,ticketId,result.text.slice(0,4000),now),
    env.DB.prepare("UPDATE support_tickets SET updated_at=? WHERE id=?").bind(now,ticketId)
   ]);
-  await notifyMember(env,ticketOwner.user_id,'Balasan NcPulsa AI',result.text.slice(0,180),{event:'support_reply',ticket_id:ticketId,sender_type:'ai'});
+  await notifyMember(env,ticketOwner.user_id,'Balasan Admin NcPulsa',result.text.slice(0,180),{event:'support_reply',ticket_id:ticketId,sender_type:'ai'});
  }catch(error){console.error('GEMINI_SUPPORT_EXCEPTION',error instanceof Error?error.message:String(error));}
 }
 
@@ -114,6 +114,16 @@ routes.post('/auth/login', async c => {
     console.error('MEMBER_LOGIN_NOTIFICATION_ERROR', error instanceof Error ? error.message : String(error));
   }
   return c.json({ token, member: safeMember(row as Member) });
+});
+
+routes.post('/auth/refresh', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Sesi member tidak valid atau kedaluwarsa.' }, 401);
+  const header = c.req.header('Authorization') || '';
+  const currentToken = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  const token = await refreshSession(c.env, currentToken, 'member');
+  if (!token) return c.json({ error: 'Sesi member tidak valid atau kedaluwarsa.' }, 401);
+  return c.json({ token, member: safeMember(member) });
 });
 
 routes.get('/auth/me', async c => {
@@ -230,8 +240,8 @@ routes.post('/omni/code-status', async c => {
   const message = status === 'success'
     ? 'Kode pembayaran berhasil terbaca. NcPulsa sedang menyiapkan review pembayaran.'
     : 'Kode pembayaran tidak berhasil diambil. Pembayaran Omni tidak dapat dilanjutkan melalui NcPulsa.';
-  await notifyMember(c.env, member.id, title, message, { event: 'omni_code_status', status });
-  return c.json({ ok: true });
+  const pushSent = await notifyMember(c.env, member.id, title, message, { event: 'omni_code_status', status });
+  return c.json({ ok: true, push_sent: pushSent });
 });
 
 routes.post('/push-token', async c => {
@@ -335,7 +345,7 @@ routes.get('/transactions', async c => {
 routes.get('/wallet/ledger', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const rows = await c.env.DB.prepare('SELECT id,amount,direction,reference_type,description,created_at FROM wallet_ledger WHERE user_id=? ORDER BY created_at DESC LIMIT 100').bind(member.id).all();
+  const rows = await c.env.DB.prepare(`SELECT wl.id,wl.amount,wl.direction,wl.reference_type,wl.reference_id,wl.description,wl.created_at,t.destination,t.selling_price transaction_selling_price,p.name product_name,p.product_type FROM wallet_ledger wl LEFT JOIN transactions t ON t.id=wl.reference_id LEFT JOIN products p ON p.id=t.product_id WHERE wl.user_id=? ORDER BY wl.created_at DESC LIMIT 100`).bind(member.id).all();
   return c.json({ items: rows.results });
 });
 
