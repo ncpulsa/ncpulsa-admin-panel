@@ -227,8 +227,13 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     // Operator detection is only for cellular products. E-wallet still uses a phone number,
     // but its provider is chosen from the product catalog, never inferred from the prefix.
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon"
-    val walletCategory = categoryKey == "e-wallet"
-    val phoneNumberCategory = mobileCategory || walletCategory
+    // Admin catalog labels this category "E-Money" in some deployments and
+    // "E-Wallet" in others. Treat all known labels as the same member flow.
+    val walletCategory = categoryKey in setOf("e-wallet", "e-money", "emoney", "wallet", "uang elektronik")
+    // TV cable prepaid and TV postpaid use an explicit destination-first picker:
+    // enter the subscriber phone/ID, then reveal the available TV products.
+    val tvProductCategory = categoryKey in setOf("tv", "tv kabel", "tv pascabayar")
+    val phoneNumberCategory = mobileCategory || walletCategory || tvProductCategory
     val gameCategory = categoryKey == "game"
     // Resolve the operator only when the normalized four-digit prefix changes.
     // Further digits must not trigger another full catalog filter while typing.
@@ -281,7 +286,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
                 "aktivasi voucher" -> !postpaid && catalogCategoryIsAny(p, "Aktivasi Voucher")
                 "aktivasi perdana" -> !postpaid && catalogCategoryIsAny(p, "Aktivasi Perdana")
-                "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || walletProviderName(p).equals(args.brandFilter, true))
+                in setOf("e-wallet", "e-money", "emoney", "wallet", "uang elektronik") -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || walletProviderName(p).equals(args.brandFilter, true))
                 "token pln" -> !postpaid && catalogCategoryIsAny(p, "PLN", "Token PLN")
                 "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
                 "tv", "tv pascabayar" -> postpaid && tvRelated
@@ -326,6 +331,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     // Never expose the product list until the user explicitly chooses a group.
     // "__ALL__" is selected only from the picker, never used as the initial state.
     val visibleProducts = remember(categoryProducts, selectedProductGroup) {
+        // E-Wallet follows the same explicit product-selection flow as Aktivasi Voucher:
+        // enter the destination number, tap "Pilih Produk", then show the selected
+        // provider's available denominations. The provider filter is applied upstream.
         when {
             selectedProductGroup.isBlank() -> emptyList()
             selectedProductGroup == "__ALL__" -> categoryProducts
@@ -368,7 +376,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (!args.destinationConfirmed && !mobileCategory && !gameCategory && categoryKey !in listOf("token pln", "voucher", "aktivasi voucher", "aktivasi perdana") && categoryKey.contains("pascabayar") == false) {
+        if (!args.destinationConfirmed && !mobileCategory && !walletCategory && !tvProductCategory && !gameCategory && categoryKey !in listOf("token pln", "voucher", "aktivasi voucher", "aktivasi perdana") && categoryKey.contains("pascabayar") == false) {
             Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             if (detectedOperator != null) {
                 Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
@@ -430,12 +438,15 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             if (args.purchaseError.isNotBlank()) Text(args.purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
         } else {
             if (phoneNumberCategory) {
+                if (tvProductCategory) {
+                    Text("Masukkan nomor HP / ID pelanggan TV", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                }
                 OutlinedTextField(
                     value = args.destination,
                     onValueChange = args.onDestinationChange,
                     modifier = Modifier.fillMaxWidth().height(62.dp), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    label = { Text(if (walletCategory) "Nomor Pengisian *" else "Nomor Pengisian *") },
+                    label = { Text(if (tvProductCategory) "Nomor HP / ID pelanggan TV *" else "Nomor Pengisian *") },
                     leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
                     shape = RoundedCornerShape(12.dp)
                 )
@@ -589,35 +600,37 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             }
-            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "e-wallet", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || categoryKey.contains("pascabayar")) {
-                Surface(
-                    color = Color(0xFFEAF8FA), shape = RoundedCornerShape(15.dp),
-                    border = BorderStroke(1.dp, Color(0xFFD6ECEF)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Box {
-                        Row(
-                            Modifier.fillMaxWidth().clickable { productMenuExpanded = true }
-                                .padding(horizontal = 14.dp, vertical = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically
+            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || walletCategory || categoryKey.contains("pascabayar")) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (walletCategory) {
+                        Text(
+                            "Masukkan nomor HP, lalu tekan tombol Pilih Produk untuk melihat daftar nominal.",
+                            color = Color(0xFF64748B), fontSize = 12.sp
+                        )
+                    }
+                    Box(Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = {
+                                if (walletCategory || tvProductCategory) {
+                                    // E-Wallet and TV: one tap immediately reveals all products
+                                    // for the provider/category selected on the previous screen.
+                                    selectedProductGroup = "__ALL__"
+                                } else {
+                                    productMenuExpanded = true
+                                }
+                            },
+                            enabled = !args.productsLoading && (!phoneNumberCategory || args.destination.filter(Char::isDigit).length >= 8),
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                         ) {
-                            Surface(color = Color(0xFF17A2B8), shape = RoundedCornerShape(50)) {
-                                Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Color.White, modifier = Modifier.padding(11.dp).size(25.dp))
+                            Text("Pilih Produk", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            if (!walletCategory) {
+                                Spacer(Modifier.width(8.dp))
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                             }
-                            Spacer(Modifier.width(13.dp))
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Pilih Produk", color = Color(0xFF84949A), fontSize = 12.sp)
-                                Text(
-                                    selectedProductGroup.takeUnless { it == "__ALL__" }.orEmpty().ifBlank {
-                                        if (selectedProductGroup == "__ALL__") "Semua produk" else "Pilih produk"
-                                    },
-                                    color = Color(0xFF263238), fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                                    maxLines = 1
-                                )
-                            }
-                            Icon(Icons.Default.ArrowDropDown, contentDescription = "Pilih produk", tint = Color(0xFF84949A))
                         }
-                        DropdownMenu(expanded = productMenuExpanded, onDismissRequest = { productMenuExpanded = false }) {
+                        DropdownMenu(expanded = productMenuExpanded && !walletCategory && !tvProductCategory, onDismissRequest = { productMenuExpanded = false }) {
                             if (productGroups.isEmpty()) {
                                 DropdownMenuItem(
                                     text = { Text("Produk belum tersedia di katalog") },
@@ -629,8 +642,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                     text = { Text(if (walletCategory) "Lihat semua nominal" else "Semua produk") },
                                     onClick = { selectedProductGroup = "__ALL__"; productMenuExpanded = false }
                                 )
-                                // E-Wallet provider is already chosen on the previous screen;
-                                // the picker here is solely the explicit product/nominal step.
                                 if (!walletCategory) {
                                     productGroups.forEach { groupName ->
                                         DropdownMenuItem(
