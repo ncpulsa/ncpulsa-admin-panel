@@ -658,7 +658,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 } else {
                     selectedProduct = null
                     productsError = if (serviceCandidates.isEmpty()) {
-                        "Layanan " + if (categoryForCatalog == "Internet Pascabayar") "Internet" else "Gas" + " Pascabayar belum tersedia di katalog aktif."
+                        "Layanan " + (if (categoryForCatalog == "Internet Pascabayar") "Internet" else "Gas") + " Pascabayar belum tersedia di katalog aktif."
                     } else {
                         "Layanan belum dapat ditentukan secara aman karena ada beberapa produk yang cocok."
                     }
@@ -1327,7 +1327,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         } else PostpaidFlowScreen(
             modifier = Modifier.fillMaxSize(),
             reviewMode = postpaidReviewVisible,
-            isPlnPascabayar = selectedCategory in setOf("PLN Pascabayar", "Internet Pascabayar", "GAS Pascabayar"),
+            isDirectPostpaidService = selectedCategory in setOf("PLN Pascabayar", "Internet Pascabayar", "GAS Pascabayar"),
             product = currentProduct,
             destination = destination,
             onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
@@ -3366,7 +3366,7 @@ private fun OmniReviewScreen(
 private fun PostpaidFlowScreen(
     modifier: Modifier = Modifier,
     reviewMode: Boolean,
-    isPlnPascabayar: Boolean = false,
+    isDirectPostpaidService: Boolean = false,
     product: JSONObject,
     destination: String,
     onDestinationChange: (String) -> Unit,
@@ -3380,6 +3380,19 @@ private fun PostpaidFlowScreen(
     onCheck: () -> Unit,
     onPay: () -> Unit
 ) {
+    val serviceName = product.optString("name", "").lowercase()
+    val destinationLabel = when {
+        serviceName.contains("pln") || serviceName.contains("listrik") -> "Nomor Meter / ID Pelanggan PLN"
+        serviceName.contains("internet") || serviceName.contains("wifi") || serviceName.contains("indihome") || serviceName.contains("speedy") -> "Nomor Pelanggan Internet"
+        serviceName.contains("gas") || serviceName.contains("pgas") || serviceName.contains("elpiji") -> "Nomor Pelanggan Gas"
+        else -> "Nomor Tujuan / ID Pelanggan"
+    }
+    val destinationPlaceholder = when {
+        destinationLabel.contains("PLN") -> "Masukkan nomor meter PLN"
+        destinationLabel.contains("Internet") -> "Masukkan nomor pelanggan internet"
+        destinationLabel.contains("Gas") -> "Masukkan nomor pelanggan gas"
+        else -> "Masukkan nomor tujuan"
+    }
     val status = inquiry?.optString("status").orEmpty().lowercase()
     val detailText = listOf(
         inquiry?.optString("message").orEmpty(),
@@ -3446,12 +3459,12 @@ private fun PostpaidFlowScreen(
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !busy,
                             singleLine = true,
-                            label = { Text(if (isPlnPascabayar) "Nomor Meter / ID Pelanggan PLN" else "Nomor Tujuan / ID Pelanggan") },
-                            placeholder = { Text(if (isPlnPascabayar) "Masukkan nomor meter PLN" else "Masukkan nomor tujuan") },
+                            label = { Text(if (isDirectPostpaidService) destinationLabel else "Nomor Tujuan / ID Pelanggan") },
+                            placeholder = { Text(if (isDirectPostpaidService) destinationPlaceholder else "Masukkan nomor tujuan") },
                             leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null, tint = Blue) },
                             shape = RoundedCornerShape(12.dp)
                         )
-                        if (isPlnPascabayar) {
+                        if (isDirectPostpaidService) {
                             Button(
                                 onClick = onCheck,
                                 enabled = !busy && destination.filter(Char::isDigit).length >= 5,
@@ -3542,7 +3555,7 @@ private fun PostpaidFlowScreen(
             }
         }
 
-        if (!isPlnPascabayar || reviewMode) Surface(color = Color.White, shadowElevation = 8.dp) {
+        if (!isDirectPostpaidService || reviewMode) Surface(color = Color.White, shadowElevation = 8.dp) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 when {
                     !reviewMode -> Button(
