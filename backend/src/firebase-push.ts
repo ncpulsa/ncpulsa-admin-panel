@@ -131,3 +131,49 @@ export async function sendTransactionPush(
     : `${tx.product_name} untuk ${masked} gagal. Saldo dikembalikan.`;
   await sendMemberPush(env, userId, title, body, { transaction_id: transactionId, status });
 }
+
+
+export async function sendBroadcastPush(
+  env: Env,
+  title: string,
+  body: string,
+  imageUrl?: string
+): Promise<{ total: number; sent: number }> {
+  const projectId = String(env.FCM_PROJECT_ID || '').trim();
+  if (!projectId || !env.FCM_CLIENT_EMAIL || !env.FCM_PRIVATE_KEY) {
+    throw new Error('Konfigurasi Firebase Cloud Messaging belum lengkap.');
+  }
+  const devices = await env.DB.prepare(
+    'SELECT token FROM member_push_tokens GROUP BY token ORDER BY MAX(updated_at) DESC'
+  ).all<{ token: string }>();
+  const tokens = (devices.results || []).map(row => row.token).filter(Boolean);
+  if (!tokens.length) return { total: 0, sent: 0 };
+  const access = await accessToken(env);
+  let sent = 0;
+  for (const token of tokens) {
+    try {
+      const message: Record<string, unknown> = {
+        token,
+        data: { title, body, event: 'admin_promo', ...(imageUrl ? { image_url: imageUrl } : {}) },
+        android: { priority: 'HIGH' }
+      };
+      if (imageUrl) message.notification = { title, body, image: imageUrl };
+      const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/messages:send`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message })
+      });
+      if (response.ok) sent++;
+      else {
+        const detail = await response.text();
+        if (response.status === 404 || response.status === 400 && /UNREGISTERED|registration-token-not-registered/i.test(detail)) {
+          await env.DB.prepare('DELETE FROM member_push_tokens WHERE token=?').bind(token).run();
+        }
+        console.error('FCM_BROADCAST_SEND_FAILED', response.status, detail.slice(0, 250));
+      }
+    } catch (error) {
+      console.error('FCM_BROADCAST_SEND_ERROR', error instanceof Error ? error.message : String(error));
+    }
+  }
+  return { total: tokens.length, sent };
+}

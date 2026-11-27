@@ -1,5 +1,7 @@
 package id.ncpulsa.member
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -14,6 +16,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.net.HttpURLConnection
+import java.net.URL
 
 class NcPulsaMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
@@ -34,13 +38,34 @@ class NcPulsaMessagingService : FirebaseMessagingService() {
             ?: message.data["title"] ?: "Status transaksi NcPulsa"
         val body = message.notification?.body
             ?: message.data["body"] ?: "Ada pembaruan transaksi Anda."
-        showNotification(this, title, body, message.data["transaction_id"], message.data["ticket_id"])
+        showNotification(this, title, body, message.data["transaction_id"], message.data["ticket_id"], message.notification?.imageUrl?.toString() ?: message.data["image_url"])
     }
 
     companion object {
         const val CHANNEL_ID = "ncpulsa_transaction_updates"
 
-        fun showNotification(context: Context, title: String, body: String, transactionId: String?, supportTicketId: String? = null) {
+        private fun loadImage(imageUrl: String?): Bitmap? {
+            if (imageUrl.isNullOrBlank() || !imageUrl.startsWith("https://", ignoreCase = true)) return null
+            return try {
+                val connection = URL(imageUrl).openConnection() as HttpURLConnection
+                connection.connectTimeout = 5000
+                connection.readTimeout = 5000
+                connection.instanceFollowRedirects = true
+                connection.connect()
+                try {
+                    if (connection.responseCode !in 200..299) return null
+                    if (connection.contentLength > 5 * 1024 * 1024) return null
+                    connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                } finally {
+                    connection.disconnect()
+                }
+            } catch (error: Exception) {
+                android.util.Log.w("NcPulsaFCM", "Promo image could not be loaded", error)
+                null
+            }
+        }
+
+        fun showNotification(context: Context, title: String, body: String, transactionId: String?, supportTicketId: String? = null, imageUrl: String? = null) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 manager.createNotificationChannel(
@@ -62,11 +87,13 @@ class NcPulsaMessagingService : FirebaseMessagingService() {
                 context, requestCode, openApp,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            val image = loadImage(imageUrl)
+            val style = if (image != null) NotificationCompat.BigPictureStyle().bigPicture(image).setSummaryText(body) else NotificationCompat.BigTextStyle().bigText(body)
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_ncpulsa)
                 .setContentTitle(title)
                 .setContentText(body)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setStyle(style)
                 .setColor(android.graphics.Color.rgb(13, 72, 165))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
