@@ -649,6 +649,12 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             color = Color(0xFF64748B), fontSize = 12.sp
                         )
                     }
+                    if (categoryKey == "token pln" && args.plnInquiry == null) {
+                        Text(
+                            "Cek nomor meter terlebih dahulu. Pilihan nominal token akan terbuka setelah pelanggan terverifikasi.",
+                            color = Color(0xFF64748B), fontSize = 12.sp
+                        )
+                    }
                     if (mobileCategory) {
                         PulsaProductPicker(
                             productGroups = productGroups,
@@ -669,7 +675,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                         productMenuExpanded = true
                                     }
                                 },
-                                enabled = !args.productsLoading && (!phoneNumberCategory || args.destination.filter(Char::isDigit).length >= 8),
+                                enabled = !args.productsLoading &&
+                                    (!phoneNumberCategory || args.destination.filter(Char::isDigit).length >= 8) &&
+                                    (categoryKey != "token pln" || args.plnInquiry != null),
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
