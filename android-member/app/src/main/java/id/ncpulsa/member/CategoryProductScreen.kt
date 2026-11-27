@@ -76,12 +76,14 @@ internal fun walletProviderName(product: JSONObject): String {
 
 internal fun isEWalletCatalogProduct(product: JSONObject): Boolean {
     val category = product.optString("category").trim().lowercase().replace(Regex("[^a-z0-9]"), "")
-    val walletCategory = category in setOf("emoney", "ewallet", "wallet", "uang elektronik", "emoneydigital") ||
-        category.contains("emoney") || category.contains("ewallet") || category.contains("wallet")
-    // Some Digiflazz feeds label wallet SKUs under the provider brand instead of E-Money.
-    return walletProviderName(product).isNotBlank() && (walletCategory || walletProviders.any {
-        product.optString("brand").contains(it, true) || product.optString("name").contains(it, true)
-    })
+    val walletCategory = category.contains("emoney") || category.contains("ewallet") ||
+        category.contains("wallet") || category.contains("uangelektronik")
+    val provider = walletProviderName(product)
+    // Provider may be present in brand, name, description, or SKU code depending on feed format.
+    // walletProviderName already rejects known cellular operators.
+    return provider.isNotBlank() && (
+        walletCategory || walletProviders.any { provider.equals(it, true) }
+    )
 }
 
 internal fun isVoucherCatalogProduct(product: JSONObject): Boolean =
