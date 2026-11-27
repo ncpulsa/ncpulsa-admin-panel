@@ -153,9 +153,9 @@ fun OmniPascabayarScreen(
                                     var text = (document.body && (document.body.innerText || document.body.textContent)) || '';
                                     // Payment code is displayed as three groups (e.g. 118 413 633).
                                     // Do not depend on the position/order of the Salin button.
-                                    var matches = text.match(/(?:^|\\D)(\\d{3}(?:[\\s\\u00a0-]+\\d{3}){2})(?!\\d)/g) || [];
+                                    var matches = text.match(/(?:^|\D)(\d{3}(?:[\s\u00a0-]+\d{3}){2})(?!\d)/g) || [];
                                     for (var i = 0; i < matches.length; i++) {
-                                      var code = matches[i].replace(/\\D/g, '');
+                                      var code = matches[i].replace(/\D/g, '');
                                       if (code.length === 9 && window.NcPulsaBridge) {
                                         sent = true;
                                         window.NcPulsaBridge.onPaymentCode(code);
