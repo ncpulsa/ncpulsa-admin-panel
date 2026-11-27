@@ -471,7 +471,10 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 productsError = args.productsError,
                 products = pulsaProductItems,
                 onSelectGroup = { selectedProductGroup = it },
-                onEditDestination = args.onEditDestination,
+                onEditDestination = {
+                    selectedProductGroup = ""
+                    args.onEditDestination()
+                },
                 onSelectProduct = args.onSelectProduct
             )
         } else {
