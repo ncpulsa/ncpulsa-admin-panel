@@ -13,6 +13,25 @@ function isAllowedAppOrigin(origin:string|undefined,configuredOrigin:string):boo
 app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token' ,'X-Callback-Secret','X-Hub-Signature']}));
 app.use('/api/*',async(c,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(c.req.method)){const path=new URL(c.req.url).pathname,origin=c.req.header('Origin');const externalCallback=path==='/api/auth/bootstrap'||path==='/api/provider/digiflazz/webhook';if(path.startsWith('/api/member/'))return next();if(!externalCallback&&!isAllowedAppOrigin(origin,c.env.APP_ORIGIN))return c.json({error:'Origin tidak diizinkan atau tidak tersedia'},403);}await next();});
 app.get('/health',c=>c.json({ok:true,service:'ncpulsa-api',time:new Date().toISOString()}));
+app.get('/api/public/catalog',async c=>{
+ const limit=Math.min(100,Math.max(1,Number(c.req.query('limit')||50)));
+ const offset=Math.max(0,Number(c.req.query('offset')||0));
+ const search=String(c.req.query('search')||'').trim().slice(0,80);
+ const category=String(c.req.query('category')||'').trim().slice(0,80);
+ const term='%'+search+'%';
+ const where=["p.status='active'","(p.provider_active=1 OR p.provider_sku IS NULL)","cat.status='active'"];
+ const args:any[]=[];
+ if(search){where.push("(p.name LIKE ? OR p.provider_sku LIKE ? OR p.brand LIKE ?)");args.push(term,term,term);}
+ if(category){where.push("cat.slug=?");args.push(category);}
+ const clause=' WHERE '+where.join(' AND ');
+ const [rows,total,categories]=await Promise.all([
+  c.env.DB.prepare("SELECT p.id,p.provider_sku,p.name,p.brand,p.selling_price,p.product_type,p.provider_stock,p.provider_unlimited_stock,cat.name category_name,cat.slug category_slug FROM products p JOIN categories cat ON cat.id=p.category_id"+clause+" ORDER BY cat.sort_order ASC,p.name COLLATE NOCASE ASC LIMIT ? OFFSET ?").bind(...args,limit,offset).all<any>(),
+  c.env.DB.prepare("SELECT COUNT(*) total FROM products p JOIN categories cat ON cat.id=p.category_id"+clause).bind(...args).first<any>(),
+  c.env.DB.prepare("SELECT DISTINCT cat.name,cat.slug,cat.sort_order FROM categories cat JOIN products p ON p.category_id=cat.id WHERE cat.status='active' AND p.status='active' AND (p.provider_active=1 OR p.provider_sku IS NULL) ORDER BY cat.sort_order ASC,cat.name COLLATE NOCASE ASC").all<any>()
+ ]);
+ c.header('Cache-Control','public, max-age=30, s-maxage=60');
+ return c.json({items:rows.results||[],total:Number(total?.total||0),limit,offset,categories:categories.results||[],updated_at:new Date().toISOString()});
+});
 app.post('/api/auth/bootstrap',async c=>{
  let stage='check_secret';
  try{
