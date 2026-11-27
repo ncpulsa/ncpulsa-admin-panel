@@ -186,7 +186,7 @@ export default function DigiflazzPanel() {
     ['Secret webhook HMAC-SHA1', providerStatus?.checks?.webhookSecret],
     ['ID webhook terdaftar', providerStatus?.checks?.webhookId]
   ];
-  return <section className="panel" style={{ marginTop: 24 }}>
+  return <section className="panel provider-settings" style={{ marginTop: 24 }}>
     <h3>Jalur Transaksi · Digiflazz Buyer API Production</h3>
     <p className="muted">Seluruh request Buyer API Production—katalog, cek saldo, transaksi prabayar, inquiry dan pembayaran pascabayar—dikirim melalui PHP relay NcPulsa. Webhook status masuk langsung ke Cloudflare Worker.</p>
 
