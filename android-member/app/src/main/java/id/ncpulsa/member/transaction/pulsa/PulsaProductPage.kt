@@ -51,6 +51,7 @@ internal fun PulsaProductPage(
         PulsaProductPicker(
             productGroups = productGroups,
             productsLoading = productsLoading,
+            operatorDetected = !operatorName.isNullOrBlank(),
             destination = destination,
             onSelectGroup = onSelectGroup
         )
@@ -76,7 +77,7 @@ internal fun PulsaProductPage(
                 if (selectedProductGroup.isBlank() && !productsLoading && productsError.isBlank()) {
                     Text(
                         if (operatorName.isNullOrBlank())
-                            "Operator belum dikenali. Periksa nomor tujuan sebelum memilih produk."
+                            "Operator belum dikenali. Periksa kembali nomor tujuan; produk belum dapat dipilih agar tidak salah operator."
                         else
                             "Pilih kelompok produk untuk melihat nominal yang tersedia.",
                         color = Color(0xFF64748B),
