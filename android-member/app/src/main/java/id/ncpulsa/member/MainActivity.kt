@@ -447,7 +447,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
 
     val purchasePrefs = remember { context.getSharedPreferences("ncpulsa_purchase", 0) }
     var products by remember { mutableStateOf(emptyList<JSONObject>()) }
-    var productsLoading by remember { mutableStateOf(true) }
+    var productsLoading by remember { mutableStateOf(false) }
     var productsError by remember { mutableStateOf("") }
     var productRefresh by remember { mutableIntStateOf(0) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
@@ -549,21 +549,34 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
         }
     }
-    LaunchedEffect(token, productRefresh) {
+    // Keep the home screen light: fetch the catalog only after a member opens
+    // a category that needs provider choices, or confirms a destination number.
+    LaunchedEffect(token, productRefresh, selectedCategory, destinationConfirmed) {
+        val needsCatalog = selectedCategory != null && (
+            destinationConfirmed ||
+                selectedCategory in setOf("Game", "E-Wallet", "Voucher", "Pascabayar Lainnya", "Omni Pascabayar") ||
+                selectedCategory.startsWith("Pascabayar:")
+            )
+        if (!needsCatalog) {
+            productsLoading = false
+            return@LaunchedEffect
+        }
         productsLoading = true
         productsError = ""
         try {
             val response = NcPulsaApi.products(token)
             val rows = response.optJSONArray("items")
             products = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
-            try {
-                val noticeResponse = NcPulsaApi.notifications(token)
-                val noticeRows = noticeResponse.optJSONArray("items")
-                notifications = (0 until (noticeRows?.length() ?: 0)).mapNotNull { noticeRows?.optJSONObject(it) }
-            } catch (_: Exception) {}
         } catch (e: Exception) {
             productsError = e.message ?: "Katalog produk gagal dimuat."
         } finally { productsLoading = false }
+    }
+    LaunchedEffect(token) {
+        try {
+            val noticeResponse = NcPulsaApi.notifications(token)
+            val noticeRows = noticeResponse.optJSONArray("items")
+            notifications = (0 until (noticeRows?.length() ?: 0)).mapNotNull { noticeRows?.optJSONObject(it) }
+        } catch (_: Exception) {}
     }
     Column(
         modifier.fillMaxSize().drawBehind {
