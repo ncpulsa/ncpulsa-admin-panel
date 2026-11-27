@@ -733,7 +733,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 }
                             }
                         }
-                    }                }
+                    }
+                }
             }
         }
     }
