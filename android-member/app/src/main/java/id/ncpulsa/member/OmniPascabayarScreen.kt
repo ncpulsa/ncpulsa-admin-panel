@@ -66,14 +66,22 @@ private fun extractSmartServerOmniCode(rawUrl: String): String? {
 
 private class OmniPaymentCodeBridge(
     private val onCode: (String) -> Unit,
-    private val onFailure: () -> Unit
+    private val onFailure: () -> Unit,
+    private val onProcessing: () -> Unit
 ) {
     private val lastCode = AtomicReference<String?>(null)
     private val mainHandler = Handler(Looper.getMainLooper())
 
     @JavascriptInterface
     fun onUrlChanged(url: String) {
-        acceptUrl(url)
+        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+        val host = uri.host.orEmpty().lowercase()
+        if ((host == "telkomsel.com" || host.endsWith(".telkomsel.com")) &&
+            uri.path.orEmpty().contains("/success", ignoreCase = true)
+        ) {
+            mainHandler.post { onProcessing() }
+            acceptUrl(url)
+        }
     }
 
     fun acceptUrl(url: String): Boolean {
@@ -108,7 +116,8 @@ fun OmniPascabayarScreen(
             onFailure = {
                 processing = false
                 onCodeStatus("failed")
-            }
+            },
+            onProcessing = { processing = true }
         )
     }
 
