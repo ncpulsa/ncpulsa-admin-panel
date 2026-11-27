@@ -1289,7 +1289,14 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             },
             onPay = {
                 purchaseScope.launch {
-                    val amountDue = inquiry?.let { it.optLong("customer_amount", it.optLong("total_amount")) } ?: 0L
+                    val payableInquiry = inquiry
+                    val amountDue = payableInquiry?.optLong("customer_amount") ?: 0L
+                    val recordedTotal = payableInquiry?.optLong("total_amount") ?: 0L
+                    if (payableInquiry == null || payableInquiry.optString("id").isBlank() ||
+                        amountDue <= 0L || recordedTotal <= 0L || amountDue < recordedTotal) {
+                        purchaseError = "Nominal tagihan belum valid dari penyedia. Pembayaran dibatalkan; silakan ulangi pengecekan ID pelanggan."
+                        return@launch
+                    }
                     if (balance < amountDue) {
                         purchaseError = "Saldo tidak mencukupi. Total tagihan ${rupiah(amountDue)}, saldo tersedia ${rupiah(balance)}, kekurangan ${rupiah(amountDue - balance)}. Silakan isi saldo terlebih dahulu."
                         return@launch
@@ -3272,10 +3279,17 @@ private fun PostpaidFlowScreen(
         .ifBlank { inquiry?.optString("destination").orEmpty().ifBlank { destination } }
     val tariff = inquiry?.optString("tariff").orEmpty().ifBlank { inquiry?.optString("power").orEmpty().ifBlank { inquiry?.optString("daya").orEmpty() } }
     val period = inquiry?.optString("bill_period").orEmpty().ifBlank { inquiry?.optString("period").orEmpty() }
-    val total = inquiry?.let { it.optLong("customer_amount", it.optLong("total_amount")) } ?: 0L
+    // Match the backend contract: customer_amount must be positive and at least total_amount.
+    // Never expose the Pay action for incomplete or inconsistent inquiry data.
+    val customerAmount = inquiry?.optLong("customer_amount") ?: 0L
+    val recordedTotal = inquiry?.optLong("total_amount") ?: 0L
+    val total = customerAmount
+    val validPaymentAmount = inquiry != null &&
+        customerAmount > 0L && recordedTotal > 0L && customerAmount >= recordedTotal
+    val invalidPaymentAmount = reviewMode && inquiry != null && !validPaymentAmount
     val serverInsufficientBalance = error.contains("saldo", true) &&
         (error.contains("cukup", true) || error.contains("kurang", true) || error.contains("insufficient", true))
-    val insufficientBalance = reviewMode && inquiry != null && (total > balance || serverInsufficientBalance)
+    val insufficientBalance = reviewMode && validPaymentAmount && (total > balance || serverInsufficientBalance)
     val shortage = (total - balance).coerceAtLeast(0L)
 
     Column(modifier.fillMaxSize().background(Page)) {
@@ -3370,7 +3384,13 @@ private fun PostpaidFlowScreen(
                                 BillInfoRow("Saldo tersedia", rupiah(balance))
                             }
                         }
-                        if (insufficientBalance) {
+                        if (invalidPaymentAmount) {
+                            PostpaidStatusCard(
+                                "NOMINAL TAGIHAN TIDAK VALID",
+                                "Nominal dari penyedia belum lengkap atau tidak sesuai. Pembayaran dikunci agar saldo tidak terpotong dengan jumlah yang keliru. Ulangi pengecekan menggunakan ID pelanggan.",
+                                "error"
+                            )
+                        } else if (insufficientBalance) {
                             val message = if (shortage > 0L) {
                                 "Saldo Anda kurang ${rupiah(shortage)}. Isi saldo terlebih dahulu sebelum membayar."
                             } else {
@@ -3404,6 +3424,12 @@ private fun PostpaidFlowScreen(
                     }
                     isWrongNumber -> {
                         OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
+                    }
+                    isSuccess && invalidPaymentAmount -> {
+                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                            Text("ULANGI CEK ID PELANGGAN")
+                        }
+                        OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("BATAL") }
                     }
                     isSuccess && insufficientBalance -> {
                         Button(onClick = onDeposit, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
