@@ -60,20 +60,28 @@ private val nonWalletBrands = listOf("axis", "xl", "indosat", "im3", "telkomsel"
 
 internal fun walletProviderName(product: JSONObject): String {
     val brand = product.optString("brand").trim()
-    val source = "$brand ${product.optString("name")}".lowercase()
+    val source = listOf(
+        brand, product.optString("name"), product.optString("category"),
+        product.optString("description"), product.optString("code")
+    ).joinToString(" ").lowercase()
     val compact = source.replace(Regex("[^a-z0-9]"), "")
     if (nonWalletBrands.any { Regex("(^|[^a-z0-9])" + Regex.escape(it) + "([^a-z0-9]|$)").containsMatchIn(source) }) return ""
     return walletProviders.firstOrNull { compact.contains(it.lowercase().replace(Regex("[^a-z0-9]"), "")) }
         ?: brand.takeIf {
             it.isNotBlank() &&
-                !listOf("e-money", "emoney", "e-wallet", "ewallet", "uang elektronik").any { generic -> it.equals(generic, true) } &&
-                listOf("e-money", "emoney", "e-wallet", "ewallet", "uang elektronik").any(product.optString("category").lowercase()::contains)
+                !listOf("e-money", "emoney", "e-wallet", "ewallet", "uang elektronik", "wallet", "lainnya").any { generic -> it.equals(generic, true) } &&
+                listOf("e-money", "emoney", "e-wallet", "ewallet", "uang elektronik", "wallet").any(product.optString("category").lowercase()::contains)
         }.orEmpty()
 }
 
 internal fun isEWalletCatalogProduct(product: JSONObject): Boolean {
     val category = product.optString("category").trim().lowercase().replace(Regex("[^a-z0-9]"), "")
-    return category in setOf("emoney", "ewallet", "wallet") && walletProviderName(product).isNotBlank()
+    val walletCategory = category in setOf("emoney", "ewallet", "wallet", "uang elektronik", "emoneydigital") ||
+        category.contains("emoney") || category.contains("ewallet") || category.contains("wallet")
+    // Some Digiflazz feeds label wallet SKUs under the provider brand instead of E-Money.
+    return walletProviderName(product).isNotBlank() && (walletCategory || walletProviders.any {
+        product.optString("brand").contains(it, true) || product.optString("name").contains(it, true)
+    })
 }
 
 internal fun isVoucherCatalogProduct(product: JSONObject): Boolean =
@@ -265,6 +273,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         }
     }
     fun groupName(product: JSONObject): String {
+        if (walletCategory) return walletProviderName(product).ifBlank { "E-Wallet lainnya" }
         val name = product.optString("name").replace(Regex("\\d[\\d.,]*"), " ")
             .replace(Regex("\\s+"), " ").trim()
         return name.ifBlank { product.optString("brand").trim() }.ifBlank { "Produk lainnya" }
@@ -553,7 +562,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             }
                             Spacer(Modifier.width(13.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Produk", color = Color(0xFF84949A), fontSize = 12.sp)
+                                Text(if (walletCategory) "Pilih penyedia e-wallet" else "Produk", color = Color(0xFF84949A), fontSize = 12.sp)
                                 Text(
                                     selectedProductGroup.takeUnless { it == "__ALL__" }.orEmpty().ifBlank {
                                         if (selectedProductGroup == "__ALL__") "Semua produk" else "Pilih produk"
@@ -565,7 +574,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             Icon(Icons.Default.ArrowDropDown, contentDescription = "Pilih produk", tint = Color(0xFF84949A))
                         }
                         DropdownMenu(expanded = productMenuExpanded, onDismissRequest = { productMenuExpanded = false }) {
-                            DropdownMenuItem(
+                            if (!walletCategory) DropdownMenuItem(
                                 text = { Text("Semua produk") },
                                 onClick = { selectedProductGroup = "__ALL__"; productMenuExpanded = false }
                             )
