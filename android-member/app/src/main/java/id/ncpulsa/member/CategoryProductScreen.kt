@@ -30,6 +30,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import org.json.JSONObject
 
+private fun normalizeCatalogKey(value: String): String =
+    value.trim().lowercase().replace(Regex("[^a-z0-9]"), "")
+
 internal data class CategoryScreenArgs(
     val category: String,
     val brandFilter: String = "",
@@ -187,8 +190,16 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon" || categoryKey == "e-wallet"
     val walletCategory = categoryKey == "e-wallet"
     val gameCategory = categoryKey == "game"
-    val detectedOperator = remember(args.destination, mobileCategory, walletCategory) {
-        if (mobileCategory && !walletCategory) detectIndonesianOperator(args.destination) else null
+    // Resolve the operator only when the normalized four-digit prefix changes.
+    // This keeps product filtering stable while the member types the rest of the number.
+    val operatorPrefix = remember(args.destination) {
+        var digits = args.destination.filter(Char::isDigit)
+        if (digits.startsWith("62")) digits = "0" + digits.drop(2)
+        digits.take(4)
+    }
+    val detectedOperator = remember(operatorPrefix, mobileCategory, walletCategory) {
+        if (mobileCategory && !walletCategory && operatorPrefix.length == 4)
+            detectIndonesianOperator(operatorPrefix) else null
     }
     var productMenuExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var selectedProductGroup by remember(args.category, args.destination) { androidx.compose.runtime.mutableStateOf("") }
@@ -201,9 +212,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             val postpaid = p.optString("product_type").equals("postpaid", true)
             val providerCategory = p.optString("category").trim()
             val matchesCategory = when (categoryKey) {
-                "pulsa" -> !postpaid && providerCategory.equals("Pulsa", true)
-                "paket data" -> !postpaid && providerCategory.equals("Data", true)
-                "paket telepon", "paket sms & telepon" -> !postpaid && providerCategory.equals("Paket SMS & Telpon", true)
+                "pulsa" -> !postpaid && normalizeCatalogKey(providerCategory) == normalizeCatalogKey("Pulsa")
+                "paket data" -> !postpaid && normalizeCatalogKey(providerCategory) == normalizeCatalogKey("Data")
+                "paket telepon", "paket sms & telepon" -> !postpaid && normalizeCatalogKey(providerCategory) == normalizeCatalogKey("Paket SMS & Telpon")
                 "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
                 "aktivasi voucher" -> !postpaid && providerCategory.equals("Aktivasi Voucher", true)
                 "aktivasi perdana" -> !postpaid && providerCategory.equals("Aktivasi Perdana", true)
