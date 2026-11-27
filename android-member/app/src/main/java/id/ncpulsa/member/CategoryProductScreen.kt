@@ -418,16 +418,13 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 Text("Masukkan Player ID / User ID", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 OutlinedTextField(value = args.destination, onValueChange = args.onDestinationChange, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), label = { Text("Player ID / User ID") }, leadingIcon = { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Color(0xFF17A2B8)) })
             } else if (categoryKey.contains("pascabayar")) {
-                Text("Masukkan ID pelanggan untuk mengecek tagihan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                OutlinedTextField(
-                    value = args.destination,
-                    onValueChange = args.onDestinationChange,
-                    modifier = Modifier.fillMaxWidth().height(62.dp),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    label = { Text("ID pelanggan / nomor meter") },
-                    leadingIcon = { Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Color(0xFF17A2B8)) },
-                    shape = RoundedCornerShape(12.dp)
+                // Postpaid customer ID is entered once in PostpaidFlowScreen
+                // after the member selects a product. Do not render a second
+                // customer-number field on the category/product list screen.
+                Text(
+                    "Pilih produk pascabayar. Setelah itu masukkan ID pelanggan dan tekan Cek Tagihan.",
+                    color = Color(0xFF64748B),
+                    fontSize = 12.sp
                 )
             } else {
                 val phoneTargetCategory = categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana")
