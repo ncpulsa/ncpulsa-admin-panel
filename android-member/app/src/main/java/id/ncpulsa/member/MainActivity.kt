@@ -1163,7 +1163,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         }
     }
     if (currentProduct != null && !currentProduct.optString("product_type").equals("postpaid", ignoreCase = true)) {
-        val mobilePurchase = selectedCategory == "Pulsa" || selectedCategory == "Paket Data" || selectedCategory == "Paket Telepon" || selectedCategory == "Paket SMS & Telepon" || selectedCategory == "E-Wallet"
+        val mobilePurchase = selectedCategory == "Pulsa" || selectedCategory == "Paket Data" || selectedCategory == "Paket Telepon" || selectedCategory == "Paket SMS & Telepon" || selectedCategory == "E-Wallet" || selectedCategory == "Voucher" || selectedCategory == "Aktivasi Voucher" || selectedCategory == "Aktivasi Perdana"
         val mobileNumberValid = destination.filter(Char::isDigit).length in 10..13
         PrepaidConfirmationSheet(
             product = currentProduct,
