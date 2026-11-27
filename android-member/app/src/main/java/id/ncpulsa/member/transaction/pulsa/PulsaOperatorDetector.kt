@@ -19,3 +19,14 @@ internal fun detectIndonesianOperator(rawNumber: String): DetectedOperator? {
     val match = prefixes.firstOrNull { (_, data) -> data.first.any { prefix -> number.startsWith(prefix) } }
     return match?.let { DetectedOperator(it.first, it.second.second) }
 }
+/** Filter only cellular products matching the detected operator aliases. */
+internal fun filterProductsForOperator(
+    products: List<org.json.JSONObject>,
+    operator: DetectedOperator?
+): List<org.json.JSONObject> {
+    if (operator == null) return emptyList()
+    return products.filter { product ->
+        val haystack = "${product.optString("name")} ${product.optString("brand")} ${product.optString("category")} ${product.optString("code")}".lowercase()
+        operator.aliases.any(haystack::contains)
+    }
+}
