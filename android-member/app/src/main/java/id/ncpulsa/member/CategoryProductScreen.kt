@@ -378,7 +378,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (!args.destinationConfirmed && !mobileCategory && !walletCategory && !tvProductCategory && !gameCategory && categoryKey !in listOf("token pln", "voucher", "aktivasi voucher", "aktivasi perdana") && categoryKey.contains("pascabayar") == false) {
+        if (!args.destinationConfirmed && categoryKey != "token pln" && !categoryKey.contains("pascabayar")) {
             Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             if (detectedOperator != null) {
                 Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
@@ -401,7 +401,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                     ) {
                         Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                        Spacer(Modifier.width(4.dp)); Text("Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
+                        Spacer(Modifier.width(4.dp)); Text("Get Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                     }
                 }
                 OutlinedButton(
@@ -420,6 +420,15 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
                     Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                 }
+            }
+            Button(
+                onClick = args.onContinue,
+                enabled = args.destination.filter(Char::isDigit).length >= 8 && !args.productsLoading,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
+            ) {
+                Text("Lanjutkan", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
             if (args.category.lowercase().contains("pascabayar")) {
                 Text(
