@@ -562,7 +562,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         val categoryForCatalog = selectedCategory
         val needsCatalog = categoryForCatalog != null && (
             destinationConfirmed ||
-                categoryForCatalog in setOf("Game", "E-Wallet", "Voucher", "Token PLN", "PLN Pascabayar", "Pascabayar Lainnya", "Omni Pascabayar") ||
+                categoryForCatalog in setOf("Game", "E-Wallet", "Voucher", "Token PLN", "PLN Pascabayar", "Internet Pascabayar", "GAS Pascabayar", "Pascabayar Lainnya", "Omni Pascabayar") ||
                 categoryForCatalog.startsWith("Pascabayar:")
             )
         if (!needsCatalog) {
@@ -616,6 +616,51 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         "Layanan PLN Pascabayar belum tersedia di katalog aktif."
                     } else {
                         "Layanan PLN Pascabayar belum dapat ditentukan secara aman karena ada beberapa produk yang cocok."
+                    }
+                }
+            }
+            if (categoryForCatalog == "Internet Pascabayar" || categoryForCatalog == "GAS Pascabayar") {
+                val serviceTokens = if (categoryForCatalog == "Internet Pascabayar")
+                    listOf("internet", "wifi", "indihome", "speedy", "broadband")
+                else listOf("gas", "pgas", "elpiji", "pertagas")
+                val serviceCandidates = fetchedProducts.filter { product ->
+                    if (!isPostpaidCatalogProduct(product)) false
+                    else {
+                        val fields = listOf(
+                            product.optString("name"), product.optString("brand"),
+                            product.optString("category"), product.optString("category_slug"),
+                            product.optString("code"), product.optString("description")
+                        )
+                        fields.any { field ->
+                            val normalized = field.lowercase()
+                            serviceTokens.any { token ->
+                                Regex("(^|[^a-z0-9])" + Regex.escape(token) + "([^a-z0-9]|$)")
+                                    .containsMatchIn(normalized)
+                            }
+                        }
+                    }
+                }
+                val exactServiceCandidates = serviceCandidates.filter { product ->
+                    listOf(product.optString("category"), product.optString("category_slug"))
+                        .any { field ->
+                            val key = field.lowercase().replace(Regex("[^a-z0-9]"), "")
+                            if (categoryForCatalog == "Internet Pascabayar")
+                                key in setOf("internetpascabayar", "internetpostpaid", "indihome", "speedypostpaid")
+                            else key in setOf("gaspascabayar", "gaspostpaid", "pgas", "pertagas")
+                        }
+                }
+                val directServiceProduct = exactServiceCandidates.singleOrNull() ?: serviceCandidates.singleOrNull()
+                if (directServiceProduct != null) {
+                    selectedProduct = directServiceProduct
+                    inquiry = null
+                    postpaidReviewVisible = false
+                    purchaseError = ""
+                } else {
+                    selectedProduct = null
+                    productsError = if (serviceCandidates.isEmpty()) {
+                        "Layanan " + if (categoryForCatalog == "Internet Pascabayar") "Internet" else "Gas" + " Pascabayar belum tersedia di katalog aktif."
+                    } else {
+                        "Layanan belum dapat ditentukan secara aman karena ada beberapa produk yang cocok."
                     }
                 }
             }
@@ -1070,7 +1115,17 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 }
             )
-            if (selectedCategory == "Pascabayar Lainnya") {
+            if (selectedCategory == "Internet Pascabayar" || selectedCategory == "GAS Pascabayar") {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (productsLoading) CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
+                    Text(
+                        if (productsLoading) "Menyiapkan layanan " + if (selectedCategory == "Internet Pascabayar") "Internet" else "Gas" else productsError.ifBlank { "Layanan belum tersedia." },
+                        color = if (productsLoading) Navy else Color(0xFFB42318),
+                        textAlign = TextAlign.Center,
+                        fontSize = 13.sp
+                    )
+                }
+            } else if (selectedCategory == "Pascabayar Lainnya") {
                 val postpaidCategories = products
                     .filter { isPostpaidCatalogProduct(it) }
                     .map { it.optString("category").trim() }
@@ -1183,7 +1238,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     postpaidReviewVisible = false
                     omniReviewVisible = false
                     purchaseError = ""
-                    if (selectedCategory == "PLN Pascabayar") {
+                    if (selectedCategory in setOf("PLN Pascabayar", "Internet Pascabayar", "GAS Pascabayar")) {
                         selectedCategory = null
                         destination = ""
                         destinationConfirmed = false
@@ -1272,7 +1327,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         } else PostpaidFlowScreen(
             modifier = Modifier.fillMaxSize(),
             reviewMode = postpaidReviewVisible,
-            isPlnPascabayar = selectedCategory == "PLN Pascabayar",
+            isPlnPascabayar = selectedCategory in setOf("PLN Pascabayar", "Internet Pascabayar", "GAS Pascabayar"),
             product = currentProduct,
             destination = destination,
             onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
@@ -1288,7 +1343,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     postpaidReviewVisible = false
                     omniReviewVisible = false
                     purchaseError = ""
-                    if (selectedCategory == "PLN Pascabayar") {
+                    if (selectedCategory in setOf("PLN Pascabayar", "Internet Pascabayar", "GAS Pascabayar")) {
                         selectedCategory = null
                         destination = ""
                         destinationConfirmed = false
