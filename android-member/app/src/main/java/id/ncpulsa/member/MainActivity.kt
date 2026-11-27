@@ -3122,6 +3122,8 @@ private fun PostpaidFlowScreen(
     inquiry: JSONObject?,
     busy: Boolean,
     error: String,
+    balance: Long,
+    onDeposit: () -> Unit,
     onBack: () -> Unit,
     onEditNumber: () -> Unit,
     onCheck: () -> Unit,
@@ -3140,13 +3142,17 @@ private fun PostpaidFlowScreen(
     val isWrongNumber = status in listOf("invalid", "not_found", "wrong_number", "customer_not_found") ||
         (status == "failed" && listOf("nomor", "pelanggan", "customer", "id tidak", "tidak ditemukan", "not found", "invalid").any { detailText.contains(it) })
     val isFailed = status == "failed" && !isWrongNumber
-    val title = if (reviewMode) "Review Tagihan" else "Cek Tagihan"
+    val title = if (reviewMode) "Detail Tagihan" else "Cek Tagihan"
     val customerName = inquiry?.optString("customer_name").orEmpty().ifBlank { "-" }
     val customerNo = inquiry?.optString("customer_no").orEmpty()
         .ifBlank { inquiry?.optString("destination").orEmpty().ifBlank { destination } }
     val tariff = inquiry?.optString("tariff").orEmpty().ifBlank { inquiry?.optString("power").orEmpty().ifBlank { inquiry?.optString("daya").orEmpty() } }
     val period = inquiry?.optString("bill_period").orEmpty().ifBlank { inquiry?.optString("period").orEmpty() }
     val total = inquiry?.let { it.optLong("customer_amount", it.optLong("total_amount")) } ?: 0L
+    val serverInsufficientBalance = error.contains("saldo", true) &&
+        (error.contains("cukup", true) || error.contains("kurang", true) || error.contains("insufficient", true))
+    val insufficientBalance = reviewMode && inquiry != null && (total > balance || serverInsufficientBalance)
+    val shortage = (total - balance).coerceAtLeast(0L)
 
     Column(modifier.fillMaxSize().background(Page)) {
         Surface(color = Blue, shadowElevation = 3.dp) {
@@ -3181,8 +3187,8 @@ private fun PostpaidFlowScreen(
                             onValueChange = onDestinationChange,
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            label = { Text("Nomor pelanggan / ID pelanggan") },
-                            placeholder = { Text("Masukkan nomor pelanggan") },
+                            label = { Text("Nomor Tujuan / ID Pelanggan") },
+                            placeholder = { Text("Masukkan nomor tujuan") },
                             leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null, tint = Blue) },
                             shape = RoundedCornerShape(12.dp)
                         )
@@ -3237,12 +3243,21 @@ private fun PostpaidFlowScreen(
                                     Text("TOTAL PEMBAYARAN", color = Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     Text(rupiah(total), color = Blue, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                                 }
+                                BillInfoRow("Saldo tersedia", rupiah(balance))
                             }
+                        }
+                        if (insufficientBalance) {
+                            val message = if (shortage > 0L) {
+                                "Saldo Anda kurang ${rupiah(shortage)}. Isi saldo terlebih dahulu sebelum membayar."
+                            } else {
+                                error.ifBlank { "Saldo pada akun belum mencukupi. Muat ulang saldo sebelum mencoba kembali." }
+                            }
+                            PostpaidStatusCard("SALDO TIDAK MENCUKUPI", message, "error")
                         }
                     }
                     else -> PostpaidStatusCard("TAGIHAN BELUM TERKONFIRMASI", inquiry.optString("provider_message").ifBlank { "Status dari penyedia layanan belum pasti. Jangan lakukan pembayaran sebelum status berhasil dikonfirmasi." }, "warning")
                 }
-                if (error.isNotBlank()) PostpaidStatusCard("INFORMASI", error, "warning")
+                if (error.isNotBlank() && !insufficientBalance) PostpaidStatusCard("INFORMASI", error, "warning")
             }
         }
 
@@ -3266,12 +3281,18 @@ private fun PostpaidFlowScreen(
                     isWrongNumber -> {
                         OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
                     }
+                    isSuccess && insufficientBalance -> {
+                        Button(onClick = onDeposit, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
+                            Text("ISI SALDO", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("BATAL") }
+                    }
                     isSuccess -> {
                         Button(onClick = onPay, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
                             if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                            else Text("BAYAR SEKARANG", fontWeight = FontWeight.Bold)
+                            else Text("BAYAR", fontWeight = FontWeight.Bold)
                         }
-                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
+                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("BATAL") }
                     }
                     else -> {
                         Button(onClick = onCheck, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
