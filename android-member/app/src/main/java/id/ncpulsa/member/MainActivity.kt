@@ -916,7 +916,12 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             } else {
             val categoryArgs = CategoryScreenArgs(
                 category = selectedCategory!!,
-                brandFilter = when (selectedCategory) { "Game" -> selectedGameBrand; "Voucher" -> selectedVoucherBrand; else -> selectedWalletBrand },
+                brandFilter = when (selectedCategory) {
+                    "Game" -> selectedGameBrand
+                    "Voucher" -> selectedVoucherBrand
+                    "E-Wallet" -> selectedWalletBrand
+                    else -> ""
+                },
                 destination = destination,
                 destinationConfirmed = destinationConfirmed,
                 products = products,
