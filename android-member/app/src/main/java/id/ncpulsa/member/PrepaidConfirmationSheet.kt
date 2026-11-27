@@ -55,7 +55,10 @@ internal fun PrepaidConfirmationSheet(
     val price = product.optLong("selling_price", 0L)
     val serverInsufficientBalance = error.contains("saldo", true) &&
         (error.contains("cukup", true) || error.contains("kurang", true) || error.contains("insufficient", true))
-    val insufficientBalance = balance < price || serverInsufficientBalance
+    // A missing/zero/negative catalog price must never be treated as a free product.
+    // Lock the purchase action until the server catalog provides a valid selling price.
+    val invalidPrice = price <= 0L
+    val insufficientBalance = !invalidPrice && (balance < price || serverInsufficientBalance)
     val shortage = (price - balance).coerceAtLeast(0L)
 
     Dialog(
@@ -97,6 +100,18 @@ internal fun PrepaidConfirmationSheet(
                 PrepaidSummaryRow("Total Bayar", rupiah(price))
                 HorizontalDivider(color = Color(0xFFE5E7EB))
                 PrepaidSummaryRow("Saldo Tersedia", rupiah(balance))
+                if (invalidPrice) {
+                    Spacer(Modifier.height(8.dp))
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEC)), shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("HARGA PRODUK TIDAK VALID", color = Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(
+                                "Harga jual produk belum tersedia atau tidak valid. Pembelian dikunci agar saldo tidak terpotong dengan nominal yang keliru. Muat ulang katalog atau hubungi admin.",
+                                color = Color(0xFFB42318), fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
                 if (insufficientBalance) {
                     Spacer(Modifier.height(8.dp))
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEC)), shape = RoundedCornerShape(12.dp)) {
@@ -132,13 +147,20 @@ internal fun PrepaidConfirmationSheet(
                     }
                     Button(
                         onClick = if (insufficientBalance) onDeposit else onBuy,
-                        enabled = !busy && (insufficientBalance || canBuy),
+                        enabled = !busy && !invalidPrice && (insufficientBalance || canBuy),
                         modifier = Modifier.weight(1f).height(56.dp),
                         shape = RoundedCornerShape(11.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                     ) {
                         if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                        else Text(if (insufficientBalance) "Isi Saldo" else "Beli", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        else Text(
+                            when {
+                                invalidPrice -> "Harga Tidak Valid"
+                                insufficientBalance -> "Isi Saldo"
+                                else -> "Beli"
+                            },
+                            color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
