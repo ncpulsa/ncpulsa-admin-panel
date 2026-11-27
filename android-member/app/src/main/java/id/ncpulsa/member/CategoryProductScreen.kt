@@ -325,8 +325,12 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     val productGroups = remember(categoryProducts) { categoryProducts.map(::groupName).distinct().sorted() }
     // Never expose the product list until the user explicitly chooses a group.
     // "__ALL__" is selected only from the picker, never used as the initial state.
-    val visibleProducts = remember(categoryProducts, selectedProductGroup) {
+    val visibleProducts = remember(categoryProducts, selectedProductGroup, walletCategory) {
+        // Keep the legacy APK behavior for E-Wallet: once a provider is selected,
+        // show its available denominations immediately without an extra picker tap.
+        // Other categories retain the explicit product-selection flow.
         when {
+            walletCategory -> categoryProducts
             selectedProductGroup.isBlank() -> emptyList()
             selectedProductGroup == "__ALL__" -> categoryProducts
             else -> categoryProducts.filter { groupName(it) == selectedProductGroup }
