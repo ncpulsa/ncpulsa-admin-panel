@@ -473,8 +473,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 )
             } else {
                 val phoneTargetCategory = categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana")
-                val tvTargetCategory = categoryKey == "tv" || categoryKey == "tv kabel"
-                if (categoryKey != "token pln") Text(
+                val tvTargetCategory = categoryKey == "tv kabel"
+                val tvPostpaidCategory = categoryKey == "tv"
+                if (categoryKey != "token pln" && !tvPostpaidCategory) Text(
                     if (phoneTargetCategory) "Masukkan nomor HP tujuan" else if (tvTargetCategory) "Masukkan nomor pelanggan TV" else "Masukkan nomor tujuan",
                     color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp
                 )
@@ -536,7 +537,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     } else {
                         Text("Masukkan nomor meter/ID pelanggan, lalu tekan Cek untuk mengetahui nama dan tarif daya.", color = Color(0xFF64748B), fontSize = 12.sp)
                     }
-                } else if (!phoneTargetCategory && !tvTargetCategory) {
+                } else if (!phoneTargetCategory && !tvTargetCategory && !tvPostpaidCategory) {
                     OutlinedTextField(
                         value = args.destination,
                         onValueChange = args.onDestinationChange,
