@@ -56,7 +56,7 @@ private class OmniPaymentCodeBridge(
         val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
         val host = uri.host.orEmpty().lowercase()
         if ((host == "telkomsel.com" || host.endsWith(".telkomsel.com")) &&
-            Regex("/shops/channel/o2o/\\d+/success(?:[?#]|$)", RegexOption.IGNORE_CASE)
+            Regex("/shops/channel/o2o/\d+/success(?:[?#]|$)", RegexOption.IGNORE_CASE)
                 .containsMatchIn(uri.path.orEmpty() + (uri.query?.let { "?$it" } ?: ""))
         ) {
             awaitingCode = true
@@ -80,7 +80,7 @@ private class OmniPaymentCodeBridge(
 
     private fun acceptCandidate(raw: String) {
         if (!awaitingCode) return
-        val match = Regex("(?<!\\d)(\\d{3}[\\s\\u00A0-]*\\d{3}[\\s\\u00A0-]*\\d{3})(?!\\d)")
+        val match = Regex("(?<!\d)(\d{3}[\\s\\u00A0-]*\d{3}[\\s\\u00A0-]*\d{3})(?!\d)")
             .find(raw) ?: return
         val digits = match.value.filter(Char::isDigit)
         if (digits.length != 9 || digits == lastCode) return
@@ -188,7 +188,7 @@ fun OmniPascabayarScreen(
                                   window.__ncOmniWatcherInstalled = true;
                                   var copyAttempted = false;
                                   function isSuccess() {
-                                    return /\\/shops\\/channel\\/o2o\\/\\d+\\/success(?:[?#]|$)/i.test(location.href);
+                                    return /\/shops\/channel\/o2o\/\d+\/success(?:[?#]|$)/i.test(location.href);
                                   }
                                   function send(text) {
                                     if (!text || !isSuccess() || !window.NcPulsaBridge) return;
