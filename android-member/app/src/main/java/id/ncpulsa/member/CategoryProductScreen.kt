@@ -217,7 +217,11 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     var selectedProductGroup by remember(args.category, args.brandFilter, detectedOperator?.name) {
         // Pascabayar shows its available products immediately; prepaid categories
         // keep the explicit product-group selection to avoid filtering while typing.
-        androidx.compose.runtime.mutableStateOf(if (categoryKey.contains("pascabayar") || categoryKey in listOf("voucher", "token pln", "tv", "tv kabel")) "__ALL__" else "")
+        androidx.compose.runtime.mutableStateOf(
+            if (walletCategory || categoryKey.contains("pascabayar") ||
+                categoryKey in listOf("voucher", "token pln", "tv", "tv kabel")
+            ) "__ALL__" else ""
+        )
     }
 
     // Cache category filtering and sorting until the catalog inputs change.
@@ -576,7 +580,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             Icon(Icons.Default.ArrowDropDown, contentDescription = "Pilih produk", tint = Color(0xFF84949A))
                         }
                         DropdownMenu(expanded = productMenuExpanded, onDismissRequest = { productMenuExpanded = false }) {
-                            if (!walletCategory) DropdownMenuItem(
+                            DropdownMenuItem(
                                 text = { Text("Semua produk") },
                                 onClick = { selectedProductGroup = "__ALL__"; productMenuExpanded = false }
                             )
