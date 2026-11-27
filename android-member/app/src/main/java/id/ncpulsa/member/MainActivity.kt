@@ -440,6 +440,15 @@ private fun AuthScreen(
 @Composable
 private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, homeNavigationRequest: Int, onCategoryScreenChange: (Boolean) -> Unit, onDeposit: () -> Unit, onOpenHistory: () -> Unit, onRefresh: () -> Unit) {
     val context = LocalContext.current
+    var availableCommissionLabel by remember { mutableStateOf("Memuat...") }
+    LaunchedEffect(token) {
+        availableCommissionLabel = try {
+            val referralData = NcPulsaApi.referral(token)
+            rupiah(referralData.optLong("available_commission", 0L))
+        } catch (_: Exception) {
+            "—"
+        }
+    }
     val omniNotificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -756,7 +765,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             modifier = Modifier.fillMaxWidth()
         ) {
             Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF17A2B8), Color(0xFF17A2B8), Color(0xFF17A2B8))))) {
-                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color.White.copy(alpha = 0.9f))
                         Spacer(Modifier.width(8.dp))
@@ -764,12 +773,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         Spacer(Modifier.weight(1f))
                         Icon(Icons.Default.VerifiedUser, contentDescription = "Akun terlindungi", tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(18.dp))
                     }
-                    if (loading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(25.dp), strokeWidth = 2.dp)
-                    else Text(rupiah(balance), color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Saldo akun NcPulsa", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp)
-                            Text("Akun aktif", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (loading) {
+                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(25.dp), strokeWidth = 2.dp)
+                        } else {
+                            Text(rupiah(balance), color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                         }
                         Button(
                             onClick = onDeposit,
@@ -780,6 +788,16 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Deposit", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Saldo akun NcPulsa", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp)
+                            Text("Akun aktif", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Komisi tersedia", color = Color.White.copy(alpha = 0.82f), fontSize = 10.sp)
+                            Text(availableCommissionLabel, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
