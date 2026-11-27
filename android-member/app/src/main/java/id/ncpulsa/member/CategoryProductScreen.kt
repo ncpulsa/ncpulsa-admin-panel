@@ -269,7 +269,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || walletProviderName(p).equals(args.brandFilter, true))
                 "token pln" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("PLN")
                 "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
-                "tv" -> postpaid && tvRelated
+                "tv", "tv pascabayar" -> postpaid && tvRelated
                 "tv kabel" -> !postpaid && tvRelated
                 "pln pascabayar" -> postpaid && listOf("pln", "listrik").any(haystack::contains)
                 "internet pascabayar" -> postpaid && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
@@ -582,7 +582,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 ) {
                     Box {
                         Row(
-                            Modifier.fillMaxWidth().clickable(enabled = productGroups.isNotEmpty()) { productMenuExpanded = true }
+                            Modifier.fillMaxWidth().clickable { productMenuExpanded = true }
                                 .padding(horizontal = 14.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -603,18 +603,26 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             Icon(Icons.Default.ArrowDropDown, contentDescription = "Pilih produk", tint = Color(0xFF84949A))
                         }
                         DropdownMenu(expanded = productMenuExpanded, onDismissRequest = { productMenuExpanded = false }) {
-                            DropdownMenuItem(
-                                text = { Text(if (walletCategory) "Lihat semua nominal" else "Semua produk") },
-                                onClick = { selectedProductGroup = "__ALL__"; productMenuExpanded = false }
-                            )
-                            // E-Wallet provider is already chosen on the previous screen;
-                            // the picker here is solely the explicit product/nominal step.
-                            if (!walletCategory) {
-                                productGroups.forEach { groupName ->
-                                    DropdownMenuItem(
-                                        text = { Text(groupName) },
-                                        onClick = { selectedProductGroup = groupName; productMenuExpanded = false }
-                                    )
+                            if (productGroups.isEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("Produk belum tersedia di katalog") },
+                                    enabled = false,
+                                    onClick = {}
+                                )
+                            } else {
+                                DropdownMenuItem(
+                                    text = { Text(if (walletCategory) "Lihat semua nominal" else "Semua produk") },
+                                    onClick = { selectedProductGroup = "__ALL__"; productMenuExpanded = false }
+                                )
+                                // E-Wallet provider is already chosen on the previous screen;
+                                // the picker here is solely the explicit product/nominal step.
+                                if (!walletCategory) {
+                                    productGroups.forEach { groupName ->
+                                        DropdownMenuItem(
+                                            text = { Text(groupName) },
+                                            onClick = { selectedProductGroup = groupName; productMenuExpanded = false }
+                                        )
+                                    }
                                 }
                             }
                         }
