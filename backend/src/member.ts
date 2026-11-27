@@ -322,10 +322,65 @@ routes.post('/pln/inquiry', async c => {
 routes.get('/products', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  // Product catalog always exposes the provider/server base price. Member profit is
-  // added only by memberQuote when a transaction or postpaid inquiry is created.
+  // The member catalog must show the same effective selling price used by memberQuote
+  // at checkout: per-member override first, then the highest-priority matching rule,
+  // and finally the product's configured selling_price. Provider cost is never exposed
+  // as the member-facing price.
   const rows = await c.env.DB.prepare(`SELECT p.id,p.name,p.brand,p.provider_sku AS code,p.provider_description AS description,
-    p.cost_price AS selling_price,
+    COALESCE(
+      (SELECT up.selling_price FROM user_prices up WHERE up.user_id=u.id AND up.product_id=p.id LIMIT 1),
+      CASE
+        WHEN (SELECT pr.markup_type FROM price_rules pr
+          WHERE (pr.scope='level' AND pr.level=u.level)
+             OR (pr.scope='product' AND pr.scope_id=p.id)
+             OR (pr.scope='category' AND pr.scope_id=p.category_id)
+             OR (pr.scope='brand' AND pr.scope_id=p.brand)
+             OR pr.scope='default'
+          ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END
+          LIMIT 1) = 'fixed'
+        THEN p.cost_price + COALESCE((SELECT pr.markup_value FROM price_rules pr
+          WHERE (pr.scope='level' AND pr.level=u.level)
+             OR (pr.scope='product' AND pr.scope_id=p.id)
+             OR (pr.scope='category' AND pr.scope_id=p.category_id)
+             OR (pr.scope='brand' AND pr.scope_id=p.brand)
+             OR pr.scope='default'
+          ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END
+          LIMIT 1),0)
+        WHEN (SELECT pr.markup_type FROM price_rules pr
+          WHERE (pr.scope='level' AND pr.level=u.level)
+             OR (pr.scope='product' AND pr.scope_id=p.id)
+             OR (pr.scope='category' AND pr.scope_id=p.category_id)
+             OR (pr.scope='brand' AND pr.scope_id=p.brand)
+             OR pr.scope='default'
+          ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END
+          LIMIT 1) = 'percent'
+        THEN CAST(CEIL(p.cost_price * (1 + COALESCE((SELECT pr.markup_value FROM price_rules pr
+          WHERE (pr.scope='level' AND pr.level=u.level)
+             OR (pr.scope='product' AND pr.scope_id=p.id)
+             OR (pr.scope='category' AND pr.scope_id=p.category_id)
+             OR (pr.scope='brand' AND pr.scope_id=p.brand)
+             OR pr.scope='default'
+          ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN pr.scope='brand' THEN 4 ELSE 5 END
+          LIMIT 1),0) / 100.0)) AS INTEGER)
+        WHEN (SELECT pr.markup_type FROM price_rules pr
+          WHERE (pr.scope='level' AND pr.level=u.level)
+             OR (pr.scope='product' AND pr.scope_id=p.id)
+             OR (pr.scope='category' AND pr.scope_id=p.category_id)
+             OR (pr.scope='brand' AND pr.scope_id=p.brand)
+             OR pr.scope='default'
+          ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END
+          LIMIT 1) = 'manual'
+        THEN (SELECT pr.markup_value FROM price_rules pr
+          WHERE (pr.scope='level' AND pr.level=u.level)
+             OR (pr.scope='product' AND pr.scope_id=p.id)
+             OR (pr.scope='category' AND pr.scope_id=p.category_id)
+             OR (pr.scope='brand' AND pr.scope_id=p.brand)
+             OR pr.scope='default'
+          ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN pr.scope='brand' THEN 4 ELSE 5 END
+          LIMIT 1)
+        ELSE p.selling_price
+      END
+    ) AS selling_price,
     p.product_type,c.name category,c.slug category_slug
     FROM products p
     JOIN categories c ON c.id=p.category_id
