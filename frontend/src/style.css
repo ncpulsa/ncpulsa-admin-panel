@@ -259,3 +259,61 @@ tr:hover td{background:#f8fbff!important}
  .panel{padding:13px!important}
  .toast-notice{top:68px!important;left:10px!important;right:10px!important;max-width:none!important}
 }
+
+
+/* Serpul-inspired clear action buttons: consistent size, color and contrast */
+:root{
+  --np-blue:#1769aa;
+  --np-blue-hover:#12588f;
+  --np-green:#198754;
+  --np-green-hover:#146c43;
+  --np-red:#dc3545;
+  --np-red-hover:#bb2d3b;
+  --np-yellow:#f0ad4e;
+  --np-gray:#6c757d;
+}
+button{font-family:inherit}
+button:not(.nav-item):not(.dock-item):not(.icon-btn):not(.profile-dismiss):not(.profile-logout):not(.toast-notice button):not(.alert button){
+  transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease;
+}
+button:not(.primary):not(.mini-action):not(.nav-item):not(.dock-item):not(.icon-btn):not(.profile-logout):not(.profile-dismiss):not(.toast-notice button):not(.alert button){
+  background:#f1f5f9;
+  color:#26384d;
+  border:1px solid #cbd5e1;
+  border-radius:6px;
+  font-weight:600;
+}
+button:not(.primary):not(.mini-action):not(.nav-item):not(.dock-item):not(.icon-btn):not(.profile-logout):not(.profile-dismiss):not(.toast-notice button):not(.alert button):hover{
+  background:#e2eaf3;
+  border-color:#9fb2c8;
+  color:#173b5c;
+}
+button.primary,.primary{
+  background:var(--np-blue)!important;
+  color:#fff!important;
+  border:1px solid var(--np-blue)!important;
+  border-radius:6px!important;
+  font-weight:700!important;
+  box-shadow:none!important;
+}
+button.primary:hover,.primary:hover{background:var(--np-blue-hover)!important;border-color:var(--np-blue-hover)!important;color:#fff!important}
+button.primary:focus-visible,button:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+button.mini-action{min-height:29px;padding:6px 10px;border-radius:5px;font-size:11px;font-weight:700;border:1px solid transparent}
+button.mini-action:not(.approve):not(.reject){background:#e8f1fb;color:#17558b;border-color:#c8dced}
+button.mini-action:not(.approve):not(.reject):hover{background:#d7e9fa;color:#104675}
+button.mini-action.approve,.mini-action.approve{background:var(--np-green)!important;color:#fff!important;border:1px solid var(--np-green)!important}
+button.mini-action.approve:hover{background:var(--np-green-hover)!important}
+button.mini-action.reject,.mini-action.reject{background:var(--np-red)!important;color:#fff!important;border:1px solid var(--np-red)!important}
+button.mini-action.reject:hover{background:var(--np-red-hover)!important}
+button:disabled{opacity:.55;cursor:not-allowed;box-shadow:none!important}
+.icon-btn{display:inline-grid;place-items:center;min-width:36px;min-height:36px;border:1px solid #d6e0eb!important;border-radius:6px;background:#fff!important;color:#42566f!important}
+.icon-btn:hover{background:#edf4fb!important;color:#1769aa!important}
+.profile-logout{background:#dc3545!important;color:#fff!important;border:1px solid #dc3545!important;border-radius:6px!important}
+.profile-logout:hover{background:#bb2d3b!important}
+.nav-item{border:0!important;border-radius:6px!important}
+.dock-item{border:0!important}
+input,select,textarea,.search input,.login-card input,.form-grid input,.form-grid select,.heading-actions select{
+  background:#fff!important;color:#24364b!important;border:1px solid #cbd5e1!important;border-radius:6px!important;
+}
+input::placeholder,textarea::placeholder{color:#8492a6!important;opacity:1}
+select option{background:#fff;color:#24364b}
