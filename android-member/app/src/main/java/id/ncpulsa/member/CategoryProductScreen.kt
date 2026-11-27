@@ -153,6 +153,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     var localDestination by remember(incomingArgs.category, incomingArgs.brandFilter) {
         androidx.compose.runtime.mutableStateOf(incomingArgs.destination)
     }
+    var mobileProductsRequested by remember(incomingArgs.category, incomingArgs.brandFilter) {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
     androidx.compose.runtime.LaunchedEffect(incomingArgs.destination) {
         if (incomingArgs.destination != localDestination) {
             localDestination = incomingArgs.destination
@@ -160,7 +163,10 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     }
     val args = incomingArgs.copy(
         destination = localDestination,
-        onDestinationChange = { localDestination = it },
+        onDestinationChange = {
+            if (it != localDestination) mobileProductsRequested = false
+            localDestination = it
+        },
         onContact = {
             incomingArgs.onDestinationChange(localDestination)
             incomingArgs.onContact()
@@ -205,10 +211,13 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     var productMenuExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var selectedProductGroup by remember(args.category, args.destination) { androidx.compose.runtime.mutableStateOf("") }
 
+    // Do not filter/sort the full catalog while the member is typing a phone number.
+    // Build the category list only after the explicit "Pilih Produk" action.
     // Cache category filtering and sorting until the catalog inputs change.
     // Phone typing only filters this prepared list; it no longer sorts the full catalog.
-    val baseCategoryProducts = remember(args.category, args.brandFilter, args.products, args.plnInquiry) {
-        args.products.filter { p ->
+    val baseCategoryProducts = remember(args.category, args.brandFilter, args.products, args.plnInquiry, mobileProductsRequested) {
+        if (mobileCategory && !walletCategory && !mobileProductsRequested) emptyList()
+        else args.products.filter { p ->
             val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
             val postpaid = p.optString("product_type").equals("postpaid", true)
             val providerCategory = p.optString("category").trim()
@@ -397,6 +406,18 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 } else {
                     Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 }
+                Button(
+                    onClick = {
+                        selectedProductGroup = ""
+                        mobileProductsRequested = true
+                    },
+                    enabled = args.destination.filter(Char::isDigit).length in 10..13 &&
+                        detectedOperator != null && !args.productsLoading,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Pilih Produk")
+                }
             } else if (gameCategory) {
                 Text("Masukkan Player ID / User ID", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 OutlinedTextField(value = args.destination, onValueChange = args.onDestinationChange, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), label = { Text("Player ID / User ID") }, leadingIcon = { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Color(0xFF17A2B8)) })
@@ -491,7 +512,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             }
-            if (args.category in listOf("Pulsa", "Paket Data", "Paket Telepon", "Paket SMS & Telepon", "Token PLN")) {
+            if (args.category in listOf("Pulsa", "Paket Data", "Paket Telepon", "Paket SMS & Telepon", "Token PLN") &&
+                (!mobileCategory || walletCategory || mobileProductsRequested)) {
                 Surface(
                     color = Color(0xFFEAF8FA), shape = RoundedCornerShape(15.dp),
                     border = BorderStroke(1.dp, Color(0xFFD6ECEF)),
@@ -532,6 +554,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             }
+            if (!mobileCategory || walletCategory || mobileProductsRequested) {
             Surface(
                 color = Color(0xFFEAF8FA),
                 shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
@@ -574,6 +597,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         }
                     }
                 }
+            }
             }
         }
     }
