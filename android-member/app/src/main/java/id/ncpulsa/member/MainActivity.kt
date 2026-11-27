@@ -3220,7 +3220,6 @@ private fun PostpaidFlowScreen(
                     reviewMode && inquiry == null && busy -> Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text("MEMERIKSA TAGIHAN") }
                     reviewMode && inquiry == null -> Button(onClick = onCheck, enabled = !busy && destination.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { Text("COBA LAGI", fontWeight = FontWeight.Bold) }
                     isPaid -> {
-                        PostpaidStatusCard("TAGIHAN SUDAH LUNAS", "Tidak perlu melakukan pembayaran lagi.", "success")
                         OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("CEK ID PELANGGAN LAIN") }
                     }
                     isWrongNumber -> {
