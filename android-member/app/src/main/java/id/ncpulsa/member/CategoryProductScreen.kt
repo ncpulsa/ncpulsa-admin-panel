@@ -1,6 +1,7 @@
 package id.ncpulsa.member
 
 import id.ncpulsa.member.transaction.pulsa.detectIndonesianOperator
+import id.ncpulsa.member.transaction.pulsa.filterProductsForOperator
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
@@ -300,10 +301,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         when {
             mobileCategory && !walletCategory && detectedOperator == null -> emptyList()
             detectedOperator == null -> baseCategoryProducts
-            else -> baseCategoryProducts.filter { product ->
-                val haystack = "${product.optString("name")} ${product.optString("brand")} ${product.optString("category")} ${product.optString("code")}".lowercase()
-                detectedOperator.aliases.any(haystack::contains)
-            }
+            else -> filterProductsForOperator(baseCategoryProducts, detectedOperator)
         }
     }
     fun groupName(product: JSONObject): String {
