@@ -255,7 +255,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
                 "aktivasi voucher" -> !postpaid && providerCategory.equals("Aktivasi Voucher", true)
                 "aktivasi perdana" -> !postpaid && providerCategory.equals("Aktivasi Perdana", true)
-                "e-wallet" -> !postpaid && isEWalletCatalogProduct(p)
+                "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || walletProviderName(p).equals(args.brandFilter, true))
                 "token pln" -> !postpaid && providerCategory.equals("PLN", true)
                 "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
                 "tv" -> postpaid && tvRelated
