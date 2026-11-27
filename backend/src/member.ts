@@ -324,14 +324,14 @@ routes.get('/products', async c => {
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
   // Product catalog always exposes the provider/server base price. Member profit is
   // added only by memberQuote when a transaction or postpaid inquiry is created.
-  const rows = await c.env.DB.prepare(`SELECT p.id,p.name,p.brand,p.provider_description AS description,
+  const rows = await c.env.DB.prepare(`SELECT p.id,p.name,p.brand,p.provider_sku AS code,p.provider_description AS description,
     p.cost_price AS selling_price,
     p.product_type,c.name category,c.slug category_slug
     FROM products p
     JOIN categories c ON c.id=p.category_id
     JOIN users u ON u.id=?
     WHERE p.status='active' AND c.status='active' AND p.provider_active=1 AND p.provider_sku IS NOT NULL
-    ORDER BY c.sort_order,p.name LIMIT 500`).bind(member.id).all();
+    ORDER BY c.sort_order,p.name`).bind(member.id).all();
   return c.json({ items: rows.results });
 });
 
