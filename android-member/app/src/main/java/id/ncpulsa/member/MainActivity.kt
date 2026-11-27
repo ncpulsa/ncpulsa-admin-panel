@@ -3324,6 +3324,7 @@ private fun PostpaidFlowScreen(
                             value = destination,
                             onValueChange = onDestinationChange,
                             modifier = Modifier.fillMaxWidth(),
+                            enabled = !busy,
                             singleLine = true,
                             label = { Text("Nomor Tujuan / ID Pelanggan") },
                             placeholder = { Text("Masukkan nomor tujuan") },
@@ -3410,7 +3411,7 @@ private fun PostpaidFlowScreen(
                 when {
                     !reviewMode -> Button(
                         onClick = onCheck,
-                        enabled = !busy && destination.isNotBlank(),
+                        enabled = !busy && destination.trim().length >= 5,
                         modifier = Modifier.fillMaxWidth().height(50.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
