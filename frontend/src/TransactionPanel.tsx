@@ -20,6 +20,8 @@ export default function TransactionPanel({ request }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<Transaction | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [notice, setNotice] = useState('');
   const limit = 25;
 
   async function refresh(nextOffset = offset) {
@@ -37,6 +39,24 @@ export default function TransactionPanel({ request }: Props) {
   }
   useEffect(() => { refresh(0); }, []);
 
+  async function transactionAction(action: 'recheck' | 'success' | 'cancel') {
+    if (!selected || actionBusy) return;
+    if (action === 'success' && !window.confirm('Tandai transaksi ini sebagai SUKSES secara manual? Pastikan produk benar-benar sudah terkirim.')) return;
+    if (action === 'cancel' && !window.confirm('Batalkan transaksi ini? Saldo member akan dikembalikan.')) return;
+    setActionBusy(true); setError(''); setNotice('');
+    try {
+      if (action === 'recheck') {
+        const result = await request('/api/transactions/' + encodeURIComponent(selected.id) + '/recheck', { method: 'POST' });
+        setNotice(result.message || 'Status Digiflazz berhasil diperiksa.');
+      } else {
+        const result = await request('/api/transactions/' + encodeURIComponent(selected.id) + '/decision', { method: 'POST', body: JSON.stringify({ status: action === 'success' ? 'success' : 'failed' }) });
+        setNotice(result.message || 'Status transaksi diperbarui.');
+      }
+      await refresh(offset);
+    } catch (e: any) { setError(e.message || 'Tindakan transaksi gagal'); }
+    finally { setActionBusy(false); }
+  }
+
   function applyFilter() { setSelected(null); refresh(0); }
   function changePage(next: number) { if (next >= 0 && next < total) refresh(next); }
 
@@ -53,6 +73,7 @@ export default function TransactionPanel({ request }: Props) {
     </div>
     <div className="heading-actions" style={{margin:'14px 0'}}><span className="pill">{total.toLocaleString('id-ID')} transaksi</span><span className="muted tiny">Menampilkan {rows.length ? offset + 1 : 0}–{offset + rows.length} dari {total}</span></div>
     {error && <div className="alert error">{error}</div>}
+    {notice && <div className="alert success">{notice}</div>}
     {loading ? <div className="center">Memuat transaksi…</div> : !rows.length ? <div className="empty">Belum ada transaksi pada filter ini.</div> :
       <div className="table-wrap"><table><thead><tr><th>ID transaksi</th><th>Waktu</th><th>Member</th><th>Produk</th><th>Tujuan</th><th>Harga jual</th><th>Status</th><th>Detail</th></tr></thead><tbody>
         {rows.map(row => <tr key={row.id}>
@@ -78,7 +99,14 @@ export default function TransactionPanel({ request }: Props) {
         <div><small className="muted">Terakhir diperbarui</small><b>{stamp(selected.updated_at)}</b></div>
       </div>
       <p className="muted tiny">Pesan provider</p><p>{selected.provider_message || 'Belum ada pesan dari provider.'}</p>
-      {selected.status === 'pending' && <p className="muted tiny">Status masih menunggu konfirmasi. Panel tidak mengirim ulang transaksi atau mengubah saldo secara manual.</p>}
+      {selected.status === 'pending' && <>
+        <p className="muted tiny">Cek Ulang meminta status terbaru ke Digiflazz. Sukseskan atau Batalkan hanya jika sudah dipastikan secara manual.</p>
+        <div className="heading-actions" style={{marginTop:12,flexWrap:'wrap'}}>
+          <button className="mini-action" disabled={actionBusy} onClick={() => transactionAction('recheck')}>{actionBusy ? 'Memproses…' : 'Cek Ulang Digiflazz'}</button>
+          <button className="mini-action approve" disabled={actionBusy} onClick={() => transactionAction('success')}>Sukseskan</button>
+          <button className="mini-action reject" disabled={actionBusy} onClick={() => transactionAction('cancel')}>Batalkan</button>
+        </div>
+      </>}
     </div>}
   </div>;
 }
