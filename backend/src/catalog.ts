@@ -106,8 +106,10 @@ router.post('/sync', async c => {
       const sku = safeName(p.buyer_sku_code, 100);
       const name = safeName(p.product_name, 160);
       const category = safeName(p.category, 100);
-      const brand = safeName(p.brand, 100);
-      if (!sku || !name || !category || !brand) continue;
+      // Some provider rows omit brand even though the SKU/name/category are valid.
+      // Keep those products in the catalog and use their service category as display brand.
+      const brand = safeName(p.brand, 100) || category;
+      if (!sku || !name || !category) continue;
       const rawPrice = p._type === 'prepaid' ? p.price : p.admin;
       const price = Number(rawPrice);
       if (!Number.isSafeInteger(price) || price < 0) continue;
