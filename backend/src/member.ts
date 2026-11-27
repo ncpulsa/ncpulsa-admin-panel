@@ -322,17 +322,43 @@ routes.post('/pln/inquiry', async c => {
 routes.get('/products', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  // Product catalog always exposes the provider/server base price. Member profit is
-  // added only by memberQuote when a transaction or postpaid inquiry is created.
-  const rows = await c.env.DB.prepare(`SELECT p.id,p.name,p.brand,p.provider_sku AS code,p.provider_description AS description,
-    p.cost_price AS selling_price,
-    p.product_type,c.name category,c.slug category_slug
-    FROM products p
-    JOIN categories c ON c.id=p.category_id
-    JOIN users u ON u.id=?
-    WHERE p.status='active' AND c.status='active' AND p.provider_active=1 AND p.provider_sku IS NOT NULL
-    ORDER BY c.sort_order,p.name`).bind(member.id).all();
-  return c.json({ items: rows.results });
+
+  // The member catalog must show the same effective price that memberQuote()
+  // will reserve from the wallet. Read pricing inputs in batches to avoid an
+  // N+1 query for every product in a large Digiflazz catalog.
+  const [products, customRows, ruleRows] = await Promise.all([
+    c.env.DB.prepare(`SELECT p.*,c.name category,c.slug category_slug,u.level
+      FROM products p
+      JOIN categories c ON c.id=p.category_id
+      JOIN users u ON u.id=?
+      WHERE p.status='active' AND c.status='active' AND p.provider_active=1 AND p.provider_sku IS NOT NULL
+      ORDER BY c.sort_order,p.name`).bind(member.id).all<any>(),
+    c.env.DB.prepare('SELECT product_id,selling_price FROM user_prices WHERE user_id=?').bind(member.id).all<any>(),
+    c.env.DB.prepare(`SELECT * FROM price_rules
+      WHERE scope='default' OR scope='level' OR scope='product' OR scope='category' OR scope='brand'`).all<any>()
+  ]);
+
+  const customByProduct = new Map<string, number>();
+  for (const item of customRows.results || []) customByProduct.set(String(item.product_id), Number(item.selling_price));
+  const rules = ruleRows.results || [];
+  const items = (products.results || []).map((product: any) => {
+    const custom = customByProduct.get(String(product.id));
+    const matching = rules.find((rule: any) =>
+      (rule.scope === 'level' && rule.level === product.level) ||
+      (rule.scope === 'product' && rule.scope_id === product.id) ||
+      (rule.scope === 'category' && rule.scope_id === product.category_id) ||
+      (rule.scope === 'brand' && rule.scope_id === (product.brand || '')) ||
+      rule.scope === 'default'
+    );
+    const price = resolveMemberSellingPrice(product, custom, matching);
+    return {
+      id: product.id, name: product.name, brand: product.brand,
+      code: product.provider_sku, description: product.provider_description,
+      selling_price: price, product_type: product.product_type,
+      category: product.category, category_slug: product.category_slug
+    };
+  });
+  return c.json({ items });
 });
 
 routes.get('/transactions', async c => {
@@ -469,26 +495,30 @@ function safeIdempotencyKey(value: unknown): string {
   return /^[A-Za-z0-9_-]{8,80}$/.test(key) ? key : '';
 }
 
+function resolveMemberSellingPrice(row: any, customPrice?: number, rule?: any): number {
+  const cost = Number(row.cost_price);
+  let price = Number(row.selling_price);
+  if (customPrice !== undefined) {
+    price = Number(customPrice);
+  } else if (rule) {
+    if (rule.markup_type === 'fixed') price = cost + Number(rule.markup_value);
+    else if (rule.markup_type === 'percent') price = Math.ceil(cost * (1 + Number(rule.markup_value) / 100));
+    else if (rule.markup_type === 'manual') price = Number(rule.markup_value);
+  }
+  if (!Number.isSafeInteger(price) || !Number.isSafeInteger(cost) || cost < 0 || price < cost)
+    throw new Error('Aturan harga menghasilkan harga tidak valid.');
+  return price;
+}
+
 export async function memberQuote(db: D1Database, userId: string, productId: string) {
   const row = await db.prepare(`SELECT p.*,u.level FROM products p JOIN users u ON u.id=? JOIN categories c ON c.id=p.category_id WHERE p.id=? AND p.status='active' AND c.status='active' AND p.provider_active=1 AND u.status='active'`)
     .bind(userId, productId).first<any>();
   if (!row || !row.provider_sku) throw new Error('Produk tidak tersedia untuk transaksi Digiflazz API.');
   const custom = await db.prepare('SELECT selling_price FROM user_prices WHERE user_id=? AND product_id=?')
     .bind(userId, productId).first<any>();
-  if (custom) {
-    const price = Number(custom.selling_price);
-    if (!Number.isSafeInteger(price) || price < Number(row.cost_price)) throw new Error('Harga khusus produk tidak valid.');
-    return { product: row, cost: Number(row.cost_price), selling: price };
-  }
   const rule = await db.prepare(`SELECT * FROM price_rules WHERE (scope='level' AND level=?) OR (scope='product' AND scope_id=?) OR (scope='category' AND scope_id=?) OR (scope='brand' AND scope_id=?) OR scope='default' ORDER BY CASE scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END LIMIT 1`)
     .bind(row.level, productId, row.category_id, row.brand || '').first<any>();
-  let price = Number(row.selling_price);
-  if (rule) {
-    if (rule.markup_type === 'fixed') price = Number(row.cost_price) + Number(rule.markup_value);
-    else if (rule.markup_type === 'percent') price = Math.ceil(Number(row.cost_price) * (1 + Number(rule.markup_value) / 100));
-    else if (rule.markup_type === 'manual') price = Number(rule.markup_value);
-  }
-  if (!Number.isSafeInteger(price) || price < Number(row.cost_price)) throw new Error('Aturan harga menghasilkan harga tidak valid.');
+  const price = resolveMemberSellingPrice(row, custom ? Number(custom.selling_price) : undefined, rule);
   return { product: row, cost: Number(row.cost_price), selling: price };
 }
 
