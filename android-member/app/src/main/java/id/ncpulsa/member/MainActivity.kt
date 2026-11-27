@@ -70,6 +70,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import com.google.firebase.messaging.FirebaseMessaging
+import com.google.android.gms.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.android.gms.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.barcode.common.Barcode
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
@@ -498,6 +501,30 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var notificationsLoading by remember { mutableStateOf(false) }
     var showNotifications by remember { mutableStateOf(false) }
     val purchaseScope = rememberCoroutineScope()
+    val plnQrScannerOptions = remember {
+        GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .build()
+    }
+    fun scanPlnQrCode() {
+        GmsBarcodeScanning.getClient(context, plnQrScannerOptions).startScan()
+            .addOnSuccessListener { barcode ->
+                val raw = barcode.rawValue.orEmpty()
+                val digits = raw.filter(Char::isDigit)
+                if (digits.length in 10..13) {
+                    destination = digits
+                    plnInquiry = null
+                    plnDetailsVisible = false
+                    purchaseError = ""
+                } else {
+                    Toast.makeText(context, "QR tidak berisi nomor meter/ID pelanggan PLN yang valid.", Toast.LENGTH_LONG).show()
+                }
+            }
+            .addOnCanceledListener { }
+            .addOnFailureListener { error ->
+                Toast.makeText(context, error.message ?: "Pemindai QR gagal dibuka. Coba lagi.", Toast.LENGTH_LONG).show()
+            }
+    }
     val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         if (result.resultCode == Activity.RESULT_OK && uri != null) {
@@ -890,6 +917,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 plnChecking = plnChecking,
                 plnDetailsVisible = plnDetailsVisible,
                 onDismissPlnDetails = { plnDetailsVisible = false },
+                onScanQr = { scanPlnQrCode() },
                 onCheckPln = {
                     purchaseScope.launch {
                         plnChecking = true
