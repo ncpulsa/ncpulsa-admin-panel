@@ -496,6 +496,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var omniReviewVisible by remember { mutableStateOf(false) }
     var purchaseBusy by remember { mutableStateOf(false) }
     var purchaseError by remember { mutableStateOf("") }
+    var showInsufficientBalance by remember { mutableStateOf(false) }
     var purchaseNotice by remember { mutableStateOf("") }
     var notifications by remember { mutableStateOf(emptyList<JSONObject>()) }
     var notificationsLoading by remember { mutableStateOf(false) }
@@ -1239,13 +1240,128 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         onRefresh()
                         onOpenHistory()
                     } catch (e: Exception) {
-                        purchaseError = e.message ?: "Permintaan transaksi gagal."
-                        onOpenHistory()
+                        val message = e.message ?: "Permintaan transaksi gagal."
+                        if (message.contains("saldo tidak mencukupi", ignoreCase = true)) {
+                            purchaseError = ""
+                            showInsufficientBalance = true
+                            onRefresh()
+                        } else {
+                            purchaseError = message
+                            onOpenHistory()
+                        }
                     } finally {
                         purchaseBusy = false
                     }
                 }
             }
+        )
+    }
+    if (showInsufficientBalance) {
+        val productPrice = currentProduct?.optLong("selling_price", 0L) ?: 0L
+        val shortage = (productPrice - balance).coerceAtLeast(0L)
+        AlertDialog(
+            onDismissRequest = {
+                showInsufficientBalance = false
+                selectedProduct = null
+                inquiry = null
+                purchaseError = ""
+            },
+            icon = {
+                Icon(
+                    Icons.Default.AccountBalanceWallet,
+                    contentDescription = null,
+                    tint = Color(0xFFD58A16),
+                    modifier = Modifier.size(34.dp)
+                )
+            },
+            title = {
+                Text(
+                    "Saldo Tidak Cukup",
+                    color = Navy,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Saldo Anda belum mencukupi untuk transaksi ini.",
+                        color = Color(0xFF64748B),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5F9)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Produk", color = Color(0xFF64748B), fontSize = 13.sp)
+                                Text(
+                                    currentProduct?.optString("name").orEmpty().ifBlank { "Produk" },
+                                    color = Navy,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                )
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Harga produk", color = Color(0xFF64748B), fontSize = 13.sp)
+                                Text(rupiah(productPrice), color = Navy, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Saldo Anda", color = Color(0xFF64748B), fontSize = 13.sp)
+                                Text(rupiah(balance), color = Navy, fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                            }
+                            HorizontalDivider(color = Color(0xFFCBD5E1))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Kekurangan", color = Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(rupiah(shortage), color = Color(0xFFDC2626), fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            }
+                        }
+                    }
+                    Text(
+                        "Transaksi belum diproses. Saldo Anda tetap aman.",
+                        color = Color(0xFF64748B),
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showInsufficientBalance = false
+                        selectedProduct = null
+                        inquiry = null
+                        purchaseError = ""
+                        onDeposit()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Default.AddCircle, contentDescription = null)
+                    Spacer(Modifier.width(7.dp))
+                    Text("Isi Saldo Sekarang", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showInsufficientBalance = false
+                        selectedProduct = null
+                        inquiry = null
+                        purchaseError = ""
+                    }
+                ) {
+                    Text("Nanti Saja", color = Color(0xFF475569))
+                }
+            },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(20.dp)
         )
     }
     if (showNotifications) {
