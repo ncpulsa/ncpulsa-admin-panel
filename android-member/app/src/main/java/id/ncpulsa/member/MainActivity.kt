@@ -76,6 +76,7 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
+import java.security.MessageDigest
 
 private val Navy = Color(0xFF17A2B8)
 private val Blue = Color(0xFF17A2B8)
@@ -1354,12 +1355,30 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     purchaseError = ""
                     purchaseNotice = ""
                     try {
-                        val productId = currentProduct.optString("id")
+                        val productId = currentProduct.optString("id").trim()
                         val target = destination.trim()
-                        val attemptKey = "prepaid_" + (productId + "|" + target).hashCode()
-                        val idempotencyKey = purchasePrefs.getString(attemptKey, null) ?: ("APP_" + java.util.UUID.randomUUID().toString().replace("-", "")).also {
-                            purchasePrefs.edit().putString(attemptKey, it).apply()
+                        val sellingPrice = currentProduct.optLong("selling_price", 0L)
+                        if (productId.isBlank() || target.isBlank() || sellingPrice <= 0L) {
+                            purchaseError = when {
+                                productId.isBlank() -> "ID produk tidak valid. Muat ulang katalog sebelum membeli."
+                                target.isBlank() -> "Nomor tujuan belum diisi."
+                                else -> "Harga produk tidak valid. Pembelian dibatalkan agar saldo tetap aman."
+                            }
+                            return@launch
                         }
+                        // Use a collision-resistant preference key. Migrate the older
+                        // hash-based key so an unresolved request keeps its idempotency key
+                        // across an app update instead of accidentally creating a new order.
+                        val legacyAttemptKey = "prepaid_" + (productId + "|" + target).hashCode()
+                        val attemptDigest = MessageDigest.getInstance("SHA-256")
+                            .digest((productId + "|" + target).toByteArray(Charsets.UTF_8))
+                            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+                        val attemptKey = "prepaid_v2_" + attemptDigest
+                        val savedKey = purchasePrefs.getString(attemptKey, null)
+                            ?: purchasePrefs.getString(legacyAttemptKey, null)
+                        val idempotencyKey = savedKey
+                            ?: ("APP_" + java.util.UUID.randomUUID().toString().replace("-", ""))
+                        purchasePrefs.edit().putString(attemptKey, idempotencyKey).remove(legacyAttemptKey).apply()
                         val response = NcPulsaApi.buyPrepaid(productId, target, idempotencyKey, token)
                         val tx = response.optJSONObject("transaction")
                         val status = tx?.optString("status", "pending") ?: "pending"
