@@ -119,9 +119,7 @@ fun OmniPascabayarScreen(
                             processing = true
                             if (handledUrl != url) {
                                 handledUrl = url
-                                if (!bridge.acceptUrl(url)) {
-                                    android.util.Log.w("NcPulsaOmni", "URL Omni success belum mengandung kode 9 digit.")
-                                }
+                                android.util.Log.d("NcPulsaOmni", "Omni success URL detected")
                             }
                         }
 
@@ -148,18 +146,18 @@ fun OmniPascabayarScreen(
                                   window.__ncOmniWatcherInstalled = true;
                                   var sent = false;
                                   function isSuccess() {
-                                    return /\\/shops\\/channel\\/o2o\\/\\d+\\/success(?:[?#]|$)/i.test(location.href);
+                                    return /\/shops\/channel\/o2o\/\d+\/success(?:[?#]|$)/i.test(location.href);
                                   }
                                   function reportCode() {
                                     if (sent || !isSuccess()) return;
                                     var text = (document.body && (document.body.innerText || document.body.textContent)) || '';
                                     // Accept only the 9-digit code adjacent to the visible Salin/Copy action.
-                                    var m = text.match(/(\\d{3}[ \\u00a0]*\\d{3}[ \\u00a0]*\\d{3})[\\s\\S]{0,80}(?:Salin|Copy)/i);
+                                    var m = text.match(/(\d{3}[ \u00a0]*\d{3}[ \u00a0]*\d{3})[\s\S]{0,80}(?:Salin|Copy)/i);
                                     if (!m) {
-                                      m = text.match(/(?:Salin|Copy)[\\s\\S]{0,80}(\\d{3}[ \\u00a0]*\\d{3}[ \\u00a0]*\\d{3})/i);
+                                      m = text.match(/(?:Salin|Copy)[\s\S]{0,80}(\d{3}[ \u00a0]*\d{3}[ \u00a0]*\d{3})/i);
                                     }
                                     if (m && window.NcPulsaBridge) {
-                                      var code = m[1].replace(/\\D/g, '');
+                                      var code = m[1].replace(/\D/g, '');
                                       if (code.length === 9) {
                                         sent = true;
                                         window.NcPulsaBridge.onPaymentCode(code);
