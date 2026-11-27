@@ -329,7 +329,7 @@ routes.get('/products', async c => {
   const rows = await c.env.DB.prepare(`SELECT p.id,p.name,p.brand,p.provider_sku AS code,p.provider_description AS description,
     COALESCE(
       (SELECT up.selling_price FROM user_prices up WHERE up.user_id=u.id AND up.product_id=p.id AND up.selling_price>=p.cost_price LIMIT 1),
-      CASE
+      MAX(p.cost_price, CASE
         WHEN (SELECT pr.markup_type FROM price_rules pr
           WHERE (pr.scope='level' AND pr.level=u.level)
              OR (pr.scope='product' AND pr.scope_id=p.id)
@@ -394,7 +394,7 @@ routes.get('/products', async c => {
           ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END
           LIMIT 1)
         ELSE p.selling_price
-      END
+      END)
     ) AS selling_price,
     p.product_type,c.name category,c.slug category_slug
     FROM products p
