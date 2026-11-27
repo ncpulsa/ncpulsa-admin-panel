@@ -499,7 +499,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             }
-            if (args.category in listOf("Pulsa", "Paket Data", "Paket Telepon", "Paket SMS & Telepon", "Token PLN")) {
+            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "e-wallet", "game")) {
                 Surface(
                     color = Color(0xFFEAF8FA), shape = RoundedCornerShape(15.dp),
                     border = BorderStroke(1.dp, Color(0xFFD6ECEF)),
@@ -561,6 +561,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         Text(
                             if (mobileCategory && detectedOperator == null)
                                 "Masukkan nomor tujuan untuk mendeteksi operator, lalu tekan Pilih Produk."
+                            else if (gameCategory)
+                                "Masukkan Player ID, lalu tekan Pilih Produk untuk melihat voucher game."
                             else "Tekan Pilih Produk untuk melihat daftar produk yang tersedia.",
                             color = Color(0xFF64748B), fontSize = 12.sp
                         )
