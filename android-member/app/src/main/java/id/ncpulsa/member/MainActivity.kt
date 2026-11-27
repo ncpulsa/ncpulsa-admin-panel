@@ -1141,7 +1141,20 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     val currentProduct = selectedProduct
     if (currentProduct != null && isPostpaidCatalogProduct(currentProduct)) {
         Dialog(
-            onDismissRequest = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
+            onDismissRequest = {
+                if (!purchaseBusy) {
+                    selectedProduct = null
+                    inquiry = null
+                    postpaidReviewVisible = false
+                    omniReviewVisible = false
+                    purchaseError = ""
+                    if (selectedCategory == "PLN Pascabayar") {
+                        selectedCategory = null
+                        destination = ""
+                        destinationConfirmed = false
+                    }
+                }
+            },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
         if (omniReviewVisible) {
@@ -1204,7 +1217,20 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             error = purchaseError,
             balance = balance,
             onDeposit = onDeposit,
-            onBack = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
+            onBack = {
+                if (!purchaseBusy) {
+                    selectedProduct = null
+                    inquiry = null
+                    postpaidReviewVisible = false
+                    omniReviewVisible = false
+                    purchaseError = ""
+                    if (selectedCategory == "PLN Pascabayar") {
+                        selectedCategory = null
+                        destination = ""
+                        destinationConfirmed = false
+                    }
+                }
+            },
             onEditNumber = { if (!purchaseBusy) { inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
             onCheck = {
                 purchaseScope.launch {
