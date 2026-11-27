@@ -351,7 +351,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (!args.destinationConfirmed && !mobileCategory && !gameCategory && categoryKey !in listOf("token pln", "voucher", "aktivasi voucher", "aktivasi perdana") && categoryKey.contains("pascabayar") == false) {
+        if (!args.destinationConfirmed && !mobileCategory && !gameCategory && categoryKey.contains("pascabayar")) {
             Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             if (detectedOperator != null) {
                 Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
