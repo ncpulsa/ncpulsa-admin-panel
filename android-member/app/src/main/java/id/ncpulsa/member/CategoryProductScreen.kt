@@ -55,55 +55,28 @@ internal data class CategoryScreenArgs(
     val onScanQr: () -> Unit = {}
 )
 
-private fun normalizeCatalogKey(value: String): String =
-    value.trim().lowercase().replace(Regex("[^a-z0-9]"), "")
-
-/**
- * Provider feeds may label postpaid products as postpaid, post-paid, pasca,
- * or pascabayar. Keep one shared detector so category filters and price labels
- * never disagree about whether a product is prepaid or postpaid.
- */
-internal fun isPostpaidCatalogProduct(product: JSONObject): Boolean {
-    val type = normalizeCatalogKey(product.optString("product_type"))
-    return type in setOf("postpaid", "pasca", "pascabayar", "postpaidproduct")
-}
-
-private fun catalogCategoryIs(product: JSONObject, expected: String): Boolean =
-    normalizeCatalogKey(product.optString("category")) == normalizeCatalogKey(expected)
-
 private val walletProviders = listOf("DANA", "OVO", "GoPay", "ShopeePay", "LinkAja", "i.saku", "Sakuku", "DOKU")
 private val nonWalletBrands = listOf("axis", "xl", "indosat", "im3", "telkomsel", "tsel", "tri", "smartfren", "by.u", "byu")
 
 internal fun walletProviderName(product: JSONObject): String {
     val brand = product.optString("brand").trim()
-    val source = listOf(
-        brand, product.optString("name"), product.optString("category"),
-        product.optString("description"), product.optString("code")
-    ).joinToString(" ").lowercase()
+    val source = "$brand ${product.optString("name")}".lowercase()
     val compact = source.replace(Regex("[^a-z0-9]"), "")
     if (nonWalletBrands.any { Regex("(^|[^a-z0-9])" + Regex.escape(it) + "([^a-z0-9]|$)").containsMatchIn(source) }) return ""
     return walletProviders.firstOrNull { compact.contains(it.lowercase().replace(Regex("[^a-z0-9]"), "")) }
         ?: brand.takeIf {
             it.isNotBlank() &&
-                !listOf("e-money", "emoney", "e-wallet", "ewallet", "uang elektronik", "wallet", "lainnya").any { generic -> it.equals(generic, true) } &&
-                listOf("e-money", "emoney", "e-wallet", "ewallet", "uang elektronik", "wallet").any(product.optString("category").lowercase()::contains)
+                !listOf("e-money", "emoney", "e-wallet", "ewallet", "uang elektronik").any { generic -> it.equals(generic, true) } &&
+                listOf("e-money", "emoney", "e-wallet", "ewallet", "uang elektronik").any(product.optString("category").lowercase()::contains)
         }.orEmpty()
 }
 
-internal fun isEWalletCatalogProduct(product: JSONObject): Boolean {
-    val category = product.optString("category").trim().lowercase().replace(Regex("[^a-z0-9]"), "")
-    val walletCategory = category.contains("emoney") || category.contains("ewallet") ||
-        category.contains("wallet") || category.contains("uangelektronik")
-    val provider = walletProviderName(product)
-    // Provider may be present in brand, name, description, or SKU code depending on feed format.
-    // walletProviderName already rejects known cellular operators.
-    return provider.isNotBlank() && (
-        walletCategory || walletProviders.any { provider.equals(it, true) }
-    )
-}
+internal fun isEWalletCatalogProduct(product: JSONObject): Boolean =
+    product.optString("category").trim().equals("E-Money", true) && walletProviderName(product).isNotBlank()
 
 internal fun isVoucherCatalogProduct(product: JSONObject): Boolean =
-    !isPostpaidCatalogProduct(product) && catalogCategoryIs(product, "Voucher")
+    !product.optString("product_type").equals("postpaid", true) &&
+        product.optString("category").trim().equals("Voucher", true)
 
 internal fun voucherProviderName(product: JSONObject): String =
     product.optString("brand").trim().ifBlank { product.optString("category").trim() }
@@ -119,7 +92,8 @@ internal fun gameProviderName(product: JSONObject): String {
 }
 
 internal fun isGameCatalogProduct(product: JSONObject): Boolean =
-    !isPostpaidCatalogProduct(product) && catalogCategoryIs(product, "Games")
+    !product.optString("product_type").equals("postpaid", true) &&
+        product.optString("category").trim().equals("Games", true)
 private fun productNominal(product: JSONObject): Double? {
     // Prefer provider-supplied denomination fields; fall back to the product name/code.
     val explicit = listOf("nominal", "amount", "denomination", "product_nominal")
@@ -210,83 +184,43 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         }
     )
     val categoryKey = args.category.lowercase()
-    // Operator detection is only for cellular products. E-wallet still uses a phone number,
-    // but its provider is chosen from the product catalog, never inferred from the prefix.
-    val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon"
+    val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon" || categoryKey == "e-wallet"
     val walletCategory = categoryKey == "e-wallet"
-    val tvCategory = categoryKey in setOf("tv", "tv kabel", "tv pascabayar")
-    val phoneNumberCategory = mobileCategory || walletCategory
     val gameCategory = categoryKey == "game"
-    // Resolve the operator only when the normalized four-digit prefix changes.
-    // Further digits must not trigger another full catalog filter while typing.
-    val operatorPrefix = remember(args.destination) {
-        var digits = args.destination.filter(Char::isDigit)
-        if (digits.startsWith("62")) digits = "0" + digits.drop(2)
-        digits.take(4)
+    val detectedOperator = remember(args.destination, mobileCategory, walletCategory) {
+        if (mobileCategory && !walletCategory) detectIndonesianOperator(args.destination) else null
     }
-    val detectedOperator = remember(operatorPrefix, mobileCategory, walletCategory) {
-        if (mobileCategory && !walletCategory && operatorPrefix.length == 4)
-            detectIndonesianOperator(operatorPrefix) else null
-    }
-    var productMenuExpanded by remember { androidx.compose.runtime.mutableStateOf(false) }
-    var selectedProductGroup by remember(args.category, args.brandFilter, detectedOperator?.name) {
-        // E-Wallet, TV, and game use an explicit provider/product picker.
-        // PLN still waits for inquiry before showing selectable products.
-        androidx.compose.runtime.mutableStateOf("")
-    }
+    var productMenuExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var selectedProductGroup by remember(args.category, args.destination) { androidx.compose.runtime.mutableStateOf("") }
 
     // Cache category filtering and sorting until the catalog inputs change.
     // Phone typing only filters this prepared list; it no longer sorts the full catalog.
     val baseCategoryProducts = remember(args.category, args.brandFilter, args.products, args.plnInquiry) {
         args.products.filter { p ->
-            val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")} ${p.optString("description")}".lowercase()
-            val postpaid = isPostpaidCatalogProduct(p)
+            val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")}".lowercase()
+            val postpaid = p.optString("product_type").equals("postpaid", true)
             val providerCategory = p.optString("category").trim()
-            val normalizedProviderCategory = normalizeCatalogKey(providerCategory)
-            // TV products in the supplier catalog are not always labeled "TV";
-            // some feeds use the provider/service name as the category or product name.
-            val tvKeywords = listOf(
-                "televisi", "tv kabel", "cable tv", "indovision", "mnc vision", "mncvision",
-                "matrix tv", "k-vision", "kvision", "top tv", "toptv", "transvision",
-                "nex parabola", "nexparabola", "mola tv", "molatv", "orange tv", "orangetv",
-                "first media", "firstmedia", "biznet home", "biznet tv", "aora tv",
-                "skynindo", "okevision", "yes tv", "parabola"
-            )
-            val normalizedTvSource = haystack.replace(Regex("[^a-z0-9]"), "")
-            val tvRelated = providerCategory.contains("tv", true) ||
-                providerCategory.contains("televisi", true) ||
-                tvKeywords.any { keyword ->
-                    haystack.contains(keyword) ||
-                        normalizedTvSource.contains(keyword.replace(Regex("[^a-z0-9]"), ""))
-                }
             val matchesCategory = when (categoryKey) {
-                "pulsa" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("Pulsa")
-                "paket data" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("Data")
-                "paket telepon", "paket sms & telepon" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("Paket SMS & Telpon")
+                "pulsa" -> !postpaid && providerCategory.equals("Pulsa", true)
+                "paket data" -> !postpaid && providerCategory.equals("Data", true)
+                "paket telepon", "paket sms & telepon" -> !postpaid && providerCategory.equals("Paket SMS & Telpon", true)
                 "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
-                "aktivasi voucher" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("Aktivasi Voucher")
-                "aktivasi perdana" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("Aktivasi Perdana")
-                "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || walletProviderName(p).equals(args.brandFilter, true))
-                "token pln" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("PLN")
+                "aktivasi voucher" -> !postpaid && providerCategory.equals("Aktivasi Voucher", true)
+                "aktivasi perdana" -> !postpaid && providerCategory.equals("Aktivasi Perdana", true)
+                "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && walletProviderName(p).equals(args.brandFilter, true)
+                "token pln" -> !postpaid && providerCategory.equals("PLN", true)
                 "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
-                // Home menu "TV Pascabayar" routes to category "TV".
-                // TV Kabel remains a separate prepaid destination.
-                "tv" -> postpaid && tvRelated
-                "tv kabel" -> !postpaid && tvRelated
-                "pln pascabayar" -> postpaid && listOf("pln", "listrik").any(haystack::contains)
-                "internet pascabayar" -> postpaid && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
-                "telepon pascabayar" -> postpaid && listOf("telepon", "telkom").any(haystack::contains)
-                "pascabayar lainnya" -> postpaid
-                "gas pascabayar" -> postpaid && listOf("gas", "elpiji", "pgas").any(haystack::contains)
-                "bpjs pascabayar" -> postpaid && listOf("bpjs", "kesehatan", "ketenagakerjaan").any(haystack::contains)
-                "pdhm pascabayar" -> postpaid && listOf("pdhm", "pdam", "air").any(haystack::contains)
-                "omni pascabayar" -> postpaid && listOf("omni", "omnipayment").any(haystack::contains)
+                "tv" -> !postpaid && providerCategory.equals("TV", true)
+                "pln pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("pln", "listrik").any(haystack::contains)
+                "internet pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
+                "telepon pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("telepon", "telkom", "speedy").any(haystack::contains)
+                "pascabayar lainnya" -> postpaid && providerCategory.equals("Pascabayar", true)
+                "gas pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("gas", "elpiji", "pgas").any(haystack::contains)
+                "bpjs pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("bpjs", "kesehatan", "ketenagakerjaan").any(haystack::contains)
+                "pdhm pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("pdhm", "pdam").any(haystack::contains)
+                "omni pascabayar" -> postpaid && providerCategory.equals("Pascabayar", true) && listOf("omni", "omnipayment").any(haystack::contains)
                 else -> if (categoryKey.startsWith("pascabayar:")) {
-                    val selectedCategoryName = args.category.substringAfter(":", "").trim()
-                    postpaid && (
-                        normalizedProviderCategory == normalizeCatalogKey(selectedCategoryName) ||
-                            haystack.contains(selectedCategoryName.lowercase())
-                    )
+                    postpaid && providerCategory.equals(args.category.substringAfter(":", "").trim(), true)
                 } else false
             }
             matchesCategory && (categoryKey != "token pln" || args.plnInquiry != null)
@@ -309,15 +243,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         return name.ifBlank { product.optString("brand").trim() }.ifBlank { "Produk lainnya" }
     }
     val productGroups = remember(categoryProducts) { categoryProducts.map(::groupName).distinct().sorted() }
-    // Match APK run 45940212578: show all available category products immediately.
-    // The picker is optional and only narrows the visible list.
-    val visibleProducts = remember(categoryProducts, selectedProductGroup, gameCategory, args.destination) {
-        when {
-            // Game flow: require Player/User ID before allowing product selection.
-            gameCategory && args.destination.isBlank() -> emptyList()
-            selectedProductGroup.isBlank() || selectedProductGroup == "__ALL__" -> categoryProducts
-            else -> categoryProducts.filter { groupName(it) == selectedProductGroup }
-        }
+    val visibleProducts = remember(categoryProducts, selectedProductGroup) {
+        if (selectedProductGroup.isBlank()) categoryProducts
+        else categoryProducts.filter { groupName(it) == selectedProductGroup }
     }
 
     // Prepare display strings only when the filtered catalog changes, not on every keystroke/recomposition.
@@ -344,7 +272,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             ProductCardPresentation(
                 product = product,
                 title = if (args.category == "Pulsa" || args.category == "Token PLN") nominalText else displayName,
-                price = if (isPostpaidCatalogProduct(product)) "Cek tagihan dahulu"
+                price = if (product.optString("product_type").equals("postpaid", true)) "Cek tagihan dahulu"
                     else rupiah(product.optLong("selling_price", 0L)),
                 description = product.optString("description").trim(),
                 showDescription = product.optString("description").isNotBlank() && args.category != "Pulsa" && args.category != "Token PLN"
@@ -416,7 +344,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             }
             if (args.purchaseError.isNotBlank()) Text(args.purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
         } else {
-            if (phoneNumberCategory) {
+            if (mobileCategory) {
                 OutlinedTextField(
                     value = args.destination,
                     onValueChange = args.onDestinationChange,
@@ -452,45 +380,19 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                     }
                 }
-                if (mobileCategory) {
-                    if (detectedOperator == null) {
-                        Text("Masukkan minimal 4 digit awal nomor untuk menampilkan produk sesuai operator.", color = Color(0xFF64748B), fontSize = 12.sp)
-                    } else {
-                        Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                    }
+                if (detectedOperator == null) {
+                    Text("Masukkan minimal 4 digit awal nomor untuk menampilkan produk sesuai operator.", color = Color(0xFF64748B), fontSize = 12.sp)
+                } else {
+                    Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 }
             } else if (gameCategory) {
                 Text("Masukkan Player ID / User ID", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 OutlinedTextField(value = args.destination, onValueChange = args.onDestinationChange, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), label = { Text("Player ID / User ID") }, leadingIcon = { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Color(0xFF17A2B8)) })
             } else if (categoryKey.contains("pascabayar")) {
-                // Postpaid customer ID is entered once in PostpaidFlowScreen
-                // after the member selects a product. Do not render a second
-                // customer-number field on the category/product list screen.
-                Text(
-                    "Pilih produk pascabayar. Setelah itu masukkan ID pelanggan dan tekan Cek Tagihan.",
-                    color = Color(0xFF64748B),
-                    fontSize = 12.sp
-                )
+                Text("Nomor tujuan: ${args.destination}", color = Color(0xFF64748B), fontSize = 12.sp)
+                TextButton(onClick = args.onEditDestination) { Text("Ubah nomor tujuan") }
             } else {
-                val phoneTargetCategory = categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana")
-                val tvTargetCategory = categoryKey == "tv kabel"
-                val tvPostpaidCategory = categoryKey == "tv"
-                if (categoryKey != "token pln" && !tvPostpaidCategory) Text(
-                    if (phoneTargetCategory) "Masukkan nomor HP tujuan" else if (tvTargetCategory) "Masukkan nomor pelanggan TV" else "Masukkan nomor tujuan",
-                    color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp
-                )
-                if (phoneTargetCategory || tvTargetCategory) {
-                    OutlinedTextField(
-                        value = args.destination,
-                        onValueChange = { value -> args.onDestinationChange(if (phoneTargetCategory) value.filter(Char::isDigit).take(13) else value.take(40)) },
-                        modifier = Modifier.fillMaxWidth().height(62.dp),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        label = { Text(if (tvTargetCategory) "Nomor pelanggan TV *" else "Nomor HP tujuan *") },
-                        leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                }
+                if (categoryKey != "token pln") Text("Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 if (categoryKey == "token pln") {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
@@ -537,7 +439,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     } else {
                         Text("Masukkan nomor meter/ID pelanggan, lalu tekan Cek untuk mengetahui nama dan tarif daya.", color = Color(0xFF64748B), fontSize = 12.sp)
                     }
-                } else if (!phoneTargetCategory && !tvTargetCategory && !tvPostpaidCategory) {
+                } else {
                     OutlinedTextField(
                         value = args.destination,
                         onValueChange = args.onDestinationChange,
@@ -549,7 +451,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     )
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln")) {
+                    if (categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "token pln")) {
                         OutlinedButton(
                             onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
                             shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
@@ -577,9 +479,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             }
-            if (productGroups.isNotEmpty() &&
-                (!gameCategory || args.destination.isNotBlank()) &&
-                (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "e-wallet", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || categoryKey.contains("pascabayar"))) {
+            if (args.category in listOf("Pulsa", "Paket Data", "Paket Telepon", "Paket SMS & Telepon", "Token PLN")) {
                 Surface(
                     color = Color(0xFFEAF8FA), shape = RoundedCornerShape(15.dp),
                     border = BorderStroke(1.dp, Color(0xFFD6ECEF)),
@@ -596,7 +496,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             }
                             Spacer(Modifier.width(13.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Pilih Produk", color = Color(0xFF84949A), fontSize = 12.sp)
+                                Text("Produk", color = Color(0xFF84949A), fontSize = 12.sp)
                                 Text(
                                     selectedProductGroup.ifBlank { productGroups.firstOrNull() ?: "Pilih produk" },
                                     color = Color(0xFF263238), fontSize = 15.sp, fontWeight = FontWeight.Medium,
@@ -628,35 +528,12 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     if (args.productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (args.productsError.isNotBlank()) Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
-                    if (!args.productsLoading && args.productsError.isBlank() && selectedProductGroup.isNotBlank() && visibleProducts.isEmpty()) {
+                    if (!args.productsLoading && args.productsError.isBlank() && visibleProducts.isEmpty()) {
                         if (walletCategory) {
                             Text("Produk untuk ${args.brandFilter} belum tersedia di katalog aktif.", color = Color(0xFF64748B), fontSize = 12.sp)
                         } else {
                             EmptyHistory("Produk belum tersedia", "Produk kategori ini belum tersedia di katalog.")
                         }
-                    }
-                    if (selectedProductGroup.isBlank() && categoryProducts.isEmpty() &&
-                        !args.productsLoading && args.productsError.isBlank()) {
-                        when {
-                            mobileCategory && detectedOperator == null -> Text(
-                                "Masukkan minimal 4 digit awal nomor untuk menampilkan produk sesuai operator.",
-                                color = Color(0xFF64748B), fontSize = 12.sp
-                            )
-                            walletCategory -> EmptyHistory(
-                                "Produk belum tersedia",
-                                "Produk ${args.brandFilter.ifBlank { "E-Wallet" }} belum tersedia di katalog aktif."
-                            )
-                            else -> EmptyHistory(
-                                "Produk belum tersedia",
-                                "Belum ada produk aktif untuk kategori ini."
-                            )
-                        }
-                    }
-                    if (gameCategory && args.destination.isBlank() && categoryProducts.isNotEmpty()) {
-                        Text(
-                            "Masukkan Player ID / User ID sebelum memilih produk game.",
-                            color = Color(0xFF64748B), fontSize = 12.sp
-                        )
                     }
                     productCards.forEach { card ->
                         Card(
