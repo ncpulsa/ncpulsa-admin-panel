@@ -1187,11 +1187,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     try {
                         val productId = currentProduct.optString("id")
                         val target = destination.trim()
+                        val expectedSellingPrice = currentProduct.optLong("selling_price", -1L)
+                        if (expectedSellingPrice < 0L) throw IllegalStateException("Harga produk belum tersedia. Muat ulang daftar produk.")
                         val attemptKey = "prepaid_" + (productId + "|" + target).hashCode()
                         val idempotencyKey = purchasePrefs.getString(attemptKey, null) ?: ("APP_" + java.util.UUID.randomUUID().toString().replace("-", "")).also {
                             purchasePrefs.edit().putString(attemptKey, it).apply()
                         }
-                        val response = NcPulsaApi.buyPrepaid(productId, target, idempotencyKey, token)
+                        val response = NcPulsaApi.buyPrepaid(productId, target, idempotencyKey, expectedSellingPrice, token)
                         val tx = response.optJSONObject("transaction")
                         val status = tx?.optString("status", "pending") ?: "pending"
                         purchaseNotice = when (status.lowercase()) {
