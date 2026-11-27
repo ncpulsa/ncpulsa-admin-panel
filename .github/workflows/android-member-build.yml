@@ -1,8 +1,8 @@
 name: Android Member Build
-# Version 0.5.30 adds floating referral button to bottom navigation
+# Version 0.5.31 adds floating referral button to bottom navigation
 # Referral button floats halfway above the shorter bottom navigation bar.
 # Account screens keep full-width sticky headers with inset scroll content.
-# Verify versionCode 53 and versionName 0.5.30
+# Verify versionCode 54 and versionName 0.5.31
 
 on:
   workflow_dispatch:
@@ -54,11 +54,11 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           test -f "$APK"
           "$AAPT" dump badging "$APK" | tee /tmp/ncpulsa-apk-badging.txt
-          grep -F "package: name='id.ncpulsa.member' versionCode='53' versionName='0.5.30'" /tmp/ncpulsa-apk-badging.txt
+          grep -F "package: name='id.ncpulsa.member' versionCode='54' versionName='0.5.31'" /tmp/ncpulsa-apk-badging.txt
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ncpulsa-member-v0.5.30-code53-${{ github.sha }}
+          name: ncpulsa-member-v0.5.31-code54-${{ github.sha }}
           path: android-member/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
