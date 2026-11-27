@@ -467,3 +467,63 @@ footer{color:#5c6d88}
 .cs-ticket small,.cs-ticket p,.cs-chat-meta,.cs-message small{color:#526582}
 input::placeholder,textarea::placeholder{color:#71819b;opacity:1}
 button:disabled{color:#65748d}
+
+
+/* Promo notification form: straight, consistent full-width controls */
+.promo-form-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:16px;
+  align-items:start;
+  margin:20px 0 14px;
+}
+.promo-field{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  gap:8px!important;
+  width:100%!important;
+  min-width:0!important;
+  margin:0!important;
+  color:#334866!important;
+  font-size:12px!important;
+  font-weight:700!important;
+}
+.promo-field-label{
+  display:flex;
+  align-items:baseline;
+  gap:6px;
+  min-height:18px;
+  line-height:1.4;
+}
+.promo-field-label small{
+  color:#64748b;
+  font-size:11px;
+  font-weight:500;
+}
+.promo-field .promo-control{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  margin:0!important;
+  box-sizing:border-box!important;
+  border:1px solid #cbd5e1!important;
+  border-radius:7px!important;
+  background:#fff!important;
+  color:#24364b!important;
+  padding:11px 12px!important;
+  font:inherit!important;
+  font-size:12px!important;
+  line-height:1.45!important;
+  transform:none!important;
+  rotate:none!important;
+  skew:none!important;
+}
+.promo-field .promo-control::placeholder{color:#8492a6!important;opacity:1}
+.promo-field .promo-control:focus{outline:2px solid #bfdbfe!important;outline-offset:1px;border-color:#1769aa!important}
+.promo-message-field{margin:12px 0!important}
+.promo-message-field textarea{resize:vertical;min-height:105px}
+@media(max-width:650px){
+  .promo-form-grid{grid-template-columns:1fr;gap:12px}
+}
