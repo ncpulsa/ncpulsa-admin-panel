@@ -707,10 +707,10 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                 CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                CategoryShortcut("E-Wallet", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = ""; destinationConfirmed = false; selectedCategory = "E-Wallet" }
-                                CategoryShortcut("OVO", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = "OVO"; destinationConfirmed = false; selectedCategory = "E-Wallet" }
                                 CategoryShortcut("DANA", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = "DANA"; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                                CategoryShortcut("OVO", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = "OVO"; destinationConfirmed = false; selectedCategory = "E-Wallet" }
                                 CategoryShortcut("GoPay", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = "GoPay"; destinationConfirmed = false; selectedCategory = "E-Wallet" }
+                                CategoryShortcut("LinkAja", Icons.Default.AccountBalanceWallet) { destination = ""; selectedWalletBrand = "LinkAja"; destinationConfirmed = false; selectedCategory = "E-Wallet" }
                             }
                             if (showAllCategories) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
