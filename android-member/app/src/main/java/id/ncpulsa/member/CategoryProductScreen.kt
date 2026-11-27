@@ -2,6 +2,7 @@ package id.ncpulsa.member
 
 import id.ncpulsa.member.transaction.pulsa.detectIndonesianOperator
 import id.ncpulsa.member.transaction.pulsa.filterProductsForOperator
+import id.ncpulsa.member.transaction.pulsa.PulsaOperatorStatus
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
@@ -361,9 +362,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     ) {
         if (!args.destinationConfirmed && categoryKey != "token pln" && !categoryKey.contains("pascabayar")) {
             Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            if (detectedOperator != null) {
-                Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-            }
+            if (mobileCategory) PulsaOperatorStatus(operatorName = detectedOperator?.name)
             OutlinedTextField(
                 value = args.destination,
                 onValueChange = args.onDestinationChange,
@@ -434,12 +433,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     Text("Nomor tujuan", color = Color(0xFF64748B), fontSize = 11.sp)
                     Text(args.destination, color = Color(0xFF263238), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     if (mobileCategory) {
-                        Text(
-                            "Operator terdeteksi: ${detectedOperator?.name ?: "Tidak dikenali"}",
-                            color = if (detectedOperator != null) Color(0xFF16803C) else Color(0xFFB42318),
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp
-                        )
+                        PulsaOperatorStatus(operatorName = detectedOperator?.name)
                     }
                     OutlinedButton(onClick = args.onEditDestination, modifier = Modifier.fillMaxWidth()) {
                         Text("Ubah Nomor")
