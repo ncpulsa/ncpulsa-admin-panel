@@ -31,6 +31,8 @@ internal fun PrepaidConfirmationSheet(
     destination: String,
     busy: Boolean,
     error: String,
+    balance: Long,
+    onDeposit: () -> Unit,
     canBuy: Boolean,
     onLater: () -> Unit,
     onBuy: () -> Unit
@@ -51,6 +53,8 @@ internal fun PrepaidConfirmationSheet(
         }
     }
     val price = product.optLong("selling_price", 0L)
+    val insufficientBalance = balance < price
+    val shortage = (price - balance).coerceAtLeast(0L)
 
     Dialog(
         onDismissRequest = { if (!busy) onLater() },
@@ -90,6 +94,17 @@ internal fun PrepaidConfirmationSheet(
                 HorizontalDivider(color = Color(0xFFE5E7EB))
                 PrepaidSummaryRow("Total Bayar", rupiah(price))
                 HorizontalDivider(color = Color(0xFFE5E7EB))
+                PrepaidSummaryRow("Saldo Tersedia", rupiah(balance))
+                if (insufficientBalance) {
+                    Spacer(Modifier.height(8.dp))
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEC)), shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("SALDO TIDAK MENCUKUPI", color = Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("Saldo kurang ${rupiah(shortage)}. Silakan isi saldo sebelum melanjutkan transaksi.", color = Color(0xFFB42318), fontSize = 12.sp)
+                        }
+                    }
+                }
+                HorizontalDivider(color = Color(0xFFE5E7EB))
                 PrepaidSummaryRow("Cashback (Premium)", rupiah(referralBalance))
                 if (error.isNotBlank()) {
                     Spacer(Modifier.height(12.dp))
@@ -107,17 +122,17 @@ internal fun PrepaidConfirmationSheet(
                         shape = RoundedCornerShape(11.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
                     ) {
-                        Text("Nanti", color = Color(0xFF17A2B8), fontSize = 16.sp)
+                        Text("Batal", color = Color(0xFF17A2B8), fontSize = 16.sp)
                     }
                     Button(
-                        onClick = onBuy,
-                        enabled = !busy && canBuy,
+                        onClick = if (insufficientBalance) onDeposit else onBuy,
+                        enabled = !busy && (insufficientBalance || canBuy),
                         modifier = Modifier.weight(1f).height(56.dp),
                         shape = RoundedCornerShape(11.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                     ) {
                         if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                        else Text("Beli", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        else Text(if (insufficientBalance) "Isi Saldo" else "Beli", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
