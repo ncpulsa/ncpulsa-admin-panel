@@ -1216,10 +1216,27 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 },
                 onPay = {
                     purchaseScope.launch {
+                        if (purchaseBusy) return@launch
                         purchaseBusy = true
                         purchaseError = ""
                         try {
-                            val response = NcPulsaApi.payPostpaid(inquiry!!.optString("id"), token)
+                            // Omni uses its own review UI, so enforce the same
+                            // server-issued inquiry and balance preflight as other
+                            // postpaid services before submitting payment.
+                            val payableInquiry = inquiry
+                            val amountDue = payableInquiry?.optLong("customer_amount") ?: 0L
+                            val recordedTotal = payableInquiry?.optLong("total_amount") ?: 0L
+                            val inquiryId = payableInquiry?.optString("id").orEmpty()
+                            if (inquiryId.isBlank() || amountDue <= 0L ||
+                                recordedTotal <= 0L || amountDue < recordedTotal) {
+                                purchaseError = "Nominal tagihan Omni belum valid. Pembayaran dibatalkan; silakan cek ulang kode pembayaran."
+                                return@launch
+                            }
+                            if (balance < amountDue) {
+                                purchaseError = "Saldo tidak mencukupi. Total tagihan ${rupiah(amountDue)}, saldo tersedia ${rupiah(balance)}, kekurangan ${rupiah(amountDue - balance)}. Silakan isi saldo terlebih dahulu."
+                                return@launch
+                            }
+                            val response = NcPulsaApi.payPostpaid(inquiryId, token)
                             val tx = response.optJSONObject("transaction")
                             val status = tx?.optString("status", "pending") ?: "pending"
                             purchaseNotice = when (status.lowercase()) {
