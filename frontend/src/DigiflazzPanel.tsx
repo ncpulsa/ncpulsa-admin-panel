@@ -6,7 +6,7 @@ async function request(path: string, options: RequestInit = {}) {
   const response = await fetch(API + path, { ...options, method, credentials: 'include', headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
   const data = await response.json().catch(() => ({ error: 'Respons server tidak valid' }));
   const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(method);
-  if (!response.ok) {
+  if (!response.ok || data?.ok === false || data?.success === false) {
     const message = data.error || data.message || data.detail || `Permintaan gagal (HTTP ${response.status})`;
     if (mutating) window.dispatchEvent(new CustomEvent('ncpulsa:toast', { detail: { type: 'error', message } }));
     throw new Error(message);
