@@ -27,7 +27,7 @@ router.post('/:id/recheck', async c => {
   const started = Date.now();
   try {
     const postpaid = String(tx.product_type || '').toLowerCase() === 'postpaid';
-    const outcome = postpaid
+    const outcome: any = postpaid
       ? await requestDigiflazzPostpaidStatus(credentials, String(tx.provider_sku), String(tx.destination), String(tx.provider_ref), c.env)
       : await requestDigiflazzPrepaid(credentials, String(tx.provider_sku), String(tx.destination), String(tx.provider_ref), c.env);
     await logDigiflazzRequest(c.env.DB, String(tx.provider_ref), outcome.httpStatus, outcome.raw, Date.now() - started);
@@ -64,12 +64,13 @@ router.post('/:id/decision', async c => {
   if (!tx) return c.json({ error: 'Transaksi tidak ditemukan' }, 404);
   if (tx.status !== 'pending') return c.json({ error: 'Transaksi sudah diproses; tindakan manual hanya untuk status menunggu' }, 409);
 
-  const note = String(body.note || (status === 'success' ? 'Ditandai sukses manual oleh admin' : 'Dibatalkan manual oleh admin')).slice(0, 500);
-  const changed = await settleTransaction(c.env.DB, String(tx.id), status, null, note, 'manual_admin', c.env);
+  const finalStatus = status as 'success' | 'failed';
+  const note = String(body.note || (finalStatus === 'success' ? 'Ditandai sukses manual oleh admin' : 'Dibatalkan manual oleh admin')).slice(0, 500);
+  const changed = await settleTransaction(c.env.DB, String(tx.id), finalStatus, null, note, 'manual_admin', c.env);
   if (!changed) return c.json({ error: 'Status transaksi berubah. Muat ulang data dan periksa kembali.' }, 409);
-  await audit(c, status === 'success' ? 'transaction.manual_success' : 'transaction.manual_cancel',
-    'transaction', String(tx.id), { status, note });
-  return c.json({ ok: true, status, message: status === 'success' ? 'Transaksi ditandai sukses.' : 'Transaksi dibatalkan dan saldo dikembalikan.' });
+  await audit(c, finalStatus === 'success' ? 'transaction.manual_success' : 'transaction.manual_cancel',
+    'transaction', String(tx.id), { status: finalStatus, note });
+  return c.json({ ok: true, status: finalStatus, message: finalStatus === 'success' ? 'Transaksi ditandai sukses.' : 'Transaksi dibatalkan dan saldo dikembalikan.' });
 });
 
 export default router;
