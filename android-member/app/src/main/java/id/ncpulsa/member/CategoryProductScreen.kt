@@ -320,11 +320,28 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         }
     }
     fun groupName(product: JSONObject): String {
-        if (walletCategory) return walletProviderName(product).ifBlank { "E-Wallet lainnya" }
+        val brand = product.optString("brand").trim()
+        val source = listOf(
+            brand, product.optString("name"), product.optString("category"), product.optString("code")
+        ).joinToString(" ")
+        val compactSource = source.lowercase().replace(Regex("[^a-z0-9]"), "")
         val name = product.optString("name").replace(Regex("\\d[\\d.,]*"), " ")
             .replace(Regex("\\s+"), " ").trim()
+
+        // Cellular products are grouped by provider, not by package title.
+        // Telkomsel-network catalog entries may contain both Telkomsel and By.U.
+        if (mobileCategory) {
+            return when {
+                Regex("byu").containsMatchIn(compactSource) -> "By.U"
+                Regex("telkomsel|tsel").containsMatchIn(compactSource) -> "Telkomsel"
+                brand.isNotBlank() -> brand
+                else -> "Operator lainnya"
+            }
+        }
+        if (walletCategory) return walletProviderName(product).ifBlank { "E-Wallet lainnya" }
+        if (categoryKey == "voucher") return voucherProviderName(product).ifBlank { "Voucher lainnya" }
+        if (gameCategory) return gameProviderName(product).ifBlank { "Game lainnya" }
         if (categoryKey == "pascabayar lainnya") {
-            val brand = product.optString("brand").trim()
             val providerCategory = product.optString("category").trim()
             val genericCategory = normalizeCatalogKey(providerCategory) in setOf("pascabayar", "postpaid", "postpaidproduct")
             return brand
@@ -332,7 +349,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 .ifBlank { name }
                 .ifBlank { "Layanan lainnya" }
         }
-        return name.ifBlank { product.optString("brand").trim() }.ifBlank { "Produk lainnya" }
+        // Other prepaid services use the catalog brand/provider when available;
+        // only fall back to product name when the provider field is absent.
+        return brand.ifBlank { name }.ifBlank { "Produk lainnya" }
     }
     val productGroups = remember(categoryProducts) { categoryProducts.map(::groupName).distinct().sorted() }
     // Never expose the product list until the user explicitly chooses a group.
