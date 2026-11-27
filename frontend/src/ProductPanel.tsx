@@ -161,6 +161,7 @@ export default function ProductPanel() {
     <div className="panel-head">
       <div><h3>Database Produk · Production</h3><p className="muted tiny">Data langsung dari Cloudflare D1, bukan daftar contoh atau mode testing.</p></div>
       <div className="heading-actions">
+        <a className="mini-action" href="/katalog" target="_blank" rel="noreferrer">Lihat Katalog Publik</a>
         <button className="mini-action" disabled={loading || syncing} onClick={refresh}>Muat ulang</button>
         <button className="primary" disabled={loading || syncing} onClick={syncCatalog}>{syncing ? 'Mengimpor…' : 'Impor Katalog Production'}</button>
       </div>
