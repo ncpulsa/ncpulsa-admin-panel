@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.sp
 internal fun PulsaProductPicker(
     productGroups: List<String>,
     productsLoading: Boolean,
+    operatorDetected: Boolean,
     destination: String,
     onSelectGroup: (String) -> Unit
 ) {
@@ -24,7 +25,7 @@ internal fun PulsaProductPicker(
     Box(Modifier.fillMaxWidth()) {
         Button(
             onClick = { expanded = true },
-            enabled = !productsLoading && destination.filter(Char::isDigit).length >= 8,
+            enabled = !productsLoading && operatorDetected && destination.filter(Char::isDigit).length >= 8,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
