@@ -184,8 +184,11 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         }
     )
     val categoryKey = args.category.lowercase()
-    val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon" || categoryKey == "e-wallet"
+    // Operator detection is only for cellular products. E-wallet still uses a phone number,
+    // but its provider is chosen from the product catalog, never inferred from the prefix.
+    val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon"
     val walletCategory = categoryKey == "e-wallet"
+    val phoneNumberCategory = mobileCategory || walletCategory
     val gameCategory = categoryKey == "game"
     // Resolve the operator only when the normalized four-digit prefix changes.
     // Further digits must not trigger another full catalog filter while typing.
@@ -359,7 +362,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             }
             if (args.purchaseError.isNotBlank()) Text(args.purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
         } else {
-            if (mobileCategory) {
+            if (phoneNumberCategory) {
                 OutlinedTextField(
                     value = args.destination,
                     onValueChange = args.onDestinationChange,
@@ -395,10 +398,12 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                     }
                 }
-                if (detectedOperator == null) {
-                    Text("Masukkan minimal 4 digit awal nomor untuk menampilkan produk sesuai operator.", color = Color(0xFF64748B), fontSize = 12.sp)
-                } else {
-                    Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                if (mobileCategory) {
+                    if (detectedOperator == null) {
+                        Text("Masukkan minimal 4 digit awal nomor untuk menampilkan produk sesuai operator.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    } else {
+                        Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    }
                 }
             } else if (gameCategory) {
                 Text("Masukkan Player ID / User ID", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
