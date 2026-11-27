@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -174,6 +175,7 @@ private data class ProductCardPresentation(
     val showDescription: Boolean
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     // Keep keystrokes local to this screen. Updating MainActivity's destination on
@@ -730,76 +732,143 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             }
-            Surface(
-                color = Color(0xFFEAF8FA),
-                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    if (args.productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                    if (args.productsError.isNotBlank()) Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
-                    if (!args.productsLoading && args.productsError.isBlank() && selectedProductGroup.isNotBlank() && visibleProducts.isEmpty()) {
-                        if (walletCategory) {
-                            Text("Produk untuk ${args.brandFilter} belum tersedia di katalog aktif.", color = Color(0xFF64748B), fontSize = 12.sp)
+            if (args.productsLoading || args.productsError.isNotBlank()) {
+                Surface(
+                    color = Color(0xFFF5F8FC),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (args.productsLoading) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Text("Memuat katalog produk...", color = Color(0xFF64748B), fontSize = 12.sp)
                         } else {
-                            EmptyHistory("Produk belum tersedia", "Produk kategori ini belum tersedia di katalog.")
+                            Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
                         }
                     }
-                    if (selectedProductGroup.isBlank() && !args.productsLoading && args.productsError.isBlank()) {
+                }
+            }
+        }
+    }
+
+    if (selectedProductGroup.isNotBlank()) {
+        ModalBottomSheet(
+            onDismissRequest = { selectedProductGroup = "" },
+            containerColor = Color(0xFFF7F9FC),
+            dragHandle = {
+                Surface(
+                    modifier = Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 38.dp, height = 4.dp),
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFFCBD5E1)
+                ) {}
+            }
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
                         Text(
-                            when {
-                                categoryKey == "pascabayar lainnya" -> "Pilih layanan di atas untuk melanjutkan ke input ID pelanggan."
-                                mobileCategory && detectedOperator == null -> "Masukkan nomor tujuan untuk mendeteksi operator, lalu tekan Pilih Produk."
-                                gameCategory -> "Masukkan Player ID, lalu tekan Pilih Produk untuk melihat voucher game."
-                                else -> "Buka pilihan Produk untuk melihat daftar produk yang tersedia."
-                            },
-                            color = Color(0xFF64748B), fontSize = 12.sp
+                            if (categoryKey == "pascabayar lainnya") "Pilih layanan"
+                            else if (mobileCategory || walletCategory || categoryKey == "token pln") "Pilih nominal"
+                            else "Pilih produk",
+                            color = Color(0xFF172B4D),
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            listOfNotNull(
+                                args.destination.takeIf { it.isNotBlank() },
+                                detectedOperator?.name,
+                                "${visibleProducts.size} produk tersedia"
+                            ).joinToString(" • "),
+                            color = Color(0xFF64748B),
+                            fontSize = 11.sp,
+                            maxLines = 2
                         )
                     }
-                    if (mobileCategory) {
-                        PulsaProductList(
-                            items = pulsaProductItems,
-                            onSelectProduct = args.onSelectProduct
-                        )
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
-                            contentPadding = PaddingValues(vertical = 2.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            itemsIndexed(
-                                items = productCards,
-                                key = { index, card ->
-                                    card.product.optString("id").ifBlank {
-                                        card.product.optString("code").ifBlank { "${card.title}-$index" }
-                                    }
+                    IconButton(onClick = { selectedProductGroup = "" }) {
+                        Icon(Icons.Default.Close, contentDescription = "Tutup pilihan produk", tint = Color(0xFF64748B))
+                    }
+                }
+                if (args.productsLoading) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(150.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = Color(0xFF087EAA))
+                    }
+                } else if (args.productsError.isNotBlank()) {
+                    Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
+                } else if (visibleProducts.isEmpty()) {
+                    EmptyHistory("Produk belum tersedia", "Belum ada produk aktif untuk pilihan ini.")
+                } else if (mobileCategory) {
+                    PulsaProductList(
+                        items = pulsaProductItems,
+                        onSelectProduct = args.onSelectProduct
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
+                        contentPadding = PaddingValues(bottom = 28.dp, top = 2.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        itemsIndexed(
+                            items = productCards,
+                            key = { index, card ->
+                                card.product.optString("id").ifBlank {
+                                    card.product.optString("code").ifBlank { "${card.title}-$index" }
                                 }
-                            ) { _, card ->
-                                Card(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { args.onSelectProduct(card.product) },
-                                    shape = RoundedCornerShape(14.dp),
-                                    border = BorderStroke(1.dp, Color(0xFFE5E8F0)),
-                                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                            }
+                        ) { _, card ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth().clickable { args.onSelectProduct(card.product) },
+                                shape = RoundedCornerShape(15.dp),
+                                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    Surface(
+                                        modifier = Modifier.size(42.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color(0xFFE8F4FA)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Default.ReceiptLong,
+                                                contentDescription = null,
+                                                tint = Color(0xFF087EAA),
+                                                modifier = Modifier.size(21.dp)
+                                            )
+                                        }
+                                    }
                                     Column(
-                                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                        modifier = Modifier.weight(1f),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
-                                            text = card.title,
-                                            color = Color(0xFF263238),
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 2
-                                        )
-                                        Text(
-                                            text = card.price,
-                                            color = Color(0xFF17A2B8),
+                                            card.title,
+                                            color = Color(0xFF1E293B),
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            fontSize = 15.sp
+                                            maxLines = 2
                                         )
                                         if (card.showDescription) {
                                             Text(
@@ -810,7 +879,19 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                                 maxLines = 2
                                             )
                                         }
+                                        Text(
+                                            card.price,
+                                            color = Color(0xFF087EAA),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     }
+                                    Icon(
+                                        Icons.Default.ArrowDropDown,
+                                        contentDescription = null,
+                                        tint = Color(0xFF94A3B8),
+                                        modifier = Modifier.size(19.dp)
+                                    )
                                 }
                             }
                         }
