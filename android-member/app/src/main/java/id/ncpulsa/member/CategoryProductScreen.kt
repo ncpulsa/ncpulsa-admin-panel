@@ -269,10 +269,10 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || walletProviderName(p).equals(args.brandFilter, true))
                 "token pln" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("PLN")
                 "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
-                // TV and TV Kabel are prepaid destinations in the member flow.
-                // Keep TV Pascabayar separate so postpaid inquiries use the correct screen.
-                "tv", "tv kabel" -> !postpaid && tvRelated
-                "tv pascabayar" -> postpaid && tvRelated
+                // Home menu "TV Pascabayar" routes to category "TV".
+                // TV Kabel remains a separate prepaid destination.
+                "tv" -> postpaid && tvRelated
+                "tv kabel" -> !postpaid && tvRelated
                 "pln pascabayar" -> postpaid && listOf("pln", "listrik").any(haystack::contains)
                 "internet pascabayar" -> postpaid && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
                 "telepon pascabayar" -> postpaid && listOf("telepon", "telkom").any(haystack::contains)
