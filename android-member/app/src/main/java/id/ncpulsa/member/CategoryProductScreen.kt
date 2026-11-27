@@ -68,8 +68,20 @@ internal fun isPostpaidCatalogProduct(product: JSONObject): Boolean {
     return type in setOf("postpaid", "pasca", "pascabayar", "postpaidproduct")
 }
 
-private fun catalogCategoryIs(product: JSONObject, expected: String): Boolean =
-    normalizeCatalogKey(product.optString("category")) == normalizeCatalogKey(expected)
+/**
+ * Match both the provider category name and its stable catalog slug. Slugs may
+ * carry a generated suffix, so compare the normalized prefix as well. This keeps
+ * products visible when provider labels differ only by punctuation/spelling.
+ */
+private fun catalogCategoryIs(product: JSONObject, expected: String): Boolean {
+    val expectedKey = normalizeCatalogKey(expected)
+    return listOf(product.optString("category"), product.optString("category_slug"))
+        .map(::normalizeCatalogKey)
+        .any { key -> key == expectedKey || key.startsWith(expectedKey) }
+}
+
+private fun catalogCategoryIsAny(product: JSONObject, vararg expected: String): Boolean =
+    expected.any { catalogCategoryIs(product, it) }
 
 private val walletProviders = listOf("DANA", "OVO", "GoPay", "ShopeePay", "LinkAja", "i.saku", "Sakuku", "DOKU")
 private val nonWalletBrands = listOf("axis", "xl", "indosat", "im3", "telkomsel", "tsel", "tri", "smartfren", "by.u", "byu")
@@ -92,7 +104,8 @@ internal fun walletProviderName(product: JSONObject): String {
 
 internal fun isEWalletCatalogProduct(product: JSONObject): Boolean {
     val category = product.optString("category").trim().lowercase().replace(Regex("[^a-z0-9]"), "")
-    val walletCategory = category.contains("emoney") || category.contains("ewallet") ||
+    val walletCategory = catalogCategoryIsAny(product, "E-Money", "E-Wallet", "Wallet", "Uang Elektronik") ||
+        category.contains("emoney") || category.contains("ewallet") ||
         category.contains("wallet") || category.contains("uangelektronik")
     val provider = walletProviderName(product)
     // Provider may be present in brand, name, description, or SKU code depending on feed format.
@@ -103,7 +116,7 @@ internal fun isEWalletCatalogProduct(product: JSONObject): Boolean {
 }
 
 internal fun isVoucherCatalogProduct(product: JSONObject): Boolean =
-    !isPostpaidCatalogProduct(product) && catalogCategoryIs(product, "Voucher")
+    !isPostpaidCatalogProduct(product) && catalogCategoryIsAny(product, "Voucher", "Voucher Game")
 
 internal fun voucherProviderName(product: JSONObject): String =
     product.optString("brand").trim().ifBlank { product.optString("category").trim() }
@@ -119,7 +132,7 @@ internal fun gameProviderName(product: JSONObject): String {
 }
 
 internal fun isGameCatalogProduct(product: JSONObject): Boolean =
-    !isPostpaidCatalogProduct(product) && catalogCategoryIs(product, "Games")
+    !isPostpaidCatalogProduct(product) && catalogCategoryIsAny(product, "Games", "Game")
 private fun productNominal(product: JSONObject): Double? {
     // Prefer provider-supplied denomination fields; fall back to the product name/code.
     val explicit = listOf("nominal", "amount", "denomination", "product_nominal")
@@ -260,14 +273,15 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         normalizedTvSource.contains(keyword.replace(Regex("[^a-z0-9]"), ""))
                 }
             val matchesCategory = when (categoryKey) {
-                "pulsa" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("Pulsa")
-                "paket data" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("Data")
-                "paket telepon", "paket sms & telepon" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("Paket SMS & Telpon")
+                "pulsa" -> !postpaid && catalogCategoryIsAny(p, "Pulsa")
+                "paket data" -> !postpaid && catalogCategoryIsAny(p, "Data", "Paket Data", "Internet")
+                "paket telepon", "paket sms & telepon" -> !postpaid &&
+                    catalogCategoryIsAny(p, "Paket SMS & Telpon", "Paket SMS & Telepon", "Paket Telepon", "SMS & Telepon")
                 "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
-                "aktivasi voucher" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("Aktivasi Voucher")
-                "aktivasi perdana" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("Aktivasi Perdana")
+                "aktivasi voucher" -> !postpaid && catalogCategoryIsAny(p, "Aktivasi Voucher")
+                "aktivasi perdana" -> !postpaid && catalogCategoryIsAny(p, "Aktivasi Perdana")
                 "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || walletProviderName(p).equals(args.brandFilter, true))
-                "token pln" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("PLN")
+                "token pln" -> !postpaid && catalogCategoryIsAny(p, "PLN", "Token PLN")
                 "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
                 "tv", "tv pascabayar" -> postpaid && tvRelated
                 "tv kabel" -> !postpaid && tvRelated
