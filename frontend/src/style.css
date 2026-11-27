@@ -413,3 +413,46 @@ body:has(.bank-edit-modal)::after{
  border:1px solid #d5e1f1!important;border-radius:14px!important;
  box-shadow:0 24px 80px #10284b38!important;background:#fff!important;
 }
+
+
+/* NcPulsa sidebar: dark charcoal with high-contrast white navigation */
+.sidebar{
+  background:#111827!important;
+  color:#f8fafc!important;
+  border-right:1px solid #263449!important;
+  box-shadow:5px 0 22px #02061730!important;
+}
+.sidebar .logo b{color:#ffffff!important}
+.sidebar .logo small{color:#aebbd0!important}
+.sidebar .nav-label{color:#9aa9bf!important}
+.sidebar .nav-item{
+  color:#f1f5f9!important;
+  background:transparent!important;
+  border:0!important;
+}
+.sidebar .nav-item svg{color:#dbe5f2!important}
+.sidebar .nav-item:hover{
+  background:#263449!important;
+  color:#ffffff!important;
+}
+.sidebar .nav-item:hover svg{color:#ffffff!important}
+.sidebar .nav-item.active{
+  background:#1769e8!important;
+  color:#ffffff!important;
+  box-shadow:inset 3px 0 #8fc1ff!important;
+  font-weight:800!important;
+}
+.sidebar .nav-item.active svg{color:#ffffff!important}
+.sidebar .secure{
+  background:#1e293b!important;
+  border:1px solid #334155!important;
+  color:#eaf2ff!important;
+}
+.sidebar .secure b{color:#ffffff!important}
+.sidebar .secure small{color:#b6c4d8!important}
+.sidebar .icon-btn{
+  background:#1e293b!important;
+  color:#ffffff!important;
+  border-color:#475569!important;
+}
+.sidebar .icon-btn:hover{background:#334155!important;color:#ffffff!important}
