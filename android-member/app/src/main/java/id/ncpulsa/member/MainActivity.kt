@@ -1887,8 +1887,6 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
-    var checkingId by remember { mutableStateOf("") }
-    var checkMessage by remember { mutableStateOf("") }
     var printerError by remember { mutableStateOf("") }
     var printingAddress by remember { mutableStateOf("") }
     var pngBusyId by remember { mutableStateOf("") }
@@ -2385,31 +2383,6 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             }
                         }
                     }
-                    if (status == "pending") {
-                        Button(
-                            onClick = {
-                                checkingId = item.optString("id")
-                                checkMessage = ""
-                                scope.launch {
-                                    try {
-                                        if (isPostpaidCatalogProduct(item))
-                                            NcPulsaApi.checkPostpaid(checkingId, token)
-                                        else NcPulsaApi.checkPrepaid(checkingId, token)
-                                        checkMessage = "Status transaksi diperbarui dari server."
-                                        refresh++
-                                    } catch (e: Exception) {
-                                        checkMessage = e.message ?: "Status belum dapat diperiksa."
-                                    } finally { checkingId = "" }
-                                }
-                            },
-                            enabled = checkingId.isBlank(),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            if (checkingId == item.optString("id")) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
-                            else Text("Cek status transaksi")
-                        }
-                    }
-                    if (checkMessage.isNotBlank()) Text(checkMessage, color = Color.Gray, fontSize = 11.sp)
                 }
             }
         }
