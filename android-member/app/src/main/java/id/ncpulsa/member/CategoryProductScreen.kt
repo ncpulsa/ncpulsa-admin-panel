@@ -230,9 +230,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     }
     var productMenuExpanded by remember { androidx.compose.runtime.mutableStateOf(false) }
     var selectedProductGroup by remember(args.category, args.brandFilter, detectedOperator?.name) {
-        // E-Wallet and game use an explicit provider/product picker.
-        // TV products remain visible immediately; PLN still waits for inquiry.
-        androidx.compose.runtime.mutableStateOf(if (tvCategory) "__ALL__" else "")
+        // E-Wallet, TV, and game use an explicit provider/product picker.
+        // PLN still waits for inquiry before showing selectable products.
+        androidx.compose.runtime.mutableStateOf("")
     }
 
     // Cache category filtering and sorting until the catalog inputs change.
