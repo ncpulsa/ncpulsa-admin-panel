@@ -302,7 +302,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         }
     }
     fun groupName(product: JSONObject): String {
-        if (walletCategory) return walletProviderName(product).ifBlank { "E-Wallet lainnya" }
         val name = product.optString("name").replace(Regex("\\d[\\d.,]*"), " ")
             .replace(Regex("\\s+"), " ").trim()
         return name.ifBlank { product.optString("brand").trim() }.ifBlank { "Produk lainnya" }
@@ -583,7 +582,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 ) {
                     Box {
                         Row(
-                            Modifier.fillMaxWidth().clickable { productMenuExpanded = true }
+                            Modifier.fillMaxWidth().clickable(enabled = productGroups.isNotEmpty()) { productMenuExpanded = true }
                                 .padding(horizontal = 14.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -592,11 +591,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             }
                             Spacer(Modifier.width(13.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Pilih Produk", color = Color(0xFF84949A), fontSize = 12.sp)
+                                Text("Produk", color = Color(0xFF84949A), fontSize = 12.sp)
                                 Text(
-                                    selectedProductGroup.takeUnless { it == "__ALL__" }.orEmpty().ifBlank {
-                                        if (walletCategory) "Pilih provider / produk" else "Pilih produk"
-                                    },
+                                    selectedProductGroup.ifBlank { productGroups.firstOrNull() ?: "Pilih produk" },
                                     color = Color(0xFF263238), fontSize = 15.sp, fontWeight = FontWeight.Medium,
                                     maxLines = 1
                                 )
@@ -604,24 +601,15 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             Icon(Icons.Default.ArrowDropDown, contentDescription = "Pilih produk", tint = Color(0xFF84949A))
                         }
                         DropdownMenu(expanded = productMenuExpanded, onDismissRequest = { productMenuExpanded = false }) {
-                            if (productGroups.isEmpty()) {
+                            DropdownMenuItem(
+                                text = { Text("Semua produk") },
+                                onClick = { selectedProductGroup = ""; productMenuExpanded = false }
+                            )
+                            productGroups.forEach { groupName ->
                                 DropdownMenuItem(
-                                    text = { Text("Produk belum tersedia di katalog") },
-                                    enabled = false,
-                                    onClick = {}
+                                    text = { Text(groupName) },
+                                    onClick = { selectedProductGroup = groupName; productMenuExpanded = false }
                                 )
-                            } else {
-                                DropdownMenuItem(
-                                    text = { Text(if (walletCategory) "Semua nominal" else "Semua produk") },
-                                    onClick = { selectedProductGroup = "__ALL__"; productMenuExpanded = false }
-                                )
-                                // Show provider groups for E-Wallet just like game providers.
-                                productGroups.forEach { groupName ->
-                                    DropdownMenuItem(
-                                        text = { Text(groupName) },
-                                        onClick = { selectedProductGroup = groupName; productMenuExpanded = false }
-                                    )
-                                }
                             }
                         }
                     }
