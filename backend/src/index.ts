@@ -42,7 +42,7 @@ app.get('/api/public/catalog',async c=>{
      LIMIT 1
    ),p.selling_price)) AS selling_price,
    p.product_type,p.provider_stock,p.provider_unlimited_stock,cat.name category_name,cat.slug category_slug
-   FROM products p JOIN categories cat ON cat.id=p.category_id`+clause.bind(...args,limit,offset).all<any>(),
+   FROM products p JOIN categories cat ON cat.id=p.category_id`+clause).bind(...args,limit,offset).all<any>(),
   c.env.DB.prepare("SELECT COUNT(*) total FROM products p JOIN categories cat ON cat.id=p.category_id"+clause).bind(...args).first<any>(),
   c.env.DB.prepare("SELECT DISTINCT cat.name,cat.slug,cat.sort_order FROM categories cat JOIN products p ON p.category_id=cat.id WHERE cat.status='active' AND p.status='active' AND (p.provider_active=1 OR p.provider_sku IS NULL) ORDER BY cat.sort_order ASC,cat.name COLLATE NOCASE ASC").all<any>()
  ]);
