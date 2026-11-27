@@ -17,7 +17,7 @@ export async function settleTransaction(
   status: 'success' | 'failed',
   serialNumber: string | null,
   message: string,
-  source: 'digiflazz_response' | 'digiflazz_webhook',
+  source: 'digiflazz_response' | 'digiflazz_webhook' | 'manual_admin',
   env?: import('./types').Env
 ): Promise<boolean> {
   const now = new Date().toISOString();
