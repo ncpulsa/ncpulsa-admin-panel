@@ -1756,7 +1756,6 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                     }
                 }
             }
-        }
 
             if (showAdminFeeDialog) {
                 AlertDialog(
@@ -1787,6 +1786,9 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                     containerColor = Color.White
                 )
             }
+        }
+
+
     }
         if (selectedDetailItemId.isNotBlank() && receiptPreviewItemId.isBlank()) {
             val detailItem = selectedDetailItem ?: items.firstOrNull { it.optString("id") == selectedDetailItemId }
