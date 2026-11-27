@@ -1513,10 +1513,12 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     if (receiptPreviewItemId.isNotBlank()) {
         val receiptItem = items.firstOrNull { it.optString("id") == receiptPreviewItemId }
         if (receiptItem != null) {
-            var sellingPriceText by remember(receiptPreviewItemId) {
-                mutableStateOf(receiptItem.optLong("selling_price", 0L).toString())
+            val editedSellingPrice = receiptItem.optLong("selling_price", 0L)
+            var showAdminFeeDialog by remember(receiptPreviewItemId) { mutableStateOf(false) }
+            var selectedAdminFee by remember(receiptPreviewItemId) {
+                mutableIntStateOf(printerPrefs.getInt("receipt_admin_fee", 0).coerceIn(0, 15000))
             }
-            val editedSellingPrice = sellingPriceText.toLongOrNull() ?: 0L
+            val adminFeeOptions = listOf(0, 1000, 1600, 1800, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6500, 7500, 10000, 12500, 15000)
             Column(modifier.fillMaxSize().background(Page).statusBarsPadding()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -1548,27 +1550,32 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             fontSize = 17.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
                     }
                     Surface(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp),
-                        color = Color(0xFFFFFEFC), shape = TornReceiptShape(), shadowElevation = 11.dp
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).widthIn(max = 480.dp),
+                        color = Color(0xFFFFFEFC), shape = TornReceiptShape(), shadowElevation = 12.dp
                     ) {
                         Text(
                             formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 20.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 22.dp),
                             color = Color(0xFF303030), fontFamily = FontFamily.Monospace,
-                            fontSize = 10.5.sp, lineHeight = 15.5.sp
+                            fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
+                            lineHeight = if (paperColumns >= 48) 14.sp else 16.sp
                         )
                     }
-                    Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                            OutlinedTextField(
-                                value = sellingPriceText,
-                                onValueChange = { sellingPriceText = it.filter(Char::isDigit).take(12) },
-                                modifier = Modifier.fillMaxWidth(), singleLine = true,
-                                label = { Text("Harga Jual (Rp)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                supportingText = { Text("Harga ini hanya untuk struk dan tidak mengubah transaksi asli.") }
-                            )
-                            Text("Harga Jual: ${rupiah(editedSellingPrice)}", color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Surface(
+                        color = Color(0xFFE4F7F9), shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { showAdminFeeDialog = true }.padding(horizontal = 15.dp, vertical = 15.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("Admin Khusus PPOB", color = Color(0xFF4B5563), fontSize = 14.sp)
+                                Text(rupiah(selectedAdminFee.toLong()), color = Color(0xFF263238), fontSize = 19.sp, fontWeight = FontWeight.Medium)
+                            }
+                            IconButton(onClick = { showAdminFeeDialog = true }) {
+                                Icon(Icons.Default.Edit, contentDescription = "Ubah admin khusus PPOB", tint = Blue)
+                            }
                         }
                     }
                     Text(if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) "Printer terhubung" else "Printer belum terhubung",
@@ -1608,6 +1615,35 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                     }
                     }
                 }
+            }
+            if (showAdminFeeDialog) {
+                AlertDialog(
+                    onDismissRequest = { showAdminFeeDialog = false },
+                    title = { Text("Pilih Admin Khusus PPOB", color = Color(0xFF173B45), fontWeight = FontWeight.Bold) },
+                    text = {
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(0.dp)
+                        ) {
+                            adminFeeOptions.forEach { amount ->
+                                Text(
+                                    if (amount == 0) "0" else rupiah(amount.toLong()).removePrefix("Rp").trim(),
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        selectedAdminFee = amount
+                                        printerPrefs.edit().putInt("receipt_admin_fee", amount).apply()
+                                        showAdminFeeDialog = false
+                                    }.padding(horizontal = 2.dp, vertical = 13.dp),
+                                    color = Color(0xFF263238), fontSize = 17.sp
+                                )
+                                if (amount != adminFeeOptions.last()) Divider(color = Color(0xFF303030), thickness = 1.dp)
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showAdminFeeDialog = false }) { Text("Batal", color = Blue) }
+                    },
+                    containerColor = Color.White
+                )
             }
         }
         if (showPrinterSettings) {
