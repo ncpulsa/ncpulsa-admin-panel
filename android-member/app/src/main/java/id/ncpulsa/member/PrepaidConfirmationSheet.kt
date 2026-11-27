@@ -88,7 +88,7 @@ internal fun PrepaidConfirmationSheet(
                 Divider(color = Color(0xFFE5E7EB))
                 PrepaidSummaryRow("Produk", productLabel)
                 HorizontalDivider(color = Color(0xFFE5E7EB))
-                PrepaidSummaryRow("Harga Modal", rupiah(price))
+                PrepaidSummaryRow("Total Bayar", rupiah(price))
                 HorizontalDivider(color = Color(0xFFE5E7EB))
                 PrepaidSummaryRow("Cashback (Premium)", rupiah(referralBalance))
                 if (error.isNotBlank()) {
