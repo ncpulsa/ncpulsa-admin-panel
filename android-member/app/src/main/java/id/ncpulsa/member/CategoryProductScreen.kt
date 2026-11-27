@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -49,7 +50,8 @@ internal data class CategoryScreenArgs(
     val plnChecking: Boolean = false,
     val plnDetailsVisible: Boolean = false,
     val onCheckPln: () -> Unit = {},
-    val onDismissPlnDetails: () -> Unit = {}
+    val onDismissPlnDetails: () -> Unit = {},
+    val onScanQr: () -> Unit = {}
 )
 
 private val walletProviders = listOf("DANA", "OVO", "GoPay", "ShopeePay", "LinkAja", "i.saku", "Sakuku", "DOKU")
@@ -360,6 +362,11 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                             modifier = Modifier.weight(1f), singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             label = { Text("Nomor Pengisian *") },
+                            trailingIcon = {
+                                IconButton(onClick = args.onScanQr) {
+                                    Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR PLN", tint = Color(0xFF17A2B8))
+                                }
+                            },
                             shape = RoundedCornerShape(12.dp)
                         )
                         OutlinedButton(
@@ -373,7 +380,23 @@ internal fun CategoryProductScreen(args: CategoryScreenArgs) {
                         }
                     }
                     if (args.plnInquiry != null) {
-                        Text("Nomor pelanggan terverifikasi: " + args.plnInquiry.optString("customer_name"), color = Color(0xFF16803C), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16803C), modifier = Modifier.size(17.dp))
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Nomor pelanggan terverifikasi", color = Color(0xFF16803C), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                Text(
+                                    args.plnInquiry.optString("customer_name").ifBlank { "-" },
+                                    color = Color(0xFF16803C),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2
+                                )
+                            }
+                        }
                     } else {
                         Text("Masukkan nomor meter/ID pelanggan, lalu tekan Cek untuk mengetahui nama dan tarif daya.", color = Color(0xFF64748B), fontSize = 12.sp)
                     }
