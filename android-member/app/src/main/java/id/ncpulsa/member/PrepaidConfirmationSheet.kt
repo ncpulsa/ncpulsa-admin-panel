@@ -53,7 +53,9 @@ internal fun PrepaidConfirmationSheet(
         }
     }
     val price = product.optLong("selling_price", 0L)
-    val insufficientBalance = balance < price
+    val serverInsufficientBalance = error.contains("saldo", true) &&
+        (error.contains("cukup", true) || error.contains("kurang", true) || error.contains("insufficient", true))
+    val insufficientBalance = balance < price || serverInsufficientBalance
     val shortage = (price - balance).coerceAtLeast(0L)
 
     Dialog(
@@ -100,13 +102,17 @@ internal fun PrepaidConfirmationSheet(
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEC)), shape = RoundedCornerShape(12.dp)) {
                         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("SALDO TIDAK MENCUKUPI", color = Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text("Saldo kurang ${rupiah(shortage)}. Silakan isi saldo sebelum melanjutkan transaksi.", color = Color(0xFFB42318), fontSize = 12.sp)
+                            Text(
+                                if (shortage > 0L) "Saldo kurang ${rupiah(shortage)}. Silakan isi saldo sebelum melanjutkan transaksi."
+                                else error.ifBlank { "Saldo akun belum mencukupi. Perbarui saldo sebelum mencoba kembali." },
+                                color = Color(0xFFB42318), fontSize = 12.sp
+                            )
                         }
                     }
                 }
                 HorizontalDivider(color = Color(0xFFE5E7EB))
                 PrepaidSummaryRow("Cashback (Premium)", rupiah(referralBalance))
-                if (error.isNotBlank()) {
+                if (error.isNotBlank() && !insufficientBalance) {
                     Spacer(Modifier.height(12.dp))
                     Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
                 }
