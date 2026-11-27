@@ -207,7 +207,9 @@ async function quotePrice(db:D1Database,userId:string,productId:string){
  const rule=await db.prepare(`SELECT * FROM price_rules WHERE (scope='level' AND level=?) OR (scope='product' AND scope_id=?) OR (scope='category' AND scope_id=?) OR (scope='brand' AND scope_id=?) OR scope='default' ORDER BY CASE scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END LIMIT 1`).bind(row.level,productId,row.category_id,row.brand||'').first<any>();
  let price=Number(row.selling_price);
  if(rule){if(rule.markup_type==='fixed')price=Number(row.cost_price)+Number(rule.markup_value);else if(rule.markup_type==='percent')price=Math.ceil(Number(row.cost_price)*(1+Number(rule.markup_value)/100));else if(rule.markup_type==='manual')price=Number(rule.markup_value);}else if(row.pricing_mode==='manual'){price=Number(row.selling_price);}
- if(!Number.isSafeInteger(price)||price<Number(row.cost_price))throw new Error('Aturan harga menghasilkan harga tidak valid');
+ if(!Number.isSafeInteger(price))throw new Error('Aturan harga menghasilkan harga tidak valid');
+ // Never sell below provider cost: invalid legacy markup is safely clamped to break-even.
+ price=Math.max(Number(row.cost_price),price);
  return {cost_price:Number(row.cost_price),selling_price:price,source:rule?`rule_${rule.scope}`:row.pricing_mode==='manual'?'manual_product':'product_default',product:row};
 }
 app.get('/api/pricing/quote',async c=>{try{const q=await quotePrice(c.env.DB,String(c.req.query('user_id')||''),String(c.req.query('product_id')||''));return c.json({cost_price:q.cost_price,selling_price:q.selling_price,profit:q.selling_price-q.cost_price,source:q.source});}catch(e){return c.json({error:e instanceof Error?e.message:'Harga gagal dihitung'},400);}});
