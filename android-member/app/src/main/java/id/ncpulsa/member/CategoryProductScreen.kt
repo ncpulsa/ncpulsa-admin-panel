@@ -2,7 +2,6 @@ package id.ncpulsa.member
 
 import id.ncpulsa.member.transaction.pulsa.detectIndonesianOperator
 import id.ncpulsa.member.transaction.pulsa.filterProductsForOperator
-import id.ncpulsa.member.transaction.pulsa.PulsaOperatorStatus
 import id.ncpulsa.member.transaction.pulsa.PulsaDestinationEntry
 
 import androidx.compose.foundation.clickable
@@ -376,7 +375,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 )
             } else {
                 Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                if (mobileCategory) PulsaOperatorStatus(operatorName = detectedOperator?.name)
                 OutlinedTextField(
                     value = args.destination,
                     onValueChange = args.onDestinationChange,
