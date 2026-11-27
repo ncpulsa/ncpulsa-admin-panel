@@ -214,20 +214,43 @@ fun OmniPascabayarScreen(
                                       }
                                     }
                                   }
+                                  function copyLabel(node) {
+                                    return [
+                                      node.innerText, node.textContent, node.value,
+                                      node.getAttribute && node.getAttribute('aria-label'),
+                                      node.getAttribute && node.getAttribute('title'),
+                                      node.getAttribute && node.getAttribute('data-testid')
+                                    ].filter(Boolean).join(' ').trim();
+                                  }
                                   function tryCopyButton() {
-                                    if (!isSuccess()) return;
+                                    if (!isSuccess()) return false;
                                     scanPaymentText();
-                                    if (copyAttempted) return;
-                                    var nodes = document.querySelectorAll('button,[role="button"],input[type="button"]');
+                                    if (copyAttempted) return true;
+                                    var nodes = document.querySelectorAll(
+                                      'button,[role="button"],input[type="button"],a,[aria-label],[title]'
+                                    );
                                     for (var i = 0; i < nodes.length; i++) {
                                       var node = nodes[i];
-                                      var label = ((node.innerText || node.textContent || node.value || '') + '').trim();
-                                      if (/^(salin|copy)$/i.test(label)) {
-                                        copyAttempted = true;
-                                        try { node.click(); } catch(e) {}
-                                        return;
+                                      var label = copyLabel(node);
+                                      if (!/(^|\\b)(salin|copy)(\\b|$)/i.test(label)) continue;
+                                      if (node.disabled || node.getAttribute('aria-disabled') === 'true') continue;
+                                      var rect = node.getBoundingClientRect();
+                                      if (rect.width <= 0 || rect.height <= 0) continue;
+                                      // Search the button and nearby containers for the displayed 9-digit code first.
+                                      var parent = node;
+                                      for (var depth = 0; depth < 4 && parent; depth++, parent = parent.parentElement) {
+                                        var nearbyText = (parent.innerText || parent.textContent || '');
+                                        var nearbyCode = nearbyText.match(/(?:^|\\D)(\\d{3}[\\s\\u00a0-]*\\d{3}[\\s\\u00a0-]*\\d{3})(?!\\d)/);
+                                        if (nearbyCode) { send(nearbyCode[1]); break; }
                                       }
+                                      copyAttempted = true;
+                                      try {
+                                        node.click();
+                                        node.dispatchEvent(new MouseEvent('click', {bubbles:true,cancelable:true,view:window}));
+                                      } catch(e) {}
+                                      return true;
                                     }
+                                    return false;
                                   }
                                   function routeChanged() {
                                     if (!isSuccess()) return;
@@ -236,8 +259,8 @@ fun OmniPascabayarScreen(
                                       var attempts = 0;
                                       var timer = setInterval(function() {
                                         attempts++;
-                                        tryCopyButton();
-                                        if (attempts >= 40) clearInterval(timer);
+                                        var clicked = tryCopyButton();
+                                        if (clicked || attempts >= 40) clearInterval(timer);
                                       }, 300);
                                     }
                                   }
