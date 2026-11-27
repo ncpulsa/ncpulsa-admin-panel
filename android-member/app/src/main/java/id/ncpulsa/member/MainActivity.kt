@@ -555,7 +555,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         val categoryForCatalog = selectedCategory
         val needsCatalog = categoryForCatalog != null && (
             destinationConfirmed ||
-                categoryForCatalog in setOf("Game", "E-Wallet", "Voucher", "Pascabayar Lainnya", "Omni Pascabayar") ||
+                categoryForCatalog in setOf("Game", "E-Wallet", "Voucher", "PLN Pascabayar", "Pascabayar Lainnya", "Omni Pascabayar") ||
                 categoryForCatalog.startsWith("Pascabayar:")
             )
         if (!needsCatalog) {
@@ -567,7 +567,51 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         try {
             val response = NcPulsaApi.products(token)
             val rows = response.optJSONArray("items")
-            products = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+            val fetchedProducts = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+            products = fetchedProducts
+
+            // PLN Pascabayar is a direct-entry service: resolve its provider
+            // product automatically so the member goes straight to the customer ID.
+            if (categoryForCatalog == "PLN Pascabayar") {
+                val plnCandidates = fetchedProducts.filter { product ->
+                    if (!isPostpaidCatalogProduct(product)) false
+                    else {
+                        val source = listOf(
+                            product.optString("name"),
+                            product.optString("brand"),
+                            product.optString("category"),
+                            product.optString("category_slug"),
+                            product.optString("code"),
+                            product.optString("description")
+                        ).joinToString(" ").lowercase()
+                        source.contains("pln") || source.contains("listrik")
+                    }
+                }
+                val exactPlnCandidates = plnCandidates.filter { product ->
+                    listOf(
+                        product.optString("name"),
+                        product.optString("category"),
+                        product.optString("category_slug")
+                    ).any { value ->
+                        val key = value.lowercase().replace(Regex("[^a-z0-9]"), "")
+                        key in setOf("plnpascabayar", "plnpostpaid", "tagihanpln")
+                    }
+                }
+                val directPlnProduct = exactPlnCandidates.singleOrNull() ?: plnCandidates.singleOrNull()
+                if (directPlnProduct != null) {
+                    selectedProduct = directPlnProduct
+                    inquiry = null
+                    postpaidReviewVisible = false
+                    purchaseError = ""
+                } else {
+                    selectedProduct = null
+                    productsError = if (plnCandidates.isEmpty()) {
+                        "Layanan PLN Pascabayar belum tersedia di katalog aktif."
+                    } else {
+                        "Layanan PLN Pascabayar belum dapat ditentukan secara aman karena ada beberapa produk yang cocok."
+                    }
+                }
+            }
         } catch (e: Exception) {
             productsError = e.message ?: "Katalog produk gagal dimuat."
         } finally { productsLoading = false }
