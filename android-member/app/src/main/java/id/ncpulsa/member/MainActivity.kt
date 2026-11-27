@@ -1171,7 +1171,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             },
             onPay = {
                 purchaseScope.launch {
-                    val amountDue = inquiry?.optLong("customer_amount", inquiry.optLong("total_amount")) ?: 0L
+                    val amountDue = inquiry?.let { it.optLong("customer_amount", it.optLong("total_amount")) } ?: 0L
                     if (balance < amountDue) {
                         purchaseError = "Saldo tidak mencukupi. Total tagihan ${rupiah(amountDue)}, saldo tersedia ${rupiah(balance)}, kekurangan ${rupiah(amountDue - balance)}. Silakan isi saldo terlebih dahulu."
                         return@launch
