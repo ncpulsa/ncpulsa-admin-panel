@@ -18,7 +18,8 @@ export default function PublicCatalog() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true); setError('');
+    setLoading(true);
+    setError('');
     const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
     if (search.trim()) params.set('search', search.trim());
     if (category) params.set('category', category);
@@ -28,46 +29,94 @@ export default function PublicCatalog() {
         if (!response.ok) throw new Error(data.error || 'Katalog gagal dimuat');
         return data;
       })
-      .then(data => { if (active) { setItems(data.items || []); setCategories(data.categories || []); setTotal(Number(data.total || 0)); } })
+      .then(data => {
+        if (active) {
+          setItems(data.items || []);
+          setCategories(data.categories || []);
+          setTotal(Number(data.total || 0));
+        }
+      })
       .catch(e => { if (active) setError(e.message || 'Koneksi gagal'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [search, category, offset]);
 
-  function chooseCategory(value: string) { setCategory(value); setOffset(0); }
-  return <main style={{ minHeight: '100vh', background: '#f4f7fb', color: '#172033', fontFamily: 'Inter,system-ui,sans-serif' }}>
-    <header style={{ background: '#0b4f9c', color: '#fff', padding: '24px max(18px, calc((100% - 1120px)/2))' }}>
-      <div style={{ maxWidth: 1120, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-        <div><div style={{ fontSize: 12, letterSpacing: 2, opacity: .8 }}>KATALOG PRODUK RESMI</div><h1 style={{ margin: '6px 0', fontSize: 28 }}>NcPulsa</h1><div style={{ opacity: .85, fontSize: 14 }}>Daftar produk dan harga jual yang tersedia</div></div>
-        <a href="/" style={{ color: '#fff', border: '1px solid #ffffff88', borderRadius: 10, padding: '9px 14px', textDecoration: 'none', fontSize: 13 }}>Panel Admin</a>
+  function chooseCategory(value: string) {
+    setCategory(value);
+    setOffset(0);
+  }
+
+  return <main className="catalog-page">
+    <style>{`
+      .catalog-page{height:100vh;height:100dvh;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;background:#f3f6fb;color:#18263d;font-family:Arial,Helvetica,sans-serif}
+      .catalog-header{position:sticky;top:0;z-index:5;background:#0755a5;color:#fff;box-shadow:0 2px 9px #102b4a20}
+      .catalog-header-inner{max-width:920px;margin:auto;padding:17px 16px 15px}
+      .catalog-brand{display:flex;align-items:center;gap:10px}
+      .catalog-logo{width:38px;height:38px;display:grid;place-items:center;border-radius:10px;background:#ffffff20;font-size:17px;font-weight:800}
+      .catalog-brand-name{font-size:19px;font-weight:800;letter-spacing:.2px}
+      .catalog-subtitle{font-size:11px;color:#d5e8ff;margin-top:3px}
+      .catalog-content{max-width:920px;margin:0 auto;padding:15px 12px 32px}
+      .catalog-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(135px,190px);gap:8px;margin-bottom:13px}
+      .catalog-tools input,.catalog-tools select{width:100%;height:43px;min-width:0;border:1px solid #d7e0ec;border-radius:8px;background:#fff;color:#24364e;padding:0 12px;font-size:13px;outline:none}
+      .catalog-tools input:focus,.catalog-tools select:focus{border-color:#3985d5;box-shadow:0 0 0 2px #3985d51a}
+      .catalog-list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 13px;background:#fff;border:1px solid #e1e8f1;border-bottom:0;border-radius:9px 9px 0 0}
+      .catalog-list-head strong{font-size:14px;color:#1c2e48}
+      .catalog-list-head span{font-size:11px;color:#718198}
+      .catalog-list{background:#fff;border:1px solid #e1e8f1;border-radius:0 0 9px 9px;overflow:hidden}
+      .catalog-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:13px;border-bottom:1px solid #edf1f6}
+      .catalog-row:last-child{border-bottom:0}
+      .catalog-product-name{font-size:13px;line-height:1.4;font-weight:700;color:#20334e;overflow-wrap:anywhere}
+      .catalog-product-meta{font-size:10px;color:#8190a4;margin-top:4px;line-height:1.4}
+      .catalog-price{font-size:14px;font-weight:800;color:#075db8;text-align:right;white-space:nowrap}
+      .catalog-stock{font-size:10px;color:#1b9867;text-align:right;margin-top:4px}
+      .catalog-empty,.catalog-loading,.catalog-error{padding:28px 14px;text-align:center;font-size:12px;color:#74849a}
+      .catalog-error{color:#b42332;background:#fff0f0}
+      .catalog-pagination{display:flex;align-items:center;justify-content:center;gap:12px;margin:15px 0}
+      .catalog-pagination button{height:36px;padding:0 14px;border:1px solid #d5dfec;border-radius:8px;background:#fff;color:#24405f;font-size:12px;font-weight:700}
+      .catalog-pagination button:disabled{opacity:.4}
+      .catalog-pagination span{font-size:11px;color:#6d7d93}
+      .catalog-footer{text-align:center;color:#96a2b2;font-size:10px;padding:10px 0 5px}
+      @media(max-width:520px){.catalog-header-inner{padding:14px 13px}.catalog-content{padding:12px 9px 25px}.catalog-tools{grid-template-columns:1fr;gap:7px}.catalog-tools input,.catalog-tools select{height:42px}.catalog-row{padding:12px 10px;gap:8px}.catalog-product-name{font-size:12px}.catalog-price{font-size:13px}.catalog-list-head{padding:11px 10px}}
+    `}</style>
+    <header className="catalog-header">
+      <div className="catalog-header-inner">
+        <div className="catalog-brand">
+          <div className="catalog-logo">N</div>
+          <div><div className="catalog-brand-name">NcPulsa</div><div className="catalog-subtitle">Daftar produk dan harga terbaru</div></div>
+        </div>
       </div>
     </header>
-    <section style={{ maxWidth: 1120, margin: '0 auto', padding: '22px 16px 48px' }}>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
-        <input aria-label="Cari produk" placeholder="Cari nama produk, kode, atau operator…" value={search} onChange={e => { setSearch(e.target.value); setOffset(0); }} style={{ flex: '1 1 260px', minWidth: 0, padding: 13, border: '1px solid #d5deea', borderRadius: 10, background: '#fff', fontSize: 14 }} />
-        <select aria-label="Pilih kategori" value={category} onChange={e => chooseCategory(e.target.value)} style={{ flex: '0 1 220px', padding: 13, border: '1px solid #d5deea', borderRadius: 10, background: '#fff', fontSize: 14 }}>
-          <option value="">Semua kategori</option>{categories.map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+    <section className="catalog-content">
+      <div className="catalog-tools">
+        <input aria-label="Cari produk" placeholder="Cari nama produk atau kode…" value={search} onChange={e => { setSearch(e.target.value); setOffset(0); }} />
+        <select aria-label="Pilih kategori" value={category} onChange={e => chooseCategory(e.target.value)}>
+          <option value="">Semua kategori</option>
+          {categories.map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
         </select>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 12 }}><b>Daftar Produk</b><span style={{ color: '#64748b', fontSize: 13 }}>{total.toLocaleString('id-ID')} produk</span></div>
-      {error && <div role="alert" style={{ padding: 14, background: '#fee2e2', borderRadius: 10, color: '#991b1b' }}>{error}</div>}
-      {loading ? <div style={{ padding: 36, textAlign: 'center', color: '#64748b' }}>Memuat daftar produk…</div> :
-        items.length === 0 ? <div style={{ padding: 36, textAlign: 'center', background: '#fff', borderRadius: 12, color: '#64748b' }}>Belum ada produk yang dipublikasikan.</div> :
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,260px),1fr))', gap: 12 }}>
-          {items.map(p => <article key={p.id} style={{ background: '#fff', border: '1px solid #e1e8f0', borderRadius: 12, padding: 15, boxShadow: '0 2px 8px #14213d08' }}>
-            <div style={{ color: '#64748b', fontSize: 11, marginBottom: 7 }}>{p.category_name} · {p.product_type === 'postpaid' ? 'Pascabayar' : 'Prabayar'}</div>
-            <b style={{ display: 'block', fontSize: 15, lineHeight: 1.4 }}>{p.name}</b>
-            <div style={{ color: '#64748b', fontSize: 12, marginTop: 5 }}>{p.provider_sku || 'Produk NcPulsa'}{p.brand ? ' · ' + p.brand : ''}</div>
-            <div style={{ color: '#0b4f9c', fontWeight: 800, fontSize: 19, marginTop: 14 }}>{money(p.selling_price)}</div>
-            <div style={{ color: '#64748b', fontSize: 11, marginTop: 6 }}>{p.provider_unlimited_stock === 1 ? 'Status: Tersedia' : 'Stok: ' + Number(p.provider_stock || 0)}</div>
+      <div className="catalog-list-head"><strong>Daftar Harga Produk</strong><span>{total.toLocaleString('id-ID')} produk</span></div>
+      <div className="catalog-list">
+        {error ? <div className="catalog-error" role="alert">{error}</div> :
+          loading ? <div className="catalog-loading">Memuat daftar produk…</div> :
+          items.length === 0 ? <div className="catalog-empty">Produk tidak ditemukan.</div> :
+          items.map(p => <article className="catalog-row" key={p.id}>
+            <div>
+              <div className="catalog-product-name">{p.name}</div>
+              <div className="catalog-product-meta">{p.provider_sku || 'Produk NcPulsa'} · {p.category_name}{p.brand ? ' · ' + p.brand : ''}</div>
+              <div className="catalog-product-meta">{p.product_type === 'postpaid' ? 'Pascabayar' : 'Prabayar'}</div>
+            </div>
+            <div>
+              <div className="catalog-price">{money(p.selling_price)}</div>
+              <div className="catalog-stock">{p.provider_unlimited_stock === 1 || Number(p.provider_stock || 0) > 0 ? 'Tersedia' : 'Stok terbatas'}</div>
+            </div>
           </article>)}
-        </div>}
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 22 }}>
-        <button disabled={offset === 0 || loading} onClick={() => setOffset(Math.max(0, offset - limit))} style={{ padding: '9px 16px', border: '1px solid #cbd5e1', borderRadius: 9, background: '#fff' }}>Sebelumnya</button>
-        <span style={{ fontSize: 13, color: '#64748b' }}>{total ? Math.floor(offset / limit) + 1 : 0} / {Math.max(1, Math.ceil(total / limit))}</span>
-        <button disabled={offset + limit >= total || loading} onClick={() => setOffset(offset + limit)} style={{ padding: '9px 16px', border: '1px solid #cbd5e1', borderRadius: 9, background: '#fff' }}>Berikutnya</button>
       </div>
-      <footer style={{ textAlign: 'center', color: '#94a3b8', fontSize: 12, marginTop: 36 }}>© {new Date().getFullYear()} NcPulsa · Katalog harga publik</footer>
+      <div className="catalog-pagination">
+        <button disabled={offset === 0 || loading} onClick={() => setOffset(Math.max(0, offset - limit))}>Sebelumnya</button>
+        <span>{total ? Math.floor(offset / limit) + 1 : 0} / {Math.max(1, Math.ceil(total / limit))}</span>
+        <button disabled={offset + limit >= total || loading} onClick={() => setOffset(offset + limit)}>Berikutnya</button>
+      </div>
+      <div className="catalog-footer">© {new Date().getFullYear()} NcPulsa</div>
     </section>
   </main>;
 }
