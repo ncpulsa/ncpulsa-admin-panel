@@ -26,7 +26,25 @@ internal fun filterProductsForOperator(
 ): List<org.json.JSONObject> {
     if (operator == null) return emptyList()
     return products.filter { product ->
-        val haystack = "${product.optString("name")} ${product.optString("brand")} ${product.optString("category")} ${product.optString("code")}".lowercase()
-        operator.aliases.any(haystack::contains)
+        val aliases = operator.aliases.map { it.lowercase().replace(Regex("[^a-z0-9]"), "") }
+        val descriptiveFields = listOf(
+            product.optString("brand"),
+            product.optString("category"),
+            product.optString("name")
+        )
+        val descriptiveMatch = descriptiveFields.any { field ->
+            aliases.any { alias ->
+                alias.isNotBlank() && Regex(
+                    "(^|[^a-z0-9])" + Regex.escape(alias) + "([^a-z0-9]|$)",
+                    RegexOption.IGNORE_CASE
+                ).containsMatchIn(field)
+            }
+        }
+        // SKU codes are less structured; only accept an operator prefix so an
+        // incidental substring (for example "xl" inside another code) cannot
+        // leak a different operator's products into this list.
+        val normalizedCode = product.optString("code").lowercase().replace(Regex("[^a-z0-9]"), "")
+        val codeMatch = aliases.any { alias -> alias.isNotBlank() && normalizedCode.startsWith(alias) }
+        descriptiveMatch || codeMatch
     }
 }
