@@ -602,17 +602,27 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                     Box(Modifier.fillMaxWidth()) {
                         Button(
-                            onClick = { productMenuExpanded = true },
+                            onClick = {
+                                if (walletCategory) {
+                                    // E-Wallet: one tap immediately reveals all denominations
+                                    // for the provider already selected on the previous screen.
+                                    selectedProductGroup = "__ALL__"
+                                } else {
+                                    productMenuExpanded = true
+                                }
+                            },
                             enabled = !args.productsLoading && (!phoneNumberCategory || args.destination.filter(Char::isDigit).length >= 8),
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                         ) {
                             Text("Pilih Produk", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.width(8.dp))
-                            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                            if (!walletCategory) {
+                                Spacer(Modifier.width(8.dp))
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                            }
                         }
-                        DropdownMenu(expanded = productMenuExpanded, onDismissRequest = { productMenuExpanded = false }) {
+                        DropdownMenu(expanded = productMenuExpanded && !walletCategory, onDismissRequest = { productMenuExpanded = false }) {
                             if (productGroups.isEmpty()) {
                                 DropdownMenuItem(
                                     text = { Text("Produk belum tersedia di katalog") },
