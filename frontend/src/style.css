@@ -369,15 +369,15 @@ button.secondary:hover,.btn-secondary:hover,.secondary-button:hover{background:#
 .sidebar .icon-btn{background:#fff!important;color:#42566f!important;border-color:#d6e0eb!important}
 
 /* Popup edit member/kategori/saldo/password dan edit produk */
-body:has(.panel[style*="marginTop: 18px"])::after,
-body:has(.panel[style*="marginTop: 20px"])::after,
-body:has(.secret-help[style*="marginTop:18px"])::after{
+body:has(.panel[style*="margin-top: 18px"])::after,
+body:has(.panel[style*="margin-top: 20px"])::after,
+body:has(.secret-help[style*="margin-top:18px"])::after{
   content:"";position:fixed;inset:0;background:rgba(12,25,46,.48);
   backdrop-filter:blur(3px);z-index:90;
 }
-.panel[style*="marginTop: 18px"],
-.panel[style*="marginTop: 20px"],
-.secret-help[style*="marginTop:18px"]{
+.panel[style*="margin-top: 18px"],
+.panel[style*="margin-top: 20px"],
+.secret-help[style*="margin-top:18px"]{
   position:fixed!important;left:50%!important;top:50%!important;
   transform:translate(-50%,-50%)!important;z-index:91!important;
   width:min(680px,calc(100vw - 28px))!important;
@@ -386,19 +386,19 @@ body:has(.secret-help[style*="marginTop:18px"])::after{
   border-radius:14px!important;box-shadow:0 24px 80px #10284b38!important;
   background:#fff!important;
 }
-.panel[style*="marginTop: 18px"] .panel-head,
-.panel[style*="marginTop: 20px"] .panel-head,
-.secret-help[style*="marginTop:18px"] .panel-head{
+.panel[style*="margin-top: 18px"] .panel-head,
+.panel[style*="margin-top: 20px"] .panel-head,
+.secret-help[style*="margin-top:18px"] .panel-head{
   position:sticky;top:-22px;background:#fff;z-index:2;padding:8px 0 13px;
 }
-.panel[style*="marginTop: 18px"] .form-grid,
-.panel[style*="marginTop: 20px"] .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.panel[style*="margin-top: 18px"] .form-grid,
+.panel[style*="margin-top: 20px"] .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:600px){
- .panel[style*="marginTop: 18px"] .form-grid,
- .panel[style*="marginTop: 20px"] .form-grid{grid-template-columns:1fr}
- .panel[style*="marginTop: 18px"],
- .panel[style*="marginTop: 20px"],
- .secret-help[style*="marginTop:18px"]{padding:16px!important;width:calc(100vw - 20px)!important}
+ .panel[style*="margin-top: 18px"] .form-grid,
+ .panel[style*="margin-top: 20px"] .form-grid{grid-template-columns:1fr}
+ .panel[style*="margin-top: 18px"],
+ .panel[style*="margin-top: 20px"],
+ .secret-help[style*="margin-top:18px"]{padding:16px!important;width:calc(100vw - 20px)!important}
 }
 
 
