@@ -4,7 +4,6 @@ import id.ncpulsa.member.transaction.pulsa.detectIndonesianOperator
 import id.ncpulsa.member.transaction.pulsa.filterProductsForOperator
 import id.ncpulsa.member.transaction.pulsa.PulsaDestinationEntry
 import id.ncpulsa.member.transaction.pulsa.PulsaProductPicker
-import id.ncpulsa.member.transaction.pulsa.PulsaProductCard
 import id.ncpulsa.member.transaction.pulsa.PulsaProductList
 import id.ncpulsa.member.transaction.pulsa.PulsaOperatorStatus
 
@@ -687,67 +686,57 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         )
                     } else {
                         LazyColumn(
-                                                modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
-                                                contentPadding = PaddingValues(vertical = 2.dp),
-                                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                itemsIndexed(
-                                                    items = productCards,
-                                                    key = { index, card ->
-                                                        card.product.optString("id").ifBlank {
-                                                            card.product.optString("code").ifBlank { "${card.title}-$index" }
-                                                        }
-                                                    }
-                                                ) { _, card ->
-                                                    if (mobileCategory) {
-                                                        PulsaProductCard(
-                                                            title = card.title,
-                                                            price = card.price,
-                                                            description = card.description,
-                                                            showDescription = card.showDescription,
-                                                            onClick = { args.onSelectProduct(card.product) }
-                                                        )
-                                                    } else {
-                                                        Card(
-                                                            modifier = Modifier
-                                                                .fillMaxWidth()
-                                                                .clickable { args.onSelectProduct(card.product) },
-                                                            shape = RoundedCornerShape(14.dp),
-                                                            border = BorderStroke(1.dp, Color(0xFFE5E8F0)),
-                                                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                                                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                                                        ) {
-                                                            Column(
-                                                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                                                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                                                            ) {
-                                                                Text(
-                                                                    text = card.title,
-                                                                    color = Color(0xFF263238),
-                                                                    fontSize = 16.sp,
-                                                                    fontWeight = FontWeight.Medium,
-                                                                    maxLines = 2
-                                                                )
-                                                                Text(
-                                                                    text = card.price,
-                                                                    color = Color(0xFF17A2B8),
-                                                                    fontWeight = FontWeight.SemiBold,
-                                                                    fontSize = 15.sp
-                                                                )
-                                                                if (card.showDescription) {
-                                                                    Text(
-                                                                        card.description,
-                                                                        color = Color(0xFF64748B),
-                                                                        fontSize = 11.sp,
-                                                                        lineHeight = 15.sp,
-                                                                        maxLines = 2
-                                                                    )
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
+                            contentPadding = PaddingValues(vertical = 2.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            itemsIndexed(
+                                items = productCards,
+                                key = { index, card ->
+                                    card.product.optString("id").ifBlank {
+                                        card.product.optString("code").ifBlank { "${card.title}-$index" }
+                                    }
+                                }
+                            ) { _, card ->
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { args.onSelectProduct(card.product) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFE5E8F0)),
+                                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                                ) {
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = card.title,
+                                            color = Color(0xFF263238),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 2
+                                        )
+                                        Text(
+                                            text = card.price,
+                                            color = Color(0xFF17A2B8),
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 15.sp
+                                        )
+                                        if (card.showDescription) {
+                                            Text(
+                                                card.description,
+                                                color = Color(0xFF64748B),
+                                                fontSize = 11.sp,
+                                                lineHeight = 15.sp,
+                                                maxLines = 2
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
