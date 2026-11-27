@@ -310,10 +310,11 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     val productGroups = remember(categoryProducts) { categoryProducts.map(::groupName).distinct().sorted() }
     // Never expose the product list until the user explicitly chooses a group.
     // "__ALL__" is selected only from the picker, never used as the initial state.
+    // Match the proven product-list behavior from APK run 45940212578:
+    // show all category products immediately; the picker only narrows the list.
     val visibleProducts = remember(categoryProducts, selectedProductGroup) {
         when {
-            selectedProductGroup.isBlank() -> emptyList()
-            selectedProductGroup == "__ALL__" -> categoryProducts
+            selectedProductGroup.isBlank() || selectedProductGroup == "__ALL__" -> categoryProducts
             else -> categoryProducts.filter { groupName(it) == selectedProductGroup }
         }
     }
