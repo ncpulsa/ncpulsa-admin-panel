@@ -1327,7 +1327,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         } else PostpaidFlowScreen(
             modifier = Modifier.fillMaxSize(),
             reviewMode = postpaidReviewVisible,
-            isDirectPostpaidService = selectedCategory in setOf("PLN Pascabayar", "Internet Pascabayar", "GAS Pascabayar"),
+            isDirectPostpaidService = true, // Semua layanan Pascabayar memakai alur input -> cek tagihan -> detail -> bayar/batal.
             product = currentProduct,
             destination = destination,
             onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
