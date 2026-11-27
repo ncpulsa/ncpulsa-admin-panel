@@ -309,8 +309,10 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     val productGroups = remember(categoryProducts) { categoryProducts.map(::groupName).distinct().sorted() }
     // Match APK run 45940212578: show all available category products immediately.
     // The picker is optional and only narrows the visible list.
-    val visibleProducts = remember(categoryProducts, selectedProductGroup) {
+    val visibleProducts = remember(categoryProducts, selectedProductGroup, gameCategory, args.destination) {
         when {
+            // Game flow: require Player/User ID before allowing product selection.
+            gameCategory && args.destination.isBlank() -> emptyList()
             selectedProductGroup.isBlank() || selectedProductGroup == "__ALL__" -> categoryProducts
             else -> categoryProducts.filter { groupName(it) == selectedProductGroup }
         }
@@ -573,6 +575,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 }
             }
             if (productGroups.isNotEmpty() &&
+                (!gameCategory || args.destination.isNotBlank()) &&
                 (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "e-wallet", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || categoryKey.contains("pascabayar"))) {
                 Surface(
                     color = Color(0xFFEAF8FA), shape = RoundedCornerShape(15.dp),
@@ -590,7 +593,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             }
                             Spacer(Modifier.width(13.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Produk", color = Color(0xFF84949A), fontSize = 12.sp)
+                                Text("Pilih Produk", color = Color(0xFF84949A), fontSize = 12.sp)
                                 Text(
                                     selectedProductGroup.ifBlank { productGroups.firstOrNull() ?: "Pilih produk" },
                                     color = Color(0xFF263238), fontSize = 15.sp, fontWeight = FontWeight.Medium,
