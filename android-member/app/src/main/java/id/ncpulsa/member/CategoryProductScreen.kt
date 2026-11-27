@@ -71,8 +71,10 @@ internal fun walletProviderName(product: JSONObject): String {
         }.orEmpty()
 }
 
-internal fun isEWalletCatalogProduct(product: JSONObject): Boolean =
-    product.optString("category").trim().equals("E-Money", true) && walletProviderName(product).isNotBlank()
+internal fun isEWalletCatalogProduct(product: JSONObject): Boolean {
+    val category = product.optString("category").trim().lowercase().replace(Regex("[^a-z0-9]"), "")
+    return category in setOf("emoney", "ewallet", "wallet") && walletProviderName(product).isNotBlank()
+}
 
 internal fun isVoucherCatalogProduct(product: JSONObject): Boolean =
     !product.optString("product_type").equals("postpaid", true) &&
@@ -222,7 +224,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
                 "aktivasi voucher" -> !postpaid && providerCategory.equals("Aktivasi Voucher", true)
                 "aktivasi perdana" -> !postpaid && providerCategory.equals("Aktivasi Perdana", true)
-                "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || walletProviderName(p).equals(args.brandFilter, true))
+                "e-wallet" -> !postpaid && isEWalletCatalogProduct(p)
                 "token pln" -> !postpaid && providerCategory.equals("PLN", true)
                 "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
                 "tv", "tv kabel" -> providerCategory.equals("TV", true) || providerCategory.equals("TV Kabel", true)
