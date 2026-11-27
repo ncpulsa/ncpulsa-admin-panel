@@ -33,7 +33,7 @@ fun ContactSupportScreen(
         modifier.fillMaxSize().background(Color(0xFFF4F7FB))
     ) {
         Surface(
-            color = Color(0xFF087F9B),
+            color = Color(0xFF17A2B8),
             shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
             shadowElevation = 4.dp
         ) {
