@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import org.json.JSONObject
@@ -620,23 +621,52 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         }
                     }
                     if (args.plnInquiry != null) {
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16803C), modifier = Modifier.size(17.dp))
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16803C), modifier = Modifier.size(16.dp))
                                 Text("Nomor pelanggan terverifikasi", color = Color(0xFF16803C), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "No. Pengisian",
+                                    modifier = Modifier.weight(0.38f),
+                                    color = Color(0xFF475569),
+                                    fontSize = 12.sp
+                                )
+                                Text(
+                                    args.plnInquiry.optString("customer_no").ifBlank { args.destination },
+                                    modifier = Modifier.weight(0.62f),
+                                    color = Color(0xFF263238),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.End,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "Nama Pelanggan",
+                                    modifier = Modifier.weight(0.38f),
+                                    color = Color(0xFF475569),
+                                    fontSize = 12.sp
+                                )
                                 Text(
                                     args.plnInquiry.optString("customer_name").ifBlank { "-" },
-                                    modifier = Modifier.fillMaxWidth().basicMarquee(
+                                    modifier = Modifier.weight(0.62f).basicMarquee(
                                         iterations = Int.MAX_VALUE,
                                         initialDelayMillis = 1000
                                     ),
                                     color = Color(0xFF16803C),
-                                    fontSize = 13.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.End,
                                     maxLines = 1,
                                     softWrap = false
                                 )
