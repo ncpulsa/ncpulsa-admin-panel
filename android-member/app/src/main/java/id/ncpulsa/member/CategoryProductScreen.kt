@@ -307,10 +307,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         return name.ifBlank { product.optString("brand").trim() }.ifBlank { "Produk lainnya" }
     }
     val productGroups = remember(categoryProducts) { categoryProducts.map(::groupName).distinct().sorted() }
-    // Never expose the product list until the user explicitly chooses a group.
-    // "__ALL__" is selected only from the picker, never used as the initial state.
-    // Match the proven product-list behavior from APK run 45940212578:
-    // show all category products immediately; the picker only narrows the list.
+    // Match APK run 45940212578: show all available category products immediately.
+    // The picker is optional and only narrows the visible list.
     val visibleProducts = remember(categoryProducts, selectedProductGroup) {
         when {
             selectedProductGroup.isBlank() || selectedProductGroup == "__ALL__" -> categoryProducts
@@ -574,7 +572,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             }
-            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "e-wallet", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || categoryKey.contains("pascabayar")) {
+            if (productGroups.isNotEmpty() &&
+                (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "e-wallet", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || categoryKey.contains("pascabayar"))) {
                 Surface(
                     color = Color(0xFFEAF8FA), shape = RoundedCornerShape(15.dp),
                     border = BorderStroke(1.dp, Color(0xFFD6ECEF)),
@@ -630,13 +629,26 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             EmptyHistory("Produk belum tersedia", "Produk kategori ini belum tersedia di katalog.")
                         }
                     }
-                    if (selectedProductGroup.isBlank() && !args.productsLoading && args.productsError.isBlank()) {
+                    if (selectedProductGroup.isBlank() && categoryProducts.isEmpty() &&
+                        !args.productsLoading && args.productsError.isBlank()) {
+                        when {
+                            mobileCategory && detectedOperator == null -> Text(
+                                "Masukkan minimal 4 digit awal nomor untuk menampilkan produk sesuai operator.",
+                                color = Color(0xFF64748B), fontSize = 12.sp
+                            )
+                            walletCategory -> EmptyHistory(
+                                "Produk belum tersedia",
+                                "Produk ${args.brandFilter.ifBlank { "E-Wallet" }} belum tersedia di katalog aktif."
+                            )
+                            else -> EmptyHistory(
+                                "Produk belum tersedia",
+                                "Belum ada produk aktif untuk kategori ini."
+                            )
+                        }
+                    }
+                    if (gameCategory && args.destination.isBlank() && categoryProducts.isNotEmpty()) {
                         Text(
-                            if (mobileCategory && detectedOperator == null)
-                                "Masukkan nomor tujuan untuk mendeteksi operator, lalu tekan Pilih Produk."
-                            else if (gameCategory)
-                                "Masukkan Player ID, lalu tekan Pilih Produk untuk melihat voucher game."
-                            else "Buka pilihan Produk untuk melihat daftar produk yang tersedia.",
+                            "Masukkan Player ID / User ID sebelum memilih produk game.",
                             color = Color(0xFF64748B), fontSize = 12.sp
                         )
                     }
