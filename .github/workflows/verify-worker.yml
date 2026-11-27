@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "backend/**"
+      - "frontend/**"
       - "database/**"
       - "package.json"
       - "package-lock.json"
