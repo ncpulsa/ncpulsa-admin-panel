@@ -1272,6 +1272,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         } else PostpaidFlowScreen(
             modifier = Modifier.fillMaxSize(),
             reviewMode = postpaidReviewVisible,
+            isPlnPascabayar = selectedCategory == "PLN Pascabayar",
             product = currentProduct,
             destination = destination,
             onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
@@ -3310,6 +3311,7 @@ private fun OmniReviewScreen(
 private fun PostpaidFlowScreen(
     modifier: Modifier = Modifier,
     reviewMode: Boolean,
+    isPlnPascabayar: Boolean = false,
     product: JSONObject,
     destination: String,
     onDestinationChange: (String) -> Unit,
@@ -3389,11 +3391,27 @@ private fun PostpaidFlowScreen(
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !busy,
                             singleLine = true,
-                            label = { Text("Nomor Tujuan / ID Pelanggan") },
-                            placeholder = { Text("Masukkan nomor tujuan") },
+                            label = { Text(if (isPlnPascabayar) "Nomor Meter / ID Pelanggan PLN" else "Nomor Tujuan / ID Pelanggan") },
+                            placeholder = { Text(if (isPlnPascabayar) "Masukkan nomor meter PLN" else "Masukkan nomor tujuan") },
                             leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null, tint = Blue) },
                             shape = RoundedCornerShape(12.dp)
                         )
+                        if (isPlnPascabayar) {
+                            Button(
+                                onClick = onCheck,
+                                enabled = !busy && destination.filter(Char::isDigit).length >= 5,
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                if (busy) {
+                                    CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("MEMERIKSA TAGIHAN")
+                                } else {
+                                    Text("CEK TAGIHAN", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                     }
                 }
                 if (error.isNotBlank()) PostpaidStatusCard("CEK TAGIHAN GAGAL", error, "error")
@@ -3469,7 +3487,7 @@ private fun PostpaidFlowScreen(
             }
         }
 
-        Surface(color = Color.White, shadowElevation = 8.dp) {
+        if (!isPlnPascabayar || reviewMode) Surface(color = Color.White, shadowElevation = 8.dp) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 when {
                     !reviewMode -> Button(
