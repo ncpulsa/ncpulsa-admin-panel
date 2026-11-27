@@ -328,7 +328,7 @@ routes.get('/products', async c => {
   // as the member-facing price.
   const rows = await c.env.DB.prepare(`SELECT p.id,p.name,p.brand,p.provider_sku AS code,p.provider_description AS description,
     COALESCE(
-      (SELECT up.selling_price FROM user_prices up WHERE up.user_id=u.id AND up.product_id=p.id LIMIT 1),
+      (SELECT up.selling_price FROM user_prices up WHERE up.user_id=u.id AND up.product_id=p.id AND up.selling_price>=p.cost_price LIMIT 1),
       CASE
         WHEN (SELECT pr.markup_type FROM price_rules pr
           WHERE (pr.scope='level' AND pr.level=u.level)
