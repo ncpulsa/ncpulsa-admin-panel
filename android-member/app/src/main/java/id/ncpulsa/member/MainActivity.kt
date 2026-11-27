@@ -1270,7 +1270,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 Icon(
                     Icons.Default.AccountBalanceWallet,
                     contentDescription = null,
-                    tint = Color(0xFFD58A16),
+                    tint = Blue,
                     modifier = Modifier.size(34.dp)
                 )
             },
@@ -1340,7 +1340,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         purchaseError = ""
                         onDeposit()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Blue),
                     shape = RoundedCornerShape(10.dp)
                 ) {
                     Icon(Icons.Default.AddCircle, contentDescription = null)
