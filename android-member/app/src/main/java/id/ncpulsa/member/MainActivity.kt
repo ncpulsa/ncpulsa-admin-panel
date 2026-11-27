@@ -1193,8 +1193,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         Toast.makeText(context, purchaseNotice, Toast.LENGTH_LONG).show()
                         onOpenHistory()
                     } catch (e: Exception) {
-                        purchaseError = e.message ?: "Pembayaran gagal dikirim."
-                        onOpenHistory()
+                        val message = e.message ?: "Pembayaran gagal dikirim."
+                        purchaseError = message
+                        val insufficient = message.contains("saldo", true) &&
+                            (message.contains("cukup", true) || message.contains("kurang", true) || message.contains("insufficient", true))
+                        if (insufficient) onRefresh() else onOpenHistory()
                     } finally { purchaseBusy = false }
                 }
             }
@@ -1248,8 +1251,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         onRefresh()
                         onOpenHistory()
                     } catch (e: Exception) {
-                        purchaseError = e.message ?: "Permintaan transaksi gagal."
-                        onOpenHistory()
+                        val message = e.message ?: "Permintaan transaksi gagal."
+                        purchaseError = message
+                        val insufficient = message.contains("saldo", true) &&
+                            (message.contains("cukup", true) || message.contains("kurang", true) || message.contains("insufficient", true))
+                        if (insufficient) onRefresh() else onOpenHistory()
                     } finally {
                         purchaseBusy = false
                     }
