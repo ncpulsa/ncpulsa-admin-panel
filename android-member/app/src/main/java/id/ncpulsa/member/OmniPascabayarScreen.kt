@@ -151,16 +151,15 @@ fun OmniPascabayarScreen(
                                   function reportCode() {
                                     if (sent || !isSuccess()) return;
                                     var text = (document.body && (document.body.innerText || document.body.textContent)) || '';
-                                    // Accept only the 9-digit code adjacent to the visible Salin/Copy action.
-                                    var m = text.match(/(\d{3}[ \u00a0]*\d{3}[ \u00a0]*\d{3})[\s\S]{0,80}(?:Salin|Copy)/i);
-                                    if (!m) {
-                                      m = text.match(/(?:Salin|Copy)[\s\S]{0,80}(\d{3}[ \u00a0]*\d{3}[ \u00a0]*\d{3})/i);
-                                    }
-                                    if (m && window.NcPulsaBridge) {
-                                      var code = m[1].replace(/\D/g, '');
-                                      if (code.length === 9) {
+                                    // Payment code is displayed as three groups (e.g. 118 413 633).
+                                    // Do not depend on the position/order of the Salin button.
+                                    var matches = text.match(/(?:^|\\D)(\\d{3}(?:[\\s\\u00a0-]+\\d{3}){2})(?!\\d)/g) || [];
+                                    for (var i = 0; i < matches.length; i++) {
+                                      var code = matches[i].replace(/\\D/g, '');
+                                      if (code.length === 9 && window.NcPulsaBridge) {
                                         sent = true;
                                         window.NcPulsaBridge.onPaymentCode(code);
+                                        return;
                                       }
                                     }
                                   }
@@ -172,7 +171,15 @@ fun OmniPascabayarScreen(
                                     if (!sent && !observer) {
                                       observer = new MutationObserver(function() { reportCode(); });
                                       observer.observe(document.documentElement, {subtree:true, childList:true, characterData:true});
-                                      setTimeout(function() { if (!sent && observer) observer.disconnect(); }, 15000);
+                                      var attempts = 0;
+                                      var retry = setInterval(function() {
+                                        attempts++;
+                                        reportCode();
+                                        if (sent || attempts >= 48) {
+                                          clearInterval(retry);
+                                          if (observer) observer.disconnect();
+                                        }
+                                      }, 250);
                                     }
                                   }
                                   ['pushState','replaceState'].forEach(function(name) {
