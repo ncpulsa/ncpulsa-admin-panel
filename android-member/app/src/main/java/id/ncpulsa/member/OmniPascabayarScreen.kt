@@ -1,6 +1,8 @@
 package id.ncpulsa.member
 
 import android.annotation.SuppressLint
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Handler
@@ -19,12 +21,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,10 +37,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 private const val TELKOMSEL_OMNI_URL = "https://www.telkomsel.com/shops/channel/o2o/"
 
 /**
- * SmartServer-style Omni flow:
- * - watch the Telkomsel finish/success URL
- * - extract the 9-digit payment code from URL path/query only
- * - no QR, OCR, clipboard, DOM polling or response interception
+ * Omni code capture:
+ * - arm capture only after Telkomsel's /success route is reached
+ * - observe WebView copy events and Android clipboard changes
+ * - never debit balance here; the code is only forwarded to Review Pembelian
  */
 private class OmniPaymentCodeBridge(
     private val onCode: (String) -> Unit,
@@ -44,6 +48,7 @@ private class OmniPaymentCodeBridge(
     private val onProcessing: () -> Unit
 ) {
     private var lastCode: String? = null
+    @Volatile private var awaitingCode = false
     private val mainHandler = Handler(Looper.getMainLooper())
 
     @JavascriptInterface
@@ -51,17 +56,37 @@ private class OmniPaymentCodeBridge(
         val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
         val host = uri.host.orEmpty().lowercase()
         if ((host == "telkomsel.com" || host.endsWith(".telkomsel.com")) &&
-            uri.path.orEmpty().contains("/success", ignoreCase = true)
+            Regex("/shops/channel/o2o/\\d+/success(?:[?#]|$)", RegexOption.IGNORE_CASE)
+                .containsMatchIn(uri.path.orEmpty() + (uri.query?.let { "?$it" } ?: ""))
         ) {
+            awaitingCode = true
             mainHandler.post { onProcessing() }
         }
     }
 
     @JavascriptInterface
     fun onPaymentCode(raw: String) {
-        val digits = raw.filter(Char::isDigit)
+        acceptCandidate(raw)
+    }
+
+    @JavascriptInterface
+    fun onCopyText(raw: String) {
+        acceptCandidate(raw)
+    }
+
+    fun onClipboardChanged(raw: String) {
+        acceptCandidate(raw)
+    }
+
+    private fun acceptCandidate(raw: String) {
+        if (!awaitingCode) return
+        val match = Regex("(?<!\\d)(\\d{3}[\\s\\u00A0-]*\\d{3}[\\s\\u00A0-]*\\d{3})(?!\\d)")
+            .find(raw) ?: return
+        val digits = match.value.filter(Char::isDigit)
         if (digits.length != 9 || digits == lastCode) return
         lastCode = digits
+        awaitingCode = false
+        android.util.Log.d("NcPulsaOmni", "Payment code captured (9 digits)")
         mainHandler.post { onCode(digits) }
     }
 
@@ -77,6 +102,7 @@ fun OmniPascabayarScreen(
     onCodeStatus: (String) -> Unit
 ) {
     var processing by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val bridge = remember(onCodeDetected, onCodeStatus) {
         OmniPaymentCodeBridge(
             onCode = { code ->
@@ -90,6 +116,21 @@ fun OmniPascabayarScreen(
             },
             onProcessing = { processing = true }
         )
+    }
+
+    DisposableEffect(context, bridge) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val listener = ClipboardManager.OnPrimaryClipChangedListener {
+            val text = runCatching {
+                val clip = clipboard.primaryClip
+                if (clip != null && clip.itemCount > 0) {
+                    clip.getItemAt(0).coerceToText(context)?.toString().orEmpty()
+                } else ""
+            }.getOrDefault("")
+            if (text.isNotBlank()) bridge.onClipboardChanged(text)
+        }
+        clipboard.addPrimaryClipChangedListener(listener)
+        onDispose { clipboard.removePrimaryClipChangedListener(listener) }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -116,6 +157,7 @@ fun OmniPascabayarScreen(
                             val host = uri.host.orEmpty().lowercase()
                             if (host != "telkomsel.com" && !host.endsWith(".telkomsel.com")) return
                             if (!uri.path.orEmpty().contains("/success", ignoreCase = true)) return
+                            bridge.onUrlChanged(url)
                             processing = true
                             if (handledUrl != url) {
                                 handledUrl = url
@@ -138,48 +180,58 @@ fun OmniPascabayarScreen(
                             inspectFinishUrl(url)
                             val host = Uri.parse(url).host.orEmpty().lowercase()
                             if (host != "telkomsel.com" && !host.endsWith(".telkomsel.com")) return
-                            // Telkomsel Omni may change route with SPA history API without a full page load.
-                            // Watch only URL transitions; no QR/OCR or continuous page scanning.
+                            // Observe the exact copy action used by the Omni payment-code screen.
+                            // The native ClipboardManager listener below is the fallback for WebView clipboard writes.
                             val routeWatcher = """
                                 (function() {
                                   if (window.__ncOmniWatcherInstalled) return;
                                   window.__ncOmniWatcherInstalled = true;
-                                  var sent = false;
+                                  var copyAttempted = false;
                                   function isSuccess() {
-                                    return /\/shops\/channel\/o2o\/\d+\/success(?:[?#]|$)/i.test(location.href);
+                                    return /\\/shops\\/channel\\/o2o\\/\\d+\\/success(?:[?#]|$)/i.test(location.href);
                                   }
-                                  function reportCode() {
-                                    if (sent || !isSuccess()) return;
-                                    var text = (document.body && (document.body.innerText || document.body.textContent)) || '';
-                                    // Payment code is displayed as three groups (e.g. 118 413 633).
-                                    // Do not depend on the position/order of the Salin button.
-                                    var matches = text.match(/(?:^|\D)(\d{3}(?:[\s\u00a0-]+\d{3}){2})(?!\d)/g) || [];
-                                    for (var i = 0; i < matches.length; i++) {
-                                      var code = matches[i].replace(/\D/g, '');
-                                      if (code.length === 9 && window.NcPulsaBridge) {
-                                        sent = true;
-                                        window.NcPulsaBridge.onPaymentCode(code);
+                                  function send(text) {
+                                    if (!text || !isSuccess() || !window.NcPulsaBridge) return;
+                                    try { window.NcPulsaBridge.onCopyText(String(text)); } catch(e) {}
+                                  }
+                                  document.addEventListener('copy', function(event) {
+                                    try {
+                                      var copied = event.clipboardData && event.clipboardData.getData('text/plain');
+                                      if (copied) send(copied);
+                                    } catch(e) {}
+                                  }, true);
+                                  try {
+                                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                                      var originalWriteText = navigator.clipboard.writeText.bind(navigator.clipboard);
+                                      navigator.clipboard.writeText = function(text) {
+                                        send(text);
+                                        return originalWriteText(text);
+                                      };
+                                    }
+                                  } catch(e) {}
+                                  function tryCopyButton() {
+                                    if (copyAttempted || !isSuccess()) return;
+                                    var nodes = document.querySelectorAll('button,[role="button"],input[type="button"]');
+                                    for (var i = 0; i < nodes.length; i++) {
+                                      var node = nodes[i];
+                                      var label = ((node.innerText || node.textContent || node.value || '') + '').trim();
+                                      if (/^(salin|copy)$/i.test(label)) {
+                                        copyAttempted = true;
+                                        try { node.click(); } catch(e) {}
                                         return;
                                       }
                                     }
                                   }
-                                  var observer = null;
                                   function routeChanged() {
                                     if (!isSuccess()) return;
                                     try { window.NcPulsaBridge.onUrlChanged(location.href); } catch(e) {}
-                                    reportCode();
-                                    if (!sent && !observer) {
-                                      observer = new MutationObserver(function() { reportCode(); });
-                                      observer.observe(document.documentElement, {subtree:true, childList:true, characterData:true});
+                                    if (!copyAttempted) {
                                       var attempts = 0;
-                                      var retry = setInterval(function() {
+                                      var timer = setInterval(function() {
                                         attempts++;
-                                        reportCode();
-                                        if (sent || attempts >= 48) {
-                                          clearInterval(retry);
-                                          if (observer) observer.disconnect();
-                                        }
-                                      }, 250);
+                                        tryCopyButton();
+                                        if (copyAttempted || attempts >= 20) clearInterval(timer);
+                                      }, 300);
                                     }
                                   }
                                   ['pushState','replaceState'].forEach(function(name) {
