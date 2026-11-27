@@ -594,7 +594,11 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 Text("Pilih Produk", color = Color(0xFF84949A), fontSize = 12.sp)
                                 Text(
                                     selectedProductGroup.takeUnless { it == "__ALL__" }.orEmpty().ifBlank {
-                                        if (walletCategory) "Lihat semua nominal" else "Pilih produk"
+                                        when {
+                                            walletCategory -> "Lihat semua nominal"
+                                            tvCategory -> "Semua produk"
+                                            else -> "Pilih produk"
+                                        }
                                     },
                                     color = Color(0xFF263238), fontSize = 15.sp, fontWeight = FontWeight.Medium,
                                     maxLines = 1
