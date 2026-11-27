@@ -394,7 +394,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 shape = RoundedCornerShape(12.dp)
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (args.category == "Pulsa" || args.category == "Paket Data" || args.category == "Paket Telepon" || args.category == "E-Wallet" || args.category == "Token PLN" || args.category.contains("Pascabayar")) {
+                if (phoneNumberCategory || categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln") || categoryKey.contains("pascabayar")) {
                     OutlinedButton(
                         onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
                         shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
