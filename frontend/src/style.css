@@ -199,3 +199,63 @@ footer{color:#64748b;border-top-color:#e2e8f0}
 .secure{background:#18345a;border-color:#294d7b}
 @media(max-width:900px){.toast-notice{top:70px;left:14px;right:14px;max-width:none}}
 @media(max-width:520px){.toast-notice{top:65px;left:10px;right:10px;padding:11px 12px;font-size:12px}}
+
+
+/* NcPulsa classic server-pulsa admin layout */
+:root{color-scheme:light}
+body,.app,.main{background:#f4f7fb!important;color:#1e293b}
+.sidebar{width:258px;flex-basis:258px;background:#fff!important;border-right:1px solid #e3eaf3!important;box-shadow:4px 0 18px #20385808!important;padding:20px 13px!important}
+.main{margin-left:258px;width:calc(100% - 258px)}
+.logo{padding:4px 10px 24px!important;border-bottom:1px solid #edf1f6;margin-bottom:16px}
+.logo b{color:#152b4b}.logo small{color:#8795a9}
+.nav-group{margin:0 0 13px}
+.nav-label{padding:10px 12px 7px!important;color:#8a98aa!important;font-size:9px!important;letter-spacing:1.1px!important}
+.nav-item{color:#52627a!important;border-radius:8px!important;min-height:39px!important;padding:9px 12px!important;font-size:12px!important;margin:2px 0!important}
+.nav-item:hover{background:#f1f6fd!important;color:#1769aa!important}
+.nav-item.active{background:#eaf3ff!important;color:#1769aa!important;box-shadow:inset 3px 0 #1769aa!important;font-weight:700}
+.secure{background:#f0f7ff!important;border:1px solid #dceafa!important;color:#1769aa!important}
+.secure small{color:#7187a3!important}
+.topbar{height:66px!important;min-height:66px!important;padding:0 28px!important;background:#fff!important;border-bottom:1px solid #e5ebf3!important}
+.content{max-width:none!important;padding:26px 28px 36px!important}
+.page-heading{padding:0 0 17px;border-bottom:1px solid #e7edf5;margin-bottom:20px!important}
+.page-heading h1{color:#172b4d!important;font-size:24px!important;font-weight:800}
+.page-heading .muted{color:#8190a5!important}
+.stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px!important}
+.stat,.panel{background:#fff!important;border:1px solid #e1e8f1!important;border-radius:10px!important;box-shadow:0 2px 8px #263c5a08!important;color:#1e293b!important}
+.stat{min-height:112px!important;padding:17px!important}
+.stat-top{color:#64748b!important;font-weight:600}
+.stat strong{color:#172b4d!important;font-size:24px!important}
+.stat small{color:#8996a8!important}
+.stat-icon{background:#edf5ff!important;color:#1769aa!important}
+.panel{padding:18px!important}
+.panel h3,.panel h4{color:#1e3556!important}
+.panel-grid{gap:14px!important;margin-top:14px!important}
+.primary{background:#1769aa!important;box-shadow:none!important;border-radius:7px!important}
+.primary:hover{background:#12578f!important}
+button:disabled{cursor:not-allowed}
+input:not([type=checkbox]):not([type=radio]),select,textarea{color:#24364f}
+input::placeholder,textarea::placeholder{color:#8997aa;opacity:1}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#4b91d4!important;box-shadow:0 0 0 2px #1769aa1a}
+.table-wrap{border:1px solid #e2e9f2!important;border-radius:9px!important;background:#fff!important}
+table{font-size:12px!important}
+th{background:#f2f6fb!important;color:#50627b!important;font-weight:700!important}
+td{color:#34445d!important}
+th,td{border-bottom:1px solid #edf1f6!important;padding:12px!important}
+tr:hover td{background:#f8fbff!important}
+.toast-notice{top:76px!important;right:22px!important}
+@media(max-width:900px){
+ .sidebar{width:270px!important;flex-basis:270px!important}
+ .main{margin-left:0!important;width:100%!important}
+ .content{padding:19px 16px 30px!important}
+ .topbar{padding:0 16px!important}
+ .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:520px){
+ .content{padding:16px 12px 26px!important}
+ .page-heading h1{font-size:21px!important}
+ .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ .stat{padding:12px!important;min-height:100px!important}
+ .stat strong{font-size:18px!important}
+ .panel{padding:13px!important}
+ .toast-notice{top:68px!important;left:10px!important;right:10px!important;max-width:none!important}
+}
