@@ -251,6 +251,14 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         args.products.filter { p ->
             val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")} ${p.optString("description")}".lowercase()
             val postpaid = isPostpaidCatalogProduct(p)
+            val dedicatedPostpaidService = listOf(
+                "pln", "listrik", "internet", "indihome", "speedy", "wifi",
+                "tv kabel", "telepon", "telkom", "gas", "elpiji", "pgas",
+                "bpjs", "kesehatan", "ketenagakerjaan", "pdhm", "pdam", "omni"
+            ).any { service ->
+                haystack.replace(Regex("[^a-z0-9]"), "")
+                    .contains(service.replace(Regex("[^a-z0-9]"), ""))
+            }
             val providerCategory = p.optString("category").trim()
             val normalizedProviderCategory = normalizeCatalogKey(providerCategory)
             // TV products in the supplier catalog are not always labeled "TV";
@@ -285,7 +293,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 "pln pascabayar" -> postpaid && listOf("pln", "listrik").any(haystack::contains)
                 "internet pascabayar" -> postpaid && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
                 "telepon pascabayar" -> postpaid && listOf("telepon", "telkom").any(haystack::contains)
-                "pascabayar lainnya" -> postpaid
+                "pascabayar lainnya" -> postpaid && !dedicatedPostpaidService
                 "gas pascabayar" -> postpaid && listOf("gas", "elpiji", "pgas").any(haystack::contains)
                 "bpjs pascabayar" -> postpaid && listOf("bpjs", "kesehatan", "ketenagakerjaan").any(haystack::contains)
                 "pdhm pascabayar" -> postpaid && listOf("pdhm", "pdam", "air").any(haystack::contains)
