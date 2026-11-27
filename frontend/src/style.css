@@ -154,3 +154,21 @@ body{background:#f3f6ff;color:#15213d}
 .cs-compose textarea{flex:1;min-width:0;resize:vertical;min-height:44px;max-height:130px;border:1px solid #d7e1f0;border-radius:10px;padding:11px;color:#172341;background:#fff;font:inherit;font-size:12px}
 .cs-empty{display:grid;place-items:center;flex:1;padding:30px;text-align:center;color:#71809c;font-size:12px}
 @media(max-width:760px){.cs-layout{grid-template-columns:1fr;min-height:0}.cs-ticket-list{max-height:250px}.cs-chat{min-height:460px}.cs-messages{max-height:400px}.cs-message{max-width:90%}}
+
+
+.cs-back{display:none;border:1px solid #dce5f5;background:#f5f8fd;color:#31517e;border-radius:9px;padding:8px 10px;font:inherit;font-size:11px;font-weight:700;white-space:nowrap}
+.cs-chat-title{min-width:0;flex:1}
+.cs-chat-head{flex-wrap:wrap}
+@media(max-width:760px){
+ .cs-layout{grid-template-columns:minmax(0,1fr);min-height:0}
+ .cs-layout:not(.cs-mobile-chat-open) .cs-chat{display:none}
+ .cs-layout.cs-mobile-chat-open .cs-inbox{display:none}
+ .cs-layout.cs-mobile-chat-open .cs-chat{display:flex;min-height:calc(100dvh - 245px);height:auto}
+ .cs-layout.cs-mobile-chat-open .cs-messages{max-height:none;min-height:220px}
+ .cs-layout.cs-mobile-chat-open .cs-chat-head{align-items:flex-start}
+ .cs-back{display:inline-flex;align-items:center;justify-content:center}
+ .cs-ai-hidden-mobile{display:none}
+ .cs-compose{align-items:stretch;flex-direction:column}
+ .cs-compose textarea{width:100%;min-height:88px}
+ .cs-compose .primary{width:100%;justify-content:center}
+}
