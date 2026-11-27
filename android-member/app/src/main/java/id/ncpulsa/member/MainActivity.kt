@@ -706,12 +706,24 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                 CategoryShortcut("Token PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "Token PLN" }
                                 CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
                             }
+                            // Empat shortcut per baris. Provider utama E-Wallet
+                            // dapat dibuka langsung tanpa melewati daftar penyedia.
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                CategoryShortcut("E-Wallet", Icons.Default.AccountBalanceWallet) {
-                                    destination = ""
-                                    selectedWalletBrand = ""
-                                    destinationConfirmed = false
-                                    selectedCategory = "E-Wallet"
+                                CategoryShortcut("DANA", Icons.Default.AccountBalanceWallet) {
+                                    destination = ""; destinationConfirmed = false
+                                    selectedWalletBrand = "DANA"; selectedCategory = "E-Wallet"
+                                }
+                                CategoryShortcut("OVO", Icons.Default.AccountBalanceWallet) {
+                                    destination = ""; destinationConfirmed = false
+                                    selectedWalletBrand = "OVO"; selectedCategory = "E-Wallet"
+                                }
+                                CategoryShortcut("GoPay", Icons.Default.AccountBalanceWallet) {
+                                    destination = ""; destinationConfirmed = false
+                                    selectedWalletBrand = "GoPay"; selectedCategory = "E-Wallet"
+                                }
+                                CategoryShortcut("E-Wallet\nLainnya", Icons.Default.Wallet) {
+                                    destination = ""; destinationConfirmed = false
+                                    selectedWalletBrand = ""; selectedCategory = "E-Wallet"
                                 }
                             }
                             if (showAllCategories) {
