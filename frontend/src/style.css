@@ -349,3 +349,54 @@ button.warning:hover,.btn-warning:hover,.warning-button:hover{background:#d89432
 button.secondary:hover,.btn-secondary:hover,.secondary-button:hover{background:#565e64!important}
 @media(max-width:900px){.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:520px){.stat-grid>.stat strong{font-size:19px!important}.stat-grid>.stat{min-height:106px!important}}
+
+
+/* Sidebar terang dan form tindakan sebagai dialog, bukan panel panjang */
+.sidebar{
+  background:#ffffff!important;
+  color:#1b2b45!important;
+  border-right:1px solid #dce5f1!important;
+  box-shadow:5px 0 22px #19345b12!important;
+}
+.logo b{color:#17345b!important}
+.logo small{color:#7c8ba3!important}
+.nav-label{color:#8290a5!important}
+.nav-item{color:#40536f!important;background:transparent!important}
+.nav-item:hover{background:#edf4ff!important;color:#175fc4!important}
+.nav-item.active{background:#e7f0ff!important;color:#145bc1!important;box-shadow:inset 3px 0 #1769ee!important;font-weight:800}
+.sidebar .secure{background:#eff6ff!important;border:1px solid #d9e8ff!important;color:#1769c2!important}
+.sidebar .secure small{color:#657b9b!important}
+.sidebar .icon-btn{background:#fff!important;color:#42566f!important;border-color:#d6e0eb!important}
+
+/* Popup edit member/kategori/saldo/password dan edit produk */
+body:has(.panel[style*="marginTop: 18px"])::after,
+body:has(.panel[style*="marginTop: 20px"])::after,
+body:has(.secret-help[style*="marginTop:18px"])::after{
+  content:"";position:fixed;inset:0;background:rgba(12,25,46,.48);
+  backdrop-filter:blur(3px);z-index:90;
+}
+.panel[style*="marginTop: 18px"],
+.panel[style*="marginTop: 20px"],
+.secret-help[style*="marginTop:18px"]{
+  position:fixed!important;left:50%!important;top:50%!important;
+  transform:translate(-50%,-50%)!important;z-index:91!important;
+  width:min(680px,calc(100vw - 28px))!important;
+  max-height:calc(100dvh - 36px)!important;overflow-y:auto!important;
+  margin:0!important;padding:22px!important;border:1px solid #d5e1f1!important;
+  border-radius:14px!important;box-shadow:0 24px 80px #10284b38!important;
+  background:#fff!important;
+}
+.panel[style*="marginTop: 18px"] .panel-head,
+.panel[style*="marginTop: 20px"] .panel-head,
+.secret-help[style*="marginTop:18px"] .panel-head{
+  position:sticky;top:-22px;background:#fff;z-index:2;padding:8px 0 13px;
+}
+.panel[style*="marginTop: 18px"] .form-grid,
+.panel[style*="marginTop: 20px"] .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:600px){
+ .panel[style*="marginTop: 18px"] .form-grid,
+ .panel[style*="marginTop: 20px"] .form-grid{grid-template-columns:1fr}
+ .panel[style*="marginTop: 18px"],
+ .panel[style*="marginTop: 20px"],
+ .secret-help[style*="marginTop:18px"]{padding:16px!important;width:calc(100vw - 20px)!important}
+}
