@@ -154,3 +154,22 @@ body{background:#f3f6ff;color:#15213d}
 .cs-compose textarea{flex:1;min-width:0;resize:vertical;min-height:44px;max-height:130px;border:1px solid #d7e1f0;border-radius:10px;padding:11px;color:#172341;background:#fff;font:inherit;font-size:12px}
 .cs-empty{display:grid;place-items:center;flex:1;padding:30px;text-align:center;color:#71809c;font-size:12px}
 @media(max-width:760px){.cs-layout{grid-template-columns:1fr;min-height:0}.cs-ticket-list{max-height:250px}.cs-chat{min-height:460px}.cs-messages{max-height:400px}.cs-message{max-width:90%}}
+
+
+/* Public NcPulsa price list */
+.public-price-page{min-height:100vh;background:#f3f6fc;color:#172341;font-family:inherit}
+.public-price-header{height:72px;padding:0 max(18px,calc((100% - 1120px)/2));display:flex;align-items:center;justify-content:space-between;background:#fff;border-bottom:1px solid #e3eaf5}
+.public-price-brand{display:flex;align-items:center;gap:11px}.public-price-brand b{display:block;font-size:18px;color:#172b50}.public-price-brand small{display:block;margin-top:3px;font-size:9px;letter-spacing:1.1px;color:#8190a8}
+.public-price-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#247cf5,#1459df);color:#fff;font-weight:900;font-size:19px}
+.public-price-live{padding:7px 10px;border-radius:20px;background:#eaf8f2;color:#16835e;font-size:9px;font-weight:800;letter-spacing:.7px}
+.public-price-intro{padding:44px 18px 30px;text-align:center;background:linear-gradient(135deg,#eaf2ff,#f7faff)}
+.public-price-eyebrow{font-size:10px;font-weight:800;letter-spacing:1.4px;color:#2471e9}.public-price-intro h1{margin:8px 0;color:#15284c;font-size:32px;letter-spacing:-1px}.public-price-intro>p:not(.public-price-eyebrow){margin:0;color:#71809c;font-size:13px}
+.public-price-stats{display:flex;justify-content:center;gap:8px;margin-top:18px}.public-price-stats b,.public-price-stats span{padding:7px 11px;border:1px solid #dce7f8;border-radius:20px;background:#fff;color:#355176;font-size:10px}
+.public-price-content{width:min(100% - 28px,960px);margin:0 auto;padding:25px 0 40px}
+.public-price-controls{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:10px;margin-bottom:22px}.public-price-controls input,.public-price-controls select{width:100%;height:44px;padding:0 13px;border:1px solid #dce5f4;border-radius:10px;background:#fff;color:#263957;font:inherit;font-size:12px;outline:none}.public-price-controls input:focus,.public-price-controls select:focus{border-color:#6da2fa;box-shadow:0 0 0 3px #247cf51a}
+.public-price-category{margin:0 0 18px;border:1px solid #e0e8f5;border-radius:15px;background:#fff;overflow:hidden;box-shadow:0 5px 18px #193d7409}
+.public-price-category-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 17px;background:#f7f9fe;border-bottom:1px solid #e9eef7}.public-price-category-head h2{margin:0;color:#1a2d51;font-size:14px}.public-price-category-head span{color:#7a89a2;font-size:10px}
+.public-price-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 17px;border-bottom:1px solid #edf1f8}.public-price-row:last-child{border-bottom:0}.public-price-row b{display:block;color:#243755;font-size:12px}.public-price-row small{display:block;margin-top:4px;color:#8290a8;font-size:10px}.public-price-row strong{flex-shrink:0;color:#1769df;font-size:13px}
+.public-price-empty{padding:40px 15px;text-align:center;border:1px dashed #ccd9ec;border-radius:14px;background:#fff;color:#7a89a2;font-size:12px}
+.public-price-footer{padding:20px 14px;text-align:center;border-top:1px solid #e2e9f4;color:#8794aa;font-size:10px}
+@media(max-width:600px){.public-price-header{height:62px;padding:0 15px}.public-price-intro{padding:32px 15px 24px}.public-price-intro h1{font-size:27px}.public-price-content{width:calc(100% - 22px);padding-top:17px}.public-price-controls{grid-template-columns:1fr;gap:8px}.public-price-category-head{padding:13px 14px}.public-price-row{padding:12px 14px}.public-price-row b{font-size:11px}.public-price-row strong{font-size:12px}}
