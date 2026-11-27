@@ -496,12 +496,26 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         Text("Ubah User ID")
                     }
                 }
-            } else if (categoryKey.contains("pascabayar")) {
-                // Postpaid customer ID is entered once in PostpaidFlowScreen
-                // after the member selects a product. Do not render a second
-                // customer-number field on the category/product list screen.
+            } else if (categoryKey == "pln pascabayar") {
+                // PLN Pascabayar resolves its provider service automatically
+                // and opens the shared PostpaidFlowScreen for number entry/inquiry.
                 Text(
-                    "Pilih produk pascabayar. Setelah itu masukkan ID pelanggan dan tekan Cek Tagihan.",
+                    args.productsError.ifBlank {
+                        if (args.productsLoading) "Menyiapkan layanan PLN Pascabayar..."
+                        else "Layanan PLN Pascabayar sedang disiapkan."
+                    },
+                    color = if (args.productsError.isBlank()) Color(0xFF64748B) else Color(0xFFB42318),
+                    fontSize = 12.sp
+                )
+            } else if (categoryKey == "pascabayar lainnya") {
+                Text(
+                    "Pilih layanan pascabayar yang ingin dibayar. Setelah layanan dipilih, masukkan ID pelanggan dan cek tagihan.",
+                    color = Color(0xFF64748B),
+                    fontSize = 12.sp
+                )
+            } else if (categoryKey.contains("pascabayar")) {
+                Text(
+                    "Pilih layanan pascabayar. Setelah itu masukkan ID pelanggan dan tekan Cek Tagihan.",
                     color = Color(0xFF64748B),
                     fontSize = 12.sp
                 )
@@ -610,7 +624,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             }
-            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || walletCategory || categoryKey.contains("pascabayar")) {
+            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || walletCategory || (categoryKey.contains("pascabayar") && categoryKey != "pln pascabayar")) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (walletCategory) {
                         Text(
@@ -643,7 +657,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                             ) {
-                                Text("Pilih Produk", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(if (categoryKey == "pascabayar lainnya") "Pilih Layanan" else "Pilih Produk", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 if (!walletCategory) {
                                     Spacer(Modifier.width(8.dp))
                                     Icon(Icons.Default.ArrowDropDown, contentDescription = null)
@@ -657,15 +671,25 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                         onClick = {}
                                     )
                                 } else {
-                                    DropdownMenuItem(
-                                        text = { Text(if (walletCategory) "Lihat semua nominal" else "Semua produk") },
-                                        onClick = { selectedProductGroup = "__ALL__"; productMenuExpanded = false }
-                                    )
+                                    if (categoryKey != "pascabayar lainnya") {
+                                        DropdownMenuItem(
+                                            text = { Text(if (walletCategory) "Lihat semua nominal" else "Semua produk") },
+                                            onClick = { selectedProductGroup = "__ALL__"; productMenuExpanded = false }
+                                        )
+                                    }
                                     if (!walletCategory) {
                                         productGroups.forEach { groupName ->
                                             DropdownMenuItem(
                                                 text = { Text(groupName) },
-                                                onClick = { selectedProductGroup = groupName; productMenuExpanded = false }
+                                                onClick = {
+                                                    val serviceProducts = categoryProducts.filter { groupName(it) == groupName }
+                                                    if (categoryKey == "pascabayar lainnya" && serviceProducts.size == 1) {
+                                                        args.onSelectProduct(serviceProducts.first())
+                                                    } else {
+                                                        selectedProductGroup = groupName
+                                                    }
+                                                    productMenuExpanded = false
+                                                }
                                             )
                                         }
                                     }
@@ -692,11 +716,12 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                     if (selectedProductGroup.isBlank() && !args.productsLoading && args.productsError.isBlank()) {
                         Text(
-                            if (mobileCategory && detectedOperator == null)
-                                "Masukkan nomor tujuan untuk mendeteksi operator, lalu tekan Pilih Produk."
-                            else if (gameCategory)
-                                "Masukkan Player ID, lalu tekan Pilih Produk untuk melihat voucher game."
-                            else "Buka pilihan Produk untuk melihat daftar produk yang tersedia.",
+                            when {
+                                categoryKey == "pascabayar lainnya" -> "Pilih layanan di atas untuk melanjutkan ke input ID pelanggan."
+                                mobileCategory && detectedOperator == null -> "Masukkan nomor tujuan untuk mendeteksi operator, lalu tekan Pilih Produk."
+                                gameCategory -> "Masukkan Player ID, lalu tekan Pilih Produk untuk melihat voucher game."
+                                else -> "Buka pilihan Produk untuk melihat daftar produk yang tersedia."
+                            },
                             color = Color(0xFF64748B), fontSize = 12.sp
                         )
                     }
