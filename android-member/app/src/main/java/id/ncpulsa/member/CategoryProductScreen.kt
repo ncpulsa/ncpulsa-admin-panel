@@ -229,13 +229,10 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     }
     var productMenuExpanded by remember { androidx.compose.runtime.mutableStateOf(false) }
     var selectedProductGroup by remember(args.category, args.brandFilter, detectedOperator?.name) {
-        // Pascabayar shows its available products immediately; prepaid categories
-        // keep the explicit product-group selection to avoid filtering while typing.
-        androidx.compose.runtime.mutableStateOf(
-            if (walletCategory || categoryKey.contains("pascabayar") ||
-                categoryKey in listOf("voucher", "token pln", "tv", "tv kabel")
-            ) "__ALL__" else ""
-        )
+        // Every category starts with the picker closed. Members must explicitly
+        // open "Pilih Produk" before any denomination/package cards are shown.
+        // PLN still has no available choices until its customer inquiry succeeds.
+        androidx.compose.runtime.mutableStateOf("")
     }
 
     // Cache category filtering and sorting until the catalog inputs change.
@@ -594,7 +591,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             }
                             Spacer(Modifier.width(13.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(if (walletCategory) "Pilih penyedia e-wallet" else "Produk", color = Color(0xFF84949A), fontSize = 12.sp)
+                                Text("Pilih Produk", color = Color(0xFF84949A), fontSize = 12.sp)
                                 Text(
                                     selectedProductGroup.takeUnless { it == "__ALL__" }.orEmpty().ifBlank {
                                         if (selectedProductGroup == "__ALL__") "Semua produk" else "Pilih produk"
@@ -607,14 +604,18 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         }
                         DropdownMenu(expanded = productMenuExpanded, onDismissRequest = { productMenuExpanded = false }) {
                             DropdownMenuItem(
-                                text = { Text("Semua produk") },
+                                text = { Text(if (walletCategory) "Lihat semua nominal" else "Semua produk") },
                                 onClick = { selectedProductGroup = "__ALL__"; productMenuExpanded = false }
                             )
-                            productGroups.forEach { groupName ->
-                                DropdownMenuItem(
-                                    text = { Text(groupName) },
-                                    onClick = { selectedProductGroup = groupName; productMenuExpanded = false }
-                                )
+                            // E-Wallet provider is already chosen on the previous screen;
+                            // the picker here is solely the explicit product/nominal step.
+                            if (!walletCategory) {
+                                productGroups.forEach { groupName ->
+                                    DropdownMenuItem(
+                                        text = { Text(groupName) },
+                                        onClick = { selectedProductGroup = groupName; productMenuExpanded = false }
+                                    )
+                                }
                             }
                         }
                     }
