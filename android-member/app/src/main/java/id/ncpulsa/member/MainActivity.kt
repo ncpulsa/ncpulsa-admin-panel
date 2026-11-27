@@ -1304,7 +1304,44 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
     }
 }
 
-private fun formatThermalReceipt(shopName: String, transaction: JSONObject, price: Long, columns: Int): String {
+private fun receiptValue(transaction: JSONObject, vararg keys: String): String {
+    for (key in keys) {
+        val value = transaction.optString(key).trim()
+        if (value.isNotBlank() && value != "null" && value != "0") return value
+    }
+    return "-"
+}
+
+private fun receiptMoney(transaction: JSONObject, vararg keys: String): Long? {
+    for (key in keys) {
+        if (transaction.has(key) && !transaction.isNull(key)) {
+            val value = transaction.optLong(key, Long.MIN_VALUE)
+            if (value != Long.MIN_VALUE) return value
+        }
+    }
+    return null
+}
+
+private fun parsePlnNominal(productName: String): Long? {
+    val match = Regex("(?<!\\d)(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,})(?!\\d)").find(productName) ?: return null
+    return match.value.replace(".", "").replace(",", "").toLongOrNull()
+}
+
+private fun formatPlnMoney(value: Long?): String = value?.let {
+    "RP. " + NumberFormat.getNumberInstance(Locale("id", "ID")).format(it) + ",00"
+} ?: "-"
+
+private fun formatReceiptDate(raw: String): String {
+    return try {
+        val input = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+        input.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        val date = input.parse(raw.take(19)) ?: return raw
+        java.text.SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.US).format(date) + " (CU)"
+    } catch (_: Exception) { raw }
+}
+
+private fun formatThermalReceipt(shopName: String, transaction: JSONObject, price: Long, columns: Int, adminFee: Long = 0L): String {
+    val finalPrice = (price + adminFee.coerceAtLeast(0L)).coerceAtLeast(0L)
     val width = columns.coerceIn(24, 48)
     val labelWidth = 12
     val valueWidth = (width - labelWidth - 3).coerceAtLeast(8)
@@ -1327,21 +1364,89 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         out.appendLine(prefix + lines.first())
         lines.drop(1).forEach { out.appendLine(" ".repeat(prefix.length) + it) }
     }
-    centered(shopName.ifBlank { "NC PULSA" }.uppercase())
-    centered(transaction.optString("created_at", "-"))
+    fun money(value: Long?): String = formatPlnMoney(value)
+    val productName = transaction.optString("product_name", "")
+    val productType = transaction.optString("product_type", "").lowercase()
+    val isPlnPostpaid = productType == "postpaid" &&
+        (productName.contains("pln", true) || productName.contains("listrik", true))
+    val isPlnToken = productType != "postpaid" &&
+        (productName.contains("token", true) || productName.contains("pln", true) || productName.contains("listrik", true))
+    val date = formatReceiptDate(transaction.optString("created_at", "-"))
+    centered("** " + (shopName.ifBlank { "NC PULSA" }.uppercase()) + " **")
+    centered(date)
+
+    if (isPlnToken) {
+        centered("STRUK PEMBELIAN LISTRIK")
+        centered("PRABAYAR")
+        out.appendLine()
+        field("IDPEL", receiptValue(transaction, "customer_no", "destination"))
+        field("NAMA", receiptValue(transaction, "customer_name", "name"))
+        field("TRF/DAYA", receiptValue(transaction, "segment_power", "tariff", "power", "daya"))
+        val nominal = receiptMoney(transaction, "nominal", "token_amount", "product_nominal", "amount") ?: parsePlnNominal(productName)
+        val adminBank = receiptMoney(transaction, "bank_admin", "admin_bank")
+        val subtotal = receiptMoney(transaction, "subtotal", "sub_total") ?: nominal?.plus(adminBank ?: 0L)
+        val totalBayar = finalPrice
+        val jasa = receiptMoney(transaction, "outlet_fee", "service_fee") ?: subtotal?.let { (price - it).coerceAtLeast(0L) }
+        field("NOMINAL", money(nominal))
+        field("RP TOKEN", money(nominal))
+        field("JML KWH", receiptValue(transaction, "kwh", "kwh_amount", "quantity_kwh"))
+        field("ADM BANK", money(adminBank))
+        field("SUB TOTAL", money(subtotal))
+        out.appendLine("-".repeat(width))
+        field("JASA OUTLET", money(jasa))
+        if (adminFee > 0L) field("ADMIN PPOB", rupiah(adminFee))
+        field("TOTAL BAYAR", money(totalBayar))
+        out.appendLine()
+        centered("-- TOKEN --")
+        out.appendLine()
+        val token = receiptValue(transaction, "serial_number", "token", "pln_token")
+        val tokenDigits = token.filter { it.isDigit() }
+        val tokenParts = if (tokenDigits.length >= 16 && token.all { it.isDigit() || it == '-' || it.isWhitespace() }) {
+            val groups = tokenDigits.chunked(4)
+            listOf(groups.take(2).joinToString("-"), groups.drop(2).joinToString("-"))
+        } else token.chunked(16)
+        tokenParts.forEach { centered(it) }
+        out.appendLine()
+        centered("Info Hubungi Call Center 123")
+        centered("Atau Hubungi PLN Terdekat")
+        return out.toString()
+    }
+
+    if (isPlnPostpaid) {
+        centered("STRUK PEMBAYARAN TAGIHAN")
+        centered("LISTRIK")
+        out.appendLine()
+        field("IDPEL", receiptValue(transaction, "customer_no", "destination"))
+        field("NAMA", receiptValue(transaction, "customer_name", "name"))
+        field("TRF/DAYA", receiptValue(transaction, "tariff", "segment_power", "power", "daya"))
+        field("TAGIHAN", money(receiptMoney(transaction, "bill_amount", "customer_amount")))
+        field("PLN REFF", receiptValue(transaction, "pln_ref", "pln_reff", "reference_number", "pln_reference", "serial_number"))
+        field("BL/TH", receiptValue(transaction, "bill_period", "period", "periode"))
+        field("STD MTR", receiptValue(transaction, "meter_reading", "meter_start_end", "std_mtr"))
+        field("DENDA", money(receiptMoney(transaction, "penalty", "denda")))
+        field("BIAYA ADM", money(receiptMoney(transaction, "admin_fee", "admin")))
+        if (adminFee > 0L) field("ADMIN PPOB", rupiah(adminFee))
+        field("TOTAL BAYAR", rupiah(finalPrice))
+        out.appendLine()
+        centered("Info Hubungi Call Center 123")
+        centered("Atau Hubungi PLN Terdekat")
+        return out.toString()
+    }
+
     centered("STRUK PEMBELIAN")
     out.appendLine("-".repeat(width))
     field("NO RESI", transaction.optString("provider_ref", "-"))
     field("NO TUJUAN", transaction.optString("destination", "-"))
-    field("PRODUK", transaction.optString("product_name", "-"))
-    field("KETERANGAN", "Transaksi berhasil diproses")
+    field("PRODUK", productName.ifBlank { "-" })
+    field("KETERANGAN", transaction.optString("provider_message").ifBlank { "Transaksi berhasil" })
     field("STATUS", "SUKSES")
     out.appendLine("-".repeat(width))
     centered("-- SN/TOKEN/NO.REF --")
     out.appendLine("-".repeat(width))
     centered(transaction.optString("serial_number", "-").ifBlank { "-" })
     out.appendLine("-".repeat(width))
-    field("TOTAL HARGA", rupiah(price))
+    if (adminFee > 0L) field("ADMIN PPOB", rupiah(adminFee))
+    field("TOTAL HARGA", rupiah(finalPrice))
     out.appendLine("-".repeat(width))
     centered("Harap Simpan struk ini sebagai")
     centered("tanda bukti pembayaran yang sah")
@@ -1349,8 +1454,8 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
 }
 
  
-private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: Long, columns: Int): Bitmap {
-    val receipt = formatThermalReceipt(shopName, transaction, price, columns)
+private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: Long, columns: Int, adminFee: Long = 0L): Bitmap {
+    val receipt = formatThermalReceipt(shopName, transaction, price, columns, adminFee)
     val width = if (columns >= 48) 616 else 424
     val padding = 20f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1358,16 +1463,25 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
         textSize = 20f
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
     }
-    val lineHeight = 29f
     val lines = receipt.trimEnd().split("\n")
-    val height = (padding * 2 + lines.size * lineHeight).toInt().coerceAtLeast(200)
+    val tokenHeading = lines.indexOf("-- TOKEN --")
+    val tokenLineIndices = if (tokenHeading >= 0) (tokenHeading + 2)..(tokenHeading + 3) else IntRange.EMPTY
+    val normalHeight = 29f
+    val tokenHeight = 47f
+    val contentHeight = lines.indices.sumOf { if (it in tokenLineIndices) tokenHeight.toDouble() else normalHeight.toDouble() }.toFloat()
+    val height = (padding * 2 + contentHeight).toInt().coerceAtLeast(200)
     return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
         val canvas = Canvas(bitmap)
         canvas.drawColor(android.graphics.Color.WHITE)
-        var y = padding - paint.ascent()
-        lines.forEach { line ->
-            canvas.drawText(line, padding, y, paint)
-            y += lineHeight
+        var y = padding
+        lines.forEachIndexed { index, line ->
+            val isTokenLine = index in tokenLineIndices && line.isNotBlank()
+            paint.textSize = if (isTokenLine) 34f else 20f
+            paint.typeface = Typeface.create(Typeface.MONOSPACE, if (isTokenLine) Typeface.BOLD else Typeface.NORMAL)
+            val x = if (isTokenLine) (width - paint.measureText(line)) / 2f else padding
+            y += if (isTokenLine) 38f else 24f
+            canvas.drawText(line, x.coerceAtLeast(padding), y, paint)
+            y += if (isTokenLine) 9f else 5f
         }
     }
 }
@@ -1532,10 +1646,19 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     if (receiptPreviewItemId.isNotBlank()) {
         val receiptItem = items.firstOrNull { it.optString("id") == receiptPreviewItemId }
         if (receiptItem != null) {
-            var sellingPriceText by remember(receiptPreviewItemId) {
-                mutableStateOf(receiptItem.optLong("selling_price", 0L).toString())
+            val editedSellingPrice = receiptItem.optLong("selling_price", 0L)
+            val isPostpaidReceipt = receiptItem.optString("product_type", "").equals("postpaid", ignoreCase = true)
+            val adminFeePrefKey = if (isPostpaidReceipt) "receipt_admin_fee_postpaid" else "receipt_admin_fee_prepaid"
+            val adminFeeLabel = if (isPostpaidReceipt) "Admin Khusus PPOB Pascabayar" else "Admin Khusus PPOB Prabayar"
+            var showAdminFeeDialog by remember(receiptPreviewItemId) { mutableStateOf(false) }
+            var selectedAdminFee by remember(receiptPreviewItemId, adminFeePrefKey) {
+                mutableIntStateOf(printerPrefs.getInt(adminFeePrefKey, 0).coerceIn(0, 15000))
             }
-            val editedSellingPrice = sellingPriceText.toLongOrNull() ?: 0L
+            val adminFeeOptions = listOf(0, 1000, 1600, 1800, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6500, 7500, 10000, 12500, 15000)
+            val receiptPreviewText = formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
+            val receiptLineCount = receiptPreviewText.lineSequence().count().coerceAtLeast(1)
+            val receiptLineHeightDp = if (paperColumns >= 48) 14 else 16
+            val receiptPaperMinHeight = (receiptLineCount * receiptLineHeightDp + 44).dp
             Column(modifier.fillMaxSize().background(Page).statusBarsPadding()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -1567,27 +1690,32 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             fontSize = 17.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
                     }
                     Surface(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp),
-                        color = Color(0xFFFFFEFC), shape = TornReceiptShape(), shadowElevation = 11.dp
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).widthIn(max = 480.dp).heightIn(min = receiptPaperMinHeight),
+                        color = Color(0xFFFFFEFC), shape = TornReceiptShape(), shadowElevation = 12.dp
                     ) {
                         Text(
-                            formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 20.dp),
+                            receiptPreviewText,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 22.dp),
                             color = Color(0xFF303030), fontFamily = FontFamily.Monospace,
-                            fontSize = 10.5.sp, lineHeight = 15.5.sp
+                            fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
+                            lineHeight = if (paperColumns >= 48) 14.sp else 16.sp
                         )
                     }
-                    Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                            OutlinedTextField(
-                                value = sellingPriceText,
-                                onValueChange = { sellingPriceText = it.filter(Char::isDigit).take(12) },
-                                modifier = Modifier.fillMaxWidth(), singleLine = true,
-                                label = { Text("Harga Jual (Rp)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                supportingText = { Text("Harga ini hanya untuk struk dan tidak mengubah transaksi asli.") }
-                            )
-                            Text("Harga Jual: ${rupiah(editedSellingPrice)}", color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Surface(
+                        color = Color(0xFFE4F7F9), shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { showAdminFeeDialog = true }.padding(horizontal = 15.dp, vertical = 15.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(adminFeeLabel, color = Color(0xFF4B5563), fontSize = 14.sp)
+                                Text(NumberFormat.getNumberInstance(Locale("id", "ID")).format(selectedAdminFee), color = Color(0xFF263238), fontSize = 19.sp, fontWeight = FontWeight.Medium)
+                            }
+                            IconButton(onClick = { showAdminFeeDialog = true }) {
+                                Icon(Icons.Default.Edit, contentDescription = "Ubah admin khusus PPOB", tint = Blue)
+                            }
                         }
                     }
                     Text(if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) "Printer terhubung" else "Printer belum terhubung",
@@ -1600,7 +1728,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         if (address.isNullOrBlank() || !BluetoothReceiptPrinter.isConnected(address)) printerError = "Pilih dan hubungkan printer melalui Pengaturan terlebih dahulu."
                         else {
                             printingAddress = address
-                            val receipt = formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns)
+                            val receipt = formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
                             scope.launch {
                                 try { BluetoothReceiptPrinter.print(context, address, receipt); printerError = "Struk berhasil dicetak." }
                                 catch (e: Exception) { printerError = e.message ?: "Gagal mencetak struk." }
@@ -1615,7 +1743,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         scope.launch {
                             try {
                                 val uri = withContext(Dispatchers.IO) {
-                                    val bitmap = renderReceiptPng(shopName, receiptItem, editedSellingPrice, paperColumns)
+                                    val bitmap = renderReceiptPng(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
                                     try { saveReceiptPng(context, bitmap) } finally { bitmap.recycle() }
                                 }
                                 shareReceiptPng(context, uri); pngMessage = "Gambar struk siap dibagikan."
@@ -1628,7 +1756,39 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                     }
                 }
             }
+
+            if (showAdminFeeDialog) {
+                AlertDialog(
+                    onDismissRequest = { showAdminFeeDialog = false },
+                    title = { Text("Pilih $adminFeeLabel", color = Color(0xFF173B45), fontWeight = FontWeight.Bold) },
+                    text = {
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(0.dp)
+                        ) {
+                            adminFeeOptions.forEach { amount ->
+                                Text(
+                                    if (amount == 0) "0" else rupiah(amount.toLong()).removePrefix("Rp").trim(),
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        selectedAdminFee = amount
+                                        printerPrefs.edit().putInt(adminFeePrefKey, amount).apply()
+                                        showAdminFeeDialog = false
+                                    }.padding(horizontal = 2.dp, vertical = 13.dp),
+                                    color = Color(0xFF263238), fontSize = 17.sp
+                                )
+                                if (amount != adminFeeOptions.last()) Divider(color = Color(0xFF303030), thickness = 1.dp)
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showAdminFeeDialog = false }) { Text("Batal", color = Blue) }
+                    },
+                    containerColor = Color.White
+                )
+            }
         }
+
+
     }
         if (selectedDetailItemId.isNotBlank() && receiptPreviewItemId.isBlank()) {
             val detailItem = selectedDetailItem ?: items.firstOrNull { it.optString("id") == selectedDetailItemId }
@@ -1694,6 +1854,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                     }
                 }
             }
+
         }
         if (showPrinterSettings) {
             AlertDialog(onDismissRequest = { showPrinterSettings = false },
@@ -2343,15 +2504,6 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
     var shopNameSaved by remember { mutableStateOf(false) }
     var showShopNameEditor by remember { mutableStateOf(false) }
     var showReferral by remember { mutableStateOf(false) }
-    var showPricingSettings by remember { mutableStateOf(false) }
-    var pricingSettings by remember { mutableStateOf<JSONObject?>(null) }
-    var prepaidProfitText by remember { mutableStateOf("") }
-    var postpaidProfitText by remember { mutableStateOf("") }
-    var pricingLoading by remember { mutableStateOf(false) }
-    var pricingSaving by remember { mutableStateOf(false) }
-    var pricingMessage by remember { mutableStateOf("") }
-    var pricingError by remember { mutableStateOf("") }
-    val pricingScope = rememberCoroutineScope()
     LaunchedEffect(shopName) { editableShopName = shopName }
 
     LaunchedEffect(token, refresh) {
@@ -2360,20 +2512,6 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         try { profile = NcPulsaApi.me(token).optJSONObject("member") }
         catch (e: Exception) { error = e.message ?: "Profil gagal dimuat." }
         finally { loading = false }
-    }
-
-    LaunchedEffect(token) {
-        pricingLoading = true
-        try {
-            val settings = NcPulsaApi.pricingSettings(token)
-            pricingSettings = settings
-            prepaidProfitText = if (settings.isNull("prepaid_profit")) "" else settings.optString("prepaid_profit")
-            postpaidProfitText = if (settings.isNull("postpaid_profit")) "" else settings.optString("postpaid_profit")
-        } catch (e: Exception) {
-            pricingError = e.message ?: "Pengaturan keuntungan gagal dimuat."
-        } finally {
-            pricingLoading = false
-        }
     }
 
     if (showReferral) {
@@ -2549,100 +2687,6 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
             }
         }
 
-
-        Text("PENGATURAN HARGA JUAL", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        showPricingSettings = !showPricingSettings
-                        pricingMessage = ""
-                        pricingError = ""
-                    },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(11.dp)) {
-                        Icon(Icons.Default.AttachMoney, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp))
-                    }
-                    Spacer(Modifier.width(11.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Keuntungan Prabayar & Pascabayar", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text("Atur laba tetap untuk setiap transaksi", color = Color(0xFF64748B), fontSize = 11.sp)
-                    }
-                    Icon(if (showPricingSettings) Icons.Default.ExpandLess else Icons.Default.ChevronRight, contentDescription = "Pengaturan keuntungan", tint = Blue)
-                }
-                if (showPricingSettings) {
-                    HorizontalDivider(color = Color(0xFFF0F3F8))
-                    Text("PRABAYAR", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    OutlinedTextField(
-                        value = prepaidProfitText,
-                        onValueChange = { prepaidProfitText = it.filter(Char::isDigit).take(8); pricingMessage = "" },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Keuntungan Prabayar (Rp)") },
-                        placeholder = { Text("Contoh: 2000") },
-                        supportingText = { Text("Berlaku untuk produk pulsa, token, dan produk prabayar.") }
-                    )
-                    Text("PASCABAYAR", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    OutlinedTextField(
-                        value = postpaidProfitText,
-                        onValueChange = { postpaidProfitText = it.filter(Char::isDigit).take(8); pricingMessage = "" },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Keuntungan Pascabayar (Rp)") },
-                        placeholder = { Text("Contoh: 50000") },
-                        supportingText = { Text("Berlaku untuk tagihan pascabayar.") }
-                    )
-                    Text(
-                        "Setelah disimpan, nominal ini menggantikan margin harga produk dan harga khusus produk yang lama untuk jenis transaksi terkait. Pengaturan tersimpan di akun.",
-                        color = Color(0xFF64748B), fontSize = 11.sp, lineHeight = 16.sp
-                    )
-                    if (pricingError.isNotBlank()) Text(pricingError, color = Color(0xFFB42318), fontSize = 12.sp)
-                    if (pricingMessage.isNotBlank()) Text(pricingMessage, color = Color(0xFF16803C), fontSize = 12.sp)
-                    Button(
-                        onClick = {
-                            val prepaid = prepaidProfitText.toLongOrNull()
-                            val postpaid = postpaidProfitText.toLongOrNull()
-                            if (prepaid == null || postpaid == null) {
-                                pricingError = "Isi keuntungan Prabayar dan Pascabayar terlebih dahulu."
-                            } else if (prepaid > 10000000L || postpaid > 10000000L) {
-                                pricingError = "Maksimal keuntungan adalah Rp10.000.000."
-                            } else {
-                                pricingScope.launch {
-                                    pricingSaving = true
-                                    pricingError = ""
-                                    pricingMessage = ""
-                                    try {
-                                        pricingSettings = NcPulsaApi.savePricingSettings(prepaid, postpaid, token)
-                                        pricingMessage = "Pengaturan keuntungan berhasil disimpan."
-                                    } catch (e: Exception) {
-                                        pricingError = e.message ?: "Pengaturan gagal disimpan."
-                                    } finally {
-                                        pricingSaving = false
-                                    }
-                                }
-                            }
-                        },
-                        enabled = !pricingSaving && !pricingLoading,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (pricingSaving) {
-                            CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp, color = Color.White)
-                            Spacer(Modifier.width(8.dp))
-                        } else {
-                            Icon(Icons.Default.Save, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Text(if (pricingSaving) "Menyimpan..." else "Simpan Pengaturan")
-                    }
-                    if (pricingLoading) Text("Memuat pengaturan...", color = Color(0xFF64748B), fontSize = 11.sp)
-                }
-            }
-        }
 
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth().clickable { showReferral = true }) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
