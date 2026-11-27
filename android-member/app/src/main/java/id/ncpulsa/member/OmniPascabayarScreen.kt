@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -70,6 +71,11 @@ private class OmniPaymentCodeBridge(
     private val lastCode = AtomicReference<String?>(null)
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    @JavascriptInterface
+    fun onUrlChanged(url: String) {
+        acceptUrl(url)
+    }
+
     fun acceptUrl(url: String): Boolean {
         val code = extractSmartServerOmniCode(url) ?: return false
         val digits = code.filter(Char::isDigit)
@@ -121,6 +127,7 @@ fun OmniPascabayarScreen(
                     CookieManager.getInstance().setAcceptCookie(true)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webChromeClient = WebChromeClient()
+                    addJavascriptInterface(bridge, "NcPulsaBridge")
                     webViewClient = object : WebViewClient() {
                         private var handledUrl = ""
 
@@ -146,10 +153,39 @@ fun OmniPascabayarScreen(
                         }
 
                         override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                            inspectFinishUrl(url)
+                        }
+
+                        override fun onPageFinished(view: WebView, url: String) {
+                            inspectFinishUrl(url)
                             val host = Uri.parse(url).host.orEmpty().lowercase()
-                            if (host == "telkomsel.com" || host.endsWith(".telkomsel.com")) {
-                                inspectFinishUrl(url)
-                            }
+                            if (host != "telkomsel.com" && !host.endsWith(".telkomsel.com")) return
+                            // Telkomsel Omni may change route with SPA history API without a full page load.
+                            // Watch only URL transitions; no QR/OCR or continuous page scanning.
+                            val routeWatcher = """
+                                (function() {
+                                  if (window.__ncOmniRouteWatcher) {
+                                    try { window.NcPulsaBridge.onUrlChanged(location.href); } catch(e) {}
+                                    return;
+                                  }
+                                  window.__ncOmniRouteWatcher = true;
+                                  function report() {
+                                    try { if (window.NcPulsaBridge) window.NcPulsaBridge.onUrlChanged(location.href); } catch(e) {}
+                                  }
+                                  ['pushState','replaceState'].forEach(function(name) {
+                                    var original = history[name];
+                                    history[name] = function() {
+                                      var result = original.apply(this, arguments);
+                                      report();
+                                      return result;
+                                    };
+                                  });
+                                  window.addEventListener('popstate', report);
+                                  window.addEventListener('hashchange', report);
+                                  report();
+                                })();
+                            """.trimIndent()
+                            view.evaluateJavascript(routeWatcher, null)
                         }
 
                         override fun onReceivedError(
