@@ -1571,7 +1571,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         ) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("Admin Khusus PPOB", color = Color(0xFF4B5563), fontSize = 14.sp)
-                                Text(rupiah(selectedAdminFee.toLong()), color = Color(0xFF263238), fontSize = 19.sp, fontWeight = FontWeight.Medium)
+                                Text(NumberFormat.getNumberInstance(Locale("id", "ID")).format(selectedAdminFee), color = Color(0xFF263238), fontSize = 19.sp, fontWeight = FontWeight.Medium)
                             }
                             IconButton(onClick = { showAdminFeeDialog = true }) {
                                 Icon(Icons.Default.Edit, contentDescription = "Ubah admin khusus PPOB", tint = Blue)
