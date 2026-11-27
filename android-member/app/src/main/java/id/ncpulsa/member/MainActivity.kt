@@ -552,10 +552,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     // Keep the home screen light: fetch the catalog only after a member opens
     // a category that needs provider choices, or confirms a destination number.
     LaunchedEffect(token, productRefresh, selectedCategory, destinationConfirmed) {
-        val needsCatalog = selectedCategory != null && (
+        val categoryForCatalog = selectedCategory
+        val needsCatalog = categoryForCatalog != null && (
             destinationConfirmed ||
-                selectedCategory in setOf("Game", "E-Wallet", "Voucher", "Pascabayar Lainnya", "Omni Pascabayar") ||
-                selectedCategory.startsWith("Pascabayar:")
+                categoryForCatalog in setOf("Game", "E-Wallet", "Voucher", "Pascabayar Lainnya", "Omni Pascabayar") ||
+                categoryForCatalog.startsWith("Pascabayar:")
             )
         if (!needsCatalog) {
             productsLoading = false
