@@ -475,7 +475,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
         else if (selectedCategory == "Game" && selectedGameBrand.isNotBlank()) selectedGameBrand = ""
         else if (selectedCategory == "Voucher" && selectedVoucherBrand.isNotBlank()) selectedVoucherBrand = ""
-        else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; selectedVoucherBrand = ""; destinationConfirmed = false; destination = ""; selectedProduct = null }
+        else { selectedCategory = null; selectedWalletBrand = ""; selectedGameBrand = ""; selectedVoucherBrand = ""; destinationConfirmed = false; destination = ""; selectedProduct = null; plnInquiry = null; plnDetailsVisible = false }
     }
     LaunchedEffect(homeNavigationRequest) {
         if (homeNavigationRequest > 0) {
@@ -486,6 +486,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             destinationConfirmed = false
             destination = ""
             selectedProduct = null
+            plnInquiry = null
+            plnDetailsVisible = false
         }
     }
     var inquiry by remember { mutableStateOf<JSONObject?>(null) }
@@ -773,7 +775,14 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
                                 CategoryShortcut("Data", Icons.Default.Language) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
-                                CategoryShortcut("Token PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "Token PLN" }
+                                CategoryShortcut("Token PLN", Icons.Default.Bolt) {
+                                    destination = ""
+                                    destinationConfirmed = false
+                                    plnInquiry = null
+                                    plnDetailsVisible = false
+                                    purchaseError = ""
+                                    selectedCategory = "Token PLN"
+                                }
                                 CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
                             }
                             // Empat shortcut per baris. Provider utama E-Wallet
