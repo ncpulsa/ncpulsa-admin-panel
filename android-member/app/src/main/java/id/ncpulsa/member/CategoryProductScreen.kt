@@ -593,32 +593,24 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 }
             }
             if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "e-wallet", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || categoryKey.contains("pascabayar")) {
-                Surface(
-                    color = Color(0xFFEAF8FA), shape = RoundedCornerShape(15.dp),
-                    border = BorderStroke(1.dp, Color(0xFFD6ECEF)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Box {
-                        Row(
-                            Modifier.fillMaxWidth().clickable { productMenuExpanded = true }
-                                .padding(horizontal = 14.dp, vertical = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (walletCategory) {
+                        Text(
+                            "Masukkan nomor HP, lalu tekan tombol Pilih Produk untuk melihat daftar nominal.",
+                            color = Color(0xFF64748B), fontSize = 12.sp
+                        )
+                    }
+                    Box(Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = { productMenuExpanded = true },
+                            enabled = !args.productsLoading && (!phoneNumberCategory || args.destination.filter(Char::isDigit).length >= 8),
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                         ) {
-                            Surface(color = Color(0xFF17A2B8), shape = RoundedCornerShape(50)) {
-                                Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Color.White, modifier = Modifier.padding(11.dp).size(25.dp))
-                            }
-                            Spacer(Modifier.width(13.dp))
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Pilih Produk", color = Color(0xFF84949A), fontSize = 12.sp)
-                                Text(
-                                    selectedProductGroup.takeUnless { it == "__ALL__" }.orEmpty().ifBlank {
-                                        if (selectedProductGroup == "__ALL__") "Semua produk" else "Pilih produk"
-                                    },
-                                    color = Color(0xFF263238), fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                                    maxLines = 1
-                                )
-                            }
-                            Icon(Icons.Default.ArrowDropDown, contentDescription = "Pilih produk", tint = Color(0xFF84949A))
+                            Text("Pilih Produk", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.width(8.dp))
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                         }
                         DropdownMenu(expanded = productMenuExpanded, onDismissRequest = { productMenuExpanded = false }) {
                             if (productGroups.isEmpty()) {
@@ -632,8 +624,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                     text = { Text(if (walletCategory) "Lihat semua nominal" else "Semua produk") },
                                     onClick = { selectedProductGroup = "__ALL__"; productMenuExpanded = false }
                                 )
-                                // E-Wallet provider is already chosen on the previous screen;
-                                // the picker here is solely the explicit product/nominal step.
                                 if (!walletCategory) {
                                     productGroups.forEach { groupName ->
                                         DropdownMenuItem(
@@ -646,7 +636,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         }
                     }
                 }
-            }
             Surface(
                 color = Color(0xFFEAF8FA),
                 shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
