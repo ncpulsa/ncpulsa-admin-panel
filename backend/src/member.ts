@@ -340,7 +340,10 @@ routes.get('/products', async c => {
 
   const customByProduct = new Map<string, number>();
   for (const item of customRows.results || []) customByProduct.set(String(item.product_id), Number(item.selling_price));
-  const rules = ruleRows.results || [];
+  const priority: Record<string, number> = { level: 1, product: 2, category: 3, brand: 4, default: 5 };
+  const rules = (ruleRows.results || []).slice().sort((a: any, b: any) =>
+    (priority[String(a.scope)] ?? 99) - (priority[String(b.scope)] ?? 99)
+  );
   const items = (products.results || []).map((product: any) => {
     const custom = customByProduct.get(String(product.id));
     const matching = rules.find((rule: any) =>
