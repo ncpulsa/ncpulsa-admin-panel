@@ -55,22 +55,22 @@ internal fun TokenPlnScreen(args: CategoryScreenArgs) {
 
 @Composable
 private fun PlnDetailRow(label: String, value: String, alignColumns: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         if (alignColumns) {
             Text(
                 label,
-                modifier = Modifier.weight(0.48f),
+                modifier = Modifier.weight(0.42f),
                 color = Color(0xFF263238),
                 fontSize = 14.sp
             )
             Text(
                 value,
-                modifier = Modifier.weight(0.52f),
+                modifier = Modifier.weight(0.58f),
                 color = Color(0xFF263238),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.End,
-                maxLines = 1
+                maxLines = 2
             )
         } else {
             Text(label, color = Color(0xFF263238), fontSize = 14.sp)
