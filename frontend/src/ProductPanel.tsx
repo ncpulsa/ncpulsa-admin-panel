@@ -2,12 +2,19 @@ import { useEffect, useMemo, useState } from 'react';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
 async function request(path: string, options: RequestInit = {}) {
+  const method = (options.method || 'GET').toUpperCase();
   const response = await fetch(API + path, {
     ...options, credentials: 'include',
     headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
   });
   const data = await response.json().catch(() => ({ error: 'Respons server tidak valid' }));
-  if (!response.ok) throw new Error(data.error || 'Permintaan gagal');
+  const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(method);
+  if (!response.ok) {
+    const message = data.error || 'Permintaan gagal';
+    if (mutating) window.dispatchEvent(new CustomEvent('ncpulsa:toast', { detail: { type: 'error', message } }));
+    throw new Error(message);
+  }
+  if (mutating) window.dispatchEvent(new CustomEvent('ncpulsa:toast', { detail: { type: 'success', message: method === 'DELETE' ? 'Produk berhasil dihapus' : 'Perubahan produk berhasil disimpan' } }));
   return data;
 }
 const rupiah = (value: unknown) => 'Rp ' + Number(value || 0).toLocaleString('id-ID');
