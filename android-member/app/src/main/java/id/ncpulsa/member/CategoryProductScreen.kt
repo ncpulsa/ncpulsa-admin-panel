@@ -450,7 +450,13 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 }
                 Button(
                     onClick = args.onContinue,
-                    enabled = (if (gameCategory) args.destination.isNotBlank() else args.destination.filter(Char::isDigit).length >= 8) && !args.productsLoading,
+                    enabled = (
+                        if (gameCategory) args.destination.isNotBlank()
+                        else if (walletCategory || categoryKey in setOf("voucher", "aktivasi voucher", "aktivasi perdana"))
+                            args.destination.filter(Char::isDigit).length in 10..13
+                        else if (tvProductCategory) args.destination.trim().length >= 5
+                        else args.destination.filter(Char::isDigit).length >= 8
+                    ) && !args.productsLoading,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
