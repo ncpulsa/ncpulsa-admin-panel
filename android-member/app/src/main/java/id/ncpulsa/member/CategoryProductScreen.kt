@@ -3,6 +3,7 @@ package id.ncpulsa.member
 import id.ncpulsa.member.transaction.pulsa.detectIndonesianOperator
 import id.ncpulsa.member.transaction.pulsa.filterProductsForOperator
 import id.ncpulsa.member.transaction.pulsa.PulsaOperatorStatus
+import id.ncpulsa.member.transaction.pulsa.PulsaDestinationEntry
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
@@ -361,72 +362,86 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (!args.destinationConfirmed && categoryKey != "token pln" && !categoryKey.contains("pascabayar")) {
-            Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            if (mobileCategory) PulsaOperatorStatus(operatorName = detectedOperator?.name)
-            OutlinedTextField(
-                value = args.destination,
-                onValueChange = args.onDestinationChange,
-                modifier = Modifier.fillMaxWidth().height(62.dp),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = if (args.category == "Game") KeyboardType.Text else KeyboardType.Phone),
-                label = { Text(if (args.category == "Game") "Player ID / User ID" else if (args.category.contains("Pascabayar")) "ID pelanggan / nomor meter" else "Nomor HP tujuan") },
-                leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
-                shape = RoundedCornerShape(12.dp)
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (phoneNumberCategory || categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln") || categoryKey.contains("pascabayar")) {
+            if (mobileCategory) {
+                PulsaDestinationEntry(
+                    destination = args.destination,
+                    operatorName = detectedOperator?.name,
+                    productsLoading = args.productsLoading,
+                    error = args.purchaseError,
+                    onDestinationChange = args.onDestinationChange,
+                    onContact = args.onContact,
+                    onFavorite = args.onFavorite,
+                    onAddFavorite = args.onAddFavorite,
+                    onContinue = args.onContinue
+                )
+            } else {
+                Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                if (mobileCategory) PulsaOperatorStatus(operatorName = detectedOperator?.name)
+                OutlinedTextField(
+                    value = args.destination,
+                    onValueChange = args.onDestinationChange,
+                    modifier = Modifier.fillMaxWidth().height(62.dp),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = if (args.category == "Game") KeyboardType.Text else KeyboardType.Phone),
+                    label = { Text(if (args.category == "Game") "Player ID / User ID" else if (args.category.contains("Pascabayar")) "ID pelanggan / nomor meter" else "Nomor HP tujuan") },
+                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
+                    shape = RoundedCornerShape(12.dp)
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (phoneNumberCategory || categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln") || categoryKey.contains("pascabayar")) {
+                        OutlinedButton(
+                            onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
+                            shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
+                            border = BorderStroke(1.dp, Color(0xFFD4D9E2))
+                        ) {
+                            Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
+                            Spacer(Modifier.width(4.dp)); Text("Get Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
+                        }
+                    }
                     OutlinedButton(
-                        onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
+                        onClick = args.onFavorite, modifier = Modifier.weight(1f).height(54.dp),
                         shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                         border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                     ) {
-                        Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                        Spacer(Modifier.width(4.dp)); Text("Get Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
+                        Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
+                        Spacer(Modifier.width(4.dp)); Text("Favorit", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
+                    }
+                    OutlinedButton(
+                        onClick = args.onAddFavorite, modifier = Modifier.weight(1f).height(54.dp),
+                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
+                        border = BorderStroke(1.dp, Color(0xFFD4D9E2))
+                    ) {
+                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
+                        Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                     }
                 }
-                OutlinedButton(
-                    onClick = args.onFavorite, modifier = Modifier.weight(1f).height(54.dp),
-                    shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                    border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-                ) {
-                    Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                    Spacer(Modifier.width(4.dp)); Text("Favorit", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-                }
-                OutlinedButton(
-                    onClick = args.onAddFavorite, modifier = Modifier.weight(1f).height(54.dp),
-                    shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                    border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-                ) {
-                    Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                    Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-                }
-            }
-            Button(
-                onClick = args.onContinue,
-                enabled = (if (gameCategory) args.destination.isNotBlank() else args.destination.filter(Char::isDigit).length >= 8) && !args.productsLoading,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
-            ) {
-                Text("Lanjutkan", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            }
-            if (args.category.lowercase().contains("pascabayar")) {
-                Text(
-                    "Isi nomor pelanggan, lalu tekan Cek tagihan untuk memilih layanan yang akan diperiksa.",
-                    color = Color(0xFF64748B),
-                    fontSize = 12.sp
-                )
                 Button(
                     onClick = args.onContinue,
-                    enabled = args.destination.isNotBlank() && !args.productsLoading,
-                    modifier = Modifier.fillMaxWidth()
+                    enabled = (if (gameCategory) args.destination.isNotBlank() else args.destination.filter(Char::isDigit).length >= 8) && !args.productsLoading,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                 ) {
-                    Icon(Icons.Default.ReceiptLong, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Lanjut pilih layanan")
+                    Text("Lanjutkan", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
+                if (args.category.lowercase().contains("pascabayar")) {
+                    Text(
+                        "Isi nomor pelanggan, lalu tekan Cek tagihan untuk memilih layanan yang akan diperiksa.",
+                        color = Color(0xFF64748B),
+                        fontSize = 12.sp
+                    )
+                    Button(
+                        onClick = args.onContinue,
+                        enabled = args.destination.isNotBlank() && !args.productsLoading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.ReceiptLong, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Lanjut pilih layanan")
+                    }
+                }
+                if (args.purchaseError.isNotBlank()) Text(args.purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
             }
-            if (args.purchaseError.isNotBlank()) Text(args.purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
         } else {
             if (phoneNumberCategory) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
