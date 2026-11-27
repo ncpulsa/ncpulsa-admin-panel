@@ -205,7 +205,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     var selectedProductGroup by remember(args.category, args.brandFilter, detectedOperator?.name) {
         // Pascabayar shows its available products immediately; prepaid categories
         // keep the explicit product-group selection to avoid filtering while typing.
-        androidx.compose.runtime.mutableStateOf(if (categoryKey.contains("pascabayar")) "__ALL__" else "")
+        androidx.compose.runtime.mutableStateOf(if (categoryKey.contains("pascabayar") || categoryKey in listOf("voucher", "token pln")) "__ALL__" else "")
     }
 
     // Cache category filtering and sorting until the catalog inputs change.
@@ -307,7 +307,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (!args.destinationConfirmed && !mobileCategory && !gameCategory && categoryKey.contains("pascabayar") == false) {
+        if (!args.destinationConfirmed && !mobileCategory && !gameCategory && categoryKey !in listOf("token pln", "voucher", "aktivasi voucher", "aktivasi perdana") && categoryKey.contains("pascabayar") == false) {
             Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             if (detectedOperator != null) {
                 Text("Operator terdeteksi: ${detectedOperator.name}", color = Color(0xFF16803C), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
