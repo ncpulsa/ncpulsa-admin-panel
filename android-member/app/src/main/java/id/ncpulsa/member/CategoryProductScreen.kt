@@ -230,9 +230,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     }
     var productMenuExpanded by remember { androidx.compose.runtime.mutableStateOf(false) }
     var selectedProductGroup by remember(args.category, args.brandFilter, detectedOperator?.name) {
-        // E-Wallet and TV products are visible immediately, like the legacy APK.
-        // Other categories retain the explicit product picker; PLN still waits for inquiry.
-        androidx.compose.runtime.mutableStateOf(if (walletCategory || tvCategory) "__ALL__" else "")
+        // E-Wallet and game use an explicit provider/product picker.
+        // TV products remain visible immediately; PLN still waits for inquiry.
+        androidx.compose.runtime.mutableStateOf(if (tvCategory) "__ALL__" else "")
     }
 
     // Cache category filtering and sorting until the catalog inputs change.
@@ -594,11 +594,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 Text("Pilih Produk", color = Color(0xFF84949A), fontSize = 12.sp)
                                 Text(
                                     selectedProductGroup.takeUnless { it == "__ALL__" }.orEmpty().ifBlank {
-                                        when {
-                                            walletCategory -> "Lihat semua nominal"
-                                            tvCategory -> "Semua produk"
-                                            else -> "Pilih produk"
-                                        }
+                                        if (walletCategory) "Pilih provider / produk" else "Pilih produk"
                                     },
                                     color = Color(0xFF263238), fontSize = 15.sp, fontWeight = FontWeight.Medium,
                                     maxLines = 1
@@ -615,18 +611,15 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 )
                             } else {
                                 DropdownMenuItem(
-                                    text = { Text(if (walletCategory) "Lihat semua nominal" else "Semua produk") },
+                                    text = { Text(if (walletCategory) "Semua nominal" else "Semua produk") },
                                     onClick = { selectedProductGroup = "__ALL__"; productMenuExpanded = false }
                                 )
-                                // E-Wallet provider is already chosen on the previous screen;
-                                // the picker here is solely the explicit product/nominal step.
-                                if (!walletCategory) {
-                                    productGroups.forEach { groupName ->
-                                        DropdownMenuItem(
-                                            text = { Text(groupName) },
-                                            onClick = { selectedProductGroup = groupName; productMenuExpanded = false }
-                                        )
-                                    }
+                                // Show provider groups for E-Wallet just like game providers.
+                                productGroups.forEach { groupName ->
+                                    DropdownMenuItem(
+                                        text = { Text(groupName) },
+                                        onClick = { selectedProductGroup = groupName; productMenuExpanded = false }
+                                    )
                                 }
                             }
                         }
