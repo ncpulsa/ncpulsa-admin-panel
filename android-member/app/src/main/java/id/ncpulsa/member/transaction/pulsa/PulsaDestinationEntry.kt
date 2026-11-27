@@ -75,7 +75,7 @@ internal fun PulsaDestinationEntry(
         }
         Button(
             onClick = onContinue,
-            enabled = destination.filter(Char::isDigit).length >= 8 && !productsLoading,
+            enabled = destination.filter(Char::isDigit).length in 10..13 && !productsLoading,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
