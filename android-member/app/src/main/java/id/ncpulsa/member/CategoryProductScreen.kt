@@ -55,6 +55,22 @@ internal data class CategoryScreenArgs(
     val onScanQr: () -> Unit = {}
 )
 
+private fun normalizeCatalogKey(value: String): String =
+    value.trim().lowercase().replace(Regex("[^a-z0-9]"), "")
+
+/**
+ * Provider feeds may label postpaid products as postpaid, post-paid, pasca,
+ * or pascabayar. Keep one shared detector so category filters and price labels
+ * never disagree about whether a product is prepaid or postpaid.
+ */
+internal fun isPostpaidCatalogProduct(product: JSONObject): Boolean {
+    val type = normalizeCatalogKey(product.optString("product_type"))
+    return type in setOf("postpaid", "pasca", "pascabayar", "postpaidproduct")
+}
+
+private fun catalogCategoryIs(product: JSONObject, expected: String): Boolean =
+    normalizeCatalogKey(product.optString("category")) == normalizeCatalogKey(expected)
+
 private val walletProviders = listOf("DANA", "OVO", "GoPay", "ShopeePay", "LinkAja", "i.saku", "Sakuku", "DOKU")
 private val nonWalletBrands = listOf("axis", "xl", "indosat", "im3", "telkomsel", "tsel", "tri", "smartfren", "by.u", "byu")
 
@@ -87,8 +103,7 @@ internal fun isEWalletCatalogProduct(product: JSONObject): Boolean {
 }
 
 internal fun isVoucherCatalogProduct(product: JSONObject): Boolean =
-    !product.optString("product_type").equals("postpaid", true) &&
-        product.optString("category").trim().equals("Voucher", true)
+    !isPostpaidCatalogProduct(product) && catalogCategoryIs(product, "Voucher")
 
 internal fun voucherProviderName(product: JSONObject): String =
     product.optString("brand").trim().ifBlank { product.optString("category").trim() }
@@ -104,8 +119,7 @@ internal fun gameProviderName(product: JSONObject): String {
 }
 
 internal fun isGameCatalogProduct(product: JSONObject): Boolean =
-    !product.optString("product_type").equals("postpaid", true) &&
-        product.optString("category").trim().equals("Games", true)
+    !isPostpaidCatalogProduct(product) && catalogCategoryIs(product, "Games")
 private fun productNominal(product: JSONObject): Double? {
     // Prefer provider-supplied denomination fields; fall back to the product name/code.
     val explicit = listOf("nominal", "amount", "denomination", "product_nominal")
@@ -229,9 +243,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     val baseCategoryProducts = remember(args.category, args.brandFilter, args.products, args.plnInquiry) {
         args.products.filter { p ->
             val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")} ${p.optString("description")}".lowercase()
-            val rawType = p.optString("product_type").trim().lowercase()
-            val postpaid = rawType in setOf("postpaid", "pasca", "pascabayar", "post-paid")
+            val postpaid = isPostpaidCatalogProduct(p)
             val providerCategory = p.optString("category").trim()
+            val normalizedProviderCategory = normalizeCatalogKey(providerCategory)
             // TV products in the supplier catalog are not always labeled "TV";
             // some feeds use the provider/service name as the category or product name.
             val tvKeywords = listOf(
@@ -249,14 +263,14 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         normalizedTvSource.contains(keyword.replace(Regex("[^a-z0-9]"), ""))
                 }
             val matchesCategory = when (categoryKey) {
-                "pulsa" -> !postpaid && providerCategory.equals("Pulsa", true)
-                "paket data" -> !postpaid && providerCategory.equals("Data", true)
-                "paket telepon", "paket sms & telepon" -> !postpaid && providerCategory.equals("Paket SMS & Telpon", true)
+                "pulsa" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("Pulsa")
+                "paket data" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("Data")
+                "paket telepon", "paket sms & telepon" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("Paket SMS & Telpon")
                 "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
-                "aktivasi voucher" -> !postpaid && providerCategory.equals("Aktivasi Voucher", true)
-                "aktivasi perdana" -> !postpaid && providerCategory.equals("Aktivasi Perdana", true)
+                "aktivasi voucher" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("Aktivasi Voucher")
+                "aktivasi perdana" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("Aktivasi Perdana")
                 "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || walletProviderName(p).equals(args.brandFilter, true))
-                "token pln" -> !postpaid && providerCategory.equals("PLN", true)
+                "token pln" -> !postpaid && normalizedProviderCategory == normalizeCatalogKey("PLN")
                 "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
                 "tv" -> postpaid && tvRelated
                 "tv kabel" -> !postpaid && tvRelated
@@ -271,7 +285,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 else -> if (categoryKey.startsWith("pascabayar:")) {
                     val selectedCategoryName = args.category.substringAfter(":", "").trim()
                     postpaid && (
-                        providerCategory.equals(selectedCategoryName, true) ||
+                        normalizedProviderCategory == normalizeCatalogKey(selectedCategoryName) ||
                             haystack.contains(selectedCategoryName.lowercase())
                     )
                 } else false
@@ -331,7 +345,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             ProductCardPresentation(
                 product = product,
                 title = if (args.category == "Pulsa" || args.category == "Token PLN") nominalText else displayName,
-                price = if (product.optString("product_type").equals("postpaid", true)) "Cek tagihan dahulu"
+                price = if (isPostpaidCatalogProduct(product)) "Cek tagihan dahulu"
                     else rupiah(product.optLong("selling_price", 0L)),
                 description = product.optString("description").trim(),
                 showDescription = product.optString("description").isNotBlank() && args.category != "Pulsa" && args.category != "Token PLN"
