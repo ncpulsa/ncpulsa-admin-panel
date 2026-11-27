@@ -587,7 +587,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         OutlinedTextField(
                             value = args.destination,
                             onValueChange = { args.onDestinationChange(it.filter(Char::isDigit).take(13)) },
-                            modifier = Modifier.weight(1f).height(56.dp), singleLine = true,
+                            modifier = Modifier.weight(1f).height(66.dp), singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             label = { Text("Nomor Pengisian *") },
                             trailingIcon = {
