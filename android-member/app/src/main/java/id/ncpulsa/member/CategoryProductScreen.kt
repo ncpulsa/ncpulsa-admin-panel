@@ -237,7 +237,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             detectIndonesianOperator(operatorPrefix) else null
     }
     var productMenuExpanded by remember { androidx.compose.runtime.mutableStateOf(false) }
-    var selectedProductGroup by remember(args.category, args.brandFilter, detectedOperator?.name) {
+    var selectedProductGroup by remember(args.category, args.brandFilter, detectedOperator?.name, args.destination) {
         // Every category starts with the picker closed. Members must explicitly
         // open "Pilih Produk" before any denomination/package cards are shown.
         // PLN still has no available choices until its customer inquiry succeeds.
