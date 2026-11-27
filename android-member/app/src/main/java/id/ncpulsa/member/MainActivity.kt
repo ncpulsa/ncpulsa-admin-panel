@@ -1454,8 +1454,8 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
 }
 
  
-private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: Long, columns: Int): Bitmap {
-    val receipt = formatThermalReceipt(shopName, transaction, price, columns)
+private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: Long, columns: Int, adminFee: Long = 0L): Bitmap {
+    val receipt = formatThermalReceipt(shopName, transaction, price, columns, adminFee)
     val width = if (columns >= 48) 616 else 424
     val padding = 20f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1463,16 +1463,25 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
         textSize = 20f
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
     }
-    val lineHeight = 29f
     val lines = receipt.trimEnd().split("\n")
-    val height = (padding * 2 + lines.size * lineHeight).toInt().coerceAtLeast(200)
+    val tokenHeading = lines.indexOf("-- TOKEN --")
+    val tokenLineIndices = if (tokenHeading >= 0) (tokenHeading + 2)..(tokenHeading + 3) else IntRange.EMPTY
+    val normalHeight = 29f
+    val tokenHeight = 47f
+    val contentHeight = lines.indices.sumOf { if (it in tokenLineIndices) tokenHeight.toDouble() else normalHeight.toDouble() }.toFloat()
+    val height = (padding * 2 + contentHeight).toInt().coerceAtLeast(200)
     return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
         val canvas = Canvas(bitmap)
         canvas.drawColor(android.graphics.Color.WHITE)
-        var y = padding - paint.ascent()
-        lines.forEach { line ->
-            canvas.drawText(line, padding, y, paint)
-            y += lineHeight
+        var y = padding
+        lines.forEachIndexed { index, line ->
+            val isTokenLine = index in tokenLineIndices && line.isNotBlank()
+            paint.textSize = if (isTokenLine) 34f else 20f
+            paint.typeface = Typeface.create(Typeface.MONOSPACE, if (isTokenLine) Typeface.BOLD else Typeface.NORMAL)
+            val x = if (isTokenLine) (width - paint.measureText(line)) / 2f else padding
+            y += if (isTokenLine) 38f else 24f
+            canvas.drawText(line, x.coerceAtLeast(padding), y, paint)
+            y += if (isTokenLine) 9f else 5f
         }
     }
 }
@@ -1748,6 +1757,36 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 }
             }
         }
+
+            if (showAdminFeeDialog) {
+                AlertDialog(
+                    onDismissRequest = { showAdminFeeDialog = false },
+                    title = { Text("Pilih $adminFeeLabel", color = Color(0xFF173B45), fontWeight = FontWeight.Bold) },
+                    text = {
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(0.dp)
+                        ) {
+                            adminFeeOptions.forEach { amount ->
+                                Text(
+                                    if (amount == 0) "0" else rupiah(amount.toLong()).removePrefix("Rp").trim(),
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        selectedAdminFee = amount
+                                        printerPrefs.edit().putInt(adminFeePrefKey, amount).apply()
+                                        showAdminFeeDialog = false
+                                    }.padding(horizontal = 2.dp, vertical = 13.dp),
+                                    color = Color(0xFF263238), fontSize = 17.sp
+                                )
+                                if (amount != adminFeeOptions.last()) Divider(color = Color(0xFF303030), thickness = 1.dp)
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showAdminFeeDialog = false }) { Text("Batal", color = Blue) }
+                    },
+                    containerColor = Color.White
+                )
+            }
     }
         if (selectedDetailItemId.isNotBlank() && receiptPreviewItemId.isBlank()) {
             val detailItem = selectedDetailItem ?: items.firstOrNull { it.optString("id") == selectedDetailItemId }
@@ -1813,35 +1852,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                     }
                 }
             }
-            if (showAdminFeeDialog) {
-                AlertDialog(
-                    onDismissRequest = { showAdminFeeDialog = false },
-                    title = { Text("Pilih $adminFeeLabel", color = Color(0xFF173B45), fontWeight = FontWeight.Bold) },
-                    text = {
-                        Column(
-                            Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(0.dp)
-                        ) {
-                            adminFeeOptions.forEach { amount ->
-                                Text(
-                                    if (amount == 0) "0" else rupiah(amount.toLong()).removePrefix("Rp").trim(),
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        selectedAdminFee = amount
-                                        printerPrefs.edit().putInt(adminFeePrefKey, amount).apply()
-                                        showAdminFeeDialog = false
-                                    }.padding(horizontal = 2.dp, vertical = 13.dp),
-                                    color = Color(0xFF263238), fontSize = 17.sp
-                                )
-                                if (amount != adminFeeOptions.last()) Divider(color = Color(0xFF303030), thickness = 1.dp)
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(onClick = { showAdminFeeDialog = false }) { Text("Batal", color = Blue) }
-                    },
-                    containerColor = Color.White
-                )
-            }
+
         }
         if (showPrinterSettings) {
             AlertDialog(onDismissRequest = { showPrinterSettings = false },
