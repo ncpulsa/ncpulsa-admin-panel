@@ -232,10 +232,22 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             val rawType = p.optString("product_type").trim().lowercase()
             val postpaid = rawType in setOf("postpaid", "pasca", "pascabayar", "post-paid")
             val providerCategory = p.optString("category").trim()
-            val tvKeywords = listOf("televisi", "indovision", "matrix", "k-vision", "kvision", "top tv", "toptv", "transvision", "nex parabola", "nexparabola", "mola tv", "orange tv")
+            // TV products in the supplier catalog are not always labeled "TV";
+            // some feeds use the provider/service name as the category or product name.
+            val tvKeywords = listOf(
+                "televisi", "tv kabel", "cable tv", "indovision", "mnc vision", "mncvision",
+                "matrix tv", "k-vision", "kvision", "top tv", "toptv", "transvision",
+                "nex parabola", "nexparabola", "mola tv", "molatv", "orange tv", "orangetv",
+                "first media", "firstmedia", "biznet home", "biznet tv", "aora tv",
+                "skynindo", "okevision", "yes tv", "parabola"
+            )
+            val normalizedTvSource = haystack.replace(Regex("[^a-z0-9]"), "")
             val tvRelated = providerCategory.contains("tv", true) ||
-                providerCategory.contains("matrix", true) ||
-                tvKeywords.any(haystack::contains)
+                providerCategory.contains("televisi", true) ||
+                tvKeywords.any { keyword ->
+                    haystack.contains(keyword) ||
+                        normalizedTvSource.contains(keyword.replace(Regex("[^a-z0-9]"), ""))
+                }
             val matchesCategory = when (categoryKey) {
                 "pulsa" -> !postpaid && providerCategory.equals("Pulsa", true)
                 "paket data" -> !postpaid && providerCategory.equals("Data", true)
