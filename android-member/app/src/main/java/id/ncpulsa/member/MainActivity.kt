@@ -1203,15 +1203,26 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 onBack = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; omniReviewVisible = false; postpaidReviewVisible = false; purchaseError = "" } },
                 onRetry = {
                     purchaseScope.launch {
+                        if (purchaseBusy) return@launch
                         purchaseBusy = true
                         purchaseError = ""
+                        val requestedProductId = currentProduct.optString("id")
+                        val requestedDestination = destination.trim()
                         try {
-                            val response = NcPulsaApi.postpaidInquiry(currentProduct.optString("id"), destination.trim(), token)
+                            val response = NcPulsaApi.postpaidInquiry(requestedProductId, requestedDestination, token)
                             val saved = response.optJSONObject("inquiry")
-                            if (saved == null) purchaseError = response.optString("message").ifBlank { "Kode pembayaran belum dapat diverifikasi." }
-                            else inquiry = saved
-                        } catch (e: Exception) { purchaseError = e.message ?: "Pengecekan kode pembayaran gagal." }
-                        finally { purchaseBusy = false }
+                            // Ignore a late response if the selected service or payment code changed.
+                            if (selectedProduct?.optString("id") == requestedProductId &&
+                                destination.trim() == requestedDestination && omniReviewVisible) {
+                                if (saved == null) purchaseError = response.optString("message").ifBlank { "Kode pembayaran belum dapat diverifikasi." }
+                                else inquiry = saved
+                            }
+                        } catch (e: Exception) {
+                            if (selectedProduct?.optString("id") == requestedProductId &&
+                                destination.trim() == requestedDestination && omniReviewVisible) {
+                                purchaseError = e.message ?: "Pengecekan kode pembayaran gagal."
+                            }
+                        } finally { purchaseBusy = false }
                     }
                 },
                 onPay = {
@@ -1286,22 +1297,34 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             onEditNumber = { if (!purchaseBusy) { inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
             onCheck = {
                 purchaseScope.launch {
+                    if (purchaseBusy) return@launch
                     purchaseBusy = true
                     purchaseError = ""
+                    val requestedProductId = currentProduct.optString("id")
+                    val requestedDestination = destination.trim()
                     try {
                         val current = inquiry
-                        val response = if (current == null) NcPulsaApi.postpaidInquiry(currentProduct.optString("id"), destination.trim(), token)
-                            else NcPulsaApi.checkPostpaidInquiry(current.optString("id"), token)
-                        val saved = response.optJSONObject("inquiry")
-                        if (saved == null) {
-                            purchaseError = response.optString("message").ifBlank { "Data tagihan belum diterima dari server." }
+                        val response = if (current == null) {
+                            NcPulsaApi.postpaidInquiry(requestedProductId, requestedDestination, token)
                         } else {
-                            inquiry = saved
-                            // Open the review screen only after the server returns a saved inquiry.
-                            postpaidReviewVisible = true
+                            NcPulsaApi.checkPostpaidInquiry(current.optString("id"), token)
+                        }
+                        val saved = response.optJSONObject("inquiry")
+                        // Do not attach an old response to a different customer or service.
+                        if (selectedProduct?.optString("id") == requestedProductId &&
+                            destination.trim() == requestedDestination && !omniReviewVisible) {
+                            if (saved == null) {
+                                purchaseError = response.optString("message").ifBlank { "Data tagihan belum diterima dari server." }
+                            } else {
+                                inquiry = saved
+                                postpaidReviewVisible = true
+                            }
                         }
                     } catch (e: Exception) {
-                        purchaseError = e.message ?: "Pengecekan tagihan gagal. Periksa koneksi lalu coba lagi."
+                        if (selectedProduct?.optString("id") == requestedProductId &&
+                            destination.trim() == requestedDestination && !omniReviewVisible) {
+                            purchaseError = e.message ?: "Pengecekan tagihan gagal. Periksa koneksi lalu coba lagi."
+                        }
                     } finally { purchaseBusy = false }
                 }
             },
