@@ -227,7 +227,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     // Operator detection is only for cellular products. E-wallet still uses a phone number,
     // but its provider is chosen from the product catalog, never inferred from the prefix.
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon"
-    val walletCategory = categoryKey == "e-wallet"
+    // Admin catalog labels this category "E-Money" in some deployments and
+    // "E-Wallet" in others. Treat all known labels as the same member flow.
+    val walletCategory = categoryKey in setOf("e-wallet", "e-money", "emoney", "wallet", "uang elektronik")
     val phoneNumberCategory = mobileCategory || walletCategory
     val gameCategory = categoryKey == "game"
     // Resolve the operator only when the normalized four-digit prefix changes.
@@ -281,7 +283,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
                 "aktivasi voucher" -> !postpaid && catalogCategoryIsAny(p, "Aktivasi Voucher")
                 "aktivasi perdana" -> !postpaid && catalogCategoryIsAny(p, "Aktivasi Perdana")
-                "e-wallet" -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || walletProviderName(p).equals(args.brandFilter, true))
+                walletCategory -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || walletProviderName(p).equals(args.brandFilter, true))
                 "token pln" -> !postpaid && catalogCategoryIsAny(p, "PLN", "Token PLN")
                 "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
                 "tv", "tv pascabayar" -> postpaid && tvRelated
@@ -592,7 +594,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             }
-            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "e-wallet", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || categoryKey.contains("pascabayar")) {
+            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || walletCategory || categoryKey.contains("pascabayar")) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (walletCategory) {
                         Text(
