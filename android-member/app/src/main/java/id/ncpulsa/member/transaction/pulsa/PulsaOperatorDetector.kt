@@ -1,4 +1,4 @@
-package id.ncpulsa.member
+package id.ncpulsa.member.transaction.pulsa
 
 /** Aturan deteksi operator khusus transaksi Pulsa dan paket seluler. */
 internal data class DetectedOperator(val name: String, val aliases: List<String>)
