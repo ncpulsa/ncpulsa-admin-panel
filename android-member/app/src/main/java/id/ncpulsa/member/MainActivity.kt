@@ -537,10 +537,16 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     if (cursor.moveToFirst()) {
                         val rawNumber = cursor.getString(0).orEmpty()
                         val digits = rawNumber.filter(Char::isDigit)
-                        destination = when {
+                        val selectedNumber = when {
                             digits.startsWith("62") -> "0" + digits.drop(2)
                             digits.startsWith("8") -> "0" + digits
                             else -> digits
+                        }
+                        if (selectedNumber != destination) {
+                            destination = selectedNumber
+                            plnInquiry = null
+                            plnDetailsVisible = false
+                            purchaseError = ""
                         }
                     }
                 }
@@ -555,7 +561,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         val categoryForCatalog = selectedCategory
         val needsCatalog = categoryForCatalog != null && (
             destinationConfirmed ||
-                categoryForCatalog in setOf("Game", "E-Wallet", "Voucher", "PLN Pascabayar", "Pascabayar Lainnya", "Omni Pascabayar") ||
+                categoryForCatalog in setOf("Game", "E-Wallet", "Voucher", "Token PLN", "PLN Pascabayar", "Pascabayar Lainnya", "Omni Pascabayar") ||
                 categoryForCatalog.startsWith("Pascabayar:")
             )
         if (!needsCatalog) {
@@ -1005,21 +1011,28 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 onDismissPlnDetails = { plnDetailsVisible = false },
                 onScanQr = { scanPlnQrCode() },
                 onCheckPln = {
+                    val checkedNumber = destination.filter(Char::isDigit)
                     purchaseScope.launch {
                         plnChecking = true
                         purchaseError = ""
                         plnInquiry = null
                         plnDetailsVisible = false
                         try {
-                            val checked = NcPulsaApi.plnInquiry(destination.filter(Char::isDigit), token)
-                            if (checked.optString("status") == "success" && checked.optString("customer_name").isNotBlank()) {
-                                plnInquiry = checked
-                                plnDetailsVisible = true
-                            } else {
-                                purchaseError = checked.optString("error").ifBlank { "Data pelanggan PLN tidak ditemukan." }
+                            val checked = NcPulsaApi.plnInquiry(checkedNumber, token)
+                            // Do not attach a late inquiry response to a number
+                            // that the member has already changed.
+                            if (destination.filter(Char::isDigit) == checkedNumber) {
+                                if (checked.optString("status") == "success" && checked.optString("customer_name").isNotBlank()) {
+                                    plnInquiry = checked
+                                    plnDetailsVisible = true
+                                } else {
+                                    purchaseError = checked.optString("error").ifBlank { "Data pelanggan PLN tidak ditemukan." }
+                                }
                             }
                         } catch (e: Exception) {
-                            purchaseError = e.message ?: "Cek nama pelanggan PLN gagal."
+                            if (destination.filter(Char::isDigit) == checkedNumber) {
+                                purchaseError = e.message ?: "Cek nama pelanggan PLN gagal."
+                            }
                         } finally { plnChecking = false }
                     }
                 },
