@@ -15,7 +15,7 @@ const rupiah = (value: unknown) => 'Rp ' + Number(value || 0).toLocaleString('id
 type Product = {
   id: string; provider_sku?: string; name: string; category_id: string; brand?: string;
   cost_price: number; selling_price: number; pricing_mode: string; status: string;
-  product_type: string; last_synced_at?: string; provider_active?: number;
+  product_type: string; last_synced_at?: string; provider_active?: number; public_enabled?: number;
 };
 
 export default function ProductPanel() {
@@ -110,6 +110,15 @@ export default function ProductPanel() {
     } catch (e: any) { setMessage(e.message); }
   }
 
+  async function togglePublicProduct(product: Product) {
+    const next = Number(product.public_enabled || 0) === 1 ? 0 : 1;
+    try {
+      await request('/api/products/' + encodeURIComponent(product.id), { method: 'PATCH', body: JSON.stringify({ public_enabled: next }) });
+      setMessage(next ? 'Produk ditampilkan di daftar harga publik.' : 'Produk disembunyikan dari daftar harga publik.');
+      await refresh();
+    } catch (e: any) { setMessage(e.message); }
+  }
+
   async function setAllProductStatus(status: 'active' | 'inactive') {
     const label = status === 'active' ? 'mengaktifkan' : 'menonaktifkan';
     if (!window.confirm('Yakin ' + label + ' SEMUA produk yang tersedia dari Digiflazz dan produk manual?')) return;
@@ -159,7 +168,7 @@ export default function ProductPanel() {
 
   return <div className="panel">
     <div className="panel-head">
-      <div><h3>Database Produk · Production</h3><p className="muted tiny">Data langsung dari Cloudflare D1, bukan daftar contoh atau mode testing.</p></div>
+      <div><h3>Database Produk · Production</h3><p className="muted tiny">Data langsung dari Cloudflare D1, bukan daftar contoh atau mode testing.</p><p className="muted tiny">Daftar harga publik: <a href="/harga" target="_blank" rel="noreferrer">Buka halaman publik</a></p></div>
       <div className="heading-actions">
         <button className="mini-action" disabled={loading || syncing} onClick={refresh}>Muat ulang</button>
         <button className="primary" disabled={loading || syncing} onClick={syncCatalog}>{syncing ? 'Mengimpor…' : 'Impor Katalog Production'}</button>
@@ -194,7 +203,7 @@ export default function ProductPanel() {
           <div className="product-list-head"><b>Daftar Produk</b><span>Menampilkan {rangeStart}–{rangeEnd} dari {visible.length} produk</span></div>
           <div className="table-wrap product-table-wrap">
             <table>
-              <thead><tr><th>ID Produk</th><th>Produk / SKU</th><th>ID Kategori</th><th>Kategori</th><th>Brand</th><th>Tipe</th><th>Harga modal</th><th>Harga jual</th><th>Margin</th><th>Status</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>ID Produk</th><th>Produk / SKU</th><th>ID Kategori</th><th>Kategori</th><th>Brand</th><th>Tipe</th><th>Harga modal</th><th>Harga jual</th><th>Margin</th><th>Status</th><th>Publik</th><th>Aksi</th></tr></thead>
               <tbody>{pageProducts.map(p => <tr key={p.id}>
                 <td>{productNumbers.get(p.id) || '—'}</td>
                 <td><b>{p.name}</b><small style={{ display: 'block' }}>{p.provider_sku || 'SKU manual'}</small></td>
@@ -206,6 +215,7 @@ export default function ProductPanel() {
                 <td>{rupiah(p.selling_price)}<small style={{ display: 'block' }}>{p.pricing_mode === 'manual' ? 'Manual' : 'Otomatis'}</small></td>
                 <td>{rupiah(Number(p.selling_price) - Number(p.cost_price))}</td>
                 <td><span className="pill">{p.status === 'active' ? 'Aktif' : 'Nonaktif'}</span></td>
+                <td><button className="mini-action" disabled={bulkBusy || p.status !== 'active' || Number(p.provider_active) === 0} onClick={() => togglePublicProduct(p)}>{Number(p.public_enabled) === 1 ? 'Sembunyikan' : 'Publikasikan'}</button></td>
                 <td><div className="heading-actions product-row-actions"><button className="mini-action" disabled={bulkBusy} onClick={() => openEdit(p)}>Edit</button><button className="mini-action" disabled={bulkBusy} onClick={() => toggleProductStatus(p)}>{p.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button><button className="mini-action" disabled={bulkBusy} onClick={() => deleteProduct(p)}>Hapus</button></div></td>
               </tr>)}</tbody>
             </table>
@@ -227,6 +237,7 @@ export default function ProductPanel() {
                   <button className="mini-action" disabled={bulkBusy} onClick={() => openEdit(p)}>Edit</button>
                   <button className="mini-action" disabled={bulkBusy} onClick={() => toggleProductStatus(p)}>{p.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button>
                   <button className="mini-action" disabled={bulkBusy} onClick={() => deleteProduct(p)}>Hapus</button>
+                  <button className="mini-action" disabled={bulkBusy || p.status !== 'active' || Number(p.provider_active) === 0} onClick={() => togglePublicProduct(p)}>{Number(p.public_enabled) === 1 ? 'Sembunyikan harga' : 'Publikasikan harga'}</button>
                 </div>
               </article>
             ))}
