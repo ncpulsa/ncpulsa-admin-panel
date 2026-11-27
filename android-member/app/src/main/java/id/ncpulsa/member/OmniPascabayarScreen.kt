@@ -13,12 +13,8 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -26,12 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 
 private const val TELKOMSEL_OMNI_URL = "https://www.telkomsel.com/shops/channel/o2o/"
@@ -44,8 +36,7 @@ private const val TELKOMSEL_OMNI_URL = "https://www.telkomsel.com/shops/channel/
  */
 private class OmniPaymentCodeBridge(
     private val onCode: (String) -> Unit,
-    private val onFailure: () -> Unit,
-    private val onProcessing: () -> Unit
+    private val onFailure: () -> Unit
 ) {
     private var lastCode: String? = null
     @Volatile private var awaitingCode = false
@@ -60,7 +51,6 @@ private class OmniPaymentCodeBridge(
                 .containsMatchIn(uri.path.orEmpty() + (uri.query?.let { "?$it" } ?: ""))
         ) {
             awaitingCode = true
-            mainHandler.post { onProcessing() }
         }
     }
 
@@ -101,20 +91,16 @@ fun OmniPascabayarScreen(
     onCodeDetected: (String) -> Unit,
     onCodeStatus: (String) -> Unit
 ) {
-    var processing by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val bridge = remember(onCodeDetected, onCodeStatus) {
         OmniPaymentCodeBridge(
             onCode = { code ->
-                processing = false
                 onCodeStatus("success")
                 onCodeDetected(code)
             },
             onFailure = {
-                processing = false
                 onCodeStatus("failed")
-            },
-            onProcessing = { processing = true }
+            }
         )
     }
 
@@ -158,7 +144,6 @@ fun OmniPascabayarScreen(
                             if (host != "telkomsel.com" && !host.endsWith(".telkomsel.com")) return
                             if (!uri.path.orEmpty().contains("/success", ignoreCase = true)) return
                             bridge.onUrlChanged(url)
-                            processing = true
                             if (handledUrl != url) {
                                 handledUrl = url
                                 android.util.Log.d("NcPulsaOmni", "Omni success URL detected")
@@ -209,8 +194,30 @@ fun OmniPascabayarScreen(
                                       };
                                     }
                                   } catch(e) {}
+                                  function scanPaymentText() {
+                                    if (!isSuccess() || !document.body) return;
+                                    var bodyText = document.body.innerText || '';
+                                    var patterns = [
+                                      /(?:kode(?:\\s+pembayaran)?|kode\\s+bayar|payment\\s*code|payment\\s+number)[^\\d]{0,80}(\\d{3}[\\s\\u00a0-]*\\d{3}[\\s\\u00a0-]*\\d{3})/i,
+                                      /(\\d{3}[\\s\\u00a0-]*\\d{3}[\\s\\u00a0-]*\\d{3})[^\\d]{0,80}(?:salin|copy)/i
+                                    ];
+                                    for (var p = 0; p < patterns.length; p++) {
+                                      var match = bodyText.match(patterns[p]);
+                                      if (match && match[1]) { send(match[1]); return; }
+                                    }
+                                    var buttons = document.querySelectorAll('button,[role="button"],input[type="button"]');
+                                    for (var i = 0; i < buttons.length; i++) {
+                                      var label = ((buttons[i].innerText || buttons[i].textContent || buttons[i].value || '') + '').trim();
+                                      if (/^(salin|copy)$/i.test(label) && buttons[i].parentElement) {
+                                        var nearby = buttons[i].parentElement.innerText.match(/\\d{3}[\\s\\u00a0-]*\\d{3}[\\s\\u00a0-]*\\d{3}/);
+                                        if (nearby) { send(nearby[0]); return; }
+                                      }
+                                    }
+                                  }
                                   function tryCopyButton() {
-                                    if (copyAttempted || !isSuccess()) return;
+                                    if (!isSuccess()) return;
+                                    scanPaymentText();
+                                    if (copyAttempted) return;
                                     var nodes = document.querySelectorAll('button,[role="button"],input[type="button"]');
                                     for (var i = 0; i < nodes.length; i++) {
                                       var node = nodes[i];
@@ -230,7 +237,7 @@ fun OmniPascabayarScreen(
                                       var timer = setInterval(function() {
                                         attempts++;
                                         tryCopyButton();
-                                        if (copyAttempted || attempts >= 20) clearInterval(timer);
+                                        if (attempts >= 40) clearInterval(timer);
                                       }, 300);
                                     }
                                   }
@@ -244,6 +251,12 @@ fun OmniPascabayarScreen(
                                   });
                                   window.addEventListener('popstate', routeChanged);
                                   window.addEventListener('hashchange', routeChanged);
+                                  try {
+                                    var observer = new MutationObserver(function() {
+                                      if (isSuccess()) scanPaymentText();
+                                    });
+                                    observer.observe(document.documentElement, {childList:true,subtree:true,characterData:true});
+                                  } catch(e) {}
                                   routeChanged();
                                 })();
                             """.trimIndent()
@@ -256,7 +269,6 @@ fun OmniPascabayarScreen(
                             error: android.webkit.WebResourceError
                         ) {
                             if (request.isForMainFrame) {
-                                processing = false
                                 bridge.reportFailure()
                             }
                         }
@@ -267,25 +279,5 @@ fun OmniPascabayarScreen(
             },
             update = { }
         )
-
-        if (processing) {
-            Box(
-                modifier = Modifier.fillMaxSize().background(Color(0xFFF7FAFC)),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    CircularProgressIndicator(color = Color(0xFF17A2B8), strokeWidth = 3.dp)
-                    Text("Memproses pembayaran...", color = Color(0xFF17313A), fontSize = 16.sp)
-                    Text(
-                        "Mohon tunggu, kode pembayaran sedang disiapkan untuk Review Pembelian.",
-                        color = Color(0xFF64748B),
-                        fontSize = 12.sp
-                    )
-                }
-            }
-        }
     }
 }
