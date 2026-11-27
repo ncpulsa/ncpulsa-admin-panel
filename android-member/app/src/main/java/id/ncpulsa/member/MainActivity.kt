@@ -1144,6 +1144,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             inquiry = inquiry,
             busy = purchaseBusy,
             error = purchaseError,
+            balance = balance,
+            onDeposit = onDeposit,
             onBack = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
             onEditNumber = { if (!purchaseBusy) { inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
             onCheck = {
@@ -1169,6 +1171,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             },
             onPay = {
                 purchaseScope.launch {
+                    val amountDue = inquiry?.optLong("customer_amount", inquiry.optLong("total_amount")) ?: 0L
+                    if (balance < amountDue) {
+                        purchaseError = "Saldo tidak mencukupi. Total tagihan ${rupiah(amountDue)}, saldo tersedia ${rupiah(balance)}, kekurangan ${rupiah(amountDue - balance)}. Silakan isi saldo terlebih dahulu."
+                        return@launch
+                    }
                     purchaseBusy = true
                     purchaseError = ""
                     try {
@@ -1203,6 +1210,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             destination = destination,
             busy = purchaseBusy,
             error = purchaseError,
+            balance = balance,
+            onDeposit = onDeposit,
             canBuy = destination.isNotBlank() && (!mobilePurchase || mobileNumberValid),
             onLater = {
                 if (!purchaseBusy) {
