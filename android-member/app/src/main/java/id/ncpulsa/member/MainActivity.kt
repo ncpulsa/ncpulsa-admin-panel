@@ -1234,7 +1234,8 @@ private fun formatReceiptDate(raw: String): String {
     } catch (_: Exception) { raw }
 }
 
-private fun formatThermalReceipt(shopName: String, transaction: JSONObject, price: Long, columns: Int): String {
+private fun formatThermalReceipt(shopName: String, transaction: JSONObject, price: Long, columns: Int, adminFee: Long = 0L): String {
+    val finalPrice = (price + adminFee.coerceAtLeast(0L)).coerceAtLeast(0L)
     val width = columns.coerceIn(24, 48)
     val labelWidth = 12
     val valueWidth = (width - labelWidth - 3).coerceAtLeast(8)
@@ -1278,7 +1279,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         val nominal = receiptMoney(transaction, "nominal", "token_amount", "product_nominal", "amount") ?: parsePlnNominal(productName)
         val adminBank = receiptMoney(transaction, "bank_admin", "admin_bank")
         val subtotal = receiptMoney(transaction, "subtotal", "sub_total") ?: nominal?.plus(adminBank ?: 0L)
-        val totalBayar = receiptMoney(transaction, "customer_amount", "total_amount") ?: price
+        val totalBayar = finalPrice
         val jasa = receiptMoney(transaction, "outlet_fee", "service_fee") ?: subtotal?.let { (totalBayar - it).coerceAtLeast(0L) }
         field("NOMINAL", money(nominal))
         field("RP TOKEN", money(nominal))
@@ -1317,7 +1318,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         field("STD MTR", receiptValue(transaction, "meter_reading", "meter_start_end", "std_mtr"))
         field("DENDA", money(receiptMoney(transaction, "penalty", "denda")))
         field("BIAYA ADM", money(receiptMoney(transaction, "admin_fee", "admin")))
-        field("TOTAL BAYAR", money(receiptMoney(transaction, "customer_amount", "total_amount") ?: price))
+        field("TOTAL BAYAR", rupiah(finalPrice))
         out.appendLine()
         centered("Info Hubungi Call Center 123")
         centered("Atau Hubungi PLN Terdekat")
@@ -1336,7 +1337,8 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     out.appendLine("-".repeat(width))
     centered(transaction.optString("serial_number", "-").ifBlank { "-" })
     out.appendLine("-".repeat(width))
-    field("TOTAL HARGA", rupiah(price))
+    if (adminFee > 0L) field("ADMIN PPOB", rupiah(adminFee))
+    field("TOTAL HARGA", rupiah(finalPrice))
     out.appendLine("-".repeat(width))
     centered("Harap Simpan struk ini sebagai")
     centered("tanda bukti pembayaran yang sah")
@@ -1344,8 +1346,8 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
 }
 
  
-private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: Long, columns: Int): Bitmap {
-    val receipt = formatThermalReceipt(shopName, transaction, price, columns)
+private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: Long, columns: Int, adminFee: Long = 0L): Bitmap {
+    val receipt = formatThermalReceipt(shopName, transaction, price, columns, adminFee)
     val width = if (columns >= 48) 616 else 424
     val padding = 20f
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1554,7 +1556,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         color = Color(0xFFFFFEFC), shape = TornReceiptShape(), shadowElevation = 12.dp
                     ) {
                         Text(
-                            formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns),
+                            formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong()),
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 22.dp),
                             color = Color(0xFF303030), fontFamily = FontFamily.Monospace,
                             fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
@@ -1588,7 +1590,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         if (address.isNullOrBlank() || !BluetoothReceiptPrinter.isConnected(address)) printerError = "Pilih dan hubungkan printer melalui Pengaturan terlebih dahulu."
                         else {
                             printingAddress = address
-                            val receipt = formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns)
+                            val receipt = formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
                             scope.launch {
                                 try { BluetoothReceiptPrinter.print(context, address, receipt); printerError = "Struk berhasil dicetak." }
                                 catch (e: Exception) { printerError = e.message ?: "Gagal mencetak struk." }
@@ -1603,7 +1605,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         scope.launch {
                             try {
                                 val uri = withContext(Dispatchers.IO) {
-                                    val bitmap = renderReceiptPng(shopName, receiptItem, editedSellingPrice, paperColumns)
+                                    val bitmap = renderReceiptPng(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
                                     try { saveReceiptPng(context, bitmap) } finally { bitmap.recycle() }
                                 }
                                 shareReceiptPng(context, uri); pngMessage = "Gambar struk siap dibagikan."
