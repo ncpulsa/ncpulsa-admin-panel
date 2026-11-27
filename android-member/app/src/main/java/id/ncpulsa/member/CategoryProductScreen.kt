@@ -619,6 +619,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         PulsaProductPicker(
                             productGroups = productGroups,
                             productsLoading = args.productsLoading,
+                            operatorDetected = !detectedOperator?.name.isNullOrBlank(),
                             destination = args.destination,
                             onSelectGroup = { selectedProductGroup = it }
                         )
