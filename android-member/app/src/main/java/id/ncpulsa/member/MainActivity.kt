@@ -1526,6 +1526,10 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 mutableIntStateOf(printerPrefs.getInt(adminFeePrefKey, 0).coerceIn(0, 15000))
             }
             val adminFeeOptions = listOf(0, 1000, 1600, 1800, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6500, 7500, 10000, 12500, 15000)
+            val receiptPreviewText = formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
+            val receiptLineCount = receiptPreviewText.lineSequence().count().coerceAtLeast(1)
+            val receiptLineHeightDp = if (paperColumns >= 48) 14 else 16
+            val receiptPaperMinHeight = (receiptLineCount * receiptLineHeightDp + 44).dp
             Column(modifier.fillMaxSize().background(Page).statusBarsPadding()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -1557,11 +1561,11 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             fontSize = 17.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
                     }
                     Surface(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).widthIn(max = 480.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).widthIn(max = 480.dp).heightIn(min = receiptPaperMinHeight),
                         color = Color(0xFFFFFEFC), shape = TornReceiptShape(), shadowElevation = 12.dp
                     ) {
                         Text(
-                            formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong()),
+                            receiptPreviewText,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 22.dp),
                             color = Color(0xFF303030), fontFamily = FontFamily.Monospace,
                             fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
