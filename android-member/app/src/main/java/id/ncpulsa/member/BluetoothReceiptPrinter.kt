@@ -83,7 +83,7 @@ object BluetoothReceiptPrinter {
         // Spasi di depan baris dipertahankan agar judul dan token tetap di tengah
         // sama seperti yang terlihat pada preview aplikasi.
         val cp437 = Charset.forName("CP437")
-        val lines = receipt.trimEnd().split('\\n')
+        val lines = receipt.trimEnd().split('\n')
         lines.forEach { line ->
             output.write(line.toByteArray(cp437))
             output.write(byteArrayOf(0x0A))
