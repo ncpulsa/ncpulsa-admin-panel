@@ -3,6 +3,7 @@ package id.ncpulsa.member
 import id.ncpulsa.member.transaction.pulsa.detectIndonesianOperator
 import id.ncpulsa.member.transaction.pulsa.filterProductsForOperator
 import id.ncpulsa.member.transaction.pulsa.PulsaDestinationEntry
+import id.ncpulsa.member.transaction.pulsa.PulsaProductPicker
 import id.ncpulsa.member.transaction.pulsa.PulsaOperatorStatus
 
 import androidx.compose.foundation.clickable
@@ -582,46 +583,55 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             color = Color(0xFF64748B), fontSize = 12.sp
                         )
                     }
-                    Box(Modifier.fillMaxWidth()) {
-                        Button(
-                            onClick = {
-                                if (walletCategory || tvProductCategory) {
-                                    // E-Wallet and TV: one tap immediately reveals all products
-                                    // for the provider/category selected on the previous screen.
-                                    selectedProductGroup = "__ALL__"
-                                } else {
-                                    productMenuExpanded = true
-                                }
-                            },
-                            enabled = !args.productsLoading && (!phoneNumberCategory || args.destination.filter(Char::isDigit).length >= 8),
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
-                        ) {
-                            Text("Pilih Produk", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            if (!walletCategory) {
-                                Spacer(Modifier.width(8.dp))
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                            }
-                        }
-                        DropdownMenu(expanded = productMenuExpanded && !walletCategory && !tvProductCategory, onDismissRequest = { productMenuExpanded = false }) {
-                            if (productGroups.isEmpty()) {
-                                DropdownMenuItem(
-                                    text = { Text("Produk belum tersedia di katalog") },
-                                    enabled = false,
-                                    onClick = {}
-                                )
-                            } else {
-                                DropdownMenuItem(
-                                    text = { Text(if (walletCategory) "Lihat semua nominal" else "Semua produk") },
-                                    onClick = { selectedProductGroup = "__ALL__"; productMenuExpanded = false }
-                                )
+                    if (mobileCategory) {
+                        PulsaProductPicker(
+                            productGroups = productGroups,
+                            productsLoading = args.productsLoading,
+                            destination = args.destination,
+                            onSelectGroup = { selectedProductGroup = it }
+                        )
+                    } else {
+                        Box(Modifier.fillMaxWidth()) {
+                            Button(
+                                onClick = {
+                                    if (walletCategory || tvProductCategory) {
+                                        // E-Wallet and TV: one tap immediately reveals all products
+                                        // for the provider/category selected on the previous screen.
+                                        selectedProductGroup = "__ALL__"
+                                    } else {
+                                        productMenuExpanded = true
+                                    }
+                                },
+                                enabled = !args.productsLoading && (!phoneNumberCategory || args.destination.filter(Char::isDigit).length >= 8),
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
+                            ) {
+                                Text("Pilih Produk", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 if (!walletCategory) {
-                                    productGroups.forEach { groupName ->
-                                        DropdownMenuItem(
-                                            text = { Text(groupName) },
-                                            onClick = { selectedProductGroup = groupName; productMenuExpanded = false }
-                                        )
+                                    Spacer(Modifier.width(8.dp))
+                                    Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                                }
+                            }
+                            DropdownMenu(expanded = productMenuExpanded && !walletCategory && !tvProductCategory, onDismissRequest = { productMenuExpanded = false }) {
+                                if (productGroups.isEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text("Produk belum tersedia di katalog") },
+                                        enabled = false,
+                                        onClick = {}
+                                    )
+                                } else {
+                                    DropdownMenuItem(
+                                        text = { Text(if (walletCategory) "Lihat semua nominal" else "Semua produk") },
+                                        onClick = { selectedProductGroup = "__ALL__"; productMenuExpanded = false }
+                                    )
+                                    if (!walletCategory) {
+                                        productGroups.forEach { groupName ->
+                                            DropdownMenuItem(
+                                                text = { Text(groupName) },
+                                                onClick = { selectedProductGroup = groupName; productMenuExpanded = false }
+                                            )
+                                        }
                                     }
                                 }
                             }
