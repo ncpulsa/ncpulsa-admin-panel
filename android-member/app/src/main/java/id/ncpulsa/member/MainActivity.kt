@@ -70,8 +70,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import com.google.firebase.messaging.FirebaseMessaging
-import com.google.android.gms.mlkit.vision.codescanner.GmsBarcodeScanning
-import com.google.android.gms.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.barcode.common.Barcode
 import org.json.JSONObject
 import java.text.NumberFormat
