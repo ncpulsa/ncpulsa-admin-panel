@@ -84,9 +84,10 @@ object NcPulsaApi {
     suspend fun plnInquiry(customerNo: String, token: String) =
         request("/api/member/pln/inquiry", "POST", JSONObject().put("customer_no", customerNo), token)
 
-    suspend fun buyPrepaid(productId: String, destination: String, idempotencyKey: String, token: String) =
+    suspend fun buyPrepaid(productId: String, destination: String, idempotencyKey: String, expectedSellingPrice: Long, token: String) =
         request("/api/member/transactions", "POST",
             JSONObject().put("product_id", productId).put("destination", destination)
+                .put("expected_selling_price", expectedSellingPrice)
                 .put("idempotency_key", idempotencyKey), token)
 
     suspend fun postpaidInquiry(productId: String, destination: String, token: String) =
