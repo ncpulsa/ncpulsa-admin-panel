@@ -239,9 +239,9 @@ fun OmniPascabayarScreen(
                               if (window.__ncPulsaOmniWatcher) return;
                               window.__ncPulsaOmniWatcher = true;
                               var lastCode = '';
-                              var labelPattern = /(?:kode\\s*(?:pembayaran|bayar)|gunakan\\s*kode|payment\\s*(?:code|token)|billing\\s*code)/i;
+                              var labelPattern = /(?:kode\s*(?:pembayaran|bayar)|gunakan\s*kode|payment\s*(?:code|token)|billing\s*code)/i;
                               function emit(code) {
-                                code = String(code || '').replace(/\\D/g, '');
+                                code = String(code || '').replace(/\D/g, '');
                                 if (code.length === 9 && code !== lastCode && window.NcPulsaBridge) {
                                   lastCode = code;
                                   window.NcPulsaBridge.onPaymentCode(code);
@@ -254,8 +254,8 @@ fun OmniPascabayarScreen(
                                 var at = text.search(labelPattern);
                                 if (at < 0) return false;
                                 var area = text.slice(Math.max(0, at - 80), Math.min(text.length, at + 700));
-                                var m = area.match(/(?:^|\\D)(\\d{3})[\\s\\u00a0-]*(\\d{3})[\\s\\u00a0-]*(\\d{3})(?:\\D|$)/);
-                                if (!m) m = area.match(/(?:^|\\D)(\\d{9})(?:\\D|$)/);
+                                var m = area.match(/(?:^|\D)(\d{3})[\s\u00a0-]*(\d{3})[\s\u00a0-]*(\d{3})(?:\D|$)/);
+                                if (!m) m = area.match(/(?:^|\D)(\d{9})(?:\D|$)/);
                                 return m ? emit(m.length === 4 ? m[1] + m[2] + m[3] : m[1]) : false;
                               }
                               function inspectStructured(value, depth) {
@@ -268,7 +268,7 @@ fun OmniPascabayarScreen(
                                     if (!Object.prototype.hasOwnProperty.call(value, key)) continue;
                                     var v = value[key];
                                     if (/(payment.?code|bill.?code|payment.?token|bill.?token|kode.?bayar|kode.?pembayaran|pay.?code)/i.test(key)) {
-                                      var digits = String(v == null ? '' : v).replace(/\\D/g, '');
+                                      var digits = String(v == null ? '' : v).replace(/\D/g, '');
                                       if (digits.length === 9 && emit(digits)) return true;
                                     }
                                     if (inspectStructured(v, depth + 1)) return true;
