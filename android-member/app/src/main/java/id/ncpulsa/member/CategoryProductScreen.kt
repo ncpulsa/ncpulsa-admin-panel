@@ -8,6 +8,7 @@ import id.ncpulsa.member.transaction.pulsa.PulsaProductList
 import id.ncpulsa.member.transaction.pulsa.PulsaOperatorStatus
 import id.ncpulsa.member.transaction.pulsa.PulsaProductPage
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -629,10 +630,15 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 Text("Nomor pelanggan terverifikasi", color = Color(0xFF16803C), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                                 Text(
                                     args.plnInquiry.optString("customer_name").ifBlank { "-" },
+                                    modifier = Modifier.fillMaxWidth().basicMarquee(
+                                        iterations = Int.MAX_VALUE,
+                                        initialDelayMillis = 1000
+                                    ),
                                     color = Color(0xFF16803C),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    maxLines = 2
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
