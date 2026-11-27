@@ -1280,7 +1280,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         val adminBank = receiptMoney(transaction, "bank_admin", "admin_bank")
         val subtotal = receiptMoney(transaction, "subtotal", "sub_total") ?: nominal?.plus(adminBank ?: 0L)
         val totalBayar = finalPrice
-        val jasa = receiptMoney(transaction, "outlet_fee", "service_fee") ?: subtotal?.let { (totalBayar - it).coerceAtLeast(0L) }
+        val jasa = receiptMoney(transaction, "outlet_fee", "service_fee") ?: subtotal?.let { (price - it).coerceAtLeast(0L) }
         field("NOMINAL", money(nominal))
         field("RP TOKEN", money(nominal))
         field("JML KWH", receiptValue(transaction, "kwh", "kwh_amount", "quantity_kwh"))
@@ -1288,6 +1288,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         field("SUB TOTAL", money(subtotal))
         out.appendLine("-".repeat(width))
         field("JASA OUTLET", money(jasa))
+        if (adminFee > 0L) field("ADMIN PPOB", rupiah(adminFee))
         field("TOTAL BAYAR", money(totalBayar))
         out.appendLine()
         centered("-- TOKEN --")
@@ -1318,6 +1319,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         field("STD MTR", receiptValue(transaction, "meter_reading", "meter_start_end", "std_mtr"))
         field("DENDA", money(receiptMoney(transaction, "penalty", "denda")))
         field("BIAYA ADM", money(receiptMoney(transaction, "admin_fee", "admin")))
+        if (adminFee > 0L) field("ADMIN PPOB", rupiah(adminFee))
         field("TOTAL BAYAR", rupiah(finalPrice))
         out.appendLine()
         centered("Info Hubungi Call Center 123")
