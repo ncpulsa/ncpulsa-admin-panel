@@ -69,6 +69,7 @@ internal fun isPostpaidCatalogProduct(product: JSONObject): Boolean {
 }
 
 /**
+ * Catalog matching is deliberately tolerant of provider naming variations.
  * Match both the provider category name and its stable catalog slug. Slugs may
  * carry a generated suffix, so compare the normalized prefix as well. This keeps
  * products visible when provider labels differ only by punctuation/spelling.
