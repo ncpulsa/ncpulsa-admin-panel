@@ -63,13 +63,13 @@ private fun PlnDetailRow(label: String, value: String, alignColumns: Boolean = f
         if (alignColumns) {
             Text(
                 label,
-                modifier = Modifier.weight(0.42f),
+                modifier = Modifier.weight(0.38f),
                 color = Color(0xFF263238),
                 fontSize = 14.sp
             )
             Text(
                 value,
-                modifier = Modifier.weight(0.58f).basicMarquee(
+                modifier = Modifier.weight(0.62f).basicMarquee(
                     iterations = Int.MAX_VALUE,
                     initialDelayMillis = 1000
                 ),
