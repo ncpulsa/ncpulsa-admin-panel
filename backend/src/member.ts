@@ -463,17 +463,6 @@ export async function memberQuote(db: D1Database, userId: string, productId: str
   const row = await db.prepare(`SELECT p.*,u.level FROM products p JOIN users u ON u.id=? JOIN categories c ON c.id=p.category_id WHERE p.id=? AND p.status='active' AND c.status='active' AND p.provider_active=1 AND u.status='active'`)
     .bind(userId, productId).first<any>();
   if (!row || !row.provider_sku) throw new Error('Produk tidak tersedia untuk transaksi Digiflazz API.');
-  const pricing = await db.prepare('SELECT prepaid_profit,postpaid_profit FROM member_pricing_settings WHERE user_id=?')
-    .bind(userId).first<any>();
-  const configuredProfit = String(row.product_type || '').toLowerCase() === 'postpaid'
-    ? pricing?.postpaid_profit : pricing?.prepaid_profit;
-  if (configuredProfit !== null && configuredProfit !== undefined) {
-    const profit = Number(configuredProfit);
-    const price = Number(row.cost_price) + profit;
-    if (!Number.isSafeInteger(profit) || profit < 0 || !Number.isSafeInteger(price))
-      throw new Error('Pengaturan keuntungan akun tidak valid.');
-    return { product: row, cost: Number(row.cost_price), selling: price };
-  }
   const custom = await db.prepare('SELECT selling_price FROM user_prices WHERE user_id=? AND product_id=?')
     .bind(userId, productId).first<any>();
   if (custom) {
