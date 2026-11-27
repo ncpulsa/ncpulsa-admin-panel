@@ -1307,22 +1307,26 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             },
             onPay = {
                 purchaseScope.launch {
-                    val payableInquiry = inquiry
-                    val amountDue = payableInquiry?.optLong("customer_amount") ?: 0L
-                    val recordedTotal = payableInquiry?.optLong("total_amount") ?: 0L
-                    if (payableInquiry == null || payableInquiry.optString("id").isBlank() ||
-                        amountDue <= 0L || recordedTotal <= 0L || amountDue < recordedTotal) {
-                        purchaseError = "Nominal tagihan belum valid dari penyedia. Pembayaran dibatalkan; silakan ulangi pengecekan ID pelanggan."
-                        return@launch
-                    }
-                    if (balance < amountDue) {
-                        purchaseError = "Saldo tidak mencukupi. Total tagihan ${rupiah(amountDue)}, saldo tersedia ${rupiah(balance)}, kekurangan ${rupiah(amountDue - balance)}. Silakan isi saldo terlebih dahulu."
-                        return@launch
-                    }
+                    // Lock immediately, before validation or network work, so rapid
+                    // taps cannot start two payment coroutines for the same inquiry.
+                    if (purchaseBusy) return@launch
                     purchaseBusy = true
                     purchaseError = ""
                     try {
-                        val response = NcPulsaApi.payPostpaid(inquiry!!.optString("id"), token)
+                        val payableInquiry = inquiry
+                        val inquiryId = payableInquiry?.optString("id").orEmpty()
+                        val amountDue = payableInquiry?.optLong("customer_amount") ?: 0L
+                        val recordedTotal = payableInquiry?.optLong("total_amount") ?: 0L
+                        if (inquiryId.isBlank() || amountDue <= 0L ||
+                            recordedTotal <= 0L || amountDue < recordedTotal) {
+                            purchaseError = "Nominal tagihan belum valid dari penyedia. Pembayaran dibatalkan; silakan ulangi pengecekan ID pelanggan."
+                            return@launch
+                        }
+                        if (balance < amountDue) {
+                            purchaseError = "Saldo tidak mencukupi. Total tagihan ${rupiah(amountDue)}, saldo tersedia ${rupiah(balance)}, kekurangan ${rupiah(amountDue - balance)}. Silakan isi saldo terlebih dahulu."
+                            return@launch
+                        }
+                        val response = NcPulsaApi.payPostpaid(inquiryId, token)
                         val tx = response.optJSONObject("transaction")
                         val status = tx?.optString("status", "pending") ?: "pending"
                         purchaseNotice = when (status.lowercase()) {
