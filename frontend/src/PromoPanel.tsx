@@ -27,11 +27,11 @@ export default function PromoPanel({request}:Props){
  return <div className="panel">
   <div className="panel-head"><div><h3>Kirim notifikasi Firebase</h3><p className="muted">Kirim pengumuman atau promo ke perangkat member yang sudah terdaftar.</p></div><span className="pill">FCM</span></div>
   {error&&<div className="alert error">{error}</div>}{notice&&<div className="alert success">{notice}</div>}
-  <div className="form-grid">
-   <label>Judul notifikasi<input maxLength={80} value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Contoh: Promo spesial hari ini"/></label>
-   <label>URL Gambar <span className="muted tiny">(Opsional)</span><input type="url" value={form.image_url} onChange={e=>setForm({...form,image_url:e.target.value})} placeholder="https://contoh.com/banner-promo.jpg"/></label>
+  <div className="promo-form-grid">
+   <label className="promo-field"><span className="promo-field-label">Judul notifikasi</span><input className="promo-control" maxLength={80} value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Contoh: Promo spesial hari ini"/></label>
+   <label className="promo-field"><span className="promo-field-label">URL Gambar <small>(Opsional)</small></span><input className="promo-control" type="url" value={form.image_url} onChange={e=>setForm({...form,image_url:e.target.value})} placeholder="https://contoh.com/banner-promo.jpg"/></label>
   </div>
-  <label>Isi pesan<textarea rows={4} maxLength={500} value={form.message} onChange={e=>setForm({...form,message:e.target.value})} placeholder="Tulis pesan yang akan diterima member…"/></label>
+  <label className="promo-field promo-message-field"><span className="promo-field-label">Isi pesan</span><textarea className="promo-control" rows={4} maxLength={500} value={form.message} onChange={e=>setForm({...form,message:e.target.value})} placeholder="Tulis pesan yang akan diterima member…"/></label>
   {form.image_url.trim().startsWith('https://')&&<div style={{margin:'12px 0'}}><small className="muted">Pratinjau gambar</small><img src={form.image_url} alt="Pratinjau gambar promo" style={{display:'block',marginTop:8,maxWidth:320,maxHeight:180,objectFit:'cover',borderRadius:12}} onError={e=>{e.currentTarget.style.display='none';}}/></div>}
   <p className="muted tiny">URL gambar tidak wajib. Jika dikosongkan, notifikasi tetap dikirim tanpa gambar. Gunakan tautan HTTPS langsung yang dapat diakses publik.</p>
   <button className="primary" disabled={busy||!form.title.trim()||!form.message.trim()} onClick={send}>{busy?'Mengirim…':'Kirim Notifikasi'}</button>
