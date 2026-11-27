@@ -232,7 +232,7 @@ fun OmniPascabayarScreen(
                                     for (var i = 0; i < nodes.length; i++) {
                                       var node = nodes[i];
                                       var label = copyLabel(node);
-                                      if (!/(^|\\b)(salin|copy)(\\b|$)/i.test(label)) continue;
+                                      if (!/(^|\b)(salin|copy)(\b|$)/i.test(label)) continue;
                                       if (node.disabled || node.getAttribute('aria-disabled') === 'true') continue;
                                       var rect = node.getBoundingClientRect();
                                       if (rect.width <= 0 || rect.height <= 0) continue;
@@ -240,13 +240,12 @@ fun OmniPascabayarScreen(
                                       var parent = node;
                                       for (var depth = 0; depth < 4 && parent; depth++, parent = parent.parentElement) {
                                         var nearbyText = (parent.innerText || parent.textContent || '');
-                                        var nearbyCode = nearbyText.match(/(?:^|\\D)(\\d{3}[\\s\\u00a0-]*\\d{3}[\\s\\u00a0-]*\\d{3})(?!\\d)/);
+                                        var nearbyCode = nearbyText.match(/(?:^|\D)(\d{3}[\s\u00a0-]*\d{3}[\s\u00a0-]*\d{3})(?!\d)/);
                                         if (nearbyCode) { send(nearbyCode[1]); break; }
                                       }
                                       copyAttempted = true;
                                       try {
                                         node.click();
-                                        node.dispatchEvent(new MouseEvent('click', {bubbles:true,cancelable:true,view:window}));
                                       } catch(e) {}
                                       return true;
                                     }
