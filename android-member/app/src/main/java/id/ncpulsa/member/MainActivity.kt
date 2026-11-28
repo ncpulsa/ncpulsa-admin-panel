@@ -480,6 +480,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var productsLoading by remember { mutableStateOf(false) }
     var productsError by remember { mutableStateOf("") }
     var productRefresh by remember { mutableIntStateOf(0) }
+    var catalogLoadedForToken by remember { mutableStateOf<String?>(null) }
+    var catalogLoadedRefresh by remember { mutableIntStateOf(-1) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(selectedCategory) {
         if (selectedCategory == "Omni Pascabayar" && Build.VERSION.SDK_INT >= 33 &&
@@ -591,10 +593,15 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         val categoryForCatalog = selectedCategory
         val needsCatalog = categoryForCatalog != null && (
             destinationConfirmed ||
-                categoryForCatalog in setOf("Game", "E-Wallet", "Voucher", "Token PLN", "PLN Pascabayar", "Internet Pascabayar", "GAS Pascabayar", "Pascabayar Lainnya", "Omni Pascabayar") ||
-                categoryForCatalog.startsWith("Pascabayar:")
+                categoryForCatalog in setOf("Game", "E-Wallet", "Voucher", "Token PLN", "Omni Pascabayar")
             )
         if (!needsCatalog) {
+            productsLoading = false
+            return@LaunchedEffect
+        }
+        // Reuse the member-specific catalog while navigating between postpaid
+        // categories. A manual refresh or a new session still fetches fresh data.
+        if (catalogLoadedForToken == token && catalogLoadedRefresh == productRefresh && products.isNotEmpty()) {
             productsLoading = false
             return@LaunchedEffect
         }
@@ -606,93 +613,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             val fetchedProducts = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
             products = fetchedProducts
 
-            // PLN Pascabayar is a direct-entry service: resolve its provider
-            // product automatically so the member goes straight to the customer ID.
-            if (categoryForCatalog == "PLN Pascabayar") {
-                val plnCandidates = fetchedProducts.filter { product ->
-                    if (!isPostpaidCatalogProduct(product)) false
-                    else {
-                        val source = listOf(
-                            product.optString("name"),
-                            product.optString("brand"),
-                            product.optString("category"),
-                            product.optString("category_slug"),
-                            product.optString("code"),
-                            product.optString("description")
-                        ).joinToString(" ").lowercase()
-                        source.contains("pln") || source.contains("listrik")
-                    }
-                }
-                val exactPlnCandidates = plnCandidates.filter { product ->
-                    listOf(
-                        product.optString("name"),
-                        product.optString("category"),
-                        product.optString("category_slug")
-                    ).any { value ->
-                        val key = value.lowercase().replace(Regex("[^a-z0-9]"), "")
-                        key in setOf("plnpascabayar", "plnpostpaid", "tagihanpln")
-                    }
-                }
-                val directPlnProduct = exactPlnCandidates.singleOrNull() ?: plnCandidates.singleOrNull()
-                if (directPlnProduct != null) {
-                    selectedProduct = directPlnProduct
-                    inquiry = null
-                    postpaidReviewVisible = false
-                    purchaseError = ""
-                } else {
-                    selectedProduct = null
-                    productsError = if (plnCandidates.isEmpty()) {
-                        "Layanan PLN Pascabayar belum tersedia di katalog aktif."
-                    } else {
-                        "Layanan PLN Pascabayar belum dapat ditentukan secara aman karena ada beberapa produk yang cocok."
-                    }
-                }
-            }
-            if (categoryForCatalog == "Internet Pascabayar" || categoryForCatalog == "GAS Pascabayar") {
-                val serviceTokens = if (categoryForCatalog == "Internet Pascabayar")
-                    listOf("internet", "wifi", "indihome", "speedy", "broadband")
-                else listOf("gas", "pgas", "elpiji", "pertagas")
-                val serviceCandidates = fetchedProducts.filter { product ->
-                    if (!isPostpaidCatalogProduct(product)) false
-                    else {
-                        val fields = listOf(
-                            product.optString("name"), product.optString("brand"),
-                            product.optString("category"), product.optString("category_slug"),
-                            product.optString("code"), product.optString("description")
-                        )
-                        fields.any { field ->
-                            val normalized = field.lowercase()
-                            serviceTokens.any { token ->
-                                Regex("(^|[^a-z0-9])" + Regex.escape(token) + "([^a-z0-9]|$)")
-                                    .containsMatchIn(normalized)
-                            }
-                        }
-                    }
-                }
-                val exactServiceCandidates = serviceCandidates.filter { product ->
-                    listOf(product.optString("category"), product.optString("category_slug"))
-                        .any { field ->
-                            val key = field.lowercase().replace(Regex("[^a-z0-9]"), "")
-                            if (categoryForCatalog == "Internet Pascabayar")
-                                key in setOf("internetpascabayar", "internetpostpaid", "indihome", "speedypostpaid")
-                            else key in setOf("gaspascabayar", "gaspostpaid", "pgas", "pertagas")
-                        }
-                }
-                val directServiceProduct = exactServiceCandidates.singleOrNull() ?: serviceCandidates.singleOrNull()
-                if (directServiceProduct != null) {
-                    selectedProduct = directServiceProduct
-                    inquiry = null
-                    postpaidReviewVisible = false
-                    purchaseError = ""
-                } else {
-                    selectedProduct = null
-                    productsError = if (serviceCandidates.isEmpty()) {
-                        "Layanan " + (if (categoryForCatalog == "Internet Pascabayar") "Internet" else "Gas") + " Pascabayar belum tersedia di katalog aktif."
-                    } else {
-                        "Layanan belum dapat ditentukan secara aman karena ada beberapa produk yang cocok."
-                    }
-                }
-            }
+            // Postpaid services now share one explicit flow: enter the
+            // customer ID, choose the matching product, then check the bill.
+            // Do not auto-select a provider product; the member must confirm it.
+            catalogLoadedForToken = token
+            catalogLoadedRefresh = productRefresh
         } catch (e: Exception) {
             productsError = e.message ?: "Katalog produk gagal dimuat."
         } finally { productsLoading = false }
@@ -1497,7 +1422,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             isDirectPostpaidService = true, // Semua layanan Pascabayar memakai alur input -> cek tagihan -> detail -> bayar/batal.
             product = currentProduct,
             destination = destination,
-            onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
             inquiry = inquiry,
             busy = purchaseBusy,
             error = purchaseError,
@@ -1517,7 +1441,15 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 }
             },
-            onEditNumber = { if (!purchaseBusy) { inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
+            onEditNumber = {
+                if (!purchaseBusy && !omniReviewVisible) {
+                    selectedProduct = null
+                    inquiry = null
+                    postpaidReviewVisible = false
+                    destinationConfirmed = false
+                    purchaseError = ""
+                }
+            },
             onCheck = {
                 purchaseScope.launch {
                     if (purchaseBusy) return@launch
@@ -3527,7 +3459,6 @@ private fun PostpaidFlowScreen(
     isDirectPostpaidService: Boolean = false,
     product: JSONObject,
     destination: String,
-    onDestinationChange: (String) -> Unit,
     inquiry: JSONObject?,
     busy: Boolean,
     error: String,
@@ -3610,18 +3541,28 @@ private fun PostpaidFlowScreen(
                             Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Blue, modifier = Modifier.padding(12.dp).size(28.dp))
                         }
                         Text(product.optString("name", "Pascabayar"), color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text("Masukkan nomor atau ID pelanggan sesuai layanan yang dipilih. Tagihan akan langsung dicek saat tombol ditekan.", color = Color(0xFF64748B), fontSize = 12.sp)
-                        OutlinedTextField(
-                            value = destination,
-                            onValueChange = onDestinationChange,
+                        Text("Pastikan ID pelanggan sudah benar. Nomor ini digunakan untuk memeriksa tagihan dan tidak perlu dimasukkan ulang.", color = Color(0xFF64748B), fontSize = 12.sp)
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = !busy,
-                            singleLine = true,
-                            label = { Text(if (isDirectPostpaidService) destinationLabel else "Nomor / ID Pelanggan", maxLines = 1, softWrap = false) },
-                            placeholder = { Text(if (isDirectPostpaidService) destinationPlaceholder else "Masukkan nomor tujuan", maxLines = 1, softWrap = false) },
-                            leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null, tint = Blue) },
-                            shape = RoundedCornerShape(12.dp)
-                        )
+                            color = Color(0xFFF4F8FC),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFFE1EAF2))
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(Icons.Default.Badge, contentDescription = null, tint = Blue, modifier = Modifier.size(21.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(destinationLabel, color = Color(0xFF64748B), fontSize = 10.sp)
+                                    Text(destination.ifBlank { "ID pelanggan belum diisi" }, color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                }
+                                TextButton(onClick = onEditNumber, enabled = !busy) {
+                                    Text("UBAH", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                         if (isDirectPostpaidService) {
                             Button(
                                 onClick = onCheck,
