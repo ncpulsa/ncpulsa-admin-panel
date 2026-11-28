@@ -3495,7 +3495,9 @@ private fun OmniReviewScreen(
         .ifBlank { inquiry?.optString("service_name").orEmpty() }
         .ifBlank { product.optString("category").ifBlank { "Telkomsel Omni" } }
     val total = inquiry?.let { it.optLong("customer_amount", it.optLong("total_amount", it.optLong("bill_amount"))) } ?: 0L
-    val insufficientBalance = inquiry != null && ready && total > balance
+    val serverInsufficientBalance = error.contains("saldo", true) &&
+        (error.contains("cukup", true) || error.contains("kurang", true) || error.contains("insufficient", true))
+    val insufficientBalance = inquiry != null && ready && (total > balance || serverInsufficientBalance)
     val shortage = (total - balance).coerceAtLeast(0L)
 
     Column(modifier.fillMaxSize().background(Page)) {
