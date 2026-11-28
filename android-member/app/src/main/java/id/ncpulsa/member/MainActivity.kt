@@ -656,6 +656,26 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var catalogLoadedRefresh by remember { mutableIntStateOf(-1) }
     var catalogVersion by remember { mutableStateOf("") }
     var catalogIncludesOmni by remember { mutableStateOf(false) }
+    // Derive provider menus only when the catalog changes, not on every
+    // recomposition caused by input fields, dialogs, or navigation state.
+    val walletBrands = remember(products) {
+        products.asSequence()
+            .filter { isEWalletCatalogProduct(it) }
+            .map { walletProviderName(it) }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .sorted()
+            .toList()
+    }
+    val gameBrands = remember(products) {
+        products.asSequence()
+            .filter { isGameCatalogProduct(it) }
+            .map { gameProviderName(it) }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .sorted()
+            .toList()
+    }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(selectedCategory) {
         if (selectedCategory == "Omni Pascabayar" && Build.VERSION.SDK_INT >= 33 &&
@@ -1564,14 +1584,12 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 }
                         } else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isBlank()) {
-                val walletBrands = products.filter { isEWalletCatalogProduct(it) }.map { walletProviderName(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (walletBrands.isEmpty() && !productsLoading) EmptyHistory("E-Wallet belum tersedia", "Produk DANA/OVO atau e-wallet lain belum aktif di katalog.")
                     walletBrands.forEach { brand -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedWalletBrand = brand; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
                 }
             } else if (selectedCategory == "Game" && selectedGameBrand.isBlank()) {
-                val gameBrands = products.filter { isGameCatalogProduct(it) }.map { gameProviderName(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (gameBrands.isEmpty() && !productsLoading) EmptyHistory("Game belum tersedia", "Produk game belum aktif di katalog.")
