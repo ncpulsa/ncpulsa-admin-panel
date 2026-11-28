@@ -2882,6 +2882,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
 
 @Composable
 private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier = Modifier, onBack: () -> Unit) {
+    val context = LocalContext.current
     var deposits by remember { mutableStateOf(emptyList<JSONObject>()) }
     var bankAccounts by remember { mutableStateOf(emptyList<JSONObject>()) }
     var bankError by remember { mutableStateOf("") }
