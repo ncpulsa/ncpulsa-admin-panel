@@ -867,7 +867,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             ).joinToString(" • "),
                             color = Color(0xFF64748B),
                             fontSize = 11.sp,
-                            maxLines = 2
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                     IconButton(onClick = { selectedProductGroup = "" }) {
@@ -939,7 +940,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                             color = Color(0xFF1E293B),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            maxLines = 2
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                         if (card.showDescription) {
                                             Text(
@@ -947,7 +949,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                                 color = Color(0xFF64748B),
                                                 fontSize = 11.sp,
                                                 lineHeight = 15.sp,
-                                                maxLines = 2
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                         Text(
