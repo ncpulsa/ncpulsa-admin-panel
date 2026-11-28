@@ -418,7 +418,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (!args.destinationConfirmed && categoryKey != "token pln" && categoryKey != "pascabayar lainnya") {
+        if (!args.destinationConfirmed && categoryKey != "token pln") {
             if (mobileCategory) {
                 PulsaDestinationEntry(
                     destination = args.destination,
@@ -471,16 +471,14 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                     }
                 }
-                val directInquiryCategory = categoryKey in setOf(
-                    "pln pascabayar", "internet pascabayar", "gas pascabayar"
-                )
                 Button(
                     onClick = args.onContinue,
                     enabled = (
                         if (gameCategory) args.destination.isNotBlank()
                         else if (walletCategory || categoryKey in setOf("voucher", "aktivasi voucher", "aktivasi perdana"))
                             args.destination.filter(Char::isDigit).length in 10..13
-                        else if (tvProductCategory) args.destination.trim().length >= 5
+                        else if (tvProductCategory || (categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar"))
+                            args.destination.trim().length >= 5
                         else args.destination.filter(Char::isDigit).length >= 8
                     ) && !args.productsLoading,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -489,20 +487,18 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 ) {
                     Text(
                         when {
-                            directInquiryCategory -> "CEK TAGIHAN"
-                            categoryKey.contains("pascabayar") -> "PILIH LAYANAN"
+                            categoryKey == "pln pascabayar" -> "PILIH PRODUK PLN"
+                            categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar" -> "PILIH PRODUK"
+                            tvProductCategory -> "PILIH PRODUK TV"
                             else -> "Lanjutkan"
                         },
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                if (categoryKey.contains("pascabayar")) {
+                if (categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar") {
                     Text(
-                        if (directInquiryCategory)
-                            "Masukkan nomor atau ID pelanggan. Sistem akan menyiapkan layanan dan membuka proses cek tagihan."
-                        else
-                            "Masukkan ID pelanggan terlebih dahulu, lalu pilih layanan yang sesuai agar tagihan tidak salah diperiksa.",
+                        "Masukkan ID pelanggan satu kali. Setelah itu pilih produk/layanan yang sesuai, lalu cek tagihan.",
                         color = Color(0xFF64748B),
                         fontSize = 12.sp
                     )
@@ -558,12 +554,10 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             } else if (categoryKey == "pln pascabayar") {
-                // PLN Pascabayar resolves its provider service automatically
-                // and opens the shared PostpaidFlowScreen for number entry/inquiry.
                 Text(
                     args.productsError.ifBlank {
-                        if (args.productsLoading) "Menyiapkan layanan PLN Pascabayar..."
-                        else "Layanan PLN Pascabayar sedang disiapkan."
+                        if (args.productsLoading) "Menyiapkan pilihan produk PLN Pascabayar..."
+                        else "Pilih produk PLN Pascabayar yang sesuai sebelum mengecek tagihan."
                     },
                     color = if (args.productsError.isBlank()) Color(0xFF64748B) else Color(0xFFB42318),
                     fontSize = 12.sp
@@ -735,7 +729,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             }
-            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || walletCategory || (categoryKey.contains("pascabayar") && categoryKey != "pln pascabayar")) {
+            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || walletCategory || (categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar")) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (walletCategory) {
                         Text(
@@ -776,7 +770,15 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                             ) {
-                                Text(if (categoryKey == "pascabayar lainnya") "Pilih Layanan" else "Pilih Produk", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    when {
+                                        categoryKey == "pascabayar lainnya" -> "Pilih Layanan"
+                                        categoryKey == "pln pascabayar" -> "Pilih Produk PLN"
+                                        else -> "Pilih Produk"
+                                    },
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                                 if (!walletCategory) {
                                     Spacer(Modifier.width(8.dp))
                                     Icon(Icons.Default.ArrowDropDown, contentDescription = null)
