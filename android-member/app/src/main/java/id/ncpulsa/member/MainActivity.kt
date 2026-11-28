@@ -106,6 +106,33 @@ private fun hasValidatedInternet(context: Context): Boolean {
 }
 
 @Composable
+private fun OfflineStatusBanner(onRetry: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color(0xFFFFF4E5),
+        shadowElevation = 2.dp
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(Icons.Default.WifiOff, contentDescription = null, tint = Color(0xFFB45309), modifier = Modifier.size(17.dp))
+            Text(
+                "Tidak ada koneksi internet. Mode offline aktif.",
+                color = Color(0xFF92400E),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onRetry, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                Text("Coba lagi", color = Color(0xFF92400E), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
 private fun OfflineScreen(onRetry: () -> Unit) {
     BackHandler(enabled = true) { }
     Box(
@@ -311,9 +338,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
     }
 
     MaterialTheme(colorScheme = lightColorScheme(primary = Blue, secondary = Color(0xFF17A2B8), background = Page, surface = Color.White)) {
-        if (!isOnline) {
-            OfflineScreen(onRetry = { isOnline = hasValidatedInternet(context) })
-        } else if (token.isNullOrBlank()) {
+        if (token.isNullOrBlank()) {
             AuthScreen(
                 onLogin = { username, password ->
                     scope.launch {
@@ -422,7 +447,12 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                     }
                 }
             ) { padding ->
-                when (selectedTab) {
+                Column(Modifier.fillMaxSize()) {
+                    if (!isOnline) {
+                        OfflineStatusBanner(onRetry = { isOnline = hasValidatedInternet(context) })
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when (selectedTab) {
                     0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { selectedTab = 5 }, onOpenHistory = { selectedTab = 1 }, onRefresh = {
                         scope.launch {
                             loading = true
@@ -457,6 +487,8 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         onLiveChat = { selectedTab = 6 },
                         onBack = { selectedTab = 0 }
                     )
+                        }
+                    }
                 }
             }
             if (showContactDialog) {
@@ -833,7 +865,9 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 val response = NcPulsaApi.products(token)
                 val rows = response.optJSONArray("items")
                     ?: throw IllegalStateException("Respons katalog tidak valid.")
-                val fetchedProducts = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                val fetchedProducts = withContext(Dispatchers.Default) {
+                    (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                }
                 if (fetchedProducts.isEmpty()) throw IllegalStateException("Katalog produk belum tersedia.")
                 products = fetchedProducts
                 catalogLoadedForToken = token
@@ -853,7 +887,10 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             (System.currentTimeMillis() - it.fetchedAt).coerceAtLeast(0L)
         } ?: Long.MAX_VALUE
         if (products.isEmpty() && cached != null) {
-            products = (0 until cached.items.length()).mapNotNull { cached.items.optJSONObject(it) }
+            val cachedProducts = withContext(Dispatchers.Default) {
+                (0 until cached.items.length()).mapNotNull { cached.items.optJSONObject(it) }
+            }
+            products = cachedProducts
             catalogVersion = cached.version
             catalogLoadedForToken = token
             catalogLoadedRefresh = productRefresh
@@ -881,7 +918,9 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             val response = NcPulsaApi.products(token)
             val rows = response.optJSONArray("items")
                 ?: throw IllegalStateException("Respons katalog tidak valid.")
-            val fetchedProducts = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+            val fetchedProducts = withContext(Dispatchers.Default) {
+                (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+            }
             if (fetchedProducts.isEmpty()) {
                 if (products.isEmpty()) throw IllegalStateException("Katalog produk belum tersedia.")
                 // Empty/partial responses must never erase the last known-good catalog.
@@ -899,11 +938,14 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 .ifBlank { System.currentTimeMillis().toString() }
             catalogVersion = cacheVersion
             // Persist only non-Omni rows. Omni Pascabayar keeps its live path.
-            val cacheRows = JSONArray()
-            for (index in 0 until rows.length()) {
-                val item = rows.optJSONObject(index) ?: continue
-                if (!item.optString("category").equals("Omni Pascabayar", ignoreCase = true)) {
-                    cacheRows.put(item)
+            val cacheRows = withContext(Dispatchers.Default) {
+                JSONArray().also { output ->
+                    for (index in 0 until rows.length()) {
+                        val item = rows.optJSONObject(index) ?: continue
+                        if (!item.optString("category").equals("Omni Pascabayar", ignoreCase = true)) {
+                            output.put(item)
+                        }
+                    }
                 }
             }
             withContext(Dispatchers.IO) {
@@ -1895,6 +1937,10 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         val idempotencyKey = savedKey
                             ?: ("APP_" + java.util.UUID.randomUUID().toString().replace("-", ""))
                         purchasePrefs.edit().putString(attemptKey, idempotencyKey).remove(legacyAttemptKey).apply()
+                        if (!hasValidatedInternet(context)) {
+                            purchaseError = "Koneksi internet terputus. Transaksi belum dikirim. Sambungkan internet lalu periksa Riwayat sebelum mencoba kembali."
+                            return@launch
+                        }
                         val response = NcPulsaApi.buyPrepaid(productId, target, idempotencyKey, token)
                         val tx = response.optJSONObject("transaction")
                         val status = tx?.optString("status", "pending") ?: "pending"
