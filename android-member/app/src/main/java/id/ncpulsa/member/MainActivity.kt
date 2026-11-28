@@ -136,7 +136,6 @@ private fun OfflineStatusBanner(onRetry: () -> Unit) {
 private fun OfflineScreen(onRetry: () -> Unit) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val apiUrl = "https://ncpulsa-api.ncpulsa.workers.dev"
     BackHandler(enabled = true) { }
     Box(
         modifier = Modifier.fillMaxSize().background(Color(0xFFF4F7FB)).padding(24.dp),
