@@ -30,6 +30,7 @@ import androidx.core.content.ContextCompat
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
@@ -442,6 +443,8 @@ private fun AuthScreen(
 @Composable
 private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, homeNavigationRequest: Int, onCategoryScreenChange: (Boolean) -> Unit, onDeposit: () -> Unit, onOpenHistory: () -> Unit, onRefresh: () -> Unit) {
     val context = LocalContext.current
+    val homeScrollState = rememberScrollState()
+    val isHomeScrolled by remember { derivedStateOf { homeScrollState.value > 56 } }
     var isBalanceVisible by remember { mutableStateOf(true) }
     var availableCommissionLabel by remember { mutableStateOf("Memuat...") }
     LaunchedEffect(token) {
@@ -752,94 +755,95 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
             }
         }
-        Column(
-            Modifier.weight(1f).fillMaxWidth()
-                // Omni hosts a WebView that needs bounded height. A parent verticalScroll
-                // gives it unbounded constraints and collapses its weighted AndroidView.
-                .then(if (selectedCategory == "Omni Pascabayar") Modifier else Modifier.verticalScroll(rememberScrollState()))
-                .padding(horizontal = if (selectedCategory == null && favoritePage.isBlank()) 18.dp else 0.dp).padding(top = 0.dp),
-            verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
-        ) {
-        if (selectedCategory == null && favoritePage.isBlank()) Card(
-            colors = CardDefaults.cardColors(containerColor = Navy),
-            shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(2.dp, Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF17A2B8), Color(0xFF17A2B8), Color(0xFF17A2B8))))) {
-                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(19.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("TOTAL SALDO", color = Color.White.copy(alpha = 0.88f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(Modifier.weight(1f))
-                        IconButton(
-                            onClick = { isBalanceVisible = !isBalanceVisible },
-                            modifier = Modifier.size(34.dp)
+        if (selectedCategory == null && favoritePage.isBlank()) {
+            Card(
+                modifier = Modifier.fillMaxWidth().animateContentSize(animationSpec = tween(220)),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Navy),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.85f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF17A2B8), Color(0xFF1596B0))))) {
+                    if (isHomeScrolled) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = if (isBalanceVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                contentDescription = if (isBalanceVisible) "Sembunyikan saldo" else "Tampilkan saldo",
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(4.dp))
-                        Icon(Icons.Default.VerifiedUser, contentDescription = "Akun terlindungi", tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(18.dp))
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            contentAlignment = Alignment.CenterStart
-                        ) {
-                            if (loading) {
-                                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(23.dp), strokeWidth = 2.dp)
-                            } else {
-                                Text(
-                                    text = if (isBalanceVisible) rupiah(balance) else "****",
-                                    color = Color.White,
-                                    fontSize = 25.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
+                            Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color.White, modifier = Modifier.size(19.dp))
+                            Spacer(Modifier.width(9.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text("TOTAL SALDO", color = Color.White.copy(alpha = 0.82f), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                if (loading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
+                                else Text(if (isBalanceVisible) rupiah(balance) else "****", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+                            }
+                            IconButton(onClick = { isBalanceVisible = !isBalanceVisible }, modifier = Modifier.size(32.dp)) {
+                                Icon(if (isBalanceVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff, contentDescription = "Tampilkan/sembunyikan saldo", tint = Color.White, modifier = Modifier.size(18.dp))
+                            }
+                            Spacer(Modifier.width(3.dp))
+                            Button(
+                                onClick = onDeposit,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy),
+                                shape = RoundedCornerShape(24.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
+                                modifier = Modifier.height(34.dp)
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text("Deposit", fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             }
                         }
-                        Button(
-                            onClick = onDeposit,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy),
-                            shape = RoundedCornerShape(28.dp),
-                            contentPadding = PaddingValues(horizontal = 15.dp, vertical = 9.dp),
-                            modifier = Modifier.heightIn(min = 42.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text("Deposit", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Saldo akun NcPulsa", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp)
-                            Text("Akun aktif", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Komisi tersedia", color = Color.White.copy(alpha = 0.82f), fontSize = 10.sp)
-                            Text(availableCommissionLabel, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    } else {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text("TOTAL SALDO", color = Color.White.copy(alpha = 0.88f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.weight(1f))
+                                IconButton(onClick = { isBalanceVisible = !isBalanceVisible }, modifier = Modifier.size(30.dp)) {
+                                    Icon(if (isBalanceVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff, contentDescription = "Tampilkan/sembunyikan saldo", tint = Color.White, modifier = Modifier.size(18.dp))
+                                }
+                                Icon(Icons.Default.VerifiedUser, contentDescription = "Akun terlindungi", tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(16.dp))
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                    if (loading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(21.dp), strokeWidth = 2.dp)
+                                    else Text(if (isBalanceVisible) rupiah(balance) else "****", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+                                }
+                                Button(
+                                    onClick = onDeposit,
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy),
+                                    shape = RoundedCornerShape(24.dp),
+                                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
+                                    modifier = Modifier.height(38.dp)
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Deposit", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text("Saldo akun NcPulsa", color = Color.White.copy(alpha = 0.8f), fontSize = 10.sp)
+                                    Text("Akun aktif", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text("Komisi tersedia", color = Color.White.copy(alpha = 0.8f), fontSize = 9.sp)
+                                    Text(availableCommissionLabel, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+        Column(
+            Modifier.weight(1f).fillMaxWidth()
+                // Omni hosts a WebView that needs bounded height. A parent verticalScroll
+                // gives it unbounded constraints and collapses its weighted AndroidView.
+                .then(if (selectedCategory == "Omni Pascabayar") Modifier else Modifier.verticalScroll(homeScrollState))
+                .padding(horizontal = if (selectedCategory == null && favoritePage.isBlank()) 18.dp else 0.dp).padding(top = 0.dp),
+            verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
+        ) {
         if (selectedCategory == null && favoritePage.isBlank()) {
             val bannerScrollState = rememberScrollState()
             LaunchedEffect(bannerScrollState.maxValue) {
