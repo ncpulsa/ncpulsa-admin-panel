@@ -378,7 +378,8 @@ app.get('/api/support/tickets',async c=>{
  `).bind(status,status,limit).all();
  return c.json({items:rows.results||[]});
 });
-app.post('/api/support/tickets/:id/reply',async c=>{const b=await c.req.json<any>(),msg=String(b.message||'').trim();if(msg.length<1||msg.length>5000)return c.json({error:'Pesan wajib 1-5000 karakter'},400);const ticket=await c.env.DB.prepare('SELECT id,user_id FROM support_tickets WHERE id=?').bind(c.req.param('id')).first<any>();if(!ticket)return c.json({error:'Tiket tidak ditemukan'},404);const id=crypto.randomUUID(),now=new Date().toISOString();await c.env.DB.batch([c.env.DB.prepare('INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,\"admin\",?,?,?)').bind(id,c.req.param('id'),c.get('admin').id,msg,now),c.env.DB.prepare('UPDATE support_tickets SET status=\"processing\",updated_at=? WHERE id=?').bind(now,c.req.param('id'))]);await audit(c,'support.reply','ticket',c.req.param('id'));try{await notifyMember(c.env,ticket.user_id,'Balasan Admin NcPulsa',msg.slice(0,180),{event:'support_reply',ticket_id:c.req.param('id'),sender_type:'admin'});}catch(error){console.error('SUPPORT_REPLY_PUSH_ERROR',error instanceof Error?error.message:String(error));}return c.json({id},201);});
+app.post('/api/support/tickets/:id/reply',async c=>{const b=await c.req.json<any>(),msg=String(b.message||'').trim();if(msg.length<1||msg.length>5000)return c.json({error:'Pesan wajib 1-5000 karakter'},400);const ticket=await c.env.DB.prepare('SELECT id,user_id,status FROM support_tickets WHERE id=?').bind(c.req.param('id')).first<any>();if(!ticket)return c.json({error:'Tiket tidak ditemukan'},404);if(ticket.status==='closed'||ticket.status==='resolved')return c.json({error:'Percakapan sudah selesai. Buat chat baru untuk melanjutkan.'},409);const id=crypto.randomUUID(),now=new Date().toISOString();await c.env.DB.batch([c.env.DB.prepare('INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,\"admin\",?,?,?)').bind(id,c.req.param('id'),c.get('admin').id,msg,now),c.env.DB.prepare('UPDATE support_tickets SET status=\"processing\",updated_at=? WHERE id=? AND status NOT IN (\"closed\",\"resolved\")').bind(now,c.req.param('id'))]);await audit(c,'support.reply','ticket',c.req.param('id'));try{await notifyMember(c.env,ticket.user_id,'Balasan Admin NcPulsa',msg.slice(0,180),{event:'support_reply',ticket_id:c.req.param('id'),sender_type:'admin'});}catch(error){console.error('SUPPORT_REPLY_PUSH_ERROR',error instanceof Error?error.message:String(error));}return c.json({id},201);});
+app.post('/api/support/tickets/:id/close',async c=>{const id=c.req.param('id');const ticket=await c.env.DB.prepare('SELECT id,status FROM support_tickets WHERE id=?').bind(id).first<any>();if(!ticket)return c.json({error:'Percakapan tidak ditemukan.'},404);if(ticket.status==='closed')return c.json({ok:true,status:'closed',messages_deleted:true});const now=new Date().toISOString();await c.env.DB.batch([c.env.DB.prepare("UPDATE support_tickets SET status='closed',updated_at=? WHERE id=?").bind(now,id),c.env.DB.prepare('DELETE FROM support_messages WHERE ticket_id=?').bind(id)]);await audit(c,'support.close','ticket',id,{messages_deleted:true});return c.json({ok:true,status:'closed',messages_deleted:true});});
 app.get('/api/support/tickets/:id/messages',async c=>{const rows=await c.env.DB.prepare('SELECT id,sender_type,sender_id,message,attachment_key,created_at FROM support_messages WHERE ticket_id=? ORDER BY created_at ASC').bind(c.req.param('id')).all();return c.json({items:rows.results});});
 app.get('/api/audit',async c=>{const limit=Math.min(200,Math.max(1,Number(c.req.query('limit')||50)));const rows=await c.env.DB.prepare('SELECT l.id,l.action,l.entity,l.entity_id,l.details,l.ip,l.created_at,a.username admin FROM admin_logs l LEFT JOIN admins a ON a.id=l.admin_id ORDER BY l.created_at DESC LIMIT ?').bind(limit).all();return c.json({items:rows.results});});
 // Strict POST callback: secret is mandatory; callbacks are deduplicated and state changes are conditional.
@@ -386,4 +387,25 @@ app.route('/api/member',memberRoutes);app.route('/api/admin/test-transactions',a
 app.route('/api/bank-accounts',bankAccountsRoutes);
 app.route('/api/transactions',transactionAdminRoutes);app.route('/api/provider/digiflazz',digiflazzAdminRoutes);app.route('/api/provider/digiflazz',digiflazzRoutes);app.route('/api/provider/catalog',catalogRoutes);
 app.notFound(c=>c.json({error:'Endpoint tidak ditemukan'},404));app.onError((e,c)=>{console.error('API error',e);return c.json({error:'Terjadi kesalahan internal'},500)});
-export default {fetch:app.fetch,async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){ctx.waitUntil(Promise.all([env.DB.prepare('DELETE FROM login_attempts WHERE created_at < datetime("now","-2 days")').run(),reconcilePendingDigiflazz(env)]));}};
+async function cleanupOperationalHistory(env:Env):Promise<void>{
+ // Financial source records are deliberately retained until a verified external archive exists.
+ const now=Date.now(),cutoff=(days:number)=>new Date(now-days*24*60*60*1000).toISOString();
+ // datetime() normalizes both ISO timestamps and SQLite CURRENT_TIMESTAMP values.
+ const purge=(table:string,days:number)=>env.DB.prepare('DELETE FROM '+table+' WHERE rowid IN (SELECT rowid FROM '+table+' WHERE datetime(created_at) < datetime(?) ORDER BY datetime(created_at) ASC LIMIT 500)').bind(cutoff(days));
+ await env.DB.batch([
+  purge('provider_request_logs',30),purge('transaction_logs',30),purge('sync_logs',30),
+  purge('notifications',90),purge('provider_callbacks',90),purge('admin_logs',180),
+  env.DB.prepare('DELETE FROM login_attempts WHERE rowid IN (SELECT rowid FROM login_attempts WHERE datetime(created_at) < datetime(\'now\',\'-2 days\') ORDER BY datetime(created_at) ASC LIMIT 500)')
+ ]);
+}
+async function cleanupSupportHistory(env:Env):Promise<void>{
+ const cutoff=new Date(Date.now()-30*24*60*60*1000).toISOString();
+ // Bound each run so busy support tables cannot monopolize a scheduled invocation.
+ await env.DB.batch([
+  env.DB.prepare('DELETE FROM support_messages WHERE rowid IN (SELECT rowid FROM support_messages WHERE datetime(created_at) < datetime(?) ORDER BY datetime(created_at) ASC LIMIT 500)').bind(cutoff),
+  env.DB.prepare('DELETE FROM support_tickets WHERE rowid IN (SELECT rowid FROM support_tickets WHERE datetime(updated_at) < datetime(?) ORDER BY datetime(updated_at) ASC LIMIT 500)').bind(cutoff)
+ ]);
+}
+export default {fetch:app.fetch,async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){ctx.waitUntil(Promise.all([
+ cleanupSupportHistory(env),cleanupOperationalHistory(env),reconcilePendingDigiflazz(env)
+ ]));}};
