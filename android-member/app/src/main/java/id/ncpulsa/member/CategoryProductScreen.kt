@@ -439,7 +439,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     modifier = Modifier.fillMaxWidth().height(62.dp),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = if (args.category == "Game") KeyboardType.Text else KeyboardType.Phone),
-                    label = { Text(if (args.category == "Game") "Player ID / User ID" else if (args.category.contains("Pascabayar")) "ID pelanggan / nomor meter" else "Nomor HP tujuan") },
+                    label = { Text(if (args.category == "Game") "Player ID / User ID" else if (args.category.contains("Pascabayar")) "ID pelanggan / nomor meter" else "Nomor HP tujuan", maxLines = 1, softWrap = false) },
                     leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
                     shape = RoundedCornerShape(12.dp)
                 )
@@ -579,7 +579,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         modifier = Modifier.fillMaxWidth().height(62.dp),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        label = { Text(if (tvTargetCategory) "Nomor pelanggan TV *" else "Nomor HP tujuan *") },
+                        label = { Text(if (tvTargetCategory) "Nomor pelanggan TV *" else "Nomor HP tujuan *", maxLines = 1, softWrap = false) },
                         leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
                         shape = RoundedCornerShape(12.dp)
                     )
@@ -591,7 +591,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             onValueChange = { args.onDestinationChange(it.filter(Char::isDigit).take(13)) },
                             modifier = Modifier.weight(1f).height(66.dp), singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            label = { Text("Nomor Pengisian *") },
+                            label = { Text("Nomor Pengisian *", maxLines = 1, softWrap = false) },
                             trailingIcon = {
                                 IconButton(onClick = args.onScanQr) {
                                     Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR PLN", tint = Color(0xFF17A2B8))
@@ -686,7 +686,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         onValueChange = args.onDestinationChange,
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        label = { Text("Nomor Pengisian *") },
+                        label = { Text("Nomor Pengisian *", maxLines = 1, softWrap = false) },
                         leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
                         shape = RoundedCornerShape(12.dp)
                     )
