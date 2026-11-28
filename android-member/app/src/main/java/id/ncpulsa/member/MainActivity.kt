@@ -1528,7 +1528,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             }
                             purchaseError = ""
                             // Keep the reason private; members only see a generic disruption notice.
-                            purchaseNotice = "Transaksi gagal • Produk Gangguan. Silakan periksa Riwayat."
+                            purchaseNotice = "Transaksi gagal. Silakan coba beberapa saat lagi."
                             Toast.makeText(context, purchaseNotice, Toast.LENGTH_LONG).show()
                             onRefresh()
                             onOpenHistory()
