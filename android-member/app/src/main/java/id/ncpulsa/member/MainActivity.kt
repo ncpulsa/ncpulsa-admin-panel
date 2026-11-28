@@ -694,6 +694,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             .filter { it.isNotBlank() }
             .distinctBy { it.lowercase() }
             .sorted()
+            .toList()
     }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(selectedCategory) {
