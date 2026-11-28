@@ -277,6 +277,14 @@ routes.get('/notifications', async c => {
   return c.json({ items: rows.results });
 });
 
+// Broadcast announcements are separate from personal inbox notifications.
+routes.get('/announcements', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const rows = await c.env.DB.prepare("SELECT id,title,message,created_at FROM notifications WHERE user_id IS NULL AND channel='push_broadcast' AND status='sent' ORDER BY created_at DESC LIMIT 3").all<any>();
+  return c.json({ items: rows.results || [] });
+});
+
 routes.post('/notifications/:id/read', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);

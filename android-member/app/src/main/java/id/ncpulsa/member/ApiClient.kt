@@ -71,6 +71,7 @@ object NcPulsaApi {
         request("/api/member/omni/code-status", "POST", JSONObject().put("status", status), token)
 
     suspend fun notifications(token: String) = request("/api/member/notifications", token = token)
+    suspend fun announcements(token: String) = request("/api/member/announcements", token = token)
     suspend fun markNotificationRead(id: String, token: String) = request("/api/member/notifications/$id/read", "POST", JSONObject(), token)
     suspend fun deposits(token: String) = request("/api/member/deposits", token = token)
     suspend fun bankAccounts(token: String) = request("/api/member/bank-accounts", token = token)

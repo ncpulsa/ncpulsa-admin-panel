@@ -29,14 +29,14 @@ internal fun AddFavoriteScreen(
         OutlinedTextField(
             value = name, onValueChange = onNameChange,
             modifier = Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text("Nama Kontak *") },
-            placeholder = { Text("Contoh: Pulsa Ibu") }
+            label = { Text("Nama Kontak *", maxLines = 1, softWrap = false) },
+            placeholder = { Text("Contoh: Pulsa Ibu", maxLines = 1, softWrap = false) }
         )
         OutlinedTextField(
             value = phone, onValueChange = onPhoneChange,
             modifier = Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text("Nomor HP *") },
-            placeholder = { Text("Masukkan nomor HP") },
+            label = { Text("Nomor HP *", maxLines = 1, softWrap = false) },
+            placeholder = { Text("Masukkan nomor HP", maxLines = 1, softWrap = false) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
         )
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)

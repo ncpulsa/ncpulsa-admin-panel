@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Security
@@ -29,9 +30,27 @@ fun ContactSupportScreen(
 ) {
     BackHandler(onBack = onBack)
     Column(
-        modifier.fillMaxSize().background(Color(0xFFF4F7FB)).padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        modifier.fillMaxSize().background(Color(0xFFF4F7FB))
     ) {
+        Surface(
+            color = Color(0xFF17A2B8),
+            shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+            shadowElevation = 4.dp
+        ) {
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                }
+                Text("Hubungi", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
         Column(
             Modifier.fillMaxWidth()
                 .background(
@@ -85,6 +104,7 @@ fun ContactSupportScreen(
                     Text("Jangan pernah memberikan PIN, kata sandi, atau kode OTP kepada siapa pun, termasuk pihak yang mengaku sebagai admin.", color = Color(0xFF64748B), fontSize = 11.sp, lineHeight = 16.sp)
                 }
             }
+        }
         }
     }
 }
