@@ -134,6 +134,9 @@ private fun OfflineStatusBanner(onRetry: () -> Unit) {
 
 @Composable
 private fun OfflineScreen(onRetry: () -> Unit) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val apiUrl = "https://ncpulsa-api.ncpulsa.workers.dev"
     BackHandler(enabled = true) { }
     Box(
         modifier = Modifier.fillMaxSize().background(Color(0xFFF4F7FB)).padding(24.dp),
@@ -161,6 +164,26 @@ private fun OfflineScreen(onRetry: () -> Unit) {
                     "Tidak ada koneksi internet. Periksa jaringan Anda dan coba kembali.",
                     color = Color(0xFF64748B), fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp
                 )
+                Text(
+                    apiUrl,
+                    color = Color(0xFF1677D2),
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        try {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apiUrl)))
+                        } catch (_: Exception) {
+                            clipboard.setText(AnnotatedString(apiUrl))
+                            Toast.makeText(context, "Link API disalin", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                )
+                TextButton(onClick = {
+                    clipboard.setText(AnnotatedString(apiUrl))
+                    Toast.makeText(context, "Link API disalin", Toast.LENGTH_SHORT).show()
+                }) {
+                    Text("Salin link API", color = Color(0xFF1677D2), fontSize = 12.sp)
+                }
                 Button(
                     onClick = onRetry,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -338,7 +361,9 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
     }
 
     MaterialTheme(colorScheme = lightColorScheme(primary = Blue, secondary = Color(0xFF17A2B8), background = Page, surface = Color.White)) {
-        if (token.isNullOrBlank()) {
+        if (!isOnline) {
+            OfflineScreen(onRetry = { isOnline = hasValidatedInternet(context) })
+        } else if (token.isNullOrBlank()) {
             AuthScreen(
                 onLogin = { username, password ->
                     scope.launch {
@@ -448,9 +473,6 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 }
             ) { padding ->
                 Column(Modifier.fillMaxSize()) {
-                    if (!isOnline) {
-                        OfflineStatusBanner(onRetry = { isOnline = hasValidatedInternet(context) })
-                    }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (selectedTab) {
                     0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { selectedTab = 5 }, onOpenHistory = { selectedTab = 1 }, onRefresh = {
