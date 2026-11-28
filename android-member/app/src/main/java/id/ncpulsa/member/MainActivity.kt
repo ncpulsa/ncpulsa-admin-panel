@@ -419,9 +419,9 @@ private fun AuthScreen(
                     OutlinedTextField(name, { name = it }, label = { Text("Nama lengkap") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(phone, { phone = it }, label = { Text("Nomor HP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(email, { email = it }, label = { Text("Email (opsional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(referralCode, { referralCode = it.filter(Char::isDigit).take(6) }, label = { Text("Kode referral (6 angka, opsional)") }, supportingText = { Text("Masukkan 6 angka kode dari pengundang") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    OutlinedTextField(referralCode, { referralCode = it.filter(Char::isDigit).take(6) }, label = { Text("Kode referral", maxLines = 1, softWrap = false) }, supportingText = { Text("Masukkan 6 angka kode dari pengundang") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 }
-                OutlinedTextField(username, { username = it }, label = { Text(if (registerMode) "Username" else "Username / Nomor HP / Email") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(username, { username = it }, label = { Text(if (registerMode) "Username" else "Username / HP / Email", maxLines = 1, softWrap = false) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
                 if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
                 Button(
@@ -2686,8 +2686,8 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     onValueChange = { amountText = it.filter(Char::isDigit).take(9); error = ""; notice = "" },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Atau masukkan nominal sendiri") },
-                    placeholder = { Text("Contoh: 75000") },
+                    label = { Text("Nominal deposit", maxLines = 1, softWrap = false) },
+                    placeholder = { Text("Contoh: 75000", maxLines = 1, softWrap = false) },
                     leadingIcon = { Text("Rp", color = Blue, fontWeight = FontWeight.Bold) }
                 )
                 Text("Minimal Rp1.000 · Maksimal Rp100.000.000", color = Color.Gray, fontSize = 11.sp)
@@ -3069,7 +3069,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         label = { Text("Nama toko") },
-                        placeholder = { Text("Contoh: NURIZMA CELL") },
+                        placeholder = { Text("Contoh: NURIZMA CELL", maxLines = 1, softWrap = false) },
                         supportingText = { Text("Maksimal 32 karakter") }
                     )
                     Button(
@@ -3245,7 +3245,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                         }
                     }
                     Text("AJUKAN PENCAIRAN", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    OutlinedTextField(value = amountText, onValueChange = { amountText = it.filter(Char::isDigit).take(12) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nominal (minimal Rp10.000)") }, prefix = { Text("Rp ") })
+                    OutlinedTextField(value = amountText, onValueChange = { amountText = it.filter(Char::isDigit).take(12) }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nominal", maxLines = 1, softWrap = false) }, prefix = { Text("Rp ") })
                     Button(
                         onClick = {
                             val amount = amountText.toLongOrNull() ?: 0L
@@ -3547,8 +3547,8 @@ private fun PostpaidFlowScreen(
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !busy,
                             singleLine = true,
-                            label = { Text(if (isDirectPostpaidService) destinationLabel else "Nomor Tujuan / ID Pelanggan") },
-                            placeholder = { Text(if (isDirectPostpaidService) destinationPlaceholder else "Masukkan nomor tujuan") },
+                            label = { Text(if (isDirectPostpaidService) destinationLabel else "Nomor / ID Pelanggan", maxLines = 1, softWrap = false) },
+                            placeholder = { Text(if (isDirectPostpaidService) destinationPlaceholder else "Masukkan nomor tujuan", maxLines = 1, softWrap = false) },
                             leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null, tint = Blue) },
                             shape = RoundedCornerShape(12.dp)
                         )
