@@ -657,19 +657,24 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                     color = Color(0xFF475569),
                                     fontSize = 12.sp
                                 )
-                                Text(
-                                    args.plnInquiry.optString("customer_name").ifBlank { "-" },
-                                    modifier = Modifier.weight(0.62f).basicMarquee(
-                                        iterations = Int.MAX_VALUE,
-                                        initialDelayMillis = 1000
-                                    ),
-                                    color = Color(0xFF16803C),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.End,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
+                                Box(
+                                    modifier = Modifier.weight(0.62f).fillMaxWidth(),
+                                    contentAlignment = Alignment.CenterEnd
+                                ) {
+                                    Text(
+                                        args.plnInquiry.optString("customer_name").ifBlank { "-" },
+                                        modifier = Modifier.fillMaxWidth().basicMarquee(
+                                            iterations = Int.MAX_VALUE,
+                                            initialDelayMillis = 1000
+                                        ),
+                                        color = Color(0xFF16803C),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.End,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
                     } else {
