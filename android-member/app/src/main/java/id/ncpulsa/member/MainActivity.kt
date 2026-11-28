@@ -486,6 +486,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var catalogLoadedForToken by remember { mutableStateOf<String?>(null) }
     var catalogLoadedRefresh by remember { mutableIntStateOf(-1) }
     var catalogVersion by remember { mutableStateOf("") }
+    var catalogIncludesOmni by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(selectedCategory) {
         if (selectedCategory == "Omni Pascabayar" && Build.VERSION.SDK_INT >= 33 &&
@@ -610,7 +611,37 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             catalogVersion = ""
             catalogLoadedForToken = null
             catalogLoadedRefresh = -1
+            catalogIncludesOmni = false
         }
+        // Preserve Omni Pascabayar's existing uncached catalog-loading path.
+        // Its flow is intentionally excluded from this cache change.
+        if (categoryForCatalog == "Omni Pascabayar") {
+            if (catalogLoadedForToken == token && catalogLoadedRefresh == productRefresh &&
+                catalogIncludesOmni && products.isNotEmpty()
+            ) {
+                productsLoading = false
+                return@LaunchedEffect
+            }
+            productsLoading = true
+            productsError = ""
+            try {
+                val response = NcPulsaApi.products(token)
+                val rows = response.optJSONArray("items")
+                    ?: throw IllegalStateException("Respons katalog tidak valid.")
+                val fetchedProducts = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                if (fetchedProducts.isEmpty()) throw IllegalStateException("Katalog produk belum tersedia.")
+                products = fetchedProducts
+                catalogLoadedForToken = token
+                catalogLoadedRefresh = productRefresh
+                catalogIncludesOmni = true
+            } catch (e: Exception) {
+                productsError = e.message ?: "Katalog produk gagal dimuat."
+            } finally {
+                productsLoading = false
+            }
+            return@LaunchedEffect
+        }
+
 
         val cached = ProductCatalogCache.read(context, token)
         if (products.isEmpty() && cached != null) {
@@ -618,6 +649,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             catalogVersion = cached.version
             catalogLoadedForToken = token
             catalogLoadedRefresh = productRefresh
+            catalogIncludesOmni = false
         }
 
         // Keep a valid cached list visible while checking for catalog changes.
@@ -659,9 +691,19 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
 
             products = fetchedProducts
+            catalogIncludesOmni = true
             if (remoteVersion.isNotBlank()) {
                 catalogVersion = remoteVersion
-                ProductCatalogCache.write(context, token, remoteVersion, rows)
+                // Persist only non-Omni rows. Omni Pascabayar continues to load
+                // through its original live path and is never served from this cache.
+                val cacheRows = JSONArray()
+                for (index in 0 until rows.length()) {
+                    val item = rows.optJSONObject(index) ?: continue
+                    if (!item.optString("category").equals("Omni Pascabayar", ignoreCase = true)) {
+                        cacheRows.put(item)
+                    }
+                }
+                ProductCatalogCache.write(context, token, remoteVersion, cacheRows)
             } else {
                 catalogVersion = ""
             }
