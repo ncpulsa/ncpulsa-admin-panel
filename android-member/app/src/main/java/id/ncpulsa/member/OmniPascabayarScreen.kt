@@ -148,9 +148,13 @@ private class OmniPaymentCodeBridge(
             attachedWebView?.evaluateJavascript("window.__ncOmniCaptureCompleted = true;", null)
         }
         mainHandler.removeCallbacks(captureTimeout)
-        mainHandler.post { onProcessingChanged(false) }
         android.util.Log.d("NcPulsaOmni", "Payment code captured (9 digits)")
-        mainHandler.post { onCode(digits) }
+        // Keep the secure processing cover visible long enough to be rendered
+        // before handing the captured code to the Review screen.
+        mainHandler.postDelayed({
+            onProcessingChanged(false)
+            onCode(digits)
+        }, 650L)
     }
 
     fun reportFailure() {
