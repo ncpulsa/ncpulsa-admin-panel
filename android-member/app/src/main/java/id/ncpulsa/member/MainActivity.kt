@@ -852,13 +852,17 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(bannerScrollState),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                PhotoBanner(R.drawable.banner1)
-                PhotoBanner(R.drawable.banner2)
-                PhotoBanner(R.drawable.banner3)
+            val context = LocalContext.current
+            val bannerIds = listOf("banner1", "banner2", "banner3").map {
+                context.resources.getIdentifier(it, "drawable", context.packageName)
+            }.filter { it != 0 }
+            if (bannerIds.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(bannerScrollState),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    bannerIds.forEach { PhotoBanner(it) }
+                }
             }
         }
         if (error.isNotBlank()) {
@@ -1650,31 +1654,32 @@ private fun PhotoBanner(imageRes: Int) {
     }
 }
 
-private fun categoryShortcutImage(label: String): Int? = when {
-    label.contains("Pulsa", true) && !label.contains("SMS", true) -> R.drawable.pulsa
-    label.equals("Data", true) -> R.drawable.data
-    label.contains("Token PLN", true) -> R.drawable.pln
-    label.equals("Game", true) -> R.drawable.game
-    label.equals("DANA", true) -> R.drawable.dana
-    label.equals("OVO", true) -> R.drawable.ovo
-    label.contains("GoPay", true) -> R.drawable.go_pay
-    label.contains("E-Wallet", true) -> R.drawable.wallet
-    label.contains("SMS", true) || label.contains("Telepon", true) -> R.drawable.smstelp
-    label.equals("Voucher", true) -> R.drawable.vc
-    label.contains("Aktivasi Voucher", true) -> R.drawable.vc
-    label.contains("Perdana", true) -> R.drawable.menu
-    label.contains("Bayar PLN", true) -> R.drawable.pln_pascabayar
-    label.equals("Internet", true) -> R.drawable.internetpasca
-    label.contains("TV", true) -> R.drawable.multif
-    label.equals("GAS", true) -> R.drawable.gas
-    label.equals("BPJS", true) -> R.drawable.bpjs
-    label.contains("PDHM", true) || label.contains("PDAM", true) -> R.drawable.pdam
+private fun categoryShortcutImage(label: String): String? = when {
+    label.contains("Pulsa", true) && !label.contains("SMS", true) -> "pulsa"
+    label.equals("Data", true) -> "data"
+    label.contains("Token PLN", true) -> "pln"
+    label.equals("Game", true) -> "game"
+    label.equals("DANA", true) -> "dana"
+    label.equals("OVO", true) -> "ovo"
+    label.contains("GoPay", true) -> "go_pay"
+    label.contains("E-Wallet", true) -> "wallet"
+    label.contains("SMS", true) || label.contains("Telepon", true) -> "smstelp"
+    label.equals("Voucher", true) || label.contains("Aktivasi Voucher", true) -> "vc"
+    label.contains("Perdana", true) -> "menu"
+    label.contains("Bayar PLN", true) -> "pln_pascabayar"
+    label.equals("Internet", true) -> "internetpasca"
+    label.contains("TV", true) -> "multif"
+    label.equals("GAS", true) -> "gas"
+    label.equals("BPJS", true) -> "bpjs"
+    label.contains("PDHM", true) || label.contains("PDAM", true) -> "pdam"
     else -> null
 }
 
 @Composable
 private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    val imageRes = categoryShortcutImage(label)
+    val context = LocalContext.current
+    val imageName = categoryShortcutImage(label)
+    val imageRes = imageName?.let { context.resources.getIdentifier(it, "drawable", context.packageName) } ?: 0
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
@@ -1690,7 +1695,7 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically)
         ) {
-            if (imageRes != null) {
+            if (imageRes != 0) {
                 Image(
                     painter = painterResource(imageRes),
                     contentDescription = label,
