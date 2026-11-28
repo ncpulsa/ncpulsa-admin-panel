@@ -327,6 +327,43 @@ routes.post('/pln/inquiry', async c => {
   }
 });
 
+routes.get('/products/version', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+
+  // Version is member-scoped because effective catalog prices can differ by
+  // reseller level, member overrides, and personal profit settings. It contains
+  // no prices or product data and is safe to poll before downloading the catalog.
+  const state = await c.env.DB.prepare(`
+    SELECT
+      (SELECT COUNT(*) FROM products p JOIN categories cat ON cat.id=p.category_id
+        WHERE p.status='active' AND p.provider_active=1 AND p.provider_sku IS NOT NULL
+          AND cat.status='active') AS product_count,
+      COALESCE((SELECT MAX(updated_at) FROM products), '') AS products_updated,
+      COALESCE((SELECT MAX(updated_at) FROM categories), '') AS categories_updated,
+      COALESCE((SELECT MAX(updated_at) FROM price_rules), '') AS rules_updated,
+      (SELECT COUNT(*) FROM user_prices WHERE user_id=?) AS member_price_count,
+      COALESCE((SELECT MAX(updated_at) FROM user_prices WHERE user_id=?), '') AS member_prices_updated,
+      COALESCE((SELECT updated_at FROM member_pricing_settings WHERE user_id=?), '') AS member_settings_updated,
+      COALESCE((SELECT level FROM users WHERE id=?), '') AS member_level
+  `).bind(member.id, member.id, member.id, member.id).first<any>();
+
+  const version = [
+    state?.product_count || 0,
+    state?.products_updated || '',
+    state?.categories_updated || '',
+    state?.rules_updated || '',
+    state?.member_price_count || 0,
+    state?.member_prices_updated || '',
+    state?.member_settings_updated || '',
+    state?.member_level || ''
+  ].join('|');
+
+  c.header('Cache-Control', 'private, no-store, max-age=0');
+  c.header('Vary', 'Authorization');
+  return c.json({ version });
+});
+
 routes.get('/products', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
@@ -410,6 +447,8 @@ routes.get('/products', async c => {
     JOIN users u ON u.id=?
     WHERE p.status='active' AND c.status='active' AND p.provider_active=1 AND p.provider_sku IS NOT NULL
     ORDER BY c.sort_order,p.name`).bind(member.id).all();
+  c.header('Cache-Control', 'private, no-store, max-age=0');
+  c.header('Vary', 'Authorization');
   return c.json({ items: rows.results });
 });
 
