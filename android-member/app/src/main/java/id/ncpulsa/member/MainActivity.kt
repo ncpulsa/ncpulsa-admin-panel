@@ -3498,9 +3498,11 @@ private fun PostpaidFlowScreen(
         listOf("sudah dibayar", "sudah lunas", "already paid", "already been paid").any { detailText.contains(it) }
     val isSuccess = status == "success"
     val isBillUnavailable = status in listOf("bill_unavailable", "no_bill", "no_outstanding_bill", "not_available", "bill_not_found") ||
-        listOf("tagihan belum tersedia", "belum ada tagihan", "no bill available", "no outstanding bill", "bill not available").any { detailText.contains(it) }
-    val isWrongNumber = !isBillUnavailable && (status in listOf("invalid", "not_found", "wrong_number", "customer_not_found") ||
-        (status == "failed" && listOf("nomor", "pelanggan", "customer", "id tidak", "nomor tidak valid", "wrong number", "invalid customer").any { detailText.contains(it) }))
+        listOf("tagihan belum tersedia", "tagihan tidak tersedia", "belum ada tagihan", "no bill available", "no outstanding bill", "bill not available").any { detailText.contains(it) }
+    val isWrongNumber = !isBillUnavailable && (
+        status in listOf("invalid", "not_found", "wrong_number", "customer_not_found") ||
+            listOf("nomor tidak valid", "id pelanggan tidak valid", "pelanggan tidak ditemukan", "wrong number", "invalid customer", "customer not found").any { detailText.contains(it) }
+    )
     val isFailed = status == "failed" && !isWrongNumber && !isBillUnavailable
     val title = if (reviewMode) "Detail Tagihan" else "Cek Tagihan"
     val customerName = inquiry?.optString("customer_name").orEmpty().ifBlank { "-" }
