@@ -3373,7 +3373,7 @@ private fun PostpaidFlowScreen(
 ) {
     val serviceName = product.optString("name", "").lowercase()
     val destinationLabel = when {
-        serviceName.contains("pln") || serviceName.contains("listrik") -> "Nomor Meter / ID Pelanggan PLN"
+        serviceName.contains("pln") || serviceName.contains("listrik") -> "No Pelanggan"
         serviceName.contains("internet") || serviceName.contains("wifi") || serviceName.contains("indihome") || serviceName.contains("speedy") -> "Nomor Pelanggan Internet"
         serviceName.contains("gas") || serviceName.contains("pgas") || serviceName.contains("elpiji") -> "Nomor Pelanggan Gas"
         else -> "Nomor Tujuan / ID Pelanggan"
