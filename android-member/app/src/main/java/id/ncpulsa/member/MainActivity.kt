@@ -1523,12 +1523,12 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                     (serverError.contains("tidak cukup") ||
                                      serverError.contains("kurang") ||
                                      serverError.contains("insufficient"))
-                            purchaseError = ""
-                            purchaseNotice = if (serverBalanceInsufficient) {
-                                "Transaksi gagal • Produk Gangguan (saldo server tidak cukup). Silakan periksa Riwayat."
-                            } else {
-                                "Transaksi gagal • Produk Gangguan. Silakan periksa Riwayat."
+                            if (serverBalanceInsufficient) {
+                                android.util.Log.w("NcPulsaOmni", "Payment rejected: server balance insufficient")
                             }
+                            purchaseError = ""
+                            // Keep the reason private; members only see a generic disruption notice.
+                            purchaseNotice = "Transaksi gagal • Produk Gangguan. Silakan periksa Riwayat."
                             Toast.makeText(context, purchaseNotice, Toast.LENGTH_LONG).show()
                             onRefresh()
                             onOpenHistory()
