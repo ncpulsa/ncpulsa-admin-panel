@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -40,6 +41,8 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
     var subject by remember { mutableStateOf("Bantuan NcPulsa") }
     var firstMessage by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val messageListState = rememberLazyListState()
+    var followLatestMessage by remember { mutableStateOf(true) }
 
     suspend fun loadTickets() {
         try {
@@ -58,7 +61,15 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
         try {
             val response = NcPulsaApi.supportMessages(ticketId, token)
             val rows = response.optJSONArray("items")
-            messages = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+            val updatedMessages = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
+            val oldIds = messages.map { it.optString("id") }
+            val newIds = updatedMessages.map { it.optString("id") }
+            val hasNewMessages = newIds.any { it !in oldIds }
+            val layout = messageListState.layoutInfo
+            val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val wasNearBottom = layout.totalItemsCount == 0 || lastVisible >= layout.totalItemsCount - 2
+            if (hasNewMessages && wasNearBottom) followLatestMessage = true
+            messages = updatedMessages
             error = ""
         } catch (e: Exception) { error = e.message ?: "Gagal memuat pesan." }
     }
@@ -83,9 +94,14 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
             }
         } else messages = emptyList()
     }
+    LaunchedEffect(selectedTicket?.optString("id"), messages.size, followLatestMessage) {
+        if (selectedTicket != null && messages.isNotEmpty() && followLatestMessage) {
+            messageListState.animateScrollToItem(messages.lastIndex)
+        }
+    }
     BackHandler(enabled = selectedTicket != null) { selectedTicket = null }
 
-    Column(modifier.fillMaxSize().background(Color(0xFFF4F7FB))) {
+    Column(modifier.fillMaxSize().imePadding().background(Color(0xFFF4F7FB))) {
         Row(
             Modifier.fillMaxWidth().background(Color(0xFF17A2B8)).statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -148,7 +164,8 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
             }
         } else {
             LazyColumn(
-                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp),
+                state = messageListState,
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp),
                 contentPadding = PaddingValues(vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
@@ -187,6 +204,7 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
                         if (text.isNotBlank() && id.isNotBlank()) scope.launch {
                             sending = true
                             try {
+                                followLatestMessage = true
                                 NcPulsaApi.sendSupportMessage(id, text, token)
                                 draft = ""
                                 loadMessages(id)
