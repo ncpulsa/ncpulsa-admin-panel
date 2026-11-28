@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.content.ContentValues
+import android.content.Context
 import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
@@ -21,6 +22,10 @@ import android.provider.Settings
 import android.provider.ContactsContract
 import android.content.Intent
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -92,6 +97,62 @@ private val Navy = Color(0xFF17A2B8)
 private val Blue = Color(0xFF17A2B8)
 private val Page = Color(0xFFF4F7FB)
 
+private fun hasValidatedInternet(context: Context): Boolean {
+    val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val network = manager.activeNetwork ?: return false
+    val capabilities = manager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+}
+
+@Composable
+private fun OfflineScreen(onRetry: () -> Unit) {
+    BackHandler(enabled = true) { }
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color(0xFFF4F7FB)).padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(82.dp).background(Color(0xFFFFF1E8), RoundedCornerShape(50)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.WifiOff, contentDescription = null, tint = Color(0xFFE87932), modifier = Modifier.size(42.dp))
+                }
+                Text("Anda Sedang Offline", color = Color(0xFF172B4D), fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(
+                    "Tidak ada koneksi internet. Periksa jaringan Anda dan coba kembali.",
+                    color = Color(0xFF64748B), fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp
+                )
+                Button(
+                    onClick = onRetry,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Coba Lagi", fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    "Aplikasi akan kembali normal setelah koneksi internet tersedia.",
+                    color = Color(0xFF94A3B8), fontSize = 11.sp, textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}
+
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -116,6 +177,37 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String? = null) {
     val context = LocalContext.current
+    var isOnline by remember { mutableStateOf(hasValidatedInternet(context)) }
+    DisposableEffect(context) {
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                isOnline = hasValidatedInternet(context)
+            }
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                isOnline = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            }
+            override fun onLost(network: Network) {
+                isOnline = hasValidatedInternet(context)
+            }
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                connectivity.registerDefaultNetworkCallback(callback)
+            } else {
+                val request = NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build()
+                connectivity.registerNetworkCallback(request, callback)
+            }
+        } catch (_: Exception) {
+            isOnline = hasValidatedInternet(context)
+        }
+        onDispose {
+            try { connectivity.unregisterNetworkCallback(callback) } catch (_: Exception) { }
+        }
+    }
     val prefs = remember { context.getSharedPreferences("ncpulsa_member", 0) }
     val sessionPrefs = remember {
         val masterKey = MasterKey.Builder(context)
@@ -156,8 +248,9 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
         )
     }
 
-    LaunchedEffect(token) {
+    LaunchedEffect(token, isOnline) {
         val sessionToken = token
+        if (!isOnline) return@LaunchedEffect
         if (!sessionToken.isNullOrBlank()) {
             FirebaseMessaging.getInstance().token
                 .addOnSuccessListener { fcmToken ->
@@ -170,8 +263,8 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
         }
     }
 
-    LaunchedEffect(token) {
-        if (!token.isNullOrBlank()) {
+    LaunchedEffect(token, isOnline) {
+        if (isOnline && !token.isNullOrBlank()) {
             loading = true
             try {
                 var activeToken = token!!
@@ -207,7 +300,9 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
     }
 
     MaterialTheme(colorScheme = lightColorScheme(primary = Blue, secondary = Color(0xFF17A2B8), background = Page, surface = Color.White)) {
-        if (token.isNullOrBlank()) {
+        if (!isOnline) {
+            OfflineScreen(onRetry = { isOnline = hasValidatedInternet(context) })
+        } else if (token.isNullOrBlank()) {
             AuthScreen(
                 onLogin = { username, password ->
                     scope.launch {
