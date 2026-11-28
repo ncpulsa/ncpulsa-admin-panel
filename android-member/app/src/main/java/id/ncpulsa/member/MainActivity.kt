@@ -899,7 +899,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
                                 CategoryShortcut("Data", Icons.Default.Language) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
-                                CategoryShortcut("Token PLN", Icons.Default.Bolt) {
+                                CategoryShortcut("Token", Icons.Default.Bolt) {
                                     destination = ""
                                     destinationConfirmed = false
                                     plnInquiry = null
@@ -924,20 +924,20 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                     destination = ""; destinationConfirmed = false
                                     selectedWalletBrand = "GoPay"; selectedCategory = "E-Wallet"
                                 }
-                                CategoryShortcut("E-Wallet\nLainnya", Icons.Default.Wallet) {
+                                CategoryShortcut("E-Wallet", Icons.Default.Wallet) {
                                     destination = ""; destinationConfirmed = false
                                     selectedWalletBrand = ""; selectedCategory = "E-Wallet"
                                 }
                             }
                             if (showAllCategories) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    CategoryShortcut("SMS & Telepon", Icons.Default.PhoneInTalk) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket SMS & Telepon" }
+                                    CategoryShortcut("SMS/Telp", Icons.Default.PhoneInTalk) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket SMS & Telepon" }
                                     CategoryShortcut("Voucher", Icons.Default.ConfirmationNumber) { destination = ""; selectedVoucherBrand = ""; destinationConfirmed = false; selectedCategory = "Voucher" }
-                                    CategoryShortcut("Aktivasi Voucher", Icons.Default.SimCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" }
-                                    CategoryShortcut("Perdana", Icons.Default.AddCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" }
+                                    CategoryShortcut("A Voucher", Icons.Default.SimCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" }
+                                    CategoryShortcut("A Perdana", Icons.Default.AddCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" }
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    CategoryShortcut("TV Kabel", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV Kabel" }
+                                    CategoryShortcut("TV", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV Kabel" }
                                 }
                             }
                             if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
@@ -966,10 +966,10 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         }
                         Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                CategoryShortcut("Bayar PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "PLN Pascabayar" }
+                                CategoryShortcut("PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "PLN Pascabayar" }
                                 CategoryShortcut("Internet", Icons.Default.Wifi) { destination = ""; destinationConfirmed = false; selectedCategory = "Internet Pascabayar" }
-                                CategoryShortcut("TV Pascabayar", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
-                                CategoryShortcut("Telepon", Icons.Default.Phone) { destination = ""; destinationConfirmed = false; selectedCategory = "Telepon Pascabayar" }
+                                CategoryShortcut("TV", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
+                                CategoryShortcut("Telp", Icons.Default.Phone) { destination = ""; destinationConfirmed = false; selectedCategory = "Telepon Pascabayar" }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 CategoryShortcut("GAS", Icons.Default.LocalFireDepartment) { destination = ""; destinationConfirmed = false; selectedCategory = "GAS Pascabayar" }
@@ -1657,16 +1657,16 @@ private fun PhotoBanner(imageRes: Int) {
 private fun categoryShortcutImage(label: String): String? = when {
     label.contains("Pulsa", true) && !label.contains("SMS", true) -> "pulsa"
     label.equals("Data", true) -> "data"
-    label.contains("Token PLN", true) -> "pln"
+    (label.equals("Token", true) || label.contains("Token PLN", true)) -> "pln"
     label.equals("Game", true) -> "game"
     label.equals("DANA", true) -> "dana"
     label.equals("OVO", true) -> "ovo"
     label.contains("GoPay", true) -> "go_pay"
     label.contains("E-Wallet", true) -> "wallet"
-    label.contains("SMS", true) || label.contains("Telepon", true) -> "smstelp"
-    label.equals("Voucher", true) || label.contains("Aktivasi Voucher", true) -> "vc"
+    label.contains("SMS", true) || label.contains("Telp", true) || label.contains("Telepon", true) -> "smstelp"
+    label.equals("Voucher", true) || label.equals("A Voucher", true) || label.contains("Aktivasi Voucher", true) -> "vc"
     label.contains("Perdana", true) -> "menu"
-    label.contains("Bayar PLN", true) -> "pln_pascabayar"
+    (label.equals("PLN", true) || label.contains("Bayar PLN", true)) -> "pln_pascabayar"
     label.equals("Internet", true) -> "internetpasca"
     label.contains("TV", true) -> "multif"
     label.equals("GAS", true) -> "gas"
