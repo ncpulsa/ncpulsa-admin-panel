@@ -300,6 +300,9 @@ fun OmniPascabayarScreen(
                                   }
                                   function send(text) {
                                     if (!text || !isSuccess() || !window.NcPulsaBridge) return;
+                                    if (retryTimer) { clearInterval(retryTimer); retryTimer = null; }
+                                    if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; }
+                                    if (observer) observer.disconnect();
                                     try { window.NcPulsaBridge.onCopyText(String(text)); } catch(e) {}
                                   }
                                   document.addEventListener('copy', function(event) {
@@ -317,6 +320,16 @@ fun OmniPascabayarScreen(
                                       };
                                     }
                                   } catch(e) {}
+                                  var retryTimer = null;
+                                  var scanTimer = null;
+                                  var observer = null;
+                                  function scheduleScan() {
+                                    if (scanTimer || window.__ncOmniCaptureCompleted) return;
+                                    scanTimer = setTimeout(function() {
+                                      scanTimer = null;
+                                      scanPaymentText();
+                                    }, 220);
+                                  }
                                   function scanPaymentText() {
                                     if (window.__ncOmniCaptureCompleted) return;
                                     if (!isSuccess() || !document.body) return;
@@ -382,16 +395,23 @@ fun OmniPascabayarScreen(
                                     try { window.NcPulsaBridge.onUrlChanged(location.href); } catch(e) {}
                                     if (!copyAttempted) {
                                       var attempts = 0;
-                                      var timer = setInterval(function() {
+                                      if (retryTimer) clearInterval(retryTimer);
+                                      retryTimer = setInterval(function() {
                                         attempts++;
                                         var clicked = tryCopyButton();
-                                        if (clicked || attempts >= 40) clearInterval(timer);
-                                      }, 300);
+                                        if (clicked || attempts >= 24 || window.__ncOmniCaptureCompleted) {
+                                          clearInterval(retryTimer);
+                                          retryTimer = null;
+                                        }
+                                      }, 450);
                                     }
                                   }
                                   window.__ncOmniRetryCapture = function() {
                                     copyAttempted = false;
-                                    scanPaymentText();
+                                    if (observer && document.documentElement) {
+                                      try { observer.observe(document.documentElement, {childList:true,subtree:true,characterData:true}); } catch(e) {}
+                                    }
+                                    scheduleScan();
                                     routeChanged();
                                   };
                                   ['pushState','replaceState'].forEach(function(name) {
@@ -405,8 +425,8 @@ fun OmniPascabayarScreen(
                                   window.addEventListener('popstate', routeChanged);
                                   window.addEventListener('hashchange', routeChanged);
                                   try {
-                                    var observer = new MutationObserver(function() {
-                                      if (isSuccess()) scanPaymentText();
+                                    observer = new MutationObserver(function() {
+                                      if (isSuccess()) scheduleScan();
                                     });
                                     observer.observe(document.documentElement, {childList:true,subtree:true,characterData:true});
                                   } catch(e) {}
