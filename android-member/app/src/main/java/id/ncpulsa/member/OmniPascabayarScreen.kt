@@ -77,6 +77,14 @@ private class OmniPaymentCodeBridge(
         attachedWebView = view
     }
 
+    fun detachWebView(view: WebView) {
+        if (attachedWebView !== view) return
+        attachedWebView = null
+        awaitingCode = false
+        captureCompleted = true
+        mainHandler.removeCallbacks(captureTimeout)
+    }
+
     @JavascriptInterface
     fun onUrlChanged(url: String) {
         if (captureCompleted) return
@@ -450,7 +458,21 @@ fun OmniPascabayarScreen(
                     loadUrl(TELKOMSEL_OMNI_URL)
                 }
             },
-            update = { }
+            update = { },
+            onRelease = { view ->
+                // Explicitly release the embedded browser when the Omni screen
+                // leaves composition so its renderer and page resources do not
+                // linger while the member navigates elsewhere.
+                bridge.detachWebView(view)
+                view.stopLoading()
+                view.webChromeClient = null
+                view.webViewClient = WebViewClient()
+                view.removeJavascriptInterface("NcPulsaBridge")
+                view.loadUrl("about:blank")
+                view.clearHistory()
+                view.removeAllViews()
+                view.destroy()
+            }
         )
 
         // Cover Telkomsel's success page so the member never sees the payment code.
