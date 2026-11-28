@@ -251,67 +251,75 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
 
     // Cache category filtering and sorting until the catalog inputs change.
     // Phone typing only filters this prepared list; it no longer sorts the full catalog.
-    val baseCategoryProducts = remember(args.category, args.brandFilter, args.products, args.plnInquiry) {
-        args.products.filter { p ->
-            val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")} ${p.optString("description")}".lowercase()
-            val postpaid = isPostpaidCatalogProduct(p)
-            val dedicatedPostpaidService = listOf(
-                "pln", "listrik", "internet", "indihome", "speedy", "wifi",
-                "tv kabel", "telepon", "telkom", "gas", "elpiji", "pgas",
-                "bpjs", "kesehatan", "ketenagakerjaan", "pdhm", "pdam", "omni"
-            ).any { service ->
-                haystack.replace(Regex("[^a-z0-9]"), "")
-                    .contains(service.replace(Regex("[^a-z0-9]"), ""))
-            }
-            val providerCategory = p.optString("category").trim()
-            val normalizedProviderCategory = normalizeCatalogKey(providerCategory)
-            // TV products in the supplier catalog are not always labeled "TV";
-            // some feeds use the provider/service name as the category or product name.
-            val tvKeywords = listOf(
-                "televisi", "tv kabel", "cable tv", "indovision", "mnc vision", "mncvision",
-                "matrix tv", "k-vision", "kvision", "top tv", "toptv", "transvision",
-                "nex parabola", "nexparabola", "mola tv", "molatv", "orange tv", "orangetv",
-                "first media", "firstmedia", "biznet home", "biznet tv", "aora tv",
-                "skynindo", "okevision", "yes tv", "parabola"
-            )
-            val normalizedTvSource = haystack.replace(Regex("[^a-z0-9]"), "")
-            val tvRelated = providerCategory.contains("tv", true) ||
-                providerCategory.contains("televisi", true) ||
-                tvKeywords.any { keyword ->
-                    haystack.contains(keyword) ||
-                        normalizedTvSource.contains(keyword.replace(Regex("[^a-z0-9]"), ""))
-                }
-            val matchesCategory = when (categoryKey) {
-                "pulsa" -> !postpaid && catalogCategoryIsAny(p, "Pulsa")
-                "paket data" -> !postpaid && catalogCategoryIsAny(p, "Data", "Paket Data", "Internet")
-                "paket telepon", "paket sms & telepon" -> !postpaid &&
-                    catalogCategoryIsAny(p, "Paket SMS & Telpon", "Paket SMS & Telepon", "Paket Telepon", "SMS & Telepon")
-                "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
-                "aktivasi voucher" -> !postpaid && catalogCategoryIsAny(p, "Aktivasi Voucher")
-                "aktivasi perdana" -> !postpaid && catalogCategoryIsAny(p, "Aktivasi Perdana")
-                in setOf("e-wallet", "e-money", "emoney", "wallet", "uang elektronik") -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || walletProviderName(p).equals(args.brandFilter, true))
-                "token pln" -> !postpaid && catalogCategoryIsAny(p, "PLN", "Token PLN")
-                "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
-                "tv", "tv pascabayar" -> postpaid && tvRelated
-                "tv kabel" -> !postpaid && tvRelated
-                "pln pascabayar" -> postpaid && listOf("pln", "listrik").any(haystack::contains)
-                "internet pascabayar" -> postpaid && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
-                "telepon pascabayar" -> postpaid && listOf("telepon", "telkom").any(haystack::contains)
-                "pascabayar lainnya" -> postpaid && !dedicatedPostpaidService
-                "gas pascabayar" -> postpaid && listOf("gas", "elpiji", "pgas").any(haystack::contains)
-                "bpjs pascabayar" -> postpaid && listOf("bpjs", "kesehatan", "ketenagakerjaan").any(haystack::contains)
-                "pdhm pascabayar" -> postpaid && listOf("pdhm", "pdam", "air").any(haystack::contains)
-                "omni pascabayar" -> postpaid && listOf("omni", "omnipayment").any(haystack::contains)
-                else -> if (categoryKey.startsWith("pascabayar:")) {
-                    val selectedCategoryName = args.category.substringAfter(":", "").trim()
-                    postpaid && (
-                        normalizedProviderCategory == normalizeCatalogKey(selectedCategoryName) ||
-                            haystack.contains(selectedCategoryName.lowercase())
-                    )
-                } else false
-            }
-            matchesCategory && (categoryKey != "token pln" || args.plnInquiry != null)
-        }.sortedWith(compareBy<JSONObject> { productNominal(it) ?: Double.MAX_VALUE }.thenBy { it.optString("name") })
+    // Catalog filtering/sorting can take a noticeable slice of the first frame on
+    // low-memory phones. Keep the screen composable responsive and prepare this
+    // derived list on Default instead of blocking the main/UI thread.
+    val baseCategoryProducts by androidx.compose.runtime.produceState(
+        initialValue = emptyList<JSONObject>(),
+        args.category, args.brandFilter, args.products, args.plnInquiry
+    ) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    args.products.filter { p ->
+                        val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")} ${p.optString("description")}".lowercase()
+                        val postpaid = isPostpaidCatalogProduct(p)
+                        val dedicatedPostpaidService = listOf(
+                            "pln", "listrik", "internet", "indihome", "speedy", "wifi",
+                            "tv kabel", "telepon", "telkom", "gas", "elpiji", "pgas",
+                            "bpjs", "kesehatan", "ketenagakerjaan", "pdhm", "pdam", "omni"
+                        ).any { service ->
+                            haystack.replace(Regex("[^a-z0-9]"), "")
+                                .contains(service.replace(Regex("[^a-z0-9]"), ""))
+                        }
+                        val providerCategory = p.optString("category").trim()
+                        val normalizedProviderCategory = normalizeCatalogKey(providerCategory)
+                        // TV products in the supplier catalog are not always labeled "TV";
+                        // some feeds use the provider/service name as the category or product name.
+                        val tvKeywords = listOf(
+                            "televisi", "tv kabel", "cable tv", "indovision", "mnc vision", "mncvision",
+                            "matrix tv", "k-vision", "kvision", "top tv", "toptv", "transvision",
+                            "nex parabola", "nexparabola", "mola tv", "molatv", "orange tv", "orangetv",
+                            "first media", "firstmedia", "biznet home", "biznet tv", "aora tv",
+                            "skynindo", "okevision", "yes tv", "parabola"
+                        )
+                        val normalizedTvSource = haystack.replace(Regex("[^a-z0-9]"), "")
+                        val tvRelated = providerCategory.contains("tv", true) ||
+                            providerCategory.contains("televisi", true) ||
+                            tvKeywords.any { keyword ->
+                                haystack.contains(keyword) ||
+                                    normalizedTvSource.contains(keyword.replace(Regex("[^a-z0-9]"), ""))
+                            }
+                        val matchesCategory = when (categoryKey) {
+                            "pulsa" -> !postpaid && catalogCategoryIsAny(p, "Pulsa")
+                            "paket data" -> !postpaid && catalogCategoryIsAny(p, "Data", "Paket Data", "Internet")
+                            "paket telepon", "paket sms & telepon" -> !postpaid &&
+                                catalogCategoryIsAny(p, "Paket SMS & Telpon", "Paket SMS & Telepon", "Paket Telepon", "SMS & Telepon")
+                            "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
+                            "aktivasi voucher" -> !postpaid && catalogCategoryIsAny(p, "Aktivasi Voucher")
+                            "aktivasi perdana" -> !postpaid && catalogCategoryIsAny(p, "Aktivasi Perdana")
+                            in setOf("e-wallet", "e-money", "emoney", "wallet", "uang elektronik") -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || walletProviderName(p).equals(args.brandFilter, true))
+                            "token pln" -> !postpaid && catalogCategoryIsAny(p, "PLN", "Token PLN")
+                            "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
+                            "tv", "tv pascabayar" -> postpaid && tvRelated
+                            "tv kabel" -> !postpaid && tvRelated
+                            "pln pascabayar" -> postpaid && listOf("pln", "listrik").any(haystack::contains)
+                            "internet pascabayar" -> postpaid && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
+                            "telepon pascabayar" -> postpaid && listOf("telepon", "telkom").any(haystack::contains)
+                            "pascabayar lainnya" -> postpaid && !dedicatedPostpaidService
+                            "gas pascabayar" -> postpaid && listOf("gas", "elpiji", "pgas").any(haystack::contains)
+                            "bpjs pascabayar" -> postpaid && listOf("bpjs", "kesehatan", "ketenagakerjaan").any(haystack::contains)
+                            "pdhm pascabayar" -> postpaid && listOf("pdhm", "pdam", "air").any(haystack::contains)
+                            "omni pascabayar" -> postpaid && listOf("omni", "omnipayment").any(haystack::contains)
+                            else -> if (categoryKey.startsWith("pascabayar:")) {
+                                val selectedCategoryName = args.category.substringAfter(":", "").trim()
+                                postpaid && (
+                                    normalizedProviderCategory == normalizeCatalogKey(selectedCategoryName) ||
+                                        haystack.contains(selectedCategoryName.lowercase())
+                                )
+                            } else false
+                        }
+                        matchesCategory && (categoryKey != "token pln" || args.plnInquiry != null)
+                    }.sortedWith(compareBy<JSONObject> { productNominal(it) ?: Double.MAX_VALUE }.thenBy { it.optString("name") })
+        }
     }
 
     val categoryProducts = remember(baseCategoryProducts, detectedOperator, mobileCategory, walletCategory) {
