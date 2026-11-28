@@ -1203,13 +1203,14 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             }
                         }
                     },
-                    onCodeDetected = { paymentCode ->
+                    onCodeDetected = { paymentCode, onReviewOpened ->
                         val omniProduct = products.firstOrNull { product ->
                             isPostpaidCatalogProduct(product) &&
                                 (product.optString("name") + " " + product.optString("brand") + " " + product.optString("category")).contains("omni", true)
                         }
                         if (omniProduct == null) {
                             purchaseError = "Produk Telkomsel Omni tidak ditemukan di katalog pascabayar. Hubungi admin untuk memeriksa katalog."
+                            onReviewOpened()
                         } else if (!purchaseBusy) {
                             destination = paymentCode
                             inquiry = null
@@ -1232,8 +1233,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                     purchaseError = e.message ?: "Pengecekan kode bayar gagal."
                                 } finally {
                                     purchaseBusy = false
+                                    // Remove the WebView cover only after the review dialog
+                                    // has been prepared (or the inquiry has failed).
+                                    onReviewOpened()
                                 }
                             }
+                        } else {
+                            onReviewOpened()
                         }
                     }
                 )
