@@ -339,6 +339,8 @@ routes.get('/products/version', async c => {
       (SELECT COUNT(*) FROM products p JOIN categories cat ON cat.id=p.category_id
         WHERE p.status='active' AND p.provider_active=1 AND p.provider_sku IS NOT NULL
           AND cat.status='active') AS product_count,
+      (SELECT COUNT(*) FROM categories WHERE status='active') AS category_count,
+      (SELECT COUNT(*) FROM price_rules) AS rule_count,
       COALESCE((SELECT MAX(updated_at) FROM products), '') AS products_updated,
       COALESCE((SELECT MAX(updated_at) FROM categories), '') AS categories_updated,
       COALESCE((SELECT MAX(updated_at) FROM price_rules), '') AS rules_updated,
@@ -350,6 +352,8 @@ routes.get('/products/version', async c => {
 
   const version = [
     state?.product_count || 0,
+    state?.category_count || 0,
+    state?.rule_count || 0,
     state?.products_updated || '',
     state?.categories_updated || '',
     state?.rules_updated || '',
