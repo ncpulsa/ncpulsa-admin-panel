@@ -624,14 +624,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var isBalanceVisible by remember { mutableStateOf(true) }
     var availableCommissionLabel by remember { mutableStateOf("Memuat...") }
     var announcement by remember { mutableStateOf<JSONObject?>(null) }
+    // Load announcements once when Home opens. Avoid polling every minute
+    // from every active member session; the user can reopen Home to refresh.
     LaunchedEffect(token) {
-        while (true) {
-            try {
-                announcement = NcPulsaApi.announcements(token).optJSONArray("items")?.optJSONObject(0)
-            } catch (_: Exception) {
-                // Keep the last successfully loaded announcement if the network is temporarily unavailable.
-            }
-            delay(60_000)
+        try {
+            announcement = NcPulsaApi.announcements(token).optJSONArray("items")?.optJSONObject(0)
+        } catch (_: Exception) {
+            // Keep the last successfully loaded announcement if the network is temporarily unavailable.
         }
     }
     LaunchedEffect(token) {
@@ -810,6 +809,9 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
 
 
         val cached = withContext(Dispatchers.IO) { ProductCatalogCache.read(context, token) }
+        val cacheAgeMs = cached?.let {
+            (System.currentTimeMillis() - it.fetchedAt).coerceAtLeast(0L)
+        } ?: Long.MAX_VALUE
         if (products.isEmpty() && cached != null) {
             products = (0 until cached.items.length()).mapNotNull { cached.items.optJSONObject(it) }
             catalogVersion = cached.version
@@ -818,15 +820,24 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             catalogIncludesOmni = false
         }
 
-        // Keep a valid cached list visible while checking for catalog changes.
+        // Cache yang masih segar dipakai langsung tanpa request katalog maupun
+        // request versi ke server. Refresh manual tetap memaksa satu pengambilan.
+        // TTL 6 jam membatasi beban API, sementara transaksi selalu divalidasi server.
+        if (cached != null && cacheAgeMs < 6L * 60L * 60L * 1000L && productRefresh == 0) {
+            catalogLoadedForToken = token
+            catalogLoadedRefresh = productRefresh
+            productsLoading = false
+            productsError = ""
+            return@LaunchedEffect
+        }
+
+        // Cache lama tetap ditampilkan saat satu permintaan pembaruan berjalan.
         productsLoading = products.isEmpty()
         productsError = ""
 
         try {
-            // Ambil seluruh katalog lebih dahulu pada saat HomeScreen mulai dibuka.
-            // Jangan menunggu endpoint versi katalog karena itu menambah satu putaran
-            // jaringan sebelum produk bisa ditampilkan, terutama pada koneksi lambat.
-            // Jika cache ada, cache langsung tampil sambil daftar lengkap diperbarui.
+            // Hanya satu request katalog saat cache belum ada/kedaluwarsa atau
+            // member menekan refresh. Tidak ada request versi tambahan.
             val response = NcPulsaApi.products(token)
             val rows = response.optJSONArray("items")
                 ?: throw IllegalStateException("Respons katalog tidak valid.")
@@ -842,27 +853,21 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             products = fetchedProducts
             catalogIncludesOmni = true
 
-            // Versi hanya diminta setelah produk sudah tersedia. Ini tidak lagi
-            // menahan tampilan katalog pada pembukaan aplikasi.
-            val remoteVersion = try {
-                NcPulsaApi.productCatalogVersion(token).optString("version").trim()
-            } catch (_: Exception) {
-                ""
-            }
-            if (remoteVersion.isNotBlank()) {
-                catalogVersion = remoteVersion
-                // Persist only non-Omni rows. Omni Pascabayar continues to load
-                // through its original live path and is never served from this cache.
-                val cacheRows = JSONArray()
-                for (index in 0 until rows.length()) {
-                    val item = rows.optJSONObject(index) ?: continue
-                    if (!item.optString("category").equals("Omni Pascabayar", ignoreCase = true)) {
-                        cacheRows.put(item)
-                    }
+            // Gunakan satu penanda lokal dari waktu pengambilan. Endpoint versi
+            // terpisah sengaja tidak dipanggil agar satu refresh cukup satu request.
+            val cacheVersion = response.optString("version").trim()
+                .ifBlank { System.currentTimeMillis().toString() }
+            catalogVersion = cacheVersion
+            // Persist only non-Omni rows. Omni Pascabayar keeps its live path.
+            val cacheRows = JSONArray()
+            for (index in 0 until rows.length()) {
+                val item = rows.optJSONObject(index) ?: continue
+                if (!item.optString("category").equals("Omni Pascabayar", ignoreCase = true)) {
+                    cacheRows.put(item)
                 }
-                withContext(Dispatchers.IO) { ProductCatalogCache.write(context, token, remoteVersion, cacheRows) }
-            } else {
-                catalogVersion = ""
+            }
+            withContext(Dispatchers.IO) {
+                ProductCatalogCache.write(context, token, cacheVersion, cacheRows)
             }
             catalogLoadedForToken = token
             catalogLoadedRefresh = productRefresh
