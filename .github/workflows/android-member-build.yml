@@ -1,5 +1,5 @@
 name: Android Member Build
-# Secure product catalog cache build
+# Secure product catalog cache + optional PLN token inquiry build
 # Verify package id.ncpulsa.member, versionCode 55, versionName 0.5.32
 
 on:
