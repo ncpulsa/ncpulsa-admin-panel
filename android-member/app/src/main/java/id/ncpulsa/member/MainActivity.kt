@@ -1210,7 +1210,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         }
                         if (omniProduct == null) {
                             purchaseError = "Produk Telkomsel Omni tidak ditemukan di katalog pascabayar. Hubungi admin untuk memeriksa katalog."
-                            onReviewOpened()
+                            onReviewOpened(false)
                         } else if (!purchaseBusy) {
                             destination = paymentCode
                             inquiry = null
@@ -1235,11 +1235,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                     purchaseBusy = false
                                     // Remove the WebView cover only after the review dialog
                                     // has been prepared (or the inquiry has failed).
-                                    onReviewOpened()
+                                    onReviewOpened(selectedProduct != null && inquiry != null)
                                 }
                             }
                         } else {
-                            onReviewOpened()
+                            onReviewOpened(false)
                         }
                     }
                 )
