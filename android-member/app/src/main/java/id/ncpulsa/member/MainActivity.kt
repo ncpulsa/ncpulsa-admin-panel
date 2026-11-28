@@ -1672,6 +1672,8 @@ private fun categoryShortcutImage(label: String): String? = when {
     label.equals("GAS", true) -> "gas"
     label.equals("BPJS", true) -> "bpjs"
     label.contains("PDHM", true) || label.contains("PDAM", true) -> "pdam"
+    label.equals("Omni", true) -> "omni"
+    label.contains("Lainnya", true) -> "lainnya"
     else -> null
 }
 
