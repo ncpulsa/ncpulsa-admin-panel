@@ -331,7 +331,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     }
     // null means background preparation is still running; don't briefly show
     // an empty catalog or allow opening a product picker before it is ready.
-    val categoryPreparing = categoryProductsState == null
     val categoryProducts = categoryProductsState.orEmpty()
     fun groupName(product: JSONObject): String {
         val brand = product.optString("brand").trim()
@@ -367,7 +366,18 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         // only fall back to product name when the provider field is absent.
         return brand.ifBlank { name }.ifBlank { "Produk lainnya" }
     }
-    val productGroups = remember(categoryProducts) { categoryProducts.map(::groupName).distinct().sorted() }
+    // Group-name extraction can run regular expressions across the entire catalog.
+    // Keep that work off the UI thread as well, so the category screen can render promptly.
+    val productGroupsState by androidx.compose.runtime.produceState<List<String>?>(
+        initialValue = null,
+        categoryProducts
+    ) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            categoryProducts.map(::groupName).distinct().sorted()
+        }
+    }
+    val categoryPreparing = categoryProductsState == null || productGroupsState == null
+    val productGroups = productGroupsState.orEmpty()
     // Never expose the product list until the user explicitly chooses a group.
     // "__ALL__" is selected only from the picker, never used as the initial state.
     val visibleProducts = remember(categoryProducts, selectedProductGroup) {
