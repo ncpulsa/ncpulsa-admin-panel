@@ -1514,7 +1514,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             Toast.makeText(context, purchaseNotice, Toast.LENGTH_LONG).show()
                             onOpenHistory()
                         } catch (e: Exception) {
-                            purchaseError = e.message ?: "Pembayaran Omni gagal dikirim."
+                            // Any server-side payment rejection (including insufficient
+                            // server balance) is presented as a failed transaction.
+                            // Do not convert it into the local "saldo tidak cukup" panel.
+                            purchaseError = ""
+                            purchaseNotice = "Transaksi gagal. Silakan periksa Riwayat."
+                            Toast.makeText(context, purchaseNotice, Toast.LENGTH_LONG).show()
+                            onRefresh()
                             onOpenHistory()
                         } finally { purchaseBusy = false }
                     }
@@ -3495,9 +3501,9 @@ private fun OmniReviewScreen(
         .ifBlank { inquiry?.optString("service_name").orEmpty() }
         .ifBlank { product.optString("category").ifBlank { "Telkomsel Omni" } }
     val total = inquiry?.let { it.optLong("customer_amount", it.optLong("total_amount", it.optLong("bill_amount"))) } ?: 0L
-    val serverInsufficientBalance = error.contains("saldo", true) &&
-        (error.contains("cukup", true) || error.contains("kurang", true) || error.contains("insufficient", true))
-    val insufficientBalance = inquiry != null && ready && (total > balance || serverInsufficientBalance)
+    // Review only shows the local pre-payment balance check. A server rejection
+    // during payment is handled as a failed transaction, not as this balance panel.
+    val insufficientBalance = inquiry != null && ready && total > balance
     val shortage = (total - balance).coerceAtLeast(0L)
 
     Column(modifier.fillMaxSize().background(Page)) {
