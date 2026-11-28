@@ -164,26 +164,6 @@ private fun OfflineScreen(onRetry: () -> Unit) {
                     "Tidak ada koneksi internet. Periksa jaringan Anda dan coba kembali.",
                     color = Color(0xFF64748B), fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp
                 )
-                Text(
-                    apiUrl,
-                    color = Color(0xFF1677D2),
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        try {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apiUrl)))
-                        } catch (_: Exception) {
-                            clipboard.setText(AnnotatedString(apiUrl))
-                            Toast.makeText(context, "Link API disalin", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                )
-                TextButton(onClick = {
-                    clipboard.setText(AnnotatedString(apiUrl))
-                    Toast.makeText(context, "Link API disalin", Toast.LENGTH_SHORT).show()
-                }) {
-                    Text("Salin link API", color = Color(0xFF1677D2), fontSize = 12.sp)
-                }
                 Button(
                     onClick = onRetry,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
