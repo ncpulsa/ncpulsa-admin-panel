@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,9 +47,10 @@ private const val TELKOMSEL_OMNI_URL = "https://www.telkomsel.com/shops/channel/
  * - never debit balance here; the code is only forwarded to Review Pembelian
  */
 private class OmniPaymentCodeBridge(
-    private val onCode: (String, () -> Unit) -> Unit,
+    private val onCode: (String, (Boolean) -> Unit) -> Unit,
     private val onFailure: () -> Unit,
-    private val onProcessingChanged: (Boolean) -> Unit
+    private val onProcessingChanged: (Boolean) -> Unit,
+    private val onVerificationFailed: () -> Unit
 ) {
     private var lastCode: String? = null
     @Volatile private var awaitingCode = false
@@ -152,10 +154,29 @@ private class OmniPaymentCodeBridge(
         // Keep the secure processing cover visible long enough to be rendered
         // before handing the captured code to the Review screen.
         mainHandler.postDelayed({
-            onCode(digits) {
-                mainHandler.post { onProcessingChanged(false) }
+            onCode(digits) { reviewOpened ->
+                mainHandler.post {
+                    if (reviewOpened) onProcessingChanged(false) else onVerificationFailed()
+                }
             }
         }, 650L)
+    }
+
+    fun retryCapture() {
+        mainHandler.post {
+            lastCode = null
+            captureCompleted = false
+            awaitingCode = true
+            onProcessingChanged(true)
+            mainHandler.removeCallbacks(captureTimeout)
+            mainHandler.postDelayed(captureTimeout, 15_000L)
+            attachedWebView?.evaluateJavascript(
+                "window.__ncOmniCaptureCompleted = false; if (window.__ncOmniRetryCapture) window.__ncOmniRetryCapture();",
+                null
+            )
+            // If the trusted URL itself contains the code, re-read it immediately.
+            attachedWebView?.url?.let(::onTrustedSuccessUrl)
+        }
     }
 
     fun reportFailure() {
@@ -176,16 +197,19 @@ fun OmniPascabayarScreen(
 ) {
     val context = LocalContext.current
     var isProcessing by remember { mutableStateOf(false) }
+    var verificationFailed by remember { mutableStateOf(false) }
     val bridge = remember(onCodeDetected, onCodeStatus) {
         OmniPaymentCodeBridge(
             onCode = { code, onReviewOpened ->
+                verificationFailed = false
                 onCodeStatus("success")
                 onCodeDetected(code, onReviewOpened)
             },
             onFailure = {
                 onCodeStatus("failed")
             },
-            onProcessingChanged = { processing -> isProcessing = processing }
+            onProcessingChanged = { processing -> isProcessing = processing },
+            onVerificationFailed = { verificationFailed = true; isProcessing = true }
         )
     }
 
@@ -364,6 +388,11 @@ fun OmniPascabayarScreen(
                                       }, 300);
                                     }
                                   }
+                                  window.__ncOmniRetryCapture = function() {
+                                    copyAttempted = false;
+                                    scanPaymentText();
+                                    routeChanged();
+                                  };
                                   ['pushState','replaceState'].forEach(function(name) {
                                     var original = history[name];
                                     history[name] = function() {
@@ -416,23 +445,43 @@ fun OmniPascabayarScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(48.dp),
-                        color = Color(0xFF1769E0),
-                        strokeWidth = 4.dp
-                    )
+                    if (!verificationFailed) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(48.dp),
+                            color = Color(0xFF1769E0),
+                            strokeWidth = 4.dp
+                        )
+                    } else {
+                        Text(
+                            text = "Verifikasi belum berhasil",
+                            color = Color(0xFFB42318),
+                            style = androidx.compose.material3.MaterialTheme.typography.titleMedium
+                        )
+                    }
                     Spacer(modifier = Modifier.height(22.dp))
                     Text(
-                        text = "Memproses pembayaran",
+                        text = if (verificationFailed) "Kode pembayaran belum berhasil diverifikasi. Tekan Coba Lagi untuk menangkap ulang kode dari halaman Telkomsel." else "Memproses pembayaran",
                         color = Color(0xFF17365D),
                         style = androidx.compose.material3.MaterialTheme.typography.titleMedium
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Sedang mengamankan dan memverifikasi data pembayaran Anda…",
-                        color = Color(0xFF63748B),
-                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium
-                    )
+                    if (!verificationFailed) {
+                        Text(
+                            text = "Sedang mengamankan dan memverifikasi data pembayaran Anda…",
+                            color = Color(0xFF63748B),
+                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium
+                        )
+                    } else {
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                verificationFailed = false
+                                bridge.retryCapture()
+                            },
+                            modifier = Modifier.padding(top = 12.dp)
+                        ) {
+                            Text("Coba Lagi")
+                        }
+                    }
                 }
             }
         }
