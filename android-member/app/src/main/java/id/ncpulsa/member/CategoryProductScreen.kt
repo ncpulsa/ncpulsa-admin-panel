@@ -254,8 +254,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     // Catalog filtering/sorting can take a noticeable slice of the first frame on
     // low-memory phones. Keep the screen composable responsive and prepare this
     // derived list on Default instead of blocking the main/UI thread.
-    val baseCategoryProducts by androidx.compose.runtime.produceState(
-        initialValue = emptyList<JSONObject>(),
+    val baseCategoryProductsState by androidx.compose.runtime.produceState<List<JSONObject>?>(
+        initialValue = null,
         args.category, args.brandFilter, args.products, args.plnInquiry
     ) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
@@ -321,6 +321,10 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }.sortedWith(compareBy<JSONObject> { productNominal(it) ?: Double.MAX_VALUE }.thenBy { it.optString("name") })
         }
     }
+    // null means background preparation is still running; don't briefly show
+    // an empty catalog or allow opening a product picker before it is ready.
+    val categoryPreparing = baseCategoryProductsState == null
+    val baseCategoryProducts = baseCategoryProductsState.orEmpty()
 
     val categoryProducts = remember(baseCategoryProducts, detectedOperator, mobileCategory, walletCategory) {
         when {
@@ -754,7 +758,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     if (mobileCategory) {
                         PulsaProductPicker(
                             productGroups = productGroups,
-                            productsLoading = args.productsLoading,
+                            productsLoading = args.productsLoading || categoryPreparing,
                             operatorDetected = !detectedOperator?.name.isNullOrBlank(),
                             destination = args.destination,
                             onSelectGroup = { selectedProductGroup = it }
@@ -776,7 +780,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                         productMenuExpanded = true
                                     }
                                 },
-                                enabled = !args.productsLoading &&
+                                enabled = !args.productsLoading && !categoryPreparing &&
                                     (!phoneNumberCategory || args.destination.filter(Char::isDigit).length >= 8) &&
                                     (categoryKey != "token pln" || args.plnInquiry != null),
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -833,7 +837,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             }
-            if (args.productsLoading || args.productsError.isNotBlank()) {
+            if (args.productsLoading || categoryPreparing || args.productsError.isNotBlank()) {
                 Surface(
                     color = Color(0xFFF5F8FC),
                     shape = RoundedCornerShape(14.dp),
@@ -844,9 +848,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (args.productsLoading) {
+                        if (args.productsLoading || categoryPreparing) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Text("Memuat katalog produk...", color = Color(0xFF64748B), fontSize = 12.sp)
+                            Text(if (categoryPreparing && !args.productsLoading) "Menyiapkan katalog produk..." else "Memuat katalog produk...", color = Color(0xFF64748B), fontSize = 12.sp)
                         } else {
                             Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
                         }
