@@ -418,7 +418,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (!args.destinationConfirmed && categoryKey != "token pln" && !categoryKey.contains("pascabayar")) {
+        if (!args.destinationConfirmed && categoryKey != "token pln" && categoryKey != "pascabayar lainnya") {
             if (mobileCategory) {
                 PulsaDestinationEntry(
                     destination = args.destination,
@@ -484,22 +484,23 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                 ) {
-                    Text("Lanjutkan", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (categoryKey.contains("pascabayar")) "CEK TAGIHAN" else "Lanjutkan", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
-                if (args.category.lowercase().contains("pascabayar")) {
+                if (categoryKey.contains("pascabayar")) {
                     Text(
-                        "Isi nomor pelanggan, lalu tekan Cek tagihan untuk memilih layanan yang akan diperiksa.",
+                        "Masukkan nomor atau ID pelanggan, lalu tekan Cek Tagihan. Detail akan ditampilkan sebelum pembayaran.",
                         color = Color(0xFF64748B),
                         fontSize = 12.sp
                     )
-                    Button(
-                        onClick = args.onContinue,
-                        enabled = args.destination.isNotBlank() && !args.productsLoading,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.ReceiptLong, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Lanjut pilih layanan")
+                    if (args.productsLoading) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("Menyiapkan layanan…", color = Color(0xFF64748B), fontSize = 12.sp)
+                        }
                     }
                 }
                 if (args.purchaseError.isNotBlank()) Text(args.purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
