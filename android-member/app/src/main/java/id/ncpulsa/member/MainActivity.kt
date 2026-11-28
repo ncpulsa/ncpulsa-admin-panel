@@ -485,6 +485,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var productRefresh by remember { mutableIntStateOf(0) }
     var catalogLoadedForToken by remember { mutableStateOf<String?>(null) }
     var catalogLoadedRefresh by remember { mutableIntStateOf(-1) }
+    var catalogVersion by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(selectedCategory) {
         if (selectedCategory == "Omni Pascabayar" && Build.VERSION.SDK_INT >= 33 &&
@@ -590,8 +591,9 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
         }
     }
-    // Keep the home screen light: fetch the catalog only after a member opens
-    // a category that needs provider choices, or confirms a destination number.
+    // Keep catalog loading lazy, but make every category entry check a cheap,
+    // member-scoped version before deciding whether the full list must be downloaded.
+    // Cached rows are only for display; the server still validates every transaction.
     LaunchedEffect(token, productRefresh, selectedCategory, destinationConfirmed) {
         val categoryForCatalog = selectedCategory
         val needsCatalog = categoryForCatalog != null && (
@@ -602,28 +604,82 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             productsLoading = false
             return@LaunchedEffect
         }
-        // Reuse the member-specific catalog while navigating between postpaid
-        // categories. A manual refresh or a new session still fetches fresh data.
-        if (catalogLoadedForToken == token && catalogLoadedRefresh == productRefresh && products.isNotEmpty()) {
-            productsLoading = false
-            return@LaunchedEffect
-        }
-        productsLoading = true
-        productsError = ""
-        try {
-            val response = NcPulsaApi.products(token)
-            val rows = response.optJSONArray("items")
-            val fetchedProducts = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
-            products = fetchedProducts
 
-            // Postpaid services now share one explicit flow: enter the
-            // customer ID, choose the matching product, then check the bill.
-            // Do not auto-select a provider product; the member must confirm it.
+        if (catalogLoadedForToken != null && catalogLoadedForToken != token) {
+            products = emptyList()
+            catalogVersion = ""
+            catalogLoadedForToken = null
+            catalogLoadedRefresh = -1
+        }
+
+        val cached = ProductCatalogCache.read(context, token)
+        if (products.isEmpty() && cached != null) {
+            products = (0 until cached.items.length()).mapNotNull { cached.items.optJSONObject(it) }
+            catalogVersion = cached.version
             catalogLoadedForToken = token
             catalogLoadedRefresh = productRefresh
+        }
+
+        // Keep a valid cached list visible while checking for catalog changes.
+        productsLoading = products.isEmpty()
+        productsError = ""
+
+        try {
+            val remoteVersion = try {
+                NcPulsaApi.productCatalogVersion(token).optString("version").trim()
+            } catch (_: Exception) {
+                ""
+            }
+
+            if (
+                remoteVersion.isNotBlank() &&
+                remoteVersion == catalogVersion &&
+                catalogLoadedForToken == token &&
+                catalogLoadedRefresh == productRefresh &&
+                products.isNotEmpty()
+            ) {
+                productsLoading = false
+                return@LaunchedEffect
+            }
+
+            // A manual refresh always fetches the complete member-specific list.
+            // If version lookup is temporarily unavailable, try the authenticated
+            // products endpoint directly, but do not overwrite the durable cache
+            // without a trustworthy server version.
+            val response = NcPulsaApi.products(token)
+            val rows = response.optJSONArray("items")
+                ?: throw IllegalStateException("Respons katalog tidak valid.")
+            val fetchedProducts = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+            if (fetchedProducts.isEmpty()) {
+                if (products.isEmpty()) throw IllegalStateException("Katalog produk belum tersedia.")
+                // Empty/partial responses must never erase the last known-good catalog.
+                productsError = ""
+                productsLoading = false
+                return@LaunchedEffect
+            }
+
+            products = fetchedProducts
+            if (remoteVersion.isNotBlank()) {
+                catalogVersion = remoteVersion
+                ProductCatalogCache.write(context, token, remoteVersion, rows)
+            } else {
+                catalogVersion = ""
+            }
+            catalogLoadedForToken = token
+            catalogLoadedRefresh = productRefresh
+
+            // Postpaid services use the explicit flow: enter customer ID, choose
+            // the matching product, then check the bill. No provider is auto-selected.
         } catch (e: Exception) {
-            productsError = e.message ?: "Katalog produk gagal dimuat."
-        } finally { productsLoading = false }
+            if (products.isEmpty()) {
+                productsError = e.message ?: "Katalog produk gagal dimuat."
+            } else {
+                // Preserve the last valid list during network/API failures.
+                productsError = ""
+            }
+        } finally {
+            productsLoading = false
+        }
     }
     LaunchedEffect(token) {
         try {
