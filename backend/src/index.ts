@@ -390,20 +390,22 @@ app.notFound(c=>c.json({error:'Endpoint tidak ditemukan'},404));app.onError((e,c
 async function cleanupOperationalHistory(env:Env):Promise<void>{
  // Financial source records are deliberately retained until a verified external archive exists.
  const now=Date.now(),cutoff=(days:number)=>new Date(now-days*24*60*60*1000).toISOString();
- const purge=(table:string,days:number)=>env.DB.prepare('DELETE FROM '+table+' WHERE rowid IN (SELECT rowid FROM '+table+' WHERE created_at < ? ORDER BY created_at ASC LIMIT 500)').bind(cutoff(days));
+ // datetime() normalizes both ISO timestamps and SQLite CURRENT_TIMESTAMP values.
+ const purge=(table:string,days:number)=>env.DB.prepare('DELETE FROM '+table+' WHERE rowid IN (SELECT rowid FROM '+table+' WHERE datetime(created_at) < datetime(?) ORDER BY datetime(created_at) ASC LIMIT 500)').bind(cutoff(days));
  await env.DB.batch([
   purge('provider_request_logs',30),purge('transaction_logs',30),purge('sync_logs',30),
-  purge('notifications',90),purge('provider_callbacks',90),purge('admin_logs',180)
+  purge('notifications',90),purge('provider_callbacks',90),purge('admin_logs',180),
+  env.DB.prepare('DELETE FROM login_attempts WHERE rowid IN (SELECT rowid FROM login_attempts WHERE datetime(created_at) < datetime(\'now\',\'-2 days\') ORDER BY datetime(created_at) ASC LIMIT 500)')
  ]);
 }
 async function cleanupSupportHistory(env:Env):Promise<void>{
  const cutoff=new Date(Date.now()-30*24*60*60*1000).toISOString();
+ // Bound each run so busy support tables cannot monopolize a scheduled invocation.
  await env.DB.batch([
-  env.DB.prepare('DELETE FROM support_messages WHERE created_at < ?').bind(cutoff),
-  env.DB.prepare('DELETE FROM support_tickets WHERE updated_at < ?').bind(cutoff)
+  env.DB.prepare('DELETE FROM support_messages WHERE rowid IN (SELECT rowid FROM support_messages WHERE datetime(created_at) < datetime(?) ORDER BY datetime(created_at) ASC LIMIT 500)').bind(cutoff),
+  env.DB.prepare('DELETE FROM support_tickets WHERE rowid IN (SELECT rowid FROM support_tickets WHERE datetime(updated_at) < datetime(?) ORDER BY datetime(updated_at) ASC LIMIT 500)').bind(cutoff)
  ]);
 }
 export default {fetch:app.fetch,async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){ctx.waitUntil(Promise.all([
- env.DB.prepare('DELETE FROM login_attempts WHERE created_at < datetime("now","-2 days")').run(),
  cleanupSupportHistory(env),cleanupOperationalHistory(env),reconcilePendingDigiflazz(env)
  ]));}};
