@@ -3491,7 +3491,8 @@ private fun PostpaidFlowScreen(
         inquiry?.optString("message").orEmpty(),
         inquiry?.optString("description").orEmpty(),
         inquiry?.optString("provider_message").orEmpty(),
-        inquiry?.optString("customer_name").orEmpty()
+        inquiry?.optString("customer_name").orEmpty(),
+        error
     ).joinToString(" ").lowercase()
     val isPaid = status in listOf("paid", "settled", "completed", "already_paid", "lunas") ||
         listOf("sudah dibayar", "sudah lunas", "already paid", "already been paid").any { detailText.contains(it) }
@@ -3614,16 +3615,20 @@ private fun PostpaidFlowScreen(
                 }
                 if (error.isNotBlank()) PostpaidStatusCard("CEK TAGIHAN GAGAL", error, "error")
             } else if (inquiry == null) {
-                if (busy) {
-                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CircularProgressIndicator(color = Blue)
-                            Text("Sedang mengecek tagihan...", color = Navy, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text("Mohon tunggu, data pelanggan sedang diminta ke penyedia layanan.", color = Color(0xFF64748B), fontSize = 12.sp, textAlign = TextAlign.Center)
+                when {
+                    busy -> {
+                        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                CircularProgressIndicator(color = Blue)
+                                Text("Sedang mengecek tagihan...", color = Navy, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text("Mohon tunggu, data pelanggan sedang diminta ke penyedia layanan.", color = Color(0xFF64748B), fontSize = 12.sp, textAlign = TextAlign.Center)
+                            }
                         }
                     }
-                } else {
-                    PostpaidStatusCard("PENGECEKAN BELUM BERHASIL", error.ifBlank { "Data tagihan belum diterima. Silakan coba lagi." }, "error")
+                    isPaid -> PostpaidStatusCard("TAGIHAN SUDAH LUNAS", "Tagihan untuk pelanggan ini sudah dibayar. Tidak ada pembayaran yang perlu dilakukan.", "success")
+                    isBillUnavailable -> PostpaidStatusCard("TAGIHAN BELUM TERSEDIA", error.ifBlank { "Belum ada tagihan yang dapat ditampilkan untuk ID pelanggan ini. Silakan coba kembali nanti." }, "warning")
+                    isWrongNumber -> PostpaidStatusCard("NOMOR PELANGGAN TIDAK SESUAI", error.ifBlank { "Periksa kembali nomor atau ID pelanggan." }, "error")
+                    else -> PostpaidStatusCard("PENGECEKAN BELUM BERHASIL", error.ifBlank { "Data tagihan belum diterima. Silakan coba lagi." }, "error")
                 }
             } else {
                 when {
@@ -3699,7 +3704,16 @@ private fun PostpaidFlowScreen(
                         else Text("CEK TAGIHAN", fontWeight = FontWeight.Bold)
                     }
                     reviewMode && inquiry == null && busy -> Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text("MEMERIKSA TAGIHAN") }
-                    reviewMode && inquiry == null -> Button(onClick = onCheck, enabled = !busy && destination.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { Text("COBA LAGI", fontWeight = FontWeight.Bold) }
+                    reviewMode && inquiry == null && isPaid -> OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("CEK ID PELANGGAN LAIN") }
+                    reviewMode && inquiry == null && isBillUnavailable -> {
+                        Button(onClick = onCheck, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { Text("COBA LAGI", fontWeight = FontWeight.Bold) }
+                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
+                    }
+                    reviewMode && inquiry == null && isWrongNumber -> OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("UBAH ID PELANGGAN") }
+                    reviewMode && inquiry == null -> {
+                        Button(onClick = onCheck, enabled = !busy && destination.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { Text("COBA LAGI", fontWeight = FontWeight.Bold) }
+                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
+                    }
                     isPaid -> {
                         OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("CEK ID PELANGGAN LAIN") }
                     }
