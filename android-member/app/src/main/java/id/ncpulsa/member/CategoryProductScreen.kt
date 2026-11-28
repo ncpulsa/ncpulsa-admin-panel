@@ -755,9 +755,14 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         Box(Modifier.fillMaxWidth()) {
                             Button(
                                 onClick = {
-                                    if (walletCategory || tvProductCategory) {
-                                        // E-Wallet and TV: one tap immediately reveals all products
-                                        // for the provider/category selected on the previous screen.
+                                    if (
+                                        walletCategory || tvProductCategory ||
+                                        (categoryKey.contains("pascabayar") &&
+                                            categoryKey != "pascabayar lainnya" &&
+                                            categoryKey != "omni pascabayar")
+                                    ) {
+                                        // Standalone postpaid services open their product list directly.
+                                        // Only "Pascabayar Lainnya" exposes category/provider grouping.
                                         selectedProductGroup = "__ALL__"
                                     } else {
                                         productMenuExpanded = true
@@ -869,7 +874,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
-                            if (categoryKey == "pascabayar lainnya") "Pilih layanan"
+                            if (categoryKey == "pascabayar lainnya") "Pilih kategori layanan"
                             else if (mobileCategory || walletCategory || categoryKey == "token pln") "Pilih nominal"
                             else "Pilih produk",
                             color = Color(0xFF172B4D),
