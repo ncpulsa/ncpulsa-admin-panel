@@ -35,6 +35,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -449,6 +450,14 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     val isHomeScrolled by remember { derivedStateOf { homeScrollState.value > 56 } }
     var isBalanceVisible by remember { mutableStateOf(true) }
     var availableCommissionLabel by remember { mutableStateOf("Memuat...") }
+    var announcement by remember { mutableStateOf<JSONObject?>(null) }
+    LaunchedEffect(token) {
+        announcement = try {
+            NcPulsaApi.announcements(token).optJSONArray("items")?.optJSONObject(0)
+        } catch (_: Exception) {
+            null
+        }
+    }
     LaunchedEffect(token) {
         availableCommissionLabel = try {
             val referralData = NcPulsaApi.referral(token)
@@ -884,6 +893,48 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
         ) {
         if (selectedCategory == null && favoritePage.isBlank()) {
+            val announcementTitle = announcement?.optString("title").orEmpty().trim()
+            val announcementMessage = announcement?.optString("message").orEmpty().trim()
+            if (announcementMessage.isNotBlank()) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = BorderStroke(1.dp, Color(0xFFE2EEF5)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxSize().padding(horizontal = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.Campaign,
+                            contentDescription = "Pengumuman NcPulsa",
+                            tint = Color(0xFF159DCE),
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Spacer(Modifier.width(9.dp))
+                        Box(
+                            Modifier.weight(1f).clip(RoundedCornerShape(4.dp))
+                        ) {
+                            val ticker = listOf(announcementTitle, announcementMessage)
+                                .filter { it.isNotBlank() }.joinToString("  •  ")
+                            Text(
+                                "$ticker     •     $ticker     •     $ticker",
+                                modifier = Modifier.fillMaxWidth().basicMarquee(
+                                    iterations = Int.MAX_VALUE,
+                                    repeatDelayMillis = 0,
+                                    velocity = 30.dp
+                                ),
+                                color = Color(0xFF334155),
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
             val bannerScrollState = rememberScrollState()
             LaunchedEffect(bannerScrollState.maxValue) {
                 if (bannerScrollState.maxValue > 0) {
