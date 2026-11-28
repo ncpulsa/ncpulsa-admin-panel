@@ -19,7 +19,7 @@ async function productionGate(db: D1Database): Promise<boolean> {
 const routes = new Hono<{ Bindings: Env }>();
 async function maybeGeminiSupportReply(env:Env,ticketId:string):Promise<void>{
  try{
-  const ticketOwner=await env.DB.prepare('SELECT user_id FROM support_tickets WHERE id=?').bind(ticketId).first<{user_id:string}>();
+  const ticketOwner=await env.DB.prepare("SELECT user_id,status FROM support_tickets WHERE id=? AND status NOT IN ('closed','resolved')").bind(ticketId).first<{user_id:string;status:string}>();
   if(!ticketOwner?.user_id)return;
   const row=await env.DB.prepare("SELECT config_json FROM provider_settings WHERE provider='gemini-ai' AND mode='support'").first<any>();
   const config=row?.config_json?JSON.parse(row.config_json):null;
@@ -32,9 +32,11 @@ async function maybeGeminiSupportReply(env:Env,ticketId:string):Promise<void>{
   const result=await generateGeminiContent(apiKey,{systemInstruction:{parts:[{text:prompt}]},contents:transcript,generationConfig:{temperature:0.3,maxOutputTokens:220}});
   if(!result.ok){console.error('GEMINI_SUPPORT_ERROR',result.status);return;}
   const now=new Date().toISOString(),id=crypto.randomUUID();
+  const stillOpen=await env.DB.prepare("SELECT id FROM support_tickets WHERE id=? AND status NOT IN ('closed','resolved')").bind(ticketId).first();
+  if(!stillOpen)return;
   await env.DB.batch([
    env.DB.prepare("INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,'ai','gemini',?,?)").bind(id,ticketId,result.text.slice(0,4000),now),
-   env.DB.prepare("UPDATE support_tickets SET updated_at=? WHERE id=?").bind(now,ticketId)
+   env.DB.prepare("UPDATE support_tickets SET updated_at=? WHERE id=? AND status NOT IN ('closed','resolved')").bind(now,ticketId)
   ]);
   await notifyMember(env,ticketOwner.user_id,'Balasan Admin NcPulsa',result.text.slice(0,180),{event:'support_reply',ticket_id:ticketId,sender_type:'ai'});
  }catch(error){console.error('GEMINI_SUPPORT_EXCEPTION',error instanceof Error?error.message:String(error));}
@@ -1035,6 +1037,7 @@ routes.post('/support/tickets/:id/messages', async c => {
   const ticket = await c.env.DB.prepare('SELECT id,status FROM support_tickets WHERE id=? AND user_id=?')
     .bind(ticketId, member.id).first<any>();
   if (!ticket) return c.json({ error: 'Percakapan tidak ditemukan.' }, 404);
+  if (ticket.status==='closed'||ticket.status==='resolved') return c.json({ error: 'Percakapan sudah selesai. Silakan buat chat baru.' }, 409);
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
   const message = String(body.message || '').trim();
   if (message.length < 1 || message.length > 5000)
