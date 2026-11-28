@@ -452,10 +452,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var availableCommissionLabel by remember { mutableStateOf("Memuat...") }
     var announcement by remember { mutableStateOf<JSONObject?>(null) }
     LaunchedEffect(token) {
-        announcement = try {
-            NcPulsaApi.announcements(token).optJSONArray("items")?.optJSONObject(0)
-        } catch (_: Exception) {
-            null
+        while (true) {
+            try {
+                announcement = NcPulsaApi.announcements(token).optJSONArray("items")?.optJSONObject(0)
+            } catch (_: Exception) {
+                // Keep the last successfully loaded announcement if the network is temporarily unavailable.
+            }
+            delay(60_000)
         }
     }
     LaunchedEffect(token) {
