@@ -31,6 +31,8 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
@@ -762,7 +764,12 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 contentAlignment = Alignment.Center
             ) {
             Card(
-                modifier = Modifier.fillMaxWidth().animateContentSize(animationSpec = tween(220)),
+                modifier = Modifier.fillMaxWidth().animateContentSize(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = Navy),
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.85f)),
