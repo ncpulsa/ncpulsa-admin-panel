@@ -172,3 +172,10 @@ body{background:#f3f6ff;color:#15213d}
  .cs-compose textarea{width:100%;min-height:88px}
  .cs-compose .primary{width:100%;justify-content:center}
 }
+
+/* Keep the newest support messages reachable while the mobile keyboard is open. */
+@media(max-width:760px){
+ .cs-layout.cs-mobile-chat-open .cs-chat{min-height:calc(100dvh - 245px);min-height:calc(100vh - 245px);}
+ .cs-layout.cs-mobile-chat-open .cs-messages{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+ .cs-layout.cs-mobile-chat-open .cs-compose{flex:0 0 auto;}
+}
