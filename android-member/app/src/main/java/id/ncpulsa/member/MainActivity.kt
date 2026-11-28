@@ -1560,15 +1560,14 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 },
                 onSelectProduct = { product ->
-                    if (selectedCategory == "Token PLN" && plnInquiry == null) {
-                        purchaseError = "Cek nomor PLN terlebih dahulu sebelum memilih token."
-                    } else {
-                        selectedProduct = product
-                        inquiry = null
-                        postpaidReviewVisible = false
-                        purchaseError = ""
-                        purchaseNotice = ""
-                    }
+                    // PLN token selection must never depend on optional customer inquiry.
+                    // The prepaid confirmation flow and server transaction validation use
+                    // the meter/customer ID; inquiry only enriches the optional customer details.
+                    selectedProduct = product
+                    inquiry = null
+                    postpaidReviewVisible = false
+                    purchaseError = ""
+                    purchaseNotice = ""
                 }
             )
             if (selectedCategory == "Pascabayar Lainnya") {
