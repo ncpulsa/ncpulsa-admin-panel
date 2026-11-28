@@ -67,19 +67,24 @@ private fun PlnDetailRow(label: String, value: String, alignColumns: Boolean = f
                 color = Color(0xFF263238),
                 fontSize = 14.sp
             )
-            Text(
-                value,
-                modifier = Modifier.weight(0.62f).basicMarquee(
-                    iterations = Int.MAX_VALUE,
-                    initialDelayMillis = 1000
-                ),
-                color = Color(0xFF263238),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                softWrap = false
-            )
+            Box(
+                modifier = Modifier.weight(0.62f).fillMaxWidth(),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Text(
+                    value,
+                    modifier = Modifier.fillMaxWidth().basicMarquee(
+                        iterations = Int.MAX_VALUE,
+                        initialDelayMillis = 1000
+                    ),
+                    color = Color(0xFF263238),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         } else {
             Text(label, color = Color(0xFF263238), fontSize = 14.sp)
             Spacer(Modifier.weight(1f))
