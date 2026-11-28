@@ -13,8 +13,16 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,6 +31,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 
@@ -36,12 +47,28 @@ private const val TELKOMSEL_OMNI_URL = "https://www.telkomsel.com/shops/channel/
  */
 private class OmniPaymentCodeBridge(
     private val onCode: (String) -> Unit,
-    private val onFailure: () -> Unit
+    private val onFailure: () -> Unit,
+    private val onProcessingChanged: (Boolean) -> Unit
 ) {
     private var lastCode: String? = null
     @Volatile private var awaitingCode = false
     @Volatile private var attachedWebView: WebView? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val captureTimeout = Runnable {
+        if (awaitingCode) {
+            awaitingCode = false
+            onProcessingChanged(false)
+            reportFailure()
+        }
+    }
+
+    private fun showProcessing() {
+        mainHandler.post {
+            onProcessingChanged(true)
+            mainHandler.removeCallbacks(captureTimeout)
+            mainHandler.postDelayed(captureTimeout, 15_000L)
+        }
+    }
 
     fun attachWebView(view: WebView) {
         attachedWebView = view
@@ -85,6 +112,7 @@ private class OmniPaymentCodeBridge(
         ).matchEntire(uri.path.orEmpty())?.groupValues?.getOrNull(1) ?: return
 
         awaitingCode = true
+        showProcessing()
         acceptCandidate(paymentCode)
     }
 
@@ -110,12 +138,19 @@ private class OmniPaymentCodeBridge(
         if (digits.length != 9 || digits == lastCode) return
         lastCode = digits
         awaitingCode = false
+        mainHandler.removeCallbacks(captureTimeout)
+        mainHandler.post { onProcessingChanged(false) }
         android.util.Log.d("NcPulsaOmni", "Payment code captured (9 digits)")
         mainHandler.post { onCode(digits) }
     }
 
     fun reportFailure() {
-        mainHandler.post { onFailure() }
+        awaitingCode = false
+        mainHandler.removeCallbacks(captureTimeout)
+        mainHandler.post {
+            onProcessingChanged(false)
+            onFailure()
+        }
     }
 }
 
@@ -126,6 +161,7 @@ fun OmniPascabayarScreen(
     onCodeStatus: (String) -> Unit
 ) {
     val context = LocalContext.current
+    var isProcessing by remember { mutableStateOf(false) }
     val bridge = remember(onCodeDetected, onCodeStatus) {
         OmniPaymentCodeBridge(
             onCode = { code ->
@@ -134,7 +170,8 @@ fun OmniPascabayarScreen(
             },
             onFailure = {
                 onCodeStatus("failed")
-            }
+            },
+            onProcessingChanged = { processing -> isProcessing = processing }
         )
     }
 
@@ -347,5 +384,39 @@ fun OmniPascabayarScreen(
             },
             update = { }
         )
+
+        // Cover Telkomsel's success page so the member never sees the payment code.
+        if (isProcessing) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFFF4F8FF)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier.padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(48.dp),
+                        color = Color(0xFF1769E0),
+                        strokeWidth = 4.dp
+                    )
+                    Spacer(modifier = Modifier.height(22.dp))
+                    Text(
+                        text = "Memproses pembayaran",
+                        color = Color(0xFF17365D),
+                        style = androidx.compose.material3.MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Sedang mengamankan dan memverifikasi data pembayaran Anda…",
+                        color = Color(0xFF63748B),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        }
     }
 }
