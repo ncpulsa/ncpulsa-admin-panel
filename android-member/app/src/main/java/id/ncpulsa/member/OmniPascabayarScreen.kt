@@ -52,6 +52,8 @@ private class OmniPaymentCodeBridge(
 ) {
     private var lastCode: String? = null
     @Volatile private var awaitingCode = false
+    // Permanently stop Omni detection once Review Pembayaran takes over.
+    @Volatile private var captureCompleted = false
     @Volatile private var attachedWebView: WebView? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val captureTimeout = Runnable {
@@ -76,6 +78,7 @@ private class OmniPaymentCodeBridge(
 
     @JavascriptInterface
     fun onUrlChanged(url: String) {
+        if (captureCompleted) return
         val reportedUri = runCatching { Uri.parse(url) }.getOrNull() ?: return
         val currentUrl = attachedWebView?.url ?: return
         val currentUri = runCatching { Uri.parse(currentUrl) }.getOrNull() ?: return
@@ -102,6 +105,7 @@ private class OmniPaymentCodeBridge(
      * /shops/channel/o2o/{paymentCode}/success
      */
     fun onTrustedSuccessUrl(url: String) {
+        if (captureCompleted) return
         val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
         val host = uri.host.orEmpty().lowercase()
         if (host != "www.telkomsel.com" && host != "telkomsel.com") return
@@ -131,13 +135,18 @@ private class OmniPaymentCodeBridge(
     }
 
     private fun acceptCandidate(raw: String) {
-        if (!awaitingCode) return
+        if (!awaitingCode || captureCompleted) return
         val match = Regex("""(?<!\d)(\d{3}[\s -]*\d{3}[\s -]*\d{3})(?!\d)""")
             .find(raw) ?: return
         val digits = match.value.filter(Char::isDigit)
         if (digits.length != 9 || digits == lastCode) return
         lastCode = digits
         awaitingCode = false
+        captureCompleted = true
+        // Stop the in-page watcher as soon as the review flow takes over.
+        attachedWebView?.post {
+            attachedWebView?.evaluateJavascript("window.__ncOmniCaptureCompleted = true;", null)
+        }
         mainHandler.removeCallbacks(captureTimeout)
         mainHandler.post { onProcessingChanged(false) }
         android.util.Log.d("NcPulsaOmni", "Payment code captured (9 digits)")
@@ -256,6 +265,7 @@ fun OmniPascabayarScreen(
                                   window.__ncOmniWatcherInstalled = true;
                                   var copyAttempted = false;
                                   function isSuccess() {
+                                    if (window.__ncOmniCaptureCompleted) return false;
                                     return /\/shops\/channel\/o2o\/\d+\/success(?:[?#]|$)/i.test(location.href);
                                   }
                                   function send(text) {
@@ -278,6 +288,7 @@ fun OmniPascabayarScreen(
                                     }
                                   } catch(e) {}
                                   function scanPaymentText() {
+                                    if (window.__ncOmniCaptureCompleted) return;
                                     if (!isSuccess() || !document.body) return;
                                     var bodyText = document.body.innerText || '';
                                     var patterns = [
@@ -306,6 +317,7 @@ fun OmniPascabayarScreen(
                                     ].filter(Boolean).join(' ').trim();
                                   }
                                   function tryCopyButton() {
+                                    if (window.__ncOmniCaptureCompleted) return false;
                                     if (!isSuccess()) return false;
                                     scanPaymentText();
                                     if (copyAttempted) return true;
@@ -335,6 +347,7 @@ fun OmniPascabayarScreen(
                                     return false;
                                   }
                                   function routeChanged() {
+                                    if (window.__ncOmniCaptureCompleted) return;
                                     if (!isSuccess()) return;
                                     try { window.NcPulsaBridge.onUrlChanged(location.href); } catch(e) {}
                                     if (!copyAttempted) {
