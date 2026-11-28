@@ -46,7 +46,7 @@ private const val TELKOMSEL_OMNI_URL = "https://www.telkomsel.com/shops/channel/
  * - never debit balance here; the code is only forwarded to Review Pembelian
  */
 private class OmniPaymentCodeBridge(
-    private val onCode: (String) -> Unit,
+    private val onCode: (String, () -> Unit) -> Unit,
     private val onFailure: () -> Unit,
     private val onProcessingChanged: (Boolean) -> Unit
 ) {
@@ -152,8 +152,9 @@ private class OmniPaymentCodeBridge(
         // Keep the secure processing cover visible long enough to be rendered
         // before handing the captured code to the Review screen.
         mainHandler.postDelayed({
-            onProcessingChanged(false)
-            onCode(digits)
+            onCode(digits) {
+                mainHandler.post { onProcessingChanged(false) }
+            }
         }, 650L)
     }
 
@@ -170,16 +171,16 @@ private class OmniPaymentCodeBridge(
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun OmniPascabayarScreen(
-    onCodeDetected: (String) -> Unit,
+    onCodeDetected: (String, () -> Unit) -> Unit,
     onCodeStatus: (String) -> Unit
 ) {
     val context = LocalContext.current
     var isProcessing by remember { mutableStateOf(false) }
     val bridge = remember(onCodeDetected, onCodeStatus) {
         OmniPaymentCodeBridge(
-            onCode = { code ->
+            onCode = { code, onReviewOpened ->
                 onCodeStatus("success")
-                onCodeDetected(code)
+                onCodeDetected(code, onReviewOpened)
             },
             onFailure = {
                 onCodeStatus("failed")
