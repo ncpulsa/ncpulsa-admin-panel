@@ -471,6 +471,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                     }
                 }
+                val directInquiryCategory = categoryKey in setOf(
+                    "pln pascabayar", "internet pascabayar", "gas pascabayar"
+                )
                 Button(
                     onClick = args.onContinue,
                     enabled = (
@@ -484,11 +487,22 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                 ) {
-                    Text(if (categoryKey.contains("pascabayar")) "CEK TAGIHAN" else "Lanjutkan", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        when {
+                            directInquiryCategory -> "CEK TAGIHAN"
+                            categoryKey.contains("pascabayar") -> "PILIH LAYANAN"
+                            else -> "Lanjutkan"
+                        },
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
                 if (categoryKey.contains("pascabayar")) {
                     Text(
-                        "Masukkan nomor atau ID pelanggan, lalu tekan Cek Tagihan. Detail akan ditampilkan sebelum pembayaran.",
+                        if (directInquiryCategory)
+                            "Masukkan nomor atau ID pelanggan. Sistem akan menyiapkan layanan dan membuka proses cek tagihan."
+                        else
+                            "Masukkan ID pelanggan terlebih dahulu, lalu pilih layanan yang sesuai agar tagihan tidak salah diperiksa.",
                         color = Color(0xFF64748B),
                         fontSize = 12.sp
                     )
