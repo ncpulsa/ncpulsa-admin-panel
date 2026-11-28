@@ -153,7 +153,7 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
                             Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(ticket.optString("subject", "Bantuan NcPulsa"), modifier = Modifier.weight(1f), color = Color(0xFF17A2B8), fontWeight = FontWeight.Bold)
-                                    Text(ticket.optString("status", "new").uppercase(), color = Color(0xFF17A2B8), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (ticket.optString("status") == "closed" || ticket.optString("status") == "resolved") "SELESAI" else ticket.optString("status", "new").uppercase(), color = Color(0xFF17A2B8), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Text(ticket.optString("last_message", "Belum ada pesan"), color = Color(0xFF64748B), fontSize = 12.sp, maxLines = 2)
                                 Text(ticket.optString("updated_at").take(16).replace("T", " "), color = Color(0xFF94A3B8), fontSize = 10.sp)
@@ -185,35 +185,41 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
                     }
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding().padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedTextField(
-                    value = draft, onValueChange = { draft = it.take(5000) },
-                    modifier = Modifier.weight(1f), placeholder = { Text("Tulis pesan…") },
-                    maxLines = 4, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    shape = RoundedCornerShape(18.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                IconButton(
-                    enabled = draft.isNotBlank() && !sending,
-                    onClick = {
-                        val text = draft.trim()
-                        val id = selectedTicket?.optString("id").orEmpty()
-                        if (text.isNotBlank() && id.isNotBlank()) scope.launch {
-                            sending = true
-                            try {
-                                followLatestMessage = true
-                                NcPulsaApi.sendSupportMessage(id, text, token)
-                                draft = ""
-                                loadMessages(id)
-                                loadTickets()
-                            } catch (e: Exception) { error = e.message ?: "Pesan gagal dikirim." }
-                            finally { sending = false }
+            if (selectedTicket?.optString("status") == "closed" || selectedTicket?.optString("status") == "resolved") {
+                Box(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding().padding(16.dp), contentAlignment = Alignment.Center) {
+                    Text("Percakapan selesai. Pesan telah dibersihkan. Tekan Chat baru untuk menghubungi Customer Service kembali.", color = Color(0xFF64748B), fontSize = 12.sp)
+                }
+            } else {
+                Row(
+                    Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding().padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = draft, onValueChange = { draft = it.take(5000) },
+                        modifier = Modifier.weight(1f), placeholder = { Text("Tulis pesan…") },
+                        maxLines = 4, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        shape = RoundedCornerShape(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    IconButton(
+                        enabled = draft.isNotBlank() && !sending,
+                        onClick = {
+                            val text = draft.trim()
+                            val id = selectedTicket?.optString("id").orEmpty()
+                            if (text.isNotBlank() && id.isNotBlank()) scope.launch {
+                                sending = true
+                                try {
+                                    followLatestMessage = true
+                                    NcPulsaApi.sendSupportMessage(id, text, token)
+                                    draft = ""
+                                    loadMessages(id)
+                                    loadTickets()
+                                } catch (e: Exception) { error = e.message ?: "Pesan gagal dikirim." }
+                                finally { sending = false }
+                            }
                         }
-                    }
-                ) { if (sending) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Send, contentDescription = "Kirim", tint = Color(0xFF17A2B8)) }
+                    ) { if (sending) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Send, contentDescription = "Kirim", tint = Color(0xFF17A2B8)) }
+                }
             }
         }
     }
