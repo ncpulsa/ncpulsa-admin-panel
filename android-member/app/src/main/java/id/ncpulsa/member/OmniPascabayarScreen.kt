@@ -197,6 +197,16 @@ fun OmniPascabayarScreen(
                             inspectFinishUrl(url)
                         }
 
+                        // Telkomsel Omni is a single-page app. A success URL can be
+                        // installed with history.pushState/replaceState without a full
+                        // navigation, so WebViewClient page callbacks alone are not enough.
+                        // Android reports same-document history changes here; inspect the
+                        // native top-level URL directly instead of relying on JS bridge timing.
+                        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                            super.doUpdateVisitedHistory(view, url, isReload)
+                            inspectFinishUrl(url)
+                        }
+
                         override fun onPageFinished(view: WebView, url: String) {
                             inspectFinishUrl(url)
                             val host = Uri.parse(url).host.orEmpty().lowercase()
