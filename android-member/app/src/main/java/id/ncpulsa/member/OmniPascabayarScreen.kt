@@ -61,7 +61,6 @@ private class OmniPaymentCodeBridge(
     private val captureTimeout = Runnable {
         if (awaitingCode) {
             awaitingCode = false
-            onProcessingChanged(false)
             reportFailure()
         }
     }
@@ -183,7 +182,7 @@ private class OmniPaymentCodeBridge(
         awaitingCode = false
         mainHandler.removeCallbacks(captureTimeout)
         mainHandler.post {
-            onProcessingChanged(false)
+            onProcessingChanged(true)
             onFailure()
         }
     }
@@ -192,7 +191,7 @@ private class OmniPaymentCodeBridge(
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun OmniPascabayarScreen(
-    onCodeDetected: (String, () -> Unit) -> Unit,
+    onCodeDetected: (String, (Boolean) -> Unit) -> Unit,
     onCodeStatus: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -207,6 +206,8 @@ fun OmniPascabayarScreen(
             },
             onFailure = {
                 onCodeStatus("failed")
+                verificationFailed = true
+                isProcessing = true
             },
             onProcessingChanged = { processing -> isProcessing = processing },
             onVerificationFailed = { verificationFailed = true; isProcessing = true }
