@@ -967,14 +967,14 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 CategoryShortcut("PLN", Icons.Default.Bolt) { destination = ""; destinationConfirmed = false; selectedCategory = "PLN Pascabayar" }
-                                CategoryShortcut("Internet", Icons.Default.Wifi) { destination = ""; destinationConfirmed = false; selectedCategory = "Internet Pascabayar" }
-                                CategoryShortcut("TV", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
-                                CategoryShortcut("Telp", Icons.Default.Phone) { destination = ""; destinationConfirmed = false; selectedCategory = "Telepon Pascabayar" }
+                                CategoryShortcut("Net Pscbr", Icons.Default.Wifi) { destination = ""; destinationConfirmed = false; selectedCategory = "Internet Pascabayar" }
+                                CategoryShortcut("TV Pscbr", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV" }
+                                CategoryShortcut("Telp Pscbr", Icons.Default.Phone) { destination = ""; destinationConfirmed = false; selectedCategory = "Telepon Pascabayar" }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                CategoryShortcut("GAS", Icons.Default.LocalFireDepartment) { destination = ""; destinationConfirmed = false; selectedCategory = "GAS Pascabayar" }
+                                CategoryShortcut("GAS Pscbr", Icons.Default.LocalFireDepartment) { destination = ""; destinationConfirmed = false; selectedCategory = "GAS Pascabayar" }
                                 CategoryShortcut("BPJS", Icons.Default.HealthAndSafety) { destination = ""; destinationConfirmed = false; selectedCategory = "BPJS Pascabayar" }
-                                CategoryShortcut("PDHM", Icons.Default.WaterDrop) { destination = ""; destinationConfirmed = false; selectedCategory = "PDHM Pascabayar" }
+                                CategoryShortcut("PDAM", Icons.Default.WaterDrop) { destination = ""; destinationConfirmed = false; selectedCategory = "PDHM Pascabayar" }
                                 CategoryShortcut("Omni", Icons.Default.Public) { destination = ""; destinationConfirmed = false; selectedCategory = "Omni Pascabayar" }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1666,10 +1666,10 @@ private fun categoryShortcutImage(label: String): String? = when {
     label.contains("SMS", true) || label.contains("Telp", true) || label.contains("Telepon", true) -> "smstelp"
     label.equals("Voucher", true) || label.equals("A Voucher", true) || label.contains("Aktivasi Voucher", true) -> "vc"
     label.contains("Perdana", true) -> "menu"
-    (label.equals("PLN", true) || label.contains("Bayar PLN", true)) -> "pln_pascabayar"
-    label.equals("Internet", true) -> "internetpasca"
+    (label.startsWith("PLN", true) || label.contains("Bayar PLN", true)) -> "pln_pascabayar"
+    label.contains("Internet", true) || label.startsWith("Net", true) -> "internetpasca"
     label.contains("TV", true) -> "multif"
-    label.equals("GAS", true) -> "gas"
+    label.startsWith("GAS", true) -> "gas"
     label.equals("BPJS", true) -> "bpjs"
     label.contains("PDHM", true) || label.contains("PDAM", true) -> "pdam"
     label.equals("Omni", true) -> "omni"
@@ -1712,7 +1712,8 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
                 color = Navy,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
+                maxLines = 1,
+                softWrap = false,
                 textAlign = TextAlign.Center,
                 lineHeight = 12.sp
             )
