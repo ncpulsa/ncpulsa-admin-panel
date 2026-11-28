@@ -233,6 +233,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
     var shopName by remember { mutableStateOf("NC PULSA") }
     var balance by remember { mutableLongStateOf(0L) }
     var loading by remember { mutableStateOf(false) }
+    var startupSplashVisible by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(if (openSupportChat) 6 else 0) }
     var isCategoryScreen by remember { mutableStateOf(false) }
@@ -246,6 +247,15 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
         if (granted) NcPulsaMessagingService.showNotification(
             context, "Login berhasil", "Anda berhasil masuk ke akun NcPulsa.", null
         )
+    }
+
+    // Tampilkan splash singkat saat startup untuk sesi baru/offline.
+    // Jika sesi tersimpan, splash menunggu pemeriksaan dashboard selesai.
+    LaunchedEffect(token, isOnline) {
+        if (token.isNullOrBlank() || !isOnline) {
+            delay(700)
+            startupSplashVisible = false
+        }
     }
 
     LaunchedEffect(token, isOnline) {
@@ -295,6 +305,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 }
             } finally {
                 loading = false
+                startupSplashVisible = false
             }
         }
     }
@@ -484,6 +495,69 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 )
             }
         }
+        if (startupSplashVisible) {
+            NcPulsaStartupScreen()
+        }
+    }
+}
+
+@Composable
+private fun NcPulsaStartupScreen() {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color(0xFFF8FBFF)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier.size(82.dp).background(Color(0xFFE5F1FF), RoundedCornerShape(26.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Bolt,
+                    contentDescription = "NcPulsa",
+                    tint = Color(0xFF1672CE),
+                    modifier = Modifier.size(46.dp)
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "NcPulsa",
+                color = Color(0xFF1456A0),
+                fontSize = 29.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.2.sp
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "Pulsa & Pembayaran Digital",
+                color = Color(0xFF718096),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Spacer(Modifier.height(34.dp))
+            CircularProgressIndicator(
+                modifier = Modifier.size(22.dp),
+                color = Color(0xFF2780D8),
+                strokeWidth = 2.4.dp
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Mohon tunggu...",
+                color = Color(0xFF8291A5),
+                fontSize = 11.sp
+            )
+        }
+        Text(
+            "NcPulsa",
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp),
+            color = Color(0xFFA0AEC0),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium
+        )
     }
 }
 
