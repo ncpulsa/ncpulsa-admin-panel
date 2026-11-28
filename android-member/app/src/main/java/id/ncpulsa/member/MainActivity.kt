@@ -676,6 +676,25 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             .sorted()
             .toList()
     }
+    // Cache larger catalog-derived menus as well; recompositions from dialogs,
+    // text input, or navigation must not regroup the full product list.
+    val postpaidCategories = remember(products) {
+        products.asSequence()
+            .filter { isPostpaidCatalogProduct(it) }
+            .map { it.optString("category").trim() }
+            .filter { it.isNotBlank() }
+            .groupBy { it.lowercase() }
+            .map { (_, rows) -> rows.first() to rows.size }
+            .sortedBy { it.first.lowercase() }
+    }
+    val voucherBrands = remember(products) {
+        products.asSequence()
+            .filter { isVoucherCatalogProduct(it) }
+            .map { voucherProviderName(it) }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .sorted()
+    }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(selectedCategory) {
         if (selectedCategory == "Omni Pascabayar" && Build.VERSION.SDK_INT >= 33 &&
@@ -1158,9 +1177,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
             }
             val context = LocalContext.current
-            val bannerIds = listOf("banner1", "banner2", "banner3").map {
-                context.resources.getIdentifier(it, "drawable", context.packageName)
-            }.filter { it != 0 }
+            val bannerIds = remember(context) {
+                listOf("banner1", "banner2", "banner3").map {
+                    context.resources.getIdentifier(it, "drawable", context.packageName)
+                }.filter { it != 0 }
+            }
             if (bannerIds.isNotEmpty()) {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(bannerScrollState),
@@ -1507,13 +1528,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
             )
             if (selectedCategory == "Pascabayar Lainnya") {
-                val postpaidCategories = products
-                    .filter { isPostpaidCatalogProduct(it) }
-                    .map { it.optString("category").trim() }
-                    .filter { it.isNotBlank() }
-                    .groupBy { it.lowercase() }
-                    .map { (_, rows) -> rows.first() to rows.size }
-                    .sortedBy { it.first.lowercase() }
+
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (postpaidCategories.isEmpty() && !productsLoading) {
@@ -1555,12 +1570,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 }
                         } else if (selectedCategory == "Voucher" && selectedVoucherBrand.isBlank()) {
-                val voucherBrands = products
-                    .filter { isVoucherCatalogProduct(it) }
-                    .map { voucherProviderName(it) }
-                    .filter { it.isNotBlank() }
-                    .distinctBy { it.lowercase() }
-                    .sortedBy { it }
+
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (voucherBrands.isEmpty() && !productsLoading) EmptyHistory("Voucher belum tersedia", "Produk voucher belum aktif di katalog.")
