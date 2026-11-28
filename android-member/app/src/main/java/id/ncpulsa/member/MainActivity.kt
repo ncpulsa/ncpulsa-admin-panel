@@ -743,11 +743,37 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                 finally { notificationsLoading = false }
                             }
                         }) {
-                            BadgedBox(badge = {
-                                val unread = notifications.count { it.optString("read_at").isBlank() }
-                                if (unread > 0) Badge { Text(if (unread > 9) "9+" else unread.toString()) }
-                            }) {
-                                Icon(Icons.Default.Notifications, contentDescription = "Notifikasi", tint = Color.White)
+                            val unreadNotifications = notifications.count { it.optString("read_at").isBlank() }
+                            Box(
+                                modifier = Modifier.size(28.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.Notifications,
+                                    contentDescription = if (unreadNotifications > 0) "Notifikasi, $unreadNotifications belum dibaca" else "Notifikasi",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                if (unreadNotifications > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .offset(x = 5.dp, y = (-4).dp)
+                                            .sizeIn(minWidth = 18.dp, minHeight = 18.dp)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(Color(0xFFE53935))
+                                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            if (unreadNotifications > 99) "99+" else unreadNotifications.toString(),
+                                            color = Color.White,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                             }
                         }
                         IconButton(onClick = onRefresh) {
