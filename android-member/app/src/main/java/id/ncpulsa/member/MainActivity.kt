@@ -691,16 +691,12 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     // Keep catalog loading lazy, but make every category entry check a cheap,
     // member-scoped version before deciding whether the full list must be downloaded.
     // Cached rows are only for display; the server still validates every transaction.
-    LaunchedEffect(token, productRefresh, selectedCategory, destinationConfirmed) {
+    LaunchedEffect(token, productRefresh, selectedCategory == "Omni Pascabayar") {
         val categoryForCatalog = selectedCategory
-        val needsCatalog = categoryForCatalog != null && (
-            destinationConfirmed ||
-                categoryForCatalog in setOf("Game", "E-Wallet", "Voucher", "Token PLN", "Omni Pascabayar")
-            )
-        if (!needsCatalog) {
-            productsLoading = false
-            return@LaunchedEffect
-        }
+        // Warm the member catalog as soon as HomeScreen opens. Menu navigation
+        // does not restart this job, so a tap can use the already prepared list.
+        // Omni keeps its dedicated live loading path below.
+        val isOmniSelected = categoryForCatalog == "Omni Pascabayar"
 
         if (catalogLoadedForToken != null && catalogLoadedForToken != token) {
             products = emptyList()
@@ -711,7 +707,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         }
         // Preserve Omni Pascabayar's existing uncached catalog-loading path.
         // Its flow is intentionally excluded from this cache change.
-        if (categoryForCatalog == "Omni Pascabayar") {
+        if (isOmniSelected) {
             if (catalogLoadedForToken == token && catalogLoadedRefresh == productRefresh &&
                 catalogIncludesOmni && products.isNotEmpty()
             ) {
@@ -739,7 +735,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         }
 
 
-        val cached = ProductCatalogCache.read(context, token)
+        val cached = withContext(Dispatchers.IO) { ProductCatalogCache.read(context, token) }
         if (products.isEmpty() && cached != null) {
             products = (0 until cached.items.length()).mapNotNull { cached.items.optJSONObject(it) }
             catalogVersion = cached.version
@@ -799,7 +795,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         cacheRows.put(item)
                     }
                 }
-                ProductCatalogCache.write(context, token, remoteVersion, cacheRows)
+                withContext(Dispatchers.IO) { ProductCatalogCache.write(context, token, remoteVersion, cacheRows) }
             } else {
                 catalogVersion = ""
             }
@@ -1159,7 +1155,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                     CategoryShortcut("TV", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV Kabel" }
                                 }
                             }
-                            if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                            if (productsLoading && selectedCategory != null) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                             if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
                         }
                     }
