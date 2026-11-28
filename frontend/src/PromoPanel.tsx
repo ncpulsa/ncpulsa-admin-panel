@@ -25,7 +25,7 @@ export default function PromoPanel({request}:Props){
   finally{setBusy(false);}
  }
  return <div className="panel">
-  <div className="panel-head"><div><h3>Kirim notifikasi Firebase</h3><p className="muted">Kirim pengumuman atau promo ke perangkat member yang sudah terdaftar.</p></div><span className="pill">FCM</span></div>
+  <div className="panel-head"><div><h3>Kirim notifikasi Firebase</h3><p className="muted">Kirim pengumuman ke semua perangkat member. Pesan yang berhasil dikirim otomatis tampil sebagai teks berjalan di beranda APK NcPulsa.</p></div><span className="pill">FCM</span></div>
   {error&&<div className="alert error">{error}</div>}{notice&&<div className="alert success">{notice}</div>}
   <div className="promo-form-grid">
    <label className="promo-field"><span className="promo-field-label">Judul notifikasi</span><input className="promo-control" maxLength={80} value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Contoh: Promo spesial hari ini"/></label>
