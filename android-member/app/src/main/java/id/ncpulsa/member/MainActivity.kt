@@ -1454,8 +1454,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
             },
             onCheck = {
-                // Switch to the animated bottom-sheet result surface immediately,
-                // so both successful and failed inquiries use the same presentation.
                 postpaidReviewVisible = true
                 purchaseScope.launch {
                     if (purchaseBusy) return@launch
@@ -3451,7 +3449,15 @@ private fun OmniReviewScreen(
                         }
                         OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("BATAL / KEMBALI") }
                     }
-                    else -> Button(onClick private fun PostpaidFlowScreen(
+                    else -> Button(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("KEMBALI") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PostpaidFlowScreen(
     modifier: Modifier = Modifier,
     reviewMode: Boolean,
     isDirectPostpaidService: Boolean = false,
@@ -3514,7 +3520,6 @@ private fun OmniReviewScreen(
     val insufficientBalance = reviewMode && validPaymentAmount && (total > balance || serverInsufficientBalance)
     val shortage = (total - balance).coerceAtLeast(0L)
 
-    // Inquiry memakai layar putih agar fokus pada proses pengecekan.
     if (reviewMode && busy && inquiry == null) {
         Box(modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(28.dp)) {
@@ -3734,12 +3739,7 @@ private fun OmniReviewScreen(
                 }
             }
         }
-        }
     }
-} !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
-                    }
-                }
-            }
         }
     }
 }
