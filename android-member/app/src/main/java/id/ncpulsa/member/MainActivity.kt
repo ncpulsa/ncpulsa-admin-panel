@@ -749,27 +749,10 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         productsError = ""
 
         try {
-            val remoteVersion = try {
-                NcPulsaApi.productCatalogVersion(token).optString("version").trim()
-            } catch (_: Exception) {
-                ""
-            }
-
-            if (
-                remoteVersion.isNotBlank() &&
-                remoteVersion == catalogVersion &&
-                catalogLoadedForToken == token &&
-                catalogLoadedRefresh == productRefresh &&
-                products.isNotEmpty()
-            ) {
-                productsLoading = false
-                return@LaunchedEffect
-            }
-
-            // A manual refresh always fetches the complete member-specific list.
-            // If version lookup is temporarily unavailable, try the authenticated
-            // products endpoint directly, but do not overwrite the durable cache
-            // without a trustworthy server version.
+            // Ambil seluruh katalog lebih dahulu pada saat HomeScreen mulai dibuka.
+            // Jangan menunggu endpoint versi katalog karena itu menambah satu putaran
+            // jaringan sebelum produk bisa ditampilkan, terutama pada koneksi lambat.
+            // Jika cache ada, cache langsung tampil sambil daftar lengkap diperbarui.
             val response = NcPulsaApi.products(token)
             val rows = response.optJSONArray("items")
                 ?: throw IllegalStateException("Respons katalog tidak valid.")
@@ -784,6 +767,14 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
 
             products = fetchedProducts
             catalogIncludesOmni = true
+
+            // Versi hanya diminta setelah produk sudah tersedia. Ini tidak lagi
+            // menahan tampilan katalog pada pembukaan aplikasi.
+            val remoteVersion = try {
+                NcPulsaApi.productCatalogVersion(token).optString("version").trim()
+            } catch (_: Exception) {
+                ""
+            }
             if (remoteVersion.isNotBlank()) {
                 catalogVersion = remoteVersion
                 // Persist only non-Omni rows. Omni Pascabayar continues to load
