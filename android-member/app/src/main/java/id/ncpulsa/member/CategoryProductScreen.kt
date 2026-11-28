@@ -254,9 +254,10 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     // Catalog filtering/sorting can take a noticeable slice of the first frame on
     // low-memory phones. Keep the screen composable responsive and prepare this
     // derived list on Default instead of blocking the main/UI thread.
-    val baseCategoryProductsState by androidx.compose.runtime.produceState<List<JSONObject>?>(
+    val categoryProductsState by androidx.compose.runtime.produceState<List<JSONObject>?>(
         initialValue = null,
-        args.category, args.brandFilter, args.products, args.plnInquiry
+        args.category, args.brandFilter, args.products, args.plnInquiry,
+        detectedOperator, mobileCategory, walletCategory
     ) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                     args.products.filter { p ->
@@ -319,20 +320,19 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         }
                         matchesCategory && (categoryKey != "token pln" || args.plnInquiry != null)
                     }.sortedWith(compareBy<JSONObject> { productNominal(it) ?: Double.MAX_VALUE }.thenBy { it.optString("name") })
+                        .let { prepared ->
+                            when {
+                                mobileCategory && !walletCategory && detectedOperator == null -> emptyList()
+                                detectedOperator == null -> prepared
+                                else -> filterProductsForOperator(prepared, detectedOperator)
+                            }
+                        }
         }
     }
     // null means background preparation is still running; don't briefly show
     // an empty catalog or allow opening a product picker before it is ready.
-    val categoryPreparing = baseCategoryProductsState == null
-    val baseCategoryProducts = baseCategoryProductsState.orEmpty()
-
-    val categoryProducts = remember(baseCategoryProducts, detectedOperator, mobileCategory, walletCategory) {
-        when {
-            mobileCategory && !walletCategory && detectedOperator == null -> emptyList()
-            detectedOperator == null -> baseCategoryProducts
-            else -> filterProductsForOperator(baseCategoryProducts, detectedOperator)
-        }
-    }
+    val categoryPreparing = categoryProductsState == null
+    val categoryProducts = categoryProductsState.orEmpty()
     fun groupName(product: JSONObject): String {
         val brand = product.optString("brand").trim()
         val source = listOf(
