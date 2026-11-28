@@ -1736,6 +1736,10 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                 purchaseError = "Saldo tidak mencukupi. Total tagihan ${rupiah(amountDue)}, saldo tersedia ${rupiah(balance)}, kekurangan ${rupiah(amountDue - balance)}. Silakan isi saldo terlebih dahulu."
                                 return@launch
                             }
+                            if (!hasValidatedInternet(context)) {
+                                purchaseError = "Koneksi internet terputus. Pembayaran belum dikirim. Sambungkan internet dan periksa Riwayat sebelum mencoba kembali."
+                                return@launch
+                            }
                             val response = NcPulsaApi.payPostpaid(inquiryId, token)
                             val tx = response.optJSONObject("transaction")
                             val status = tx?.optString("status", "pending") ?: "pending"
@@ -1861,6 +1865,10 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         }
                         if (balance < amountDue) {
                             purchaseError = "Saldo tidak mencukupi. Total tagihan ${rupiah(amountDue)}, saldo tersedia ${rupiah(balance)}, kekurangan ${rupiah(amountDue - balance)}. Silakan isi saldo terlebih dahulu."
+                            return@launch
+                        }
+                        if (!hasValidatedInternet(context)) {
+                            purchaseError = "Koneksi internet terputus. Pembayaran belum dikirim. Sambungkan internet dan periksa Riwayat sebelum mencoba kembali."
                             return@launch
                         }
                         val response = NcPulsaApi.payPostpaid(inquiryId, token)
@@ -3110,6 +3118,10 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     notice = ""
                     scope.launch {
                         try {
+                            if (!hasValidatedInternet(context)) {
+                                error = "Koneksi internet terputus. Permintaan deposit belum dikirim."
+                                return@launch
+                            }
                             val response = NcPulsaApi.createDeposit(amount, token)
                             activeDeposit = response
                             showDepositDialog = true
