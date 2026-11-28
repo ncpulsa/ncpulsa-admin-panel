@@ -243,9 +243,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     }
     var productMenuExpanded by remember { androidx.compose.runtime.mutableStateOf(false) }
     var selectedProductGroup by remember(args.category, args.brandFilter, detectedOperator?.name, args.destination, args.destinationConfirmed) {
-        // Every category starts with the picker closed. Members must explicitly
-        // open "Pilih Produk" before any denomination/package cards are shown.
-        // PLN still has no available choices until its customer inquiry succeeds.
+        // Every category starts with the picker closed. Members can open "Pilih Produk"
+        // as soon as the destination is valid. PLN inquiry is optional and never gates tokens.
         androidx.compose.runtime.mutableStateOf("")
     }
 
@@ -318,7 +317,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 )
                             } else false
                         }
-                        matchesCategory && (categoryKey != "token pln" || args.plnInquiry != null)
+                        matchesCategory
                     }.sortedWith(compareBy<JSONObject> { productNominal(it) ?: Double.MAX_VALUE }.thenBy { it.optString("name") })
                         .let { prepared ->
                             when {
@@ -723,7 +722,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             }
                         }
                     } else {
-                        Text("Masukkan nomor meter/ID pelanggan, lalu tekan Cek untuk mengetahui nama dan tarif daya.", color = Color(0xFF64748B), fontSize = 12.sp)
+                        Text("Cek pelanggan opsional: gunakan jika ingin memastikan nama dan tarif daya. Tanpa cek, token tetap bisa dipilih.", color = Color(0xFF64748B), fontSize = 12.sp)
                     }
                 } else if (!phoneTargetCategory && !tvTargetCategory) {
                     OutlinedTextField(
@@ -775,7 +774,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                     if (categoryKey == "token pln" && args.plnInquiry == null) {
                         Text(
-                            "Cek nomor meter terlebih dahulu. Pilihan nominal token akan terbuka setelah pelanggan terverifikasi.",
+                            "Masukkan nomor meter/ID pelanggan untuk melihat pilihan token. Cek pelanggan bersifat opsional.",
                             color = Color(0xFF64748B), fontSize = 12.sp
                         )
                     }
@@ -806,7 +805,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 },
                                 enabled = !args.productsLoading && !categoryPreparing &&
                                     (!phoneNumberCategory || args.destination.filter(Char::isDigit).length >= 8) &&
-                                    (categoryKey != "token pln" || args.plnInquiry != null),
+                                    (categoryKey != "token pln" || args.destination.filter(Char::isDigit).length >= 8),
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
