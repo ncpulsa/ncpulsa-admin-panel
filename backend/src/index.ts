@@ -387,6 +387,15 @@ app.route('/api/member',memberRoutes);app.route('/api/admin/test-transactions',a
 app.route('/api/bank-accounts',bankAccountsRoutes);
 app.route('/api/transactions',transactionAdminRoutes);app.route('/api/provider/digiflazz',digiflazzAdminRoutes);app.route('/api/provider/digiflazz',digiflazzRoutes);app.route('/api/provider/catalog',catalogRoutes);
 app.notFound(c=>c.json({error:'Endpoint tidak ditemukan'},404));app.onError((e,c)=>{console.error('API error',e);return c.json({error:'Terjadi kesalahan internal'},500)});
+async function cleanupOperationalHistory(env:Env):Promise<void>{
+ // Financial source records are deliberately retained until a verified external archive exists.
+ const now=Date.now(),cutoff=(days:number)=>new Date(now-days*24*60*60*1000).toISOString();
+ const purge=(table:string,days:number)=>env.DB.prepare('DELETE FROM '+table+' WHERE rowid IN (SELECT rowid FROM '+table+' WHERE created_at < ? ORDER BY created_at ASC LIMIT 500)').bind(cutoff(days));
+ await env.DB.batch([
+  purge('provider_request_logs',30),purge('transaction_logs',30),purge('sync_logs',30),
+  purge('notifications',90),purge('provider_callbacks',90),purge('admin_logs',180)
+ ]);
+}
 async function cleanupSupportHistory(env:Env):Promise<void>{
  const cutoff=new Date(Date.now()-30*24*60*60*1000).toISOString();
  await env.DB.batch([
@@ -394,4 +403,7 @@ async function cleanupSupportHistory(env:Env):Promise<void>{
   env.DB.prepare('DELETE FROM support_tickets WHERE updated_at < ?').bind(cutoff)
  ]);
 }
-export default {fetch:app.fetch,async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){ctx.waitUntil(Promise.all([env.DB.prepare('DELETE FROM login_attempts WHERE created_at < datetime("now","-2 days")').run(),cleanupSupportHistory(env),reconcilePendingDigiflazz(env)]));}};
+export default {fetch:app.fetch,async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){ctx.waitUntil(Promise.all([
+ env.DB.prepare('DELETE FROM login_attempts WHERE created_at < datetime("now","-2 days")').run(),
+ cleanupSupportHistory(env),cleanupOperationalHistory(env),reconcilePendingDigiflazz(env)
+ ]));}};
