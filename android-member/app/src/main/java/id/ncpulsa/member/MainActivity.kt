@@ -1454,6 +1454,9 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
             },
             onCheck = {
+                // Switch to the animated bottom-sheet result surface immediately,
+                // so both successful and failed inquiries use the same presentation.
+                postpaidReviewVisible = true
                 purchaseScope.launch {
                     if (purchaseBusy) return@launch
                     purchaseBusy = true
