@@ -376,7 +376,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             categoryProducts.map(::groupName).distinct().sorted()
         }
     }
-    val categoryPreparing = categoryProductsState == null || productGroupsState == null
     val productGroups = productGroupsState.orEmpty()
     // Never expose the product list until the user explicitly chooses a group.
     // "__ALL__" is selected only from the picker, never used as the initial state.
@@ -391,37 +390,46 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         }
     }
 
-    // Prepare display strings only when the filtered catalog changes, not on every keystroke/recomposition.
-    val productCards = remember(visibleProducts, args.category) {
-        visibleProducts.map { product ->
-            val rawName = product.optString("name", "Produk")
-            val brand = product.optString("brand")
-                .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
-            val cleanName = rawName
-                .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
-                .replace(Regex("\\bREGULER\\b", RegexOption.IGNORE_CASE), "")
-                .replace(Regex("(\\d+)\\s*RB\\b", RegexOption.IGNORE_CASE)) { "${it.groupValues[1]}.000" }
-                .replace(Regex("\\s+"), " ")
-                .trim()
-            val displayName = when {
-                args.category == "Pulsa" && !cleanName.startsWith("Pulsa", true) ->
-                    "Pulsa ${if (brand.isNotBlank() && !cleanName.contains(brand, true)) "$brand " else ""}$cleanName"
-                brand.isNotBlank() && !cleanName.contains(brand, true) -> "$brand $cleanName"
-                else -> cleanName
+    // Formatting each catalog row (including regex cleanup and localized nominal
+    // formatting) is CPU work. Prepare cards away from the UI thread.
+    val productCardsState by androidx.compose.runtime.produceState<List<ProductCardPresentation>?>(
+        initialValue = null,
+        visibleProducts, args.category
+    ) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            visibleProducts.map { product ->
+                val rawName = product.optString("name", "Produk")
+                val brand = product.optString("brand")
+                    .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
+                val cleanName = rawName
+                    .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
+                    .replace(Regex("\\bREGULER\\b", RegexOption.IGNORE_CASE), "")
+                    .replace(Regex("(\\d+)\\s*RB\\b", RegexOption.IGNORE_CASE)) { "${it.groupValues[1]}.000" }
+                    .replace(Regex("\\s+"), " ")
+                    .trim()
+                val displayName = when {
+                    args.category == "Pulsa" && !cleanName.startsWith("Pulsa", true) ->
+                        "Pulsa ${if (brand.isNotBlank() && !cleanName.contains(brand, true)) "$brand " else ""}$cleanName"
+                    brand.isNotBlank() && !cleanName.contains(brand, true) -> "$brand $cleanName"
+                    else -> cleanName
+                }
+                val nominalText = productNominal(product)?.let {
+                    java.text.NumberFormat.getIntegerInstance(java.util.Locale("id", "ID")).format(it.toLong())
+                } ?: displayName
+                ProductCardPresentation(
+                    product = product,
+                    title = if (args.category == "Pulsa" || args.category == "Token PLN") nominalText else displayName,
+                    price = if (isPostpaidCatalogProduct(product)) "Cek tagihan dahulu"
+                        else rupiah(product.optLong("selling_price", 0L)),
+                    description = product.optString("description").trim(),
+                    showDescription = product.optString("description").isNotBlank() && args.category != "Pulsa" && args.category != "Token PLN"
+                )
             }
-            val nominalText = productNominal(product)?.let {
-                java.text.NumberFormat.getIntegerInstance(java.util.Locale("id", "ID")).format(it.toLong())
-            } ?: displayName
-            ProductCardPresentation(
-                product = product,
-                title = if (args.category == "Pulsa" || args.category == "Token PLN") nominalText else displayName,
-                price = if (isPostpaidCatalogProduct(product)) "Cek tagihan dahulu"
-                    else rupiah(product.optLong("selling_price", 0L)),
-                description = product.optString("description").trim(),
-                showDescription = product.optString("description").isNotBlank() && args.category != "Pulsa" && args.category != "Token PLN"
-            )
         }
     }
+    val categoryPreparing = categoryProductsState == null || productGroupsState == null ||
+        (selectedProductGroup.isNotBlank() && productCardsState == null)
+    val productCards = productCardsState.orEmpty()
     val pulsaProductItems = remember(productCards) {
         productCards.mapIndexed { index, card ->
             id.ncpulsa.member.transaction.pulsa.PulsaProductItem(
