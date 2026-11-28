@@ -50,8 +50,29 @@ private class OmniPaymentCodeBridge(
             Regex("""/shops/channel/o2o/\d+/success(?:[?#]|$)""", RegexOption.IGNORE_CASE)
                 .containsMatchIn(uri.path.orEmpty() + (uri.query?.let { "?$it" } ?: ""))
         ) {
+            // Arms DOM/clipboard fallback for the success page. The payment code itself
+            // is extracted only from a URL observed by the native WebViewClient below.
             awaitingCode = true
         }
+    }
+
+    /**
+     * Called only by the native WebViewClient after observing the top-level URL.
+     * Telkomsel places the 9-digit Omni payment code in the success URL path:
+     * /shops/channel/o2o/{paymentCode}/success
+     */
+    fun onTrustedSuccessUrl(url: String) {
+        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+        val host = uri.host.orEmpty().lowercase()
+        if (host != "www.telkomsel.com" && host != "telkomsel.com") return
+
+        val paymentCode = Regex(
+            """^/shops/channel/o2o/(\d{9})/success/?$""",
+            RegexOption.IGNORE_CASE
+        ).matchEntire(uri.path.orEmpty())?.groupValues?.getOrNull(1) ?: return
+
+        awaitingCode = true
+        acceptCandidate(paymentCode)
     }
 
     @JavascriptInterface
@@ -144,6 +165,7 @@ fun OmniPascabayarScreen(
                             if (host != "telkomsel.com" && !host.endsWith(".telkomsel.com")) return
                             if (!uri.path.orEmpty().contains("/success", ignoreCase = true)) return
                             bridge.onUrlChanged(url)
+                            bridge.onTrustedSuccessUrl(url)
                             if (handledUrl != url) {
                                 handledUrl = url
                                 android.util.Log.d("NcPulsaOmni", "Omni success URL detected")
