@@ -756,6 +756,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
         }
         if (selectedCategory == null && favoritePage.isBlank()) {
+            // Keep the balance card aligned with the Prabayar/Pascabayar content width.
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center
+            ) {
             Card(
                 modifier = Modifier.fillMaxWidth().animateContentSize(animationSpec = tween(220)),
                 shape = RoundedCornerShape(20.dp),
@@ -834,6 +839,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         }
                     }
                 }
+            }
             }
         }
         Column(
