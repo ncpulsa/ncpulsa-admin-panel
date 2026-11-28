@@ -27,6 +27,9 @@ object NcPulsaApi {
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
                 val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    .replace("https://ncpulsa-api.ncpulsa.workers.dev", "server NcPulsa", ignoreCase = true)
+                    .replace("http://ncpulsa-api.ncpulsa.workers.dev", "server NcPulsa", ignoreCase = true)
+                    .replace("ncpulsa-api.ncpulsa.workers.dev", "server NcPulsa", ignoreCase = true)
                 val json = if (raw.isBlank()) JSONObject() else JSONObject(raw)
                 if (code !in 200..299) {
                     val serverMessage = json.optString("error", "Permintaan gagal (HTTP $code)")
