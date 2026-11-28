@@ -1449,6 +1449,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 inquiry = inquiry,
                 busy = purchaseBusy,
                 error = purchaseError,
+                balance = balance,
+                onDeposit = onDeposit,
                 onBack = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; omniReviewVisible = false; postpaidReviewVisible = false; purchaseError = "" } },
                 onRetry = {
                     purchaseScope.launch {
@@ -3474,6 +3476,8 @@ private fun OmniReviewScreen(
     inquiry: JSONObject?,
     busy: Boolean,
     error: String,
+    balance: Long,
+    onDeposit: () -> Unit,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onPay: () -> Unit
@@ -3491,6 +3495,8 @@ private fun OmniReviewScreen(
         .ifBlank { inquiry?.optString("service_name").orEmpty() }
         .ifBlank { product.optString("category").ifBlank { "Telkomsel Omni" } }
     val total = inquiry?.let { it.optLong("customer_amount", it.optLong("total_amount", it.optLong("bill_amount"))) } ?: 0L
+    val insufficientBalance = inquiry != null && ready && total > balance
+    val shortage = (total - balance).coerceAtLeast(0L)
 
     Column(modifier.fillMaxSize().background(Page)) {
         Surface(color = Blue, shadowElevation = 3.dp) {
@@ -3531,7 +3537,37 @@ private fun OmniReviewScreen(
                         BillInfoRow("TOTAL PEMBAYARAN", rupiah(total), total = true)
                     }
                 }
-                Text("Saldo hanya dipotong setelah Anda menekan BAYAR SEKARANG.", color = Color(0xFF64748B), fontSize = 11.sp)
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("RINGKASAN SALDO", color = Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        BillInfoRow("Saldo tersedia", rupiah(balance))
+                        BillInfoRow("Total pembayaran", rupiah(total))
+                        if (insufficientBalance) {
+                            Divider(color = Color(0xFFF3C7C7), thickness = 1.dp)
+                            BillInfoRow("Saldo yang kurang", rupiah(shortage), total = true)
+                            PostpaidStatusCard(
+                                "SALDO TIDAK CUKUP",
+                                "Saldo Anda belum mencukupi untuk membayar tagihan ini. Silakan isi saldo sebesar kekurangannya atau lebih.",
+                                "error"
+                            )
+                        } else {
+                            PostpaidStatusCard(
+                                "SALDO MENCUKUPI",
+                                "Saldo tersedia cukup untuk melanjutkan pembayaran.",
+                                "success"
+                            )
+                        }
+                    }
+                }
+                Text(
+                    if (insufficientBalance) "Pembayaran belum dapat dilanjutkan sebelum saldo mencukupi."
+                    else "Saldo hanya dipotong setelah Anda menekan BAYAR SEKARANG.",
+                    color = Color(0xFF64748B),
+                    fontSize = 11.sp
+                )
             } else {
                 PostpaidStatusCard("STATUS BELUM PASTI", inquiry.optString("provider_message").ifBlank { "Status kode pembayaran belum dikonfirmasi." }, "warning")
             }
@@ -3541,6 +3577,20 @@ private fun OmniReviewScreen(
                 when {
                     inquiry == null && busy -> Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(50.dp)) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White) }
                     inquiry == null || failed -> Button(onClick = onRetry, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("COBA VERIFIKASI LAGI") }
+                    ready && insufficientBalance -> {
+                        Button(
+                            onClick = onDeposit,
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth().height(50.dp)
+                        ) {
+                            Text("ISI SALDO SEKARANG", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = onBack,
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("KEMBALI") }
+                    }
                     ready -> {
                         Button(onClick = onPay, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) {
                             if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White)
