@@ -30,6 +30,7 @@ import androidx.core.content.ContextCompat
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -69,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
@@ -836,6 +838,27 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         }
                     }
                 }
+            }
+        }
+        if (selectedCategory == null && favoritePage.isBlank()) {
+            val bannerScrollState = rememberScrollState()
+            LaunchedEffect(bannerScrollState.maxValue) {
+                if (bannerScrollState.maxValue > 0) {
+                    while (true) {
+                        delay(3200)
+                        bannerScrollState.animateScrollTo(bannerScrollState.maxValue, animationSpec = tween(900))
+                        delay(900)
+                        bannerScrollState.animateScrollTo(0, animationSpec = tween(900))
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(bannerScrollState),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                PhotoBanner(R.drawable.banner1)
+                PhotoBanner(R.drawable.banner2)
+                PhotoBanner(R.drawable.banner3)
             }
         }
         if (error.isNotBlank()) {
@@ -1617,7 +1640,7 @@ private fun AppMark() {
 
 @Composable
 private fun PhotoBanner(imageRes: Int) {
-    Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.width(226.dp).height(126.dp)) {
+    Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.width(280.dp).height(110.dp)) {
         Image(
             painter = painterResource(imageRes),
             contentDescription = "Banner promosi NcPulsa",
@@ -1627,8 +1650,31 @@ private fun PhotoBanner(imageRes: Int) {
     }
 }
 
+private fun categoryShortcutImage(label: String): Int? = when {
+    label.contains("Pulsa", true) && !label.contains("SMS", true) -> R.drawable.pulsa
+    label.equals("Data", true) -> R.drawable.data
+    label.contains("Token PLN", true) -> R.drawable.pln
+    label.equals("Game", true) -> R.drawable.game
+    label.equals("DANA", true) -> R.drawable.dana
+    label.equals("OVO", true) -> R.drawable.ovo
+    label.contains("GoPay", true) -> R.drawable.go_pay
+    label.contains("E-Wallet", true) -> R.drawable.wallet
+    label.contains("SMS", true) || label.contains("Telepon", true) -> R.drawable.smstelp
+    label.equals("Voucher", true) -> R.drawable.vc
+    label.contains("Aktivasi Voucher", true) -> R.drawable.vc
+    label.contains("Perdana", true) -> R.drawable.menu
+    label.contains("Bayar PLN", true) -> R.drawable.pln_pascabayar
+    label.equals("Internet", true) -> R.drawable.internetpasca
+    label.contains("TV", true) -> R.drawable.multif
+    label.equals("GAS", true) -> R.drawable.gas
+    label.equals("BPJS", true) -> R.drawable.bpjs
+    label.contains("PDHM", true) || label.contains("PDAM", true) -> R.drawable.pdam
+    else -> null
+}
+
 @Composable
 private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    val imageRes = categoryShortcutImage(label)
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
@@ -1644,24 +1690,15 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically)
         ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = Color(0xFFE4F7F9),
-                shadowElevation = 0.dp,
-                modifier = Modifier.size(58.dp)
-            ) {
-                Box(
-                    modifier = Modifier.padding(3.dp)
-                        .background(Brush.linearGradient(listOf(Color(0xFFE4F7F9), Color(0xFFD6F1F4))), RoundedCornerShape(20.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        icon,
-                        contentDescription = label,
-                        tint = Blue,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
+            if (imageRes != null) {
+                Image(
+                    painter = painterResource(imageRes),
+                    contentDescription = label,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(58.dp)
+                )
+            } else {
+                Spacer(Modifier.size(58.dp))
             }
             Text(
                 label,
