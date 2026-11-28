@@ -40,6 +40,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -3445,15 +3448,7 @@ private fun OmniReviewScreen(
                         }
                         OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("BATAL / KEMBALI") }
                     }
-                    else -> Button(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("KEMBALI") }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PostpaidFlowScreen(
+                    else -> Button(onClick private fun PostpaidFlowScreen(
     modifier: Modifier = Modifier,
     reviewMode: Boolean,
     isDirectPostpaidService: Boolean = false,
@@ -3492,9 +3487,11 @@ private fun PostpaidFlowScreen(
     val isPaid = status in listOf("paid", "settled", "completed", "already_paid", "lunas") ||
         listOf("sudah dibayar", "sudah lunas", "already paid", "already been paid").any { detailText.contains(it) }
     val isSuccess = status == "success"
-    val isWrongNumber = status in listOf("invalid", "not_found", "wrong_number", "customer_not_found") ||
-        (status == "failed" && listOf("nomor", "pelanggan", "customer", "id tidak", "tidak ditemukan", "not found", "invalid").any { detailText.contains(it) })
-    val isFailed = status == "failed" && !isWrongNumber
+    val isBillUnavailable = status in listOf("bill_unavailable", "no_bill", "no_outstanding_bill", "not_available", "bill_not_found") ||
+        listOf("tagihan belum tersedia", "belum ada tagihan", "no bill available", "no outstanding bill", "bill not available").any { detailText.contains(it) }
+    val isWrongNumber = !isBillUnavailable && (status in listOf("invalid", "not_found", "wrong_number", "customer_not_found") ||
+        (status == "failed" && listOf("nomor", "pelanggan", "customer", "id tidak", "nomor tidak valid", "wrong number", "invalid customer").any { detailText.contains(it) }))
+    val isFailed = status == "failed" && !isWrongNumber && !isBillUnavailable
     val title = if (reviewMode) "Detail Tagihan" else "Cek Tagihan"
     val customerName = inquiry?.optString("customer_name").orEmpty().ifBlank { "-" }
     val customerNo = inquiry?.optString("customer_no").orEmpty()
@@ -3514,7 +3511,33 @@ private fun PostpaidFlowScreen(
     val insufficientBalance = reviewMode && validPaymentAmount && (total > balance || serverInsufficientBalance)
     val shortage = (total - balance).coerceAtLeast(0L)
 
-    Column(modifier.fillMaxSize().background(Page)) {
+    // Inquiry memakai layar putih agar fokus pada proses pengecekan.
+    if (reviewMode && busy && inquiry == null) {
+        Box(modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(28.dp)) {
+                CircularProgressIndicator(color = Blue, strokeWidth = 3.dp)
+                Text("Sedang Memeriksa Tagihan", color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Mohon tunggu. Kami sedang menghubungi penyedia layanan untuk mendapatkan data tagihan.", color = Color(0xFF64748B), fontSize = 12.sp, textAlign = TextAlign.Center)
+            }
+        }
+        return
+    }
+
+    Box(modifier.fillMaxSize().background(if (reviewMode) Color(0x660D1B2A) else Page)) {
+        AnimatedVisibility(
+            visible = true,
+            modifier = if (reviewMode) Modifier.align(Alignment.BottomCenter) else Modifier.fillMaxSize(),
+            enter = if (reviewMode) slideInVertically(initialOffsetY = { it }) + fadeIn() else fadeIn()
+        ) {
+        Column(
+            if (reviewMode) Modifier.fillMaxWidth().heightIn(max = 760.dp).background(Page, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            else modifier.fillMaxSize().background(Page)
+        ) {
+        if (reviewMode) {
+            Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+                Surface(Modifier.size(width = 42.dp, height = 5.dp), shape = RoundedCornerShape(50), color = Color(0xFFCBD5E1)) {}
+            }
+        }
         Surface(color = Blue, shadowElevation = 3.dp) {
             Row(
                 Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 12.dp),
@@ -3597,6 +3620,7 @@ private fun PostpaidFlowScreen(
             } else {
                 when {
                     isPaid -> PostpaidStatusCard("TAGIHAN SUDAH LUNAS", "Tagihan untuk pelanggan ini sudah dibayar. Tidak ada pembayaran yang perlu dilakukan.", "success")
+                    isBillUnavailable -> PostpaidStatusCard("TAGIHAN BELUM TERSEDIA", "Belum ada tagihan yang dapat ditampilkan untuk ID pelanggan ini. Nomor tetap tersimpan; silakan coba kembali nanti.", "warning")
                     isWrongNumber -> PostpaidStatusCard("NOMOR PELANGGAN TIDAK SESUAI", "Periksa kembali nomor atau ID pelanggan. Kamu bisa mengubah nomor lalu melakukan pengecekan ulang.", "error")
                     isFailed -> PostpaidStatusCard("PENGECEKAN TAGIHAN GAGAL", inquiry.optString("provider_message").ifBlank { "Penyedia layanan gagal memproses pengecekan. Pembayaran belum dapat dilakukan." }, "error")
                     isSuccess -> {
@@ -3671,6 +3695,10 @@ private fun PostpaidFlowScreen(
                     isPaid -> {
                         OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("CEK ID PELANGGAN LAIN") }
                     }
+                    isBillUnavailable -> {
+                        Button(onClick = onCheck, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { Text("COBA LAGI", fontWeight = FontWeight.Bold) }
+                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
+                    }
                     isWrongNumber -> {
                         OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
                     }
@@ -3699,6 +3727,13 @@ private fun PostpaidFlowScreen(
                             else Text("CEK ULANG TAGIHAN", fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
+                    }
+                }
+            }
+        }
+        }
+    }
+} !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
                     }
                 }
             }
