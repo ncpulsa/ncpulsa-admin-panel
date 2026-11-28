@@ -1514,11 +1514,21 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             Toast.makeText(context, purchaseNotice, Toast.LENGTH_LONG).show()
                             onOpenHistory()
                         } catch (e: Exception) {
-                            // Any server-side payment rejection (including insufficient
-                            // server balance) is presented as a failed transaction.
-                            // Do not convert it into the local "saldo tidak cukup" panel.
+                            // Server-side insufficient balance is still a failed transaction.
+                            // Add a diagnostic marker so the reason is identifiable without
+                            // showing the member the local "saldo tidak cukup" review panel.
+                            val serverError = (e.message ?: "").lowercase()
+                            val serverBalanceInsufficient =
+                                serverError.contains("saldo") &&
+                                    (serverError.contains("tidak cukup") ||
+                                     serverError.contains("kurang") ||
+                                     serverError.contains("insufficient"))
                             purchaseError = ""
-                            purchaseNotice = "Transaksi gagal. Silakan periksa Riwayat."
+                            purchaseNotice = if (serverBalanceInsufficient) {
+                                "Transaksi gagal • Produk Gangguan (saldo server tidak cukup). Silakan periksa Riwayat."
+                            } else {
+                                "Transaksi gagal • Produk Gangguan. Silakan periksa Riwayat."
+                            }
                             Toast.makeText(context, purchaseNotice, Toast.LENGTH_LONG).show()
                             onRefresh()
                             onOpenHistory()
