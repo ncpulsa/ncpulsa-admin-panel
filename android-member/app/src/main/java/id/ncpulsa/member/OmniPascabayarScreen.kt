@@ -40,19 +40,32 @@ private class OmniPaymentCodeBridge(
 ) {
     private var lastCode: String? = null
     @Volatile private var awaitingCode = false
+    @Volatile private var attachedWebView: WebView? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    fun attachWebView(view: WebView) {
+        attachedWebView = view
+    }
 
     @JavascriptInterface
     fun onUrlChanged(url: String) {
-        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
-        val host = uri.host.orEmpty().lowercase()
+        val reportedUri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+        val currentUrl = attachedWebView?.url ?: return
+        val currentUri = runCatching { Uri.parse(currentUrl) }.getOrNull() ?: return
+
+        // addJavascriptInterface is visible to frames, so never trust a URL supplied
+        // by JavaScript alone. Match it against the actual top-level WebView URL.
+        if (reportedUri.host != currentUri.host || reportedUri.path != currentUri.path) return
+
+        val host = currentUri.host.orEmpty().lowercase()
         if ((host == "telkomsel.com" || host.endsWith(".telkomsel.com")) &&
             Regex("""/shops/channel/o2o/\d+/success(?:[?#]|$)""", RegexOption.IGNORE_CASE)
-                .containsMatchIn(uri.path.orEmpty() + (uri.query?.let { "?$it" } ?: ""))
+                .containsMatchIn(currentUri.path.orEmpty() + (currentUri.query?.let { "?$it" } ?: ""))
         ) {
-            // Arms DOM/clipboard fallback for the success page. The payment code itself
-            // is extracted only from a URL observed by the native WebViewClient below.
             awaitingCode = true
+            // Handles Angular history.pushState/replaceState navigation where
+            // WebViewClient page callbacks may not fire.
+            onTrustedSuccessUrl(currentUrl)
         }
     }
 
@@ -145,6 +158,7 @@ fun OmniPascabayarScreen(
             modifier = Modifier.fillMaxSize(),
             factory = { viewContext ->
                 WebView(viewContext).apply {
+                    bridge.attachWebView(this)
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.javaScriptCanOpenWindowsAutomatically = false
