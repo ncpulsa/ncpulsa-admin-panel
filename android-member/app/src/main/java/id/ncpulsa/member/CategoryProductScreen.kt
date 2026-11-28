@@ -378,17 +378,23 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     }
     val productGroups = productGroupsState.orEmpty()
     // Never expose the product list until the user explicitly chooses a group.
-    // "__ALL__" is selected only from the picker, never used as the initial state.
-    val visibleProducts = remember(categoryProducts, selectedProductGroup) {
-        // E-Wallet follows the same explicit product-selection flow as Aktivasi Voucher:
-        // enter the destination number, tap "Pilih Produk", then show the selected
-        // provider's available denominations. The provider filter is applied upstream.
-        when {
-            selectedProductGroup.isBlank() -> emptyList()
-            selectedProductGroup == "__ALL__" -> categoryProducts
-            else -> categoryProducts.filter { groupName(it) == selectedProductGroup }
+    // Filtering a large group can also be CPU-heavy, so prepare it off the UI thread.
+    val visibleProductsState by androidx.compose.runtime.produceState<List<JSONObject>?>(
+        initialValue = null,
+        categoryProducts, selectedProductGroup, mobileCategory, walletCategory, categoryKey
+    ) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            // E-Wallet follows the same explicit product-selection flow as Aktivasi Voucher:
+            // enter the destination number, tap "Pilih Produk", then show the selected
+            // provider's available denominations. The provider filter is applied upstream.
+            when {
+                selectedProductGroup.isBlank() -> emptyList()
+                selectedProductGroup == "__ALL__" -> categoryProducts
+                else -> categoryProducts.filter { groupName(it) == selectedProductGroup }
+            }
         }
     }
+    val visibleProducts = visibleProductsState.orEmpty()
 
     // Formatting each catalog row (including regex cleanup and localized nominal
     // formatting) is CPU work. Prepare cards away from the UI thread.
@@ -428,7 +434,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         }
     }
     val categoryPreparing = categoryProductsState == null || productGroupsState == null ||
-        (selectedProductGroup.isNotBlank() && productCardsState == null)
+        (selectedProductGroup.isNotBlank() && (visibleProductsState == null || productCardsState == null))
     val productCards = productCardsState.orEmpty()
     val pulsaProductItems = remember(productCards) {
         productCards.mapIndexed { index, card ->
