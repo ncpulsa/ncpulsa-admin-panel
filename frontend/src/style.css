@@ -662,3 +662,48 @@ button:disabled{color:#65748d}
 .product-modal-actions .secondary{background:#334155;color:#f8fafc;border:1px solid #475569;border-radius:9px;padding:10px 16px}
 .product-modal-actions .primary{padding:10px 16px}
 @media(max-width:560px){.product-modal{padding:17px}.product-modal-form{grid-template-columns:1fr}.product-modal-actions{flex-direction:column-reverse}.product-modal-actions button{width:100%}}
+
+
+/* Live chat: nyaman dipakai di layar HP */
+.cs-mobile-back{display:none}
+.cs-layout{align-items:stretch}
+.cs-chat{min-height:540px}
+.cs-messages{min-height:220px;overscroll-behavior:contain}
+.cs-compose textarea{line-height:1.5}
+.cs-compose .primary{flex:0 0 auto;min-height:44px;justify-content:center}
+@media(max-width:700px){
+  .cs-layout{display:flex;flex-direction:column;gap:10px;min-height:0}
+  .cs-inbox,.cs-chat{width:100%;min-width:0;border-radius:13px}
+  .cs-inbox-head{padding:13px;align-items:center}
+  .cs-inbox-head select{max-width:48%;min-width:0;padding:9px 8px;border:1px solid #dce5f4;border-radius:9px;background:#f8faff;color:#172341;font-size:12px}
+  .cs-ticket-list{max-height:58dvh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .cs-ticket{padding:15px 13px;min-height:76px}
+  .cs-ticket-top{align-items:flex-start}
+  .cs-ticket b{font-size:13px}
+  .cs-ticket p{font-size:11px;line-height:1.45}
+  .cs-ticket small{display:block;font-size:10px;margin-top:5px}
+  .cs-chat{display:flex;min-height:62dvh;height:calc(100dvh - 205px);max-height:780px}
+  .cs-layout:not(.mobile-chat-open) .cs-chat{display:none}
+  .cs-layout.mobile-chat-open .cs-inbox{display:none}
+  .cs-chat-head{padding:11px 12px;align-items:flex-start;flex-wrap:wrap}
+  .cs-chat-title{min-width:0;flex:1 1 100%}
+  .cs-chat-title h3{font-size:14px;overflow-wrap:anywhere}
+  .cs-mobile-back{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;padding:8px 10px;border:1px solid #d8e4f4;border-radius:9px;background:#f3f7ff;color:#2059ad;font-size:11px;font-weight:700}
+  .cs-chat-meta{font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+  .cs-chat-head>div:last-child{width:100%;justify-content:space-between!important}
+  .cs-chat-head .mini-action{min-height:36px;padding:8px 12px;font-size:11px}
+  .cs-messages{flex:1 1 auto;min-height:0;max-height:none;padding:12px 10px;gap:10px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .cs-message{max-width:88%;padding:10px 11px;font-size:13px;border-radius:13px}
+  .cs-message small{font-size:9px}
+  .cs-compose{flex:0 0 auto;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:10px;border-top:1px solid #e1e9f5;background:#fff;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  .cs-compose textarea{width:100%;min-height:76px;max-height:145px;resize:vertical;padding:12px;font-size:14px;line-height:1.45}
+  .cs-compose .primary{width:100%;min-height:46px;font-size:13px;border-radius:10px}
+  .cs-ai-settings .panel-head{flex-wrap:wrap;align-items:flex-start}
+  .cs-ai-settings .panel-head>div{max-width:100%}
+}
+@media(max-width:380px){
+  .cs-chat{height:calc(100dvh - 190px)}
+  .cs-chat-head{gap:8px}
+  .cs-status{font-size:9px}
+  .cs-compose textarea{min-height:70px}
+}
