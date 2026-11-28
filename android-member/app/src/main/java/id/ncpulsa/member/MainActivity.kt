@@ -1292,17 +1292,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 }
             )
-            if (selectedCategory == "Internet Pascabayar" || selectedCategory == "GAS Pascabayar") {
-                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (productsLoading) CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
-                    Text(
-                        if (productsLoading) "Menyiapkan layanan " + if (selectedCategory == "Internet Pascabayar") "Internet" else "Gas" else productsError.ifBlank { "Layanan belum tersedia." },
-                        color = if (productsLoading) Navy else Color(0xFFB42318),
-                        textAlign = TextAlign.Center,
-                        fontSize = 13.sp
-                    )
-                }
-            } else if (selectedCategory == "Pascabayar Lainnya") {
+            if (selectedCategory == "Pascabayar Lainnya") {
                 val postpaidCategories = products
                     .filter { isPostpaidCatalogProduct(it) }
                     .map { it.optString("category").trim() }
