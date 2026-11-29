@@ -11,7 +11,7 @@ Upload `ncpulsa-mailer.php` to the HTTPS hosting document root, preferably at:
 - `NCPULSA_SMTP_USER`: `noreply@ncpulsa.my.id`
 - `NCPULSA_SMTP_PASS`: password for that mailbox.
 
-If the hosting control panel does not support environment variables for PHP, put these values in a PHP config file outside the public document root and load it before the script. Do not put credentials in this repository or in a public web directory.
+If the hosting control panel does not support environment variables for PHP, create a PHP file outside the public document root returning an array with keys `secret`, `smtp_user`, and `smtp_pass`, then set `NCPULSA_MAIL_CONFIG` to its absolute path. Example content: `<?php return ['secret' => 'LONG_RANDOM_SECRET', 'smtp_user' => 'noreply@ncpulsa.my.id', 'smtp_pass' => 'MAILBOX_PASSWORD'];`. Do not put credentials in this repository or in a public web directory.
 
 ## 3. Set Cloudflare Worker secrets
 Set Worker secrets:
