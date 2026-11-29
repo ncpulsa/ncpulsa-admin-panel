@@ -63,7 +63,7 @@ adminRoutes.post('/test', async c => {
   const to = String(body.to || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return c.json({ error: 'Alamat email tujuan tidak valid.' }, 400);
   try {
-    await sendMail(c.env, to, 'Tes Email NcPulsa', 'Email percobaan berhasil dikirim melalui noreply@ncpulsa.my.id.\\n\\nJika Anda menerima pesan ini, pengaturan email NcPulsa berfungsi.');
+    await sendMail(c.env, to, 'Tes Email NcPulsa', 'Email percobaan berhasil dikirim melalui noreply@ncpulsa.my.id.\n\nJika Anda menerima pesan ini, pengaturan email NcPulsa berfungsi.');
     return c.json({ ok: true, message: 'Email percobaan berhasil dikirim.' });
   } catch (error) {
     console.error('MAIL_TEST_FAILED', error instanceof Error ? error.message : String(error));
@@ -92,8 +92,8 @@ memberRoutes.post('/forgot-password', async c => {
   await c.env.DB.prepare('INSERT INTO password_reset_codes(id,user_id,code_hash,expires_at,created_at) VALUES(?,?,?,?,?)').bind(id, user.id, codeHash, expires, now).run();
   try {
     await sendMail(c.env, email, 'Kode Pemulihan Password NcPulsa',
-      'Halo ' + String(user.name || 'Member NcPulsa') + ',\\n\\nKode OTP pemulihan password Anda: ' + otp +
-      '\\nKode berlaku selama 10 menit dan hanya dapat digunakan satu kali.\\n\\nJika Anda tidak meminta pemulihan password, abaikan email ini.');
+      'Halo ' + String(user.name || 'Member NcPulsa') + ',\n\nKode OTP pemulihan password Anda: ' + otp +
+      '\nKode berlaku selama 10 menit dan hanya dapat digunakan satu kali.\n\nJika Anda tidak meminta pemulihan password, abaikan email ini.');
   } catch (error) {
     console.error('PASSWORD_RESET_MAIL_FAILED', error instanceof Error ? error.message : String(error));
     await c.env.DB.prepare('UPDATE password_reset_codes SET used_at=? WHERE id=?').bind(new Date().toISOString(), id).run();
