@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/email-smtp-password-reset]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -19,21 +19,22 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22.12.0
-      - name: Upgrade npm to 11.6.0
-        run: npm install --global npm@11.6.0
-      - name: Install dependencies
-        run: npm install --ignore-scripts --no-fund --no-audit
-      - name: Generate npm audit report
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: Run dependency security audit (fail closed)
+        shell: bash
         run: |
-          npm audit --json > npm-audit-report.json || true
+          audit_exit=0
+          npm audit --json > npm-audit-report.json || audit_exit=$?
           node <<'NODE'
           const fs = require('node:fs');
           const report = JSON.parse(fs.readFileSync('npm-audit-report.json', 'utf8'));
           if (!report.metadata?.vulnerabilities) {
-            console.log('Audit report did not contain vulnerability metadata.');
-            console.log(JSON.stringify(report.error || report, null, 2));
-            process.exit(0);
+            console.error('Audit did not return vulnerability metadata.');
+            console.error(JSON.stringify(report.error || report, null, 2));
+            process.exit(1);
           }
           const v = report.metadata.vulnerabilities;
           console.log('Dependency audit summary:');
@@ -42,10 +43,15 @@ jobs:
             console.log(`- ${name}: severity=${item.severity}; direct=${item.isDirect}; range=${item.range}; fixAvailable=${JSON.stringify(item.fixAvailable)}`);
           }
           NODE
+          if [ "$audit_exit" -ne 0 ]; then
+            echo "::error::npm audit menemukan kerentanan atau gagal menyelesaikan audit. Periksa laporan artifact."
+            exit "$audit_exit"
+          fi
       - name: Upload audit report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ncpulsa-npm-audit-report
           path: npm-audit-report.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
