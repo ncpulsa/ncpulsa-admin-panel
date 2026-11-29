@@ -1,27 +1,49 @@
 # NcPulsa Email Bridge (IndoWebsite)
 
-This is an HTTPS bridge because Cloudflare Workers cannot open raw SMTP connections to port 465.
+Cloudflare Workers cannot open a raw SMTP connection to port 465, so the Worker sends HTTPS requests to this PHP bridge. The bridge then connects to IndoWebsite SMTP over implicit SSL.
 
-## 1. Upload
-Upload `ncpulsa-mailer.php` to the HTTPS hosting document root, preferably at:
+## 1. Upload the bridge
+
+Upload `ncpulsa-mailer.php` into the website document root, normally `public_html`, so its URL is:
+
 `https://ncpulsa.my.id/ncpulsa-mailer.php`
 
-## 2. Set hosting environment variables (never commit these)
-- `NCPULSA_MAIL_SECRET`: a long random secret (at least 32 random bytes).
-- `NCPULSA_SMTP_USER`: `noreply@ncpulsa.my.id`
-- `NCPULSA_SMTP_PASS`: password for that mailbox.
+## 2. Create the private configuration file
 
-If the hosting control panel does not support environment variables for PHP, create a PHP file outside the public document root returning an array with keys `secret`, `smtp_user`, and `smtp_pass`, then set `NCPULSA_MAIL_CONFIG` to its absolute path. Example content: `<?php return ['secret' => 'LONG_RANDOM_SECRET', 'smtp_user' => 'noreply@ncpulsa.my.id', 'smtp_pass' => 'MAILBOX_PASSWORD'];`. Do not put credentials in this repository or in a public web directory.
+The bridge automatically looks for this file one directory above the PHP document root:
 
-## 3. Set Cloudflare Worker secrets
-Set Worker secrets:
+`/home/CPANEL_USERNAME/ncpulsa-mail-config.php`
+
+In cPanel File Manager, open the directory above `public_html` (usually the home directory), create `ncpulsa-mail-config.php`, and put the following in it:
+
+```php
+<?php
+declare(strict_types=1);
+
+return [
+    'NCPULSA_MAIL_SECRET' => 'GANTI_DENGAN_SECRET_ACAK_PANJANG_MINIMAL_32_KARAKTER',
+    'NCPULSA_SMTP_USER' => 'noreply@ncpulsa.my.id',
+    'NCPULSA_SMTP_PASS' => 'GANTI_DENGAN_PASSWORD_EMAIL',
+];
+```
+
+You can download `ncpulsa-mail-config.example.php` as a template. Rename your private copy to `ncpulsa-mail-config.php`, then replace both example values. Generate a long random secret and keep it private. Do not upload the real config file into `public_html`, do not commit it to GitHub, and do not send the password or secret in chat.
+
+The bridge also supports environment variables as a fallback, but the private config file is intended for hosting plans where PHP environment variables are unavailable.
+
+## 3. Configure Cloudflare Worker secrets
+
+Set these Worker secrets/variables:
+
 - `MAIL_BRIDGE_URL` = `https://ncpulsa.my.id/ncpulsa-mailer.php`
-- `MAIL_BRIDGE_SECRET` = the same random secret as `NCPULSA_MAIL_SECRET`.
+- `MAIL_BRIDGE_SECRET` = exactly the same value as `NCPULSA_MAIL_SECRET` in the private PHP config.
 
-Use the Cloudflare Worker secrets interface or Wrangler secret put. Never put the secret in `wrangler.toml`, frontend code, Android code, or GitHub.
+Never put the secret in `wrangler.toml`, frontend code, Android code, or a public GitHub file.
 
 ## 4. Deploy and migrate
-Deploy the Worker after setting secrets and apply D1 migration `0019_member_password_reset.sql`. Do not run the migration before reviewing the target D1 database.
+
+Deploy the Worker after configuring its bridge values. Apply D1 migration `0019_member_password_reset.sql` only after reviewing and confirming the intended production database. Preserve existing D1 data.
 
 ## 5. Test
-From Admin Panel > Sistem > Email SMTP, send a test to an inbox you control. Confirm delivery and spam folder. The panel status only confirms that bridge secrets exist, not that SMTP is reachable.
+
+From Admin Panel > Sistem > Email SMTP, send a test email to an inbox you control. Check the inbox and spam folder. A successful panel status check alone does not prove that SMTP delivery works.
