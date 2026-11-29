@@ -42,9 +42,7 @@ if str(GRADLE_PATH) not in changed:
 version_name = extract(r'versionName\s*=\s*"([^"]+)"', "versionName")
 version_code = int(extract(r'versionCode\s*=\s*(\d+)', "versionCode"))
 baseline_code = int(baseline["version_code"])
-
-if version_code <= baseline_code:
-    fail(f"versionCode harus lebih besar dari baseline {baseline_code}; ditemukan {version_code}.")
+baseline_name = baseline["version_name"]
 
 def version_tuple(value: str):
     try:
@@ -52,7 +50,15 @@ def version_tuple(value: str):
     except ValueError:
         fail(f"Format versionName tidak valid: {value}")
 
-baseline_name = baseline["version_name"]
+if version_code < baseline_code:
+    fail(f"versionCode tidak boleh di bawah baseline {baseline_code}; ditemukan {version_code}.")
+
+if version_code == baseline_code:
+    if version_name != baseline_name:
+        fail(f"Untuk sinkronisasi baseline, versionName harus tepat {baseline_name}; ditemukan {version_name}.")
+    print(f"Baseline guard OK: source disinkronkan tepat ke baseline {version_name} (code {version_code}).")
+    raise SystemExit(0)
+
 if version_tuple(version_name) <= version_tuple(baseline_name):
     fail(f"versionName harus lebih baru dari baseline {baseline_name}; ditemukan {version_name}.")
 
