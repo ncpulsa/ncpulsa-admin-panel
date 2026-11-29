@@ -755,8 +755,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                     }
                                 },
                                 enabled = !args.productsLoading &&
-                                    (!phoneNumberCategory || args.destination.filter(Char::isDigit).length >= 8) &&
-
+                                    (!phoneNumberCategory || args.destination.filter(Char::isDigit).length >= 8),
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
