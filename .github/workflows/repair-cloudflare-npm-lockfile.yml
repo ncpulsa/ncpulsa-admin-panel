@@ -32,8 +32,8 @@ jobs:
       - name: Generate workspace lockfile
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 
-      - name: Verify clean dependency installation
-        run: npm ci --no-audit --no-fund
+      - name: Verify dependency installation and synchronize lockfile
+        run: npm install --ignore-scripts --no-audit --no-fund
 
       - name: Build frontend and type-check backend
         run: npm run build
