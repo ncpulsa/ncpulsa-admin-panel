@@ -1,9 +1,12 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
-import { hashPassword } from './security';
+import { auth, hashPassword } from './security';
 
 const adminRoutes = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const memberRoutes = new Hono<{ Bindings: Env }>();
+
+// Protect administrative email status and test-send endpoints with the existing session auth.
+adminRoutes.use('*', auth);
 
 async function sendMail(env: Env, to: string, subject: string, text: string): Promise<void> {
   if (!env.MAIL_BRIDGE_URL || !env.MAIL_BRIDGE_SECRET) throw new Error('MAIL_BRIDGE_NOT_CONFIGURED');
