@@ -1,0 +1,51 @@
+name: Repair Cloudflare npm workspace lockfile
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repair branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/cloudflare-npm-workspaces-install
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Use npm 11.6.0
+        run: |
+          npm install --global npm@11.6.0
+          npm --version
+
+      - name: Generate workspace lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Verify clean dependency installation
+        run: npm ci --no-audit --no-fund
+
+      - name: Build frontend and type-check backend
+        run: npm run build
+
+      - name: Run backend tests
+        run: npm test
+
+      - name: Commit verified lockfile
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "No package-lock.json changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "fix: add verified npm workspace lockfile"
+          git push origin HEAD:fix/cloudflare-npm-workspaces-install
