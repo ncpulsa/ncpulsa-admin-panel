@@ -71,10 +71,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install backend dependencies
-        working-directory: backend
       - name: Upgrade npm to 11.6.0
         run: npm install --global npm@11.6.0
+      - name: Install backend dependencies
+        working-directory: backend
         run: npm install --no-audit --no-fund
       - name: Type-check backend
         working-directory: backend
