@@ -1,2 +1,15 @@
 import {describe,it,expect} from 'vitest';import {hashPassword,verifyPassword} from '../src/security';
 describe('password hashing',()=>{it('verifies correct password and rejects incorrect password',async()=>{const h=await hashPassword('contoh-password-yang-kuat');expect(await verifyPassword('contoh-password-yang-kuat',h)).toBe(true);expect(await verifyPassword('salah',h)).toBe(false);});});
+
+describe('application origin allowlist',()=> {
+  it('allows the configured production origin',()=> {
+    expect(isAllowedAppOrigin('https://ncpulsa-admin-panel.pages.dev','https://ncpulsa-admin-panel.pages.dev')).toBe(true);
+  });
+  it('rejects arbitrary Pages preview subdomains by default',()=> {
+    expect(isAllowedAppOrigin('https://preview-123.ncpulsa-admin-panel.pages.dev','https://ncpulsa-admin-panel.pages.dev')).toBe(false);
+  });
+  it('allows only explicitly configured HTTPS preview origins',()=> {
+    expect(isAllowedAppOrigin('https://preview-123.ncpulsa-admin-panel.pages.dev','https://ncpulsa-admin-panel.pages.dev','https://preview-123.ncpulsa-admin-panel.pages.dev')).toBe(true);
+    expect(isAllowedAppOrigin('https://other.ncpulsa-admin-panel.pages.dev','https://ncpulsa-admin-panel.pages.dev','https://preview-123.ncpulsa-admin-panel.pages.dev')).toBe(false);
+  });
+});
