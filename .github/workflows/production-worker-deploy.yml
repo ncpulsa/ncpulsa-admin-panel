@@ -32,9 +32,9 @@ jobs:
         with:
           node-version: 22.12.0
 
-      - name: Install dependencies
       - name: Upgrade npm to 11.6.0
         run: npm install --global npm@11.6.0
+      - name: Install dependencies
         run: npm install --no-audit --no-fund
 
       - name: Verify backend before deployment
