@@ -1,17 +1,9 @@
-import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import transactionAdminRoutes from './transaction-admin';import {notifyMember,sendBroadcastPush} from './firebase-push';
+import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret,isAllowedAppOrigin} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import transactionAdminRoutes from './transaction-admin';import {notifyMember,sendBroadcastPush} from './firebase-push';
 import {reconcilePendingDigiflazz} from './digiflazz-reconcile';
 import {generateGeminiContent} from './gemini-support';
 import emailRoutes, { memberEmailRoutes } from './email';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
-function isAllowedAppOrigin(origin:string|undefined,configuredOrigin:string):boolean{
- if(!origin)return false;
- if(origin===configuredOrigin)return true;
- try{
-  const url=new URL(origin);
-  return url.protocol==='https:'&&/^(?:[a-z0-9-]+\.)?ncpulsa-admin-panel\.pages\.dev$/i.test(url.hostname)&&url.port==='';
- }catch{return false;}
-}
-app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token' ,'X-Callback-Secret','X-Hub-Signature']}));
+app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token' ,'X-Callback-Secret','X-Hub-Signature']}));
 app.use('/api/*',async(c,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(c.req.method)){const path=new URL(c.req.url).pathname,origin=c.req.header('Origin');const externalCallback=path==='/api/auth/bootstrap'||path==='/api/provider/digiflazz/webhook';if(path.startsWith('/api/member/'))return next();if(!externalCallback&&!isAllowedAppOrigin(origin,c.env.APP_ORIGIN))return c.json({error:'Origin tidak diizinkan atau tidak tersedia'},403);}await next();});
 app.get('/health',c=>c.json({ok:true,service:'ncpulsa-api',time:new Date().toISOString()}));
 app.get('/api/public/catalog',async c=>{
