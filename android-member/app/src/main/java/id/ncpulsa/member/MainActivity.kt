@@ -3041,6 +3041,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
     var shopNameSaved by remember { mutableStateOf(false) }
     var showShopNameEditor by remember { mutableStateOf(false) }
     var showReferral by remember { mutableStateOf(false) }
+    var showLogoutConfirm by remember { mutableStateOf(false) }
     LaunchedEffect(shopName) { editableShopName = shopName }
 
     LaunchedEffect(token, refresh) {
@@ -3284,7 +3285,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         }
 
         OutlinedButton(
-            onClick = onLogout,
+            onClick = { showLogoutConfirm = true },
             modifier = Modifier.fillMaxWidth().height(51.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB42318)),
@@ -3296,6 +3297,51 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         }
         Text("NcPulsa • Akun Anda dilindungi", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
+
+    if (showLogoutConfirm) {
+        AlertDialog(
+            onDismissRequest = { showLogoutConfirm = false },
+            icon = {
+                Surface(color = Color(0xFFFFEEEE), shape = RoundedCornerShape(50)) {
+                    Icon(
+                        Icons.Default.Logout,
+                        contentDescription = null,
+                        tint = Color(0xFFB42318),
+                        modifier = Modifier.padding(12.dp).size(28.dp)
+                    )
+                }
+            },
+            title = {
+                Text("Keluar dari Akun?", color = Navy, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Text(
+                    "Apakah kamu yakin ingin keluar dari akun NcPulsa ini? Saldo dan riwayat transaksi tetap tersimpan.",
+                    color = Color(0xFF64748B),
+                    textAlign = TextAlign.Center
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showLogoutConfirm = false
+                        onLogout()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC4444)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Ya, Keluar", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutConfirm = false }) {
+                    Text("Batal", color = Blue, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
+    }
     }
 }
 
