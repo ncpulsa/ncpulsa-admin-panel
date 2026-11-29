@@ -18,3 +18,11 @@ describe('application origin allowlist',()=> {
     expect(isAllowedAppOrigin('https://ncpulsa-admin-panel.pages.dev','https://ncpulsa-admin-panel.pages.dev/path')).toBe(false);
   });
 });
+
+describe('password hash input validation',()=>{
+  it('returns false for malformed, truncated, or unsupported hashes without throwing',async()=>{
+    for (const value of ['', 'broken', 'pbkdf2_sha256$abc$salt$digest', 'pbkdf2_sha256$100001$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'pbkdf2_sha256$100000$bad!salt$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'pbkdf2_sha256$100000$AAAAAAAAAAAAAAAAAAAAAA$short']) {
+      await expect(verifyPassword('password',value)).resolves.toBe(false);
+    }
+  });
+});
