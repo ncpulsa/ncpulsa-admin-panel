@@ -1,49 +1,49 @@
 # NcPulsa Email Bridge (IndoWebsite)
 
-Cloudflare Workers cannot open a raw SMTP connection to port 465, so the Worker sends HTTPS requests to this PHP bridge. The bridge then connects to IndoWebsite SMTP over implicit SSL.
+Cloudflare Workers send HTTPS requests to this PHP bridge. The PHP bridge connects to IndoWebsite SMTP using implicit SSL on port 465.
 
 ## 1. Upload the bridge
 
-Upload `ncpulsa-mailer.php` into the website document root, normally `public_html`, so its URL is:
+Upload `ncpulsa-mailer.php` to `public_html`, so the URL is:
 
 `https://ncpulsa.my.id/ncpulsa-mailer.php`
 
-## 2. Create the private configuration file
+## 2. Keep the shared secret on hosting
 
-The bridge automatically looks for this file one directory above the PHP document root:
+Create `ncpulsa-mail-config.php` one directory above `public_html`, for example:
 
 `/home/CPANEL_USERNAME/ncpulsa-mail-config.php`
 
-In cPanel File Manager, open the directory above `public_html` (usually the home directory), create `ncpulsa-mail-config.php`, and put the following in it:
+Contents:
 
 ```php
 <?php
 declare(strict_types=1);
 
 return [
-    'NCPULSA_MAIL_SECRET' => 'GANTI_DENGAN_SECRET_ACAK_PANJANG_MINIMAL_32_KARAKTER',
-    'NCPULSA_SMTP_USER' => 'noreply@ncpulsa.my.id',
-    'NCPULSA_SMTP_PASS' => 'GANTI_DENGAN_PASSWORD_EMAIL',
+    'NCPULSA_MAIL_SECRET' => 'SECRET_ACAK_MINIMAL_32_KARAKTER',
 ];
 ```
 
-You can download `ncpulsa-mail-config.example.php` as a template. Rename your private copy to `ncpulsa-mail-config.php`, then replace both example values. Generate a long random secret and keep it private. Do not upload the real config file into `public_html`, do not commit it to GitHub, and do not send the password or secret in chat.
+This secret is the bridge's authentication key. Keep it outside `public_html`; never commit the real file or send its value in chat.
 
-The bridge also supports environment variables as a fallback, but the private config file is intended for hosting plans where PHP environment variables are unavailable.
+## 3. Enter email settings in Admin Panel
 
-## 3. Configure Cloudflare Worker secrets
+Open Admin Panel > Sistem > Email SMTP and enter:
 
-Set these Worker secrets/variables:
+- PHP Mail Bridge URL: `https://ncpulsa.my.id/ncpulsa-mailer.php`
+- SMTP email: `noreply@ncpulsa.my.id`
+- SMTP password: password for that mailbox
+- `NCPULSA_MAIL_SECRET`: exactly the same secret as in the private hosting config
 
-- `MAIL_BRIDGE_URL` = `https://ncpulsa.my.id/ncpulsa-mailer.php`
-- `MAIL_BRIDGE_SECRET` = exactly the same value as `NCPULSA_MAIL_SECRET` in the private PHP config.
+Save the settings. The panel stores the SMTP password and bridge secret encrypted using the Worker session encryption key. The bridge secret remains duplicated in the private hosting config so PHP can authenticate requests. SMTP password is sent only from Worker to PHP over HTTPS and is not stored in the PHP config.
 
-Never put the secret in `wrangler.toml`, frontend code, Android code, or a public GitHub file.
+SMTP host: `mail.ncpulsa.my.id`; port: `465`; encryption: `SSL/TLS`.
 
-## 4. Deploy and migrate
+## 4. Database migration
 
-Deploy the Worker after configuring its bridge values. Apply D1 migrations `0019_member_password_reset.sql` and `0020_member_session_revocation.sql` only after reviewing and confirming the intended production database. Migration `0020` adds a default-zero session version used to revoke existing member sessions after a successful password reset. Apply migrations before deploying the Worker code that reads this column. Preserve existing D1 data.
+Apply `database/migrations/0021_email_bridge_settings.sql` to the production D1 database before deploying the Worker code that reads the settings table. Do not rerun existing migrations `0019` or `0020`.
 
 ## 5. Test
 
-From Admin Panel > Sistem > Email SMTP, send a test email to an inbox you control. Check the inbox and spam folder. A successful panel status check alone does not prove that SMTP delivery works.
+From Admin Panel > Sistem > Email SMTP, use **Uji Koneksi & Kirim Email** and check the destination inbox and spam folder. A saved configuration does not itself prove SMTP delivery.
