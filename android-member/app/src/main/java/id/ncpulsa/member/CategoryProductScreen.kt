@@ -256,7 +256,10 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     val baseCategoryProducts = remember(
         args.category, args.brandFilter, args.products, args.plnInquiry, args.destinationConfirmed
     ) {
-        if (mobileCategory && !args.destinationConfirmed) {
+        // PLN Pascabayar has no prepaid product picker on its entry screen.
+        // Avoid filtering and sorting the full catalog while that screen opens.
+        // Cellular categories also defer catalog work until the destination is confirmed.
+        if ((mobileCategory && !args.destinationConfirmed) || categoryKey == "pln pascabayar") {
             emptyList()
         } else args.products.filter { p ->
             val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")} ${p.optString("description")}".lowercase()
