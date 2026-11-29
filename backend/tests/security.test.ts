@@ -12,4 +12,9 @@ describe('application origin allowlist',()=> {
     expect(isAllowedAppOrigin('https://preview-123.ncpulsa-admin-panel.pages.dev','https://ncpulsa-admin-panel.pages.dev','https://preview-123.ncpulsa-admin-panel.pages.dev')).toBe(true);
     expect(isAllowedAppOrigin('https://other.ncpulsa-admin-panel.pages.dev','https://ncpulsa-admin-panel.pages.dev','https://preview-123.ncpulsa-admin-panel.pages.dev')).toBe(false);
   });
+  it('rejects HTTP origins and non-origin URLs',()=> {
+    expect(isAllowedAppOrigin('http://ncpulsa-admin-panel.pages.dev','http://ncpulsa-admin-panel.pages.dev')).toBe(false);
+    expect(isAllowedAppOrigin('https://ncpulsa-admin-panel.pages.dev/path','https://ncpulsa-admin-panel.pages.dev/path')).toBe(false);
+    expect(isAllowedAppOrigin('https://ncpulsa-admin-panel.pages.dev','https://ncpulsa-admin-panel.pages.dev/path')).toBe(false);
+  });
 });
