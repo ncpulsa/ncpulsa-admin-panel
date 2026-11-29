@@ -32,6 +32,8 @@ jobs:
         with:
           node-version: 20
 
+      - name: Upgrade npm to 11.6.0
+        run: npm install --global npm@11.6.0
       - name: Install Wrangler
         run: npm install --no-audit --no-fund
 

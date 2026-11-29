@@ -310,7 +310,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     )
                 } else false
             }
-            matchesCategory && (categoryKey != "token pln" || args.plnInquiry != null)
+            matchesCategory
         }.sortedWith(compareBy<JSONObject> { productNominal(it) ?: Double.MAX_VALUE }.thenBy { it.optString("name") })
     }
 
@@ -728,9 +728,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             color = Color(0xFF64748B), fontSize = 12.sp
                         )
                     }
-                    if (categoryKey == "token pln" && args.plnInquiry == null) {
+                    if (categoryKey == "token pln") {
                         Text(
-                            "Cek nomor meter terlebih dahulu. Pilihan nominal token akan terbuka setelah pelanggan terverifikasi.",
+                            "Cek nomor meter bersifat opsional. Anda tetap dapat memilih nominal token.",
                             color = Color(0xFF64748B), fontSize = 12.sp
                         )
                     }
@@ -755,8 +755,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                     }
                                 },
                                 enabled = !args.productsLoading &&
-                                    (!phoneNumberCategory || args.destination.filter(Char::isDigit).length >= 8) &&
-                                    (categoryKey != "token pln" || args.plnInquiry != null),
+                                    (!phoneNumberCategory || args.destination.filter(Char::isDigit).length >= 8),
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))

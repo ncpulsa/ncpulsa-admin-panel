@@ -116,12 +116,15 @@ async function sign(value: string, secret: string) {
 }
 
 export async function createSession(env: Env, adminId: string, audience: 'admin' | 'member' = 'admin') {
-  // Member sessions are isolated from the admin TTL: the member APK keeps
-  // its login for 180 days, while admin sessions retain the configured TTL.
+  // Member sessions are isolated from the admin TTL. The persisted version
+  // allows password recovery to revoke every previously issued member token.
   const ttlSeconds = audience === 'member'
     ? 180 * 24 * 60 * 60
     : Number(env.SESSION_TTL_SECONDS || 28800);
   const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const sessionVersion = audience === 'member'
+    ? Number((await env.DB.prepare('SELECT session_version FROM users WHERE id=?').bind(adminId).first<{session_version:number}>())?.session_version ?? 0)
+    : undefined;
 
   const payload = b64(
     enc.encode(
@@ -129,7 +132,8 @@ export async function createSession(env: Env, adminId: string, audience: 'admin'
         sub: adminId,
         aud: audience,
         exp,
-        nonce: crypto.randomUUID()
+        nonce: crypto.randomUUID(),
+        ...(audience === 'member' ? { sv: sessionVersion } : {})
       })
     )
   );
@@ -166,9 +170,18 @@ export async function readSession(env: Env, token: string, audience: 'admin' | '
     );
     // Accept legacy audience-less tokens only for admin sessions during migration.
     const audienceMatches = p.aud === audience || (audience === 'admin' && p.aud === undefined);
-    return audienceMatches && p.exp > Date.now() / 1000 && typeof p.sub === 'string'
-      ? p.sub as string
-      : null;
+    if (!audienceMatches || p.exp <= Date.now() / 1000 || typeof p.sub !== 'string') return null;
+    if (audience === 'member') {
+      // Existing member tokens predate session versions; treat them as version 0
+      // so deploying this change does not log out everyone. A password reset
+      // increments the stored version and invalidates those legacy tokens.
+      const tokenVersion = p.sv === undefined ? 0 : p.sv;
+      if (!Number.isInteger(tokenVersion) || tokenVersion < 0) return null;
+      const current = await env.DB.prepare('SELECT session_version FROM users WHERE id=? AND status="active"')
+        .bind(p.sub).first<{session_version:number}>();
+      if (!current || Number(current.session_version) !== tokenVersion) return null;
+    }
+    return p.sub as string;
   } catch {
     return null;
   }

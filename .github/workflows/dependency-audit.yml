@@ -1,0 +1,51 @@
+name: Dependency Security Audit
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/email-smtp-password-reset]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  npm-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+      - name: Upgrade npm to 11.6.0
+        run: npm install --global npm@11.6.0
+      - name: Install dependencies
+        run: npm install --ignore-scripts --no-fund --no-audit
+      - name: Generate npm audit report
+        run: |
+          npm audit --json > npm-audit-report.json || true
+          node <<'NODE'
+          const fs = require('node:fs');
+          const report = JSON.parse(fs.readFileSync('npm-audit-report.json', 'utf8'));
+          if (!report.metadata?.vulnerabilities) {
+            console.log('Audit report did not contain vulnerability metadata.');
+            console.log(JSON.stringify(report.error || report, null, 2));
+            process.exit(0);
+          }
+          const v = report.metadata.vulnerabilities;
+          console.log('Dependency audit summary:');
+          console.log(JSON.stringify(v, null, 2));
+          for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+            console.log(`- ${name}: severity=${item.severity}; direct=${item.isDirect}; range=${item.range}; fixAvailable=${JSON.stringify(item.fixAvailable)}`);
+          }
+          NODE
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: ncpulsa-npm-audit-report
+          path: npm-audit-report.json
+          if-no-files-found: error
+          retention-days: 30
