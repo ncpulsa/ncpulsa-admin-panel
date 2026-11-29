@@ -21,6 +21,8 @@ jobs:
         with:
           node-version: "22"
           cache: npm
+      - name: Refresh lockfile for explicitly patched direct dependencies
+        run: npm install --package-lock-only --ignore-scripts --no-fund --no-audit
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-fund --no-audit
       - name: Run dependency security audit (fail closed)
@@ -55,3 +57,12 @@ jobs:
           path: npm-audit-report.json
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Upload refreshed package lock for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ncpulsa-refreshed-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7
