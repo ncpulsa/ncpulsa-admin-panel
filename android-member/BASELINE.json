@@ -1,0 +1,14 @@
+{
+  "product": "NcPulsa Android Member",
+  "package_name": "id.ncpulsa.member",
+  "version_name": "0.5.33",
+  "version_code": 56,
+  "source_commit": "08c30178f6bb1e5f90bb7e3154f402b6b0961f07",
+  "workflow_run_id": 46315571793,
+  "workflow_run_url": "https://github.com/Ro0TN3T/ncpulsa-admin-panel/actions/runs/46315571793",
+  "artifact_id": 15331713331,
+  "artifact_name": "ncpulsa-member-v0.5.33-code56-08c30178f6bb1e5f90bb7e3154f402b6b0961f07",
+  "artifact_zip_sha256": "996ab14abc6396af72c6938e3ed925ae66a8e8ed05aa2040d3c0e39a58d34825",
+  "approved_baseline": true,
+  "notes": "APK dasar resmi yang build, package/version verification, backend typecheck, dan backend test-nya berhasil. Baseline berikutnya hanya diganti setelah persetujuan pengguna."
+}
