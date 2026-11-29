@@ -1334,15 +1334,12 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 },
                 onSelectProduct = { product ->
-                    if (selectedCategory == "Token PLN" && plnInquiry == null) {
-                        purchaseError = "Cek nomor PLN terlebih dahulu sebelum memilih token."
-                    } else {
-                        selectedProduct = product
-                        inquiry = null
-                        postpaidReviewVisible = false
-                        purchaseError = ""
-                        purchaseNotice = ""
-                    }
+                    // PLN inquiry is optional; never block prepaid token selection.
+                    selectedProduct = product
+                    inquiry = null
+                    postpaidReviewVisible = false
+                    purchaseError = ""
+                    purchaseNotice = ""
                 }
             )
             if (selectedCategory == "Internet Pascabayar" || selectedCategory == "GAS Pascabayar") {
