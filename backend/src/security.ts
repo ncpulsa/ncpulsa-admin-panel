@@ -172,10 +172,14 @@ export async function readSession(env: Env, token: string, audience: 'admin' | '
     const audienceMatches = p.aud === audience || (audience === 'admin' && p.aud === undefined);
     if (!audienceMatches || p.exp <= Date.now() / 1000 || typeof p.sub !== 'string') return null;
     if (audience === 'member') {
-      if (!Number.isInteger(p.sv) || p.sv < 0) return null;
+      // Existing member tokens predate session versions; treat them as version 0
+      // so deploying this change does not log out everyone. A password reset
+      // increments the stored version and invalidates those legacy tokens.
+      const tokenVersion = p.sv === undefined ? 0 : p.sv;
+      if (!Number.isInteger(tokenVersion) || tokenVersion < 0) return null;
       const current = await env.DB.prepare('SELECT session_version FROM users WHERE id=? AND status="active"')
         .bind(p.sub).first<{session_version:number}>();
-      if (!current || Number(current.session_version) !== p.sv) return null;
+      if (!current || Number(current.session_version) !== tokenVersion) return null;
     }
     return p.sub as string;
   } catch {
