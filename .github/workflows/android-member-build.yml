@@ -1,6 +1,6 @@
 name: Android Member Build
 # Secure product catalog cache build
-# Verify package id.ncpulsa.member, versionCode 55, versionName 0.5.32
+# Verify package id.ncpulsa.member, versionCode 56, versionName 0.5.33
 
 on:
   workflow_dispatch:
@@ -14,6 +14,7 @@ on:
       - "main"
       - "feature/ncpulsa-android-member"
       - "feature/member-live-chat-customer-service"
+      - "feat/v0.5.33-pln-click-forgot-password-logout"
     paths:
       - "android-member/**"
       - "backend/**"
@@ -52,11 +53,11 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           test -f "$APK"
           "$AAPT" dump badging "$APK" | tee /tmp/ncpulsa-apk-badging.txt
-          grep -F "package: name='id.ncpulsa.member' versionCode='55' versionName='0.5.32'" /tmp/ncpulsa-apk-badging.txt
+          grep -F "package: name='id.ncpulsa.member' versionCode='56' versionName='0.5.33'" /tmp/ncpulsa-apk-badging.txt
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ncpulsa-member-v0.5.32-code55-${{ github.sha }}
+          name: ncpulsa-member-v0.5.33-code56-${{ github.sha }}
           path: android-member/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
