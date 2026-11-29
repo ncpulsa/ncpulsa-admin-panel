@@ -26,14 +26,27 @@ export async function encryptSecret(value: string, secret: string) {
   return `v1.${b64(iv)}.${b64(new Uint8Array(encrypted))}`;
 }
 
+function isExactHttpsOrigin(value: string | undefined): boolean {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:'
+      && parsed.origin === value
+      && parsed.username === ''
+      && parsed.password === '';
+  } catch {
+    return false;
+  }
+}
+
 export function isAllowedAppOrigin(origin: string | undefined, configuredOrigin: string, additionalOrigins = ''): boolean {
-  if (!origin) return false;
-  if (origin === configuredOrigin) return true;
+  if (!isExactHttpsOrigin(origin)) return false;
+  if (isExactHttpsOrigin(configuredOrigin) && origin === configuredOrigin) return true;
   return additionalOrigins
     .split(',')
     .map(value => value.trim())
-    .filter(Boolean)
-    .some(value => value === origin && value.startsWith('https://'));
+    .filter(isExactHttpsOrigin)
+    .some(value => value === origin);
 }
 
 export async function decryptSecret(value: string, secret: string) {
