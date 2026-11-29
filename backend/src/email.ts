@@ -15,14 +15,11 @@ async function getMailSettings(env: Env): Promise<MailSettings | null> {
 async function sendMail(env: Env, to: string, subject: string, text: string): Promise<void> {
   const settings = await getMailSettings(env);
   if (!settings) throw new Error('MAIL_BRIDGE_NOT_CONFIGURED');
-  const [password, secret] = await Promise.all([
-    decryptSecret(settings.smtp_password_encrypted, env.SESSION_SECRET),
-    decryptSecret(settings.bridge_secret_encrypted, env.SESSION_SECRET)
-  ]);
+  const secret = await decryptSecret(settings.bridge_secret_encrypted, env.SESSION_SECRET);
   const response = await fetch(settings.bridge_url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-NcPulsa-Mail-Secret': secret },
-    body: JSON.stringify({ to, subject, text, smtp_user: settings.smtp_user, smtp_pass: password })
+    body: JSON.stringify({ to, subject, text })
   });
   if (!response.ok) throw new Error('MAIL_BRIDGE_HTTP_' + response.status);
 }
@@ -30,7 +27,7 @@ async function sendMail(env: Env, to: string, subject: string, text: string): Pr
 adminRoutes.get('/status', async c => {
   if (c.get('admin')?.role !== 'Super Admin') return c.json({ error: 'Hanya Super Admin yang dapat melihat pengaturan email.' }, 403);
   const settings = await getMailSettings(c.env);
-  return c.json({ configured: Boolean(settings), bridge_url: settings?.bridge_url || '', smtp_user: settings?.smtp_user || 'noreply@ncpulsa.my.id', password_saved: Boolean(settings?.smtp_password_encrypted), secret_saved: Boolean(settings?.bridge_secret_encrypted), smtp_host: 'mail.ncpulsa.my.id', smtp_port: 465, encryption: 'SSL' });
+  return c.json({ configured: Boolean(settings), bridge_url: settings?.bridge_url || '', smtp_user: settings?.smtp_user || 'noreply@ncpulsa.my.id', secret_saved: Boolean(settings?.bridge_secret_encrypted), smtp_host: 'mail.ncpulsa.my.id', smtp_port: 465, encryption: 'SSL', smtp_config_source: 'hosting_private_file' });
 });
 
 adminRoutes.put('/config', async c => {
@@ -38,7 +35,6 @@ adminRoutes.put('/config', async c => {
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
   const bridgeUrl = String(body.bridge_url || '').trim();
   const smtpUser = String(body.smtp_user || 'noreply@ncpulsa.my.id').trim().toLowerCase();
-  const smtpPassword = String(body.smtp_password || '');
   const bridgeSecret = String(body.bridge_secret || '');
   let parsed: URL;
   try { parsed = new URL(bridgeUrl); } catch { return c.json({ error: 'URL penghubung email tidak valid.' }, 400); }
@@ -46,9 +42,9 @@ adminRoutes.put('/config', async c => {
     return c.json({ error: 'Gunakan URL HTTPS resmi https://ncpulsa.my.id/ncpulsa-mailer.php.' }, 400);
   if (smtpUser !== 'noreply@ncpulsa.my.id') return c.json({ error: 'Username SMTP harus noreply@ncpulsa.my.id.' }, 400);
   const existing = await getMailSettings(c.env);
-  if ((!smtpPassword && !existing) || (smtpPassword && (smtpPassword.length < 8 || smtpPassword.length > 512))) return c.json({ error: 'Password SMTP wajib diisi dan harus valid.' }, 400);
   if ((!bridgeSecret && !existing) || (bridgeSecret && (bridgeSecret.length < 32 || bridgeSecret.length > 512))) return c.json({ error: 'NCPULSA_MAIL_SECRET minimal 32 karakter.' }, 400);
-  const encryptedPassword = smtpPassword ? await encryptSecret(smtpPassword, c.env.SESSION_SECRET) : existing!.smtp_password_encrypted;
+  // Legacy NOT NULL column is retained for schema compatibility; SMTP credentials now live only in the private hosting config.
+  const encryptedPassword = existing?.smtp_password_encrypted || await encryptSecret('HOSTING_PRIVATE_SMTP_CONFIG', c.env.SESSION_SECRET);
   const encryptedSecret = bridgeSecret ? await encryptSecret(bridgeSecret, c.env.SESSION_SECRET) : existing!.bridge_secret_encrypted;
   const now = new Date().toISOString();
   await c.env.DB.prepare(`INSERT INTO email_bridge_settings(id,bridge_url,smtp_user,smtp_password_encrypted,bridge_secret_encrypted,updated_at)
