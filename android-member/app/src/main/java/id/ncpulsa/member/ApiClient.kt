@@ -58,6 +58,13 @@ object NcPulsaApi {
         return safeMessage.ifBlank { "Permintaan gagal (HTTP $httpCode)" }
     }
 
+    suspend fun requestPasswordReset(email: String) =
+        request("/api/member/auth/forgot-password", "POST", JSONObject().put("email", email))
+
+    suspend fun resetPassword(email: String, otp: String, password: String) =
+        request("/api/member/auth/reset-password", "POST",
+            JSONObject().put("email", email).put("otp", otp).put("password", password))
+
     suspend fun login(username: String, password: String) =
         request("/api/member/auth/login", "POST", JSONObject().put("username", username).put("password", password))
 
