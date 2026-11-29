@@ -41,6 +41,7 @@ memberRoutes.post('/forgot-password', async c => {
   const email = String(body.email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 190)
     return c.json({ error: 'Masukkan alamat email yang valid.' }, 400);
+
   const ip = c.req.header('CF-Connecting-IP') || 'unknown';
   const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const attempts = await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>?')
@@ -58,10 +59,12 @@ memberRoutes.post('/forgot-password', async c => {
   const expires = new Date(Date.now() + 10 * 60 * 1000).toISOString();
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id + ':' + otp + ':' + c.env.SESSION_SECRET));
   const codeHash = Array.from(new Uint8Array(digest)).map(v => v.toString(16).padStart(2, '0')).join('');
+
   await c.env.DB.prepare("UPDATE password_reset_codes SET used_at=? WHERE user_id=? AND used_at IS NULL")
     .bind(now, user.id).run();
   await c.env.DB.prepare('INSERT INTO password_reset_codes(id,user_id,code_hash,expires_at,created_at) VALUES(?,?,?,?,?)')
     .bind(id, user.id, codeHash, expires, now).run();
+
   try {
     await sendMail(c.env, email, 'Kode Pemulihan Password NcPulsa',
       'Halo ' + String(user.name || 'Member NcPulsa') + ',\n\nKode OTP pemulihan password Anda: ' + otp +
@@ -79,25 +82,50 @@ memberRoutes.post('/reset-password', async c => {
   const email = String(body.email || '').trim().toLowerCase();
   const otp = String(body.otp || '').trim();
   const password = String(body.password || '');
+
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(otp))
     return c.json({ error: 'Email atau kode OTP tidak valid.' }, 400);
   if (password.length < 8 || password.length > 128)
     return c.json({ error: 'Password baru minimal 8 karakter.' }, 400);
+
   const user = await c.env.DB.prepare("SELECT id FROM users WHERE email=? AND status='active'").bind(email).first<any>();
   if (!user) return c.json({ error: 'Kode OTP salah atau kedaluwarsa.' }, 400);
+
   const row = await c.env.DB.prepare('SELECT id,code_hash,expires_at,attempts FROM password_reset_codes WHERE user_id=? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1')
     .bind(user.id).first<any>();
-  if (!row || row.expires_at <= new Date().toISOString() || Number(row.attempts || 0) >= 5) return c.json({ error: 'Kode OTP salah atau kedaluwarsa.' }, 400);
+  if (!row || row.expires_at <= new Date().toISOString() || Number(row.attempts || 0) >= 5)
+    return c.json({ error: 'Kode OTP salah atau kedaluwarsa.' }, 400);
+
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(row.id + ':' + otp + ':' + c.env.SESSION_SECRET));
   const supplied = Array.from(new Uint8Array(digest)).map(v => v.toString(16).padStart(2, '0')).join('');
-  if (supplied !== row.code_hash) {\n    const nextAttempts = Number(row.attempts || 0) + 1;\n    await c.env.DB.prepare('UPDATE password_reset_codes SET attempts=?,used_at=CASE WHEN ?>=5 THEN ? ELSE used_at END WHERE id=?')\n      .bind(nextAttempts, nextAttempts, new Date().toISOString(), row.id).run();\n    return c.json({ error: 'Kode OTP salah atau kedaluwarsa.' }, 400);\n  }
+
+  if (supplied !== row.code_hash) {
+    const nextAttempts = Number(row.attempts || 0) + 1;
+    await c.env.DB.prepare('UPDATE password_reset_codes SET attempts=?,used_at=CASE WHEN ?>=5 THEN ? ELSE used_at END WHERE id=? AND used_at IS NULL AND attempts<5')
+      .bind(nextAttempts, nextAttempts, new Date().toISOString(), row.id).run();
+    return c.json({ error: 'Kode OTP salah atau kedaluwarsa.' }, 400);
+  }
+
+  // D1 batch is transactional. The conditional user update and code consumption
+  // make the OTP single-use even when two reset requests arrive concurrently.
   const now = new Date().toISOString();
   const passwordHash = await hashPassword(password);
-  await c.env.DB.batch([
-    c.env.DB.prepare('UPDATE users SET password_hash=?,updated_at=? WHERE id=?').bind(passwordHash, now, user.id),
-    c.env.DB.prepare('UPDATE password_reset_codes SET used_at=? WHERE id=? AND used_at IS NULL').bind(now, row.id),
-    c.env.DB.prepare('UPDATE password_reset_codes SET used_at=? WHERE user_id=? AND used_at IS NULL').bind(now, user.id)
+  const results = await c.env.DB.batch([
+    c.env.DB.prepare(`UPDATE users SET password_hash=?,updated_at=?
+      WHERE id=? AND EXISTS (
+        SELECT 1 FROM password_reset_codes
+        WHERE id=? AND user_id=? AND code_hash=? AND used_at IS NULL
+          AND expires_at>? AND attempts<5
+      )`).bind(passwordHash, now, user.id, row.id, user.id, supplied, now),
+    c.env.DB.prepare('UPDATE password_reset_codes SET used_at=? WHERE id=? AND user_id=? AND code_hash=? AND used_at IS NULL AND expires_at>? AND attempts<5')
+      .bind(now, row.id, user.id, supplied, now),
+    c.env.DB.prepare('UPDATE password_reset_codes SET used_at=? WHERE user_id=? AND used_at IS NULL')
+      .bind(now, user.id)
   ]);
+
+  if (!results[0]?.meta?.changes) {
+    return c.json({ error: 'Kode OTP salah atau kedaluwarsa.' }, 400);
+  }
   return c.json({ ok: true, message: 'Password berhasil diperbarui. Silakan masuk kembali.' });
 });
 
