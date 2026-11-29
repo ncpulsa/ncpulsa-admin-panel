@@ -70,12 +70,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install backend dependencies
-        working-directory: backend
-        run: npm install --no-audit --no-fund
+      - name: Install locked workspace dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Type-check backend
-        working-directory: backend
-        run: npm run typecheck
+        run: npm run typecheck --workspace backend
       - name: Test backend
-        working-directory: backend
-        run: npm run test
+        run: npm run test --workspace backend
