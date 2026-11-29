@@ -42,7 +42,7 @@ Never put the secret in `wrangler.toml`, frontend code, Android code, or a publi
 
 ## 4. Deploy and migrate
 
-Deploy the Worker after configuring its bridge values. Apply D1 migration `0019_member_password_reset.sql` only after reviewing and confirming the intended production database. Preserve existing D1 data.
+Deploy the Worker after configuring its bridge values. Apply D1 migrations `0019_member_password_reset.sql` and `0020_member_session_revocation.sql` only after reviewing and confirming the intended production database. Migration `0020` adds a default-zero session version used to revoke existing member sessions after a successful password reset. Apply migrations before deploying the Worker code that reads this column. Preserve existing D1 data.
 
 ## 5. Test
 
