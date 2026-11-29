@@ -26,6 +26,16 @@ export async function encryptSecret(value: string, secret: string) {
   return `v1.${b64(iv)}.${b64(new Uint8Array(encrypted))}`;
 }
 
+export function isAllowedAppOrigin(origin: string | undefined, configuredOrigin: string, additionalOrigins = ''): boolean {
+  if (!origin) return false;
+  if (origin === configuredOrigin) return true;
+  return additionalOrigins
+    .split(',')
+    .map(value => value.trim())
+    .filter(Boolean)
+    .some(value => value === origin && value.startsWith('https://'));
+}
+
 export async function decryptSecret(value: string, secret: string) {
   const [version, ivText, dataText] = value.split('.');
   if (version !== 'v1' || !ivText || !dataText) throw new Error('Format secret terenkripsi tidak valid');
@@ -119,7 +129,7 @@ export async function createSession(env: Env, adminId: string, audience: 'admin'
   // Member sessions are isolated from the admin TTL. The persisted version
   // allows password recovery to revoke every previously issued member token.
   const ttlSeconds = audience === 'member'
-    ? 180 * 24 * 60 * 60
+    ? Number(env.MEMBER_SESSION_TTL_SECONDS || 2592000)
     : Number(env.SESSION_TTL_SECONDS || 2592000);
   const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
   const sessionVersion = audience === 'member'
@@ -148,8 +158,9 @@ export async function refreshSession(env: Env, token: string, audience: 'admin' 
     const payload = token.split('.')[0];
     const claims = JSON.parse(new TextDecoder().decode(unb64(payload)));
     const remaining = Number(claims.exp) - Math.floor(Date.now() / 1000);
-    // Avoid rotating on every app launch; renew when fewer than 30 days remain.
-    return remaining <= 30 * 24 * 60 * 60
+    // Keep active sessions rolling, but renew only during the final 7 days.
+    const refreshWindow = 7 * 24 * 60 * 60;
+    return remaining <= refreshWindow
       ? await createSession(env, id, audience)
       : token;
   } catch {
