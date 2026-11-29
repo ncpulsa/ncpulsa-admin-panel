@@ -249,10 +249,16 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         androidx.compose.runtime.mutableStateOf("")
     }
 
-    // Cache category filtering and sorting until the catalog inputs change.
-    // Phone typing only filters this prepared list; it no longer sorts the full catalog.
-    val baseCategoryProducts = remember(args.category, args.brandFilter, args.products, args.plnInquiry) {
-        args.products.filter { p ->
+    // Do not touch the catalog while a cellular member is still entering a
+    // destination number. Opening Pulsa must be an instant, lightweight screen:
+    // the catalog is fetched by MainActivity only after the number is confirmed.
+    // This avoids filtering/sorting hundreds of SKUs on the UI thread on menu tap.
+    val baseCategoryProducts = remember(
+        args.category, args.brandFilter, args.products, args.plnInquiry, args.destinationConfirmed
+    ) {
+        if (mobileCategory && !args.destinationConfirmed) {
+            emptyList()
+        } else args.products.filter { p ->
             val haystack = "${p.optString("name")} ${p.optString("brand")} ${p.optString("category")} ${p.optString("code")} ${p.optString("description")}".lowercase()
             val postpaid = isPostpaidCatalogProduct(p)
             val dedicatedPostpaidService = listOf(
