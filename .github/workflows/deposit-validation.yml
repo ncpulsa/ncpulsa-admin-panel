@@ -21,6 +21,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
+      - name: Upgrade npm to 11.6.0
         run: npm install --global npm@11.6.0
         run: npm install
       - name: Build frontend and typecheck backend
