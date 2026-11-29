@@ -73,6 +73,7 @@ jobs:
           node-version: "22"
       - name: Install backend dependencies
         working-directory: backend
+        run: npm install --global npm@11.6.0
         run: npm install --no-audit --no-fund
       - name: Type-check backend
         working-directory: backend
