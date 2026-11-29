@@ -85,12 +85,12 @@ memberRoutes.post('/reset-password', async c => {
     return c.json({ error: 'Password baru minimal 8 karakter.' }, 400);
   const user = await c.env.DB.prepare("SELECT id FROM users WHERE email=? AND status='active'").bind(email).first<any>();
   if (!user) return c.json({ error: 'Kode OTP salah atau kedaluwarsa.' }, 400);
-  const row = await c.env.DB.prepare('SELECT id,code_hash,expires_at FROM password_reset_codes WHERE user_id=? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1')
+  const row = await c.env.DB.prepare('SELECT id,code_hash,expires_at,attempts FROM password_reset_codes WHERE user_id=? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1')
     .bind(user.id).first<any>();
-  if (!row || row.expires_at <= new Date().toISOString()) return c.json({ error: 'Kode OTP salah atau kedaluwarsa.' }, 400);
+  if (!row || row.expires_at <= new Date().toISOString() || Number(row.attempts || 0) >= 5) return c.json({ error: 'Kode OTP salah atau kedaluwarsa.' }, 400);
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(row.id + ':' + otp + ':' + c.env.SESSION_SECRET));
   const supplied = Array.from(new Uint8Array(digest)).map(v => v.toString(16).padStart(2, '0')).join('');
-  if (supplied !== row.code_hash) return c.json({ error: 'Kode OTP salah atau kedaluwarsa.' }, 400);
+  if (supplied !== row.code_hash) {\n    const nextAttempts = Number(row.attempts || 0) + 1;\n    await c.env.DB.prepare('UPDATE password_reset_codes SET attempts=?,used_at=CASE WHEN ?>=5 THEN ? ELSE used_at END WHERE id=?')\n      .bind(nextAttempts, nextAttempts, new Date().toISOString(), row.id).run();\n    return c.json({ error: 'Kode OTP salah atau kedaluwarsa.' }, 400);\n  }
   const now = new Date().toISOString();
   const passwordHash = await hashPassword(password);
   await c.env.DB.batch([
