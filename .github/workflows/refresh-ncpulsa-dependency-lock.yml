@@ -1,0 +1,48 @@
+name: Refresh NcPulsa Dependency Lock (Temporary)
+
+on:
+  push:
+    branches:
+      - chore/sync-approved-baseline-and-security-audit
+    paths:
+      - "backend/package.json"
+      - ".github/workflows/refresh-ncpulsa-dependency-lock.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          ref: chore/sync-approved-baseline-and-security-audit
+          persist-credentials: true
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Regenerate root workspace lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-fund --no-audit
+      - name: Install exact locked dependencies
+        run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: Type-check backend
+        run: npm run typecheck --workspace backend
+      - name: Test backend
+        run: npm run test --workspace backend
+      - name: Verify dependency security
+        run: npm audit
+      - name: Commit verified lockfile
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "Lockfile sudah mutakhir."
+            exit 0
+          fi
+          git commit -m "fix(security): refresh patched dependency lockfile"
+          git push origin HEAD:chore/sync-approved-baseline-and-security-audit
