@@ -5,7 +5,8 @@ declare(strict_types=1);
  * NcPulsa HTTPS-to-SMTP bridge.
  * Keep ncpulsa-mail-config.php outside public_html. It must return an array
  * containing NCPULSA_MAIL_SECRET, NCPULSA_SMTP_USER and NCPULSA_SMTP_PASS.
- * SMTP uses implicit SSL on mail.ncpulsa.my.id:465.
+ * SMTP uses STARTTLS on pinwheel.indowebsite.net:587. The certificate
+ * is verified against the SMTP hostname, not the mailbox domain.
  */
 
 header('Content-Type: application/json; charset=utf-8');
@@ -122,7 +123,7 @@ function smtpExpect($socket, array $codes): int
 
 $smtpStage = 'connect';
 $socket = @stream_socket_client(
-    'ssl://mail.ncpulsa.my.id:465',
+    'tcp://pinwheel.indowebsite.net:587',
     $errno,
     $errstr,
     20,
@@ -131,7 +132,7 @@ $socket = @stream_socket_client(
         'ssl' => [
             'verify_peer' => true,
             'verify_peer_name' => true,
-            'peer_name' => 'mail.ncpulsa.my.id',
+            'peer_name' => 'pinwheel.indowebsite.net',
             'SNI_enabled' => true,
         ],
     ])
@@ -149,6 +150,25 @@ try {
     smtpExpect($socket, [220]);
 
     $smtpStage = 'ehlo';
+    smtpWrite($socket, "EHLO ncpulsa.my.id\r\n");
+    smtpExpect($socket, [250]);
+
+    $smtpStage = 'starttls_command';
+    smtpWrite($socket, "STARTTLS\r\n");
+    smtpExpect($socket, [220]);
+
+    $smtpStage = 'tls_handshake';
+    $tls = @stream_socket_enable_crypto(
+        $socket,
+        true,
+        STREAM_CRYPTO_METHOD_TLS_CLIENT
+    );
+    if ($tls !== true) {
+        throw new RuntimeException('smtp_tls_negotiation_failed');
+    }
+
+    // RFC 3207 requires a fresh EHLO after the TLS session is established.
+    $smtpStage = 'ehlo_after_tls';
     smtpWrite($socket, "EHLO ncpulsa.my.id\r\n");
     smtpExpect($socket, [250]);
 
