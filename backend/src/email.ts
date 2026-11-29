@@ -111,7 +111,7 @@ memberRoutes.post('/reset-password', async c => {
   const now = new Date().toISOString();
   const passwordHash = await hashPassword(password);
   const results = await c.env.DB.batch([
-    c.env.DB.prepare(`UPDATE users SET password_hash=?,updated_at=?
+    c.env.DB.prepare(`UPDATE users SET password_hash=?,session_version=COALESCE(session_version,0)+1,updated_at=?
       WHERE id=? AND EXISTS (
         SELECT 1 FROM password_reset_codes
         WHERE id=? AND user_id=? AND code_hash=? AND used_at IS NULL
