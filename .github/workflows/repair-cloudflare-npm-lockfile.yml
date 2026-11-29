@@ -2,6 +2,9 @@ name: Repair Cloudflare npm workspace lockfile
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - fix/cloudflare-npm-install-main
 
 permissions:
   contents: write
