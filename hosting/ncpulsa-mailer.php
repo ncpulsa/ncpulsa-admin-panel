@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 /*
  * NcPulsa HTTPS-to-SMTP bridge.
- * Keep ncpulsa-mail-config.php outside public_html. It only needs the shared
- * NCPULSA_MAIL_SECRET; SMTP credentials are supplied by the authenticated Worker.
+ * Keep ncpulsa-mail-config.php outside public_html. It must return an array
+ * containing NCPULSA_MAIL_SECRET, NCPULSA_SMTP_USER and NCPULSA_SMTP_PASS.
  * SMTP: implicit SSL, mail.ncpulsa.my.id:465.
  */
 header('Content-Type: application/json; charset=utf-8');
@@ -32,16 +32,20 @@ $expected = (string)($config['NCPULSA_MAIL_SECRET'] ?? getenv('NCPULSA_MAIL_SECR
 $provided = (string)($_SERVER['HTTP_X_NCPULSA_MAIL_SECRET'] ?? '');
 if ($expected === '' || !hash_equals($expected, $provided)) reply(403, ['error' => 'Forbidden']);
 
+$user = (string)($config['NCPULSA_SMTP_USER'] ?? getenv('NCPULSA_SMTP_USER') ?: '');
+$pass = (string)($config['NCPULSA_SMTP_PASS'] ?? getenv('NCPULSA_SMTP_PASS') ?: '');
+if ($user !== 'noreply@ncpulsa.my.id' || $pass === '') {
+    error_log('NcPulsa SMTP bridge: private SMTP configuration is missing or invalid');
+    reply(503, ['error' => 'SMTP not configured']);
+}
+
 $input = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($input)) reply(400, ['error' => 'Invalid message']);
 $to = filter_var((string)($input['to'] ?? ''), FILTER_VALIDATE_EMAIL);
 $subject = trim((string)($input['subject'] ?? ''));
 $text = (string)($input['text'] ?? '');
-$user = (string)($input['smtp_user'] ?? '');
-$pass = (string)($input['smtp_pass'] ?? '');
-if (!$to || $subject === '' || strlen($subject) > 180 || $text === '' || strlen($text) > 8000 ||
-    $user !== 'noreply@ncpulsa.my.id' || $pass === '' || strlen($pass) > 512) {
-    reply(400, ['error' => 'Invalid message or SMTP credentials']);
+if (!$to || $subject === '' || strlen($subject) > 180 || $text === '' || strlen($text) > 8000) {
+    reply(400, ['error' => 'Invalid message']);
 }
 
 function smtpRead($socket): string {
