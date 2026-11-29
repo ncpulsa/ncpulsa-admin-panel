@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { Env } from './types';
 import { hashPassword } from './security';
 
-const adminRoutes = new Hono<{ Bindings: Env }>();
+const adminRoutes = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const memberRoutes = new Hono<{ Bindings: Env }>();
 
 async function sendMail(env: Env, to: string, subject: string, text: string): Promise<void> {
@@ -15,15 +15,19 @@ async function sendMail(env: Env, to: string, subject: string, text: string): Pr
   if (!response.ok) throw new Error('MAIL_BRIDGE_HTTP_' + response.status);
 }
 
-adminRoutes.get('/status', c => c.json({
+adminRoutes.get('/status', c => {
+  if (c.get('admin')?.role !== 'Super Admin') return c.json({ error: 'Hanya Super Admin yang dapat melihat pengaturan email.' }, 403);
+  return c.json({
   configured: Boolean(c.env.MAIL_BRIDGE_URL && c.env.MAIL_BRIDGE_SECRET),
   from: 'noreply@ncpulsa.my.id',
   smtp_host: 'mail.ncpulsa.my.id',
   smtp_port: 465,
   encryption: 'SSL'
-}));
+  });
+});
 
 adminRoutes.post('/test', async c => {
+  if (c.get('admin')?.role !== 'Super Admin') return c.json({ error: 'Hanya Super Admin yang dapat mengirim tes email.' }, 403);
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
   const to = String(body.to || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return c.json({ error: 'Alamat email tujuan tidak valid.' }, 400);
@@ -100,9 +104,10 @@ memberRoutes.post('/reset-password', async c => {
   const supplied = Array.from(new Uint8Array(digest)).map(v => v.toString(16).padStart(2, '0')).join('');
 
   if (supplied !== row.code_hash) {
-    const nextAttempts = Number(row.attempts || 0) + 1;
-    await c.env.DB.prepare('UPDATE password_reset_codes SET attempts=?,used_at=CASE WHEN ?>=5 THEN ? ELSE used_at END WHERE id=? AND used_at IS NULL AND attempts<5')
-      .bind(nextAttempts, nextAttempts, new Date().toISOString(), row.id).run();
+    // Increment in SQL so simultaneous wrong guesses cannot overwrite each other's counter.
+    const failedAt = new Date().toISOString();
+    await c.env.DB.prepare('UPDATE password_reset_codes SET attempts=attempts+1,used_at=CASE WHEN attempts+1>=5 THEN ? ELSE used_at END WHERE id=? AND used_at IS NULL AND attempts<5')
+      .bind(failedAt, row.id).run();
     return c.json({ error: 'Kode OTP salah atau kedaluwarsa.' }, 400);
   }
 
