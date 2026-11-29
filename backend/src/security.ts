@@ -120,7 +120,7 @@ export async function createSession(env: Env, adminId: string, audience: 'admin'
   // allows password recovery to revoke every previously issued member token.
   const ttlSeconds = audience === 'member'
     ? 180 * 24 * 60 * 60
-    : Number(env.SESSION_TTL_SECONDS || 28800);
+    : Number(env.SESSION_TTL_SECONDS || 2592000);
   const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
   const sessionVersion = audience === 'member'
     ? Number((await env.DB.prepare('SELECT session_version FROM users WHERE id=?').bind(adminId).first<{session_version:number}>())?.session_version ?? 0)
