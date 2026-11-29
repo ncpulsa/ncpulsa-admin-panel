@@ -45,10 +45,11 @@ adminRoutes.put('/config', async c => {
   if (parsed.protocol !== 'https:' || parsed.hostname !== 'ncpulsa.my.id' || parsed.pathname !== '/ncpulsa-mailer.php' || parsed.search || parsed.hash)
     return c.json({ error: 'Gunakan URL HTTPS resmi https://ncpulsa.my.id/ncpulsa-mailer.php.' }, 400);
   if (smtpUser !== 'noreply@ncpulsa.my.id') return c.json({ error: 'Username SMTP harus noreply@ncpulsa.my.id.' }, 400);
-  if (smtpPassword.length < 8 || smtpPassword.length > 512) return c.json({ error: 'Password SMTP wajib diisi.' }, 400);
-  if (bridgeSecret.length < 32 || bridgeSecret.length > 512) return c.json({ error: 'NCPULSA_MAIL_SECRET minimal 32 karakter.' }, 400);
-  const encryptedPassword = await encryptSecret(smtpPassword, c.env.SESSION_SECRET);
-  const encryptedSecret = await encryptSecret(bridgeSecret, c.env.SESSION_SECRET);
+  const existing = await getMailSettings(c.env);
+  if ((!smtpPassword && !existing) || (smtpPassword && (smtpPassword.length < 8 || smtpPassword.length > 512))) return c.json({ error: 'Password SMTP wajib diisi dan harus valid.' }, 400);
+  if ((!bridgeSecret && !existing) || (bridgeSecret && (bridgeSecret.length < 32 || bridgeSecret.length > 512))) return c.json({ error: 'NCPULSA_MAIL_SECRET minimal 32 karakter.' }, 400);
+  const encryptedPassword = smtpPassword ? await encryptSecret(smtpPassword, c.env.SESSION_SECRET) : existing!.smtp_password_encrypted;
+  const encryptedSecret = bridgeSecret ? await encryptSecret(bridgeSecret, c.env.SESSION_SECRET) : existing!.bridge_secret_encrypted;
   const now = new Date().toISOString();
   await c.env.DB.prepare(`INSERT INTO email_bridge_settings(id,bridge_url,smtp_user,smtp_password_encrypted,bridge_secret_encrypted,updated_at)
     VALUES(1,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET bridge_url=excluded.bridge_url,smtp_user=excluded.smtp_user,
