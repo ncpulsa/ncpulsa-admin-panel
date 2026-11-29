@@ -602,12 +602,20 @@ private fun AuthScreen(
     error: String
 ) {
     var registerMode by remember { mutableStateOf(false) }
+    var forgotMode by remember { mutableStateOf(false) }
+    var resetStep by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var referralCode by remember { mutableStateOf("") }
+    var otp by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var recoveryBusy by remember { mutableStateOf(false) }
+    var recoveryMessage by remember { mutableStateOf("") }
+    val recoveryScope = rememberCoroutineScope()
+
     Column(
         Modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -620,27 +628,72 @@ private fun AuthScreen(
         Spacer(Modifier.height(28.dp))
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (registerMode) "Buat akun Member" else "Selamat datang kembali", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Navy)
-                Text(if (registerMode) "Daftar untuk mulai menggunakan NcPulsa." else "Masuk ke akun NcPulsa Anda.", color = Color.Gray, fontSize = 13.sp)
-                if (registerMode) {
-                    OutlinedTextField(name, { name = it }, label = { Text("Nama lengkap") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(phone, { phone = it }, label = { Text("Nomor HP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(email, { email = it }, label = { Text("Email (opsional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(referralCode, { referralCode = it.filter(Char::isDigit).take(6) }, label = { Text("Kode referral", maxLines = 1, softWrap = false) }, supportingText = { Text("Masukkan 6 angka kode dari pengundang") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                }
-                OutlinedTextField(username, { username = it }, label = { Text(if (registerMode) "Username" else "Username / HP / Email", maxLines = 1, softWrap = false) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
-                if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
-                Button(
-                    onClick = { if (registerMode) onRegister(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim()) else onLogin(username.trim(), password) },
-                    enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank())),
-                    modifier = Modifier.fillMaxWidth().height(50.dp)
-                ) {
-                    if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                    else Text(if (registerMode) "Daftar sekarang" else "Masuk")
-                }
-                TextButton(onClick = { registerMode = !registerMode }) {
-                    Text(if (registerMode) "Sudah punya akun? Masuk" else "Belum punya akun? Daftar")
+                if (forgotMode) {
+                    Text(if (resetStep) "Buat password baru" else "Lupa password?", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Navy)
+                    Text(if (resetStep) "Masukkan kode 6 digit yang dikirim ke email Anda." else "Kami akan mengirim kode pemulihan ke email yang terdaftar.", color = Color.Gray, fontSize = 13.sp)
+                    OutlinedTextField(email, { email = it.trim() }, label = { Text("Email terdaftar") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                    if (resetStep) {
+                        OutlinedTextField(otp, { otp = it.filter(Char::isDigit).take(6) }, label = { Text("Kode OTP 6 digit") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        OutlinedTextField(newPassword, { newPassword = it }, label = { Text("Password baru (min. 8 karakter)") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        Button(onClick = {
+                            recoveryScope.launch {
+                                recoveryBusy = true; recoveryMessage = ""
+                                try {
+                                    val result = NcPulsaApi.resetPassword(email.trim(), otp, newPassword)
+                                    recoveryMessage = result.optString("message", "Password berhasil diperbarui.")
+                                    forgotMode = false; resetStep = false; registerMode = false; password = ""; username = email.trim()
+                                } catch (e: Exception) { recoveryMessage = e.message ?: "Gagal memperbarui password." }
+                                finally { recoveryBusy = false }
+                            }
+                        }, enabled = !recoveryBusy && email.contains("@") && otp.length == 6 && newPassword.length >= 8, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                            if (recoveryBusy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp) else Text("Simpan password baru")
+                        }
+                        TextButton(enabled = !recoveryBusy, onClick = {
+                            recoveryScope.launch {
+                                recoveryBusy = true; recoveryMessage = ""
+                                try { NcPulsaApi.requestPasswordReset(email.trim()); recoveryMessage = "Jika email terdaftar, kode pemulihan akan dikirim." }
+                                catch (e: Exception) { recoveryMessage = e.message ?: "Gagal mengirim kode." }
+                                finally { recoveryBusy = false }
+                            }
+                        }) { Text("Kirim ulang kode OTP") }
+                    } else {
+                        Button(onClick = {
+                            recoveryScope.launch {
+                                recoveryBusy = true; recoveryMessage = ""
+                                try { NcPulsaApi.requestPasswordReset(email.trim()); resetStep = true; recoveryMessage = "Jika email terdaftar, kode pemulihan akan dikirim." }
+                                catch (e: Exception) { recoveryMessage = e.message ?: "Gagal mengirim kode." }
+                                finally { recoveryBusy = false }
+                            }
+                        }, enabled = !recoveryBusy && email.contains("@"), modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                            if (recoveryBusy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp) else Text("Kirim kode ke email")
+                        }
+                    }
+                    if (recoveryMessage.isNotBlank()) Text(recoveryMessage, color = if (recoveryMessage.contains("berhasil") || recoveryMessage.contains("Jika email")) Color(0xFF15803D) else Color(0xFFB42318), fontSize = 12.sp)
+                    TextButton(onClick = { forgotMode = false; resetStep = false; recoveryMessage = "" }) { Text("Kembali ke halaman masuk") }
+                } else {
+                    Text(if (registerMode) "Buat akun Member" else "Selamat datang kembali", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Navy)
+                    Text(if (registerMode) "Daftar untuk mulai menggunakan NcPulsa." else "Masuk ke akun NcPulsa Anda.", color = Color.Gray, fontSize = 13.sp)
+                    if (registerMode) {
+                        OutlinedTextField(name, { name = it }, label = { Text("Nama lengkap") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(phone, { phone = it }, label = { Text("Nomor HP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(email, { email = it }, label = { Text("Email (opsional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(referralCode, { referralCode = it.filter(Char::isDigit).take(6) }, label = { Text("Kode referral", maxLines = 1, softWrap = false) }, supportingText = { Text("Masukkan 6 angka kode dari pengundang") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    }
+                    OutlinedTextField(username, { username = it }, label = { Text(if (registerMode) "Username" else "Username / HP / Email", maxLines = 1, softWrap = false) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
+                    Button(
+                        onClick = { if (registerMode) onRegister(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim()) else onLogin(username.trim(), password) },
+                        enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank())),
+                        modifier = Modifier.fillMaxWidth().height(50.dp)
+                    ) {
+                        if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                        else Text(if (registerMode) "Daftar sekarang" else "Masuk")
+                    }
+                    if (!registerMode) TextButton(onClick = { forgotMode = true; email = ""; recoveryMessage = "" }) { Text("Lupa password?") }
+                    TextButton(onClick = { registerMode = !registerMode }) {
+                        Text(if (registerMode) "Sudah punya akun? Masuk" else "Belum punya akun? Daftar")
+                    }
                 }
             }
         }
@@ -3289,6 +3342,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
     var shopNameSaved by remember { mutableStateOf(false) }
     var showShopNameEditor by remember { mutableStateOf(false) }
     var showReferral by remember { mutableStateOf(false) }
+    var showLogoutConfirm by remember { mutableStateOf(false) }
     LaunchedEffect(shopName) { editableShopName = shopName }
 
     LaunchedEffect(token, refresh) {
@@ -3532,7 +3586,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         }
 
         OutlinedButton(
-            onClick = onLogout,
+            onClick = { showLogoutConfirm = true },
             modifier = Modifier.fillMaxWidth().height(51.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB42318)),
@@ -3544,6 +3598,47 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         }
         Text("NcPulsa • Akun Anda dilindungi", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
+    }
+
+    if (showLogoutConfirm) {
+        AlertDialog(
+            onDismissRequest = { showLogoutConfirm = false },
+            icon = {
+                Surface(color = Color(0xFFFFEEEE), shape = RoundedCornerShape(50)) {
+                    Icon(
+                        Icons.Default.Logout,
+                        contentDescription = null,
+                        tint = Color(0xFFB42318),
+                        modifier = Modifier.padding(12.dp).size(28.dp)
+                    )
+                }
+            },
+            title = { Text("Keluar dari Akun?", color = Navy, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "Apakah kamu yakin ingin keluar dari akun NcPulsa ini? Saldo dan riwayat transaksi tetap tersimpan.",
+                    color = Color(0xFF64748B),
+                    textAlign = TextAlign.Center
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showLogoutConfirm = false
+                        onLogout()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC4444)),
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("Ya, Keluar", color = Color.White, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutConfirm = false }) {
+                    Text("Batal", color = Blue, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
     }
 }
 
