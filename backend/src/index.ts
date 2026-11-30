@@ -402,6 +402,7 @@ async function cleanupOperationalHistory(env:Env):Promise<void>{
  await env.DB.batch([
   purge('provider_request_logs',30),purge('transaction_logs',30),purge('sync_logs',30),
   env.DB.prepare('DELETE FROM provider_product_health_runs WHERE rowid IN (SELECT rowid FROM provider_product_health_runs WHERE datetime(started_at) < datetime(\'now\',\'-30 days\') ORDER BY datetime(started_at) ASC LIMIT 500)'),
+  env.DB.prepare('DELETE FROM provider_price_list_locks WHERE rowid IN (SELECT rowid FROM provider_price_list_locks WHERE datetime(started_at) < datetime(\'now\',\'-30 days\') ORDER BY datetime(started_at) ASC LIMIT 500)'),
   purge('notifications',90),purge('provider_callbacks',90),purge('admin_logs',180),
   env.DB.prepare('DELETE FROM login_attempts WHERE rowid IN (SELECT rowid FROM login_attempts WHERE datetime(created_at) < datetime(\'now\',\'-2 days\') ORDER BY datetime(created_at) ASC LIMIT 500)')
  ]);
