@@ -44,6 +44,16 @@ export async function refreshDigiflazzProductHealth(env: Env): Promise<void> {
   const credentials = await getDigiflazzCredentials(env.DB, env.SESSION_SECRET);
   if (!credentials.configured) return;
 
+  // Coordinate with the admin's full catalogue sync so the official price-list
+  // endpoint is never polled twice inside Digiflazz's five-minute window.
+  const latestCatalogSync = await env.DB.prepare(
+    "SELECT created_at FROM sync_logs WHERE provider='digiflazz-catalog' AND mode='production' ORDER BY created_at DESC LIMIT 1"
+  ).first<any>();
+  if (latestCatalogSync?.created_at) {
+    const elapsed = Date.now() - Date.parse(String(latestCatalogSync.created_at));
+    if (Number.isFinite(elapsed) && elapsed >= 0 && elapsed < 5 * 60 * 1000) return;
+  }
+
   const bucket = Math.floor(Date.now() / 300000);
   const startedAt = new Date().toISOString();
   const lock = await env.DB.prepare(
