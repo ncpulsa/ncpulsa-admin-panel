@@ -31,7 +31,7 @@ export default function WhatsAppGatewayPanel({ request }: Props) {
         return;
       }
       const qrResult = await request('/api/whatsapp/qr');
-      setQr(qrResult.qr || qrResult.qr_data_url || '');
+      setQr(qrResult.qr_data_url || qrResult.qr || '');
     } catch (error: any) {
       setMessage(error.message || 'Gagal membaca status Gateway.');
     }
@@ -44,7 +44,7 @@ export default function WhatsAppGatewayPanel({ request }: Props) {
   useEffect(() => {
     if (!config?.configured) return;
     refreshStatus();
-    const timer = window.setInterval(refreshStatus, 3000);
+    const timer = window.setInterval(refreshStatus, 2500);
     return () => window.clearInterval(timer);
   }, [config?.configured]);
 
@@ -85,7 +85,8 @@ export default function WhatsAppGatewayPanel({ request }: Props) {
     setMessage('Meminta Gateway membuat QR…');
     setQr('');
     try {
-      await request('/api/whatsapp/connect', { method: 'POST', body: '{}' });
+      const result = await request('/api/whatsapp/connect', { method: 'POST', body: '{}' });
+      setMessage(result.message || 'Gateway sedang menyiapkan QR. Tunggu beberapa detik.');
       await refreshStatus();
     } catch (error: any) {
       setMessage(error.message || 'Gagal memulai koneksi WhatsApp.');
@@ -95,12 +96,12 @@ export default function WhatsAppGatewayPanel({ request }: Props) {
   }
 
   async function disconnect() {
-    if (!window.confirm('Putuskan WhatsApp yang tertaut?')) return;
+    if (!window.confirm('Putuskan WhatsApp dan hapus sesi tertaut agar bisa dipasangkan ulang?')) return;
     setBusy(true);
     try {
       await request('/api/whatsapp/disconnect', { method: 'POST', body: '{}' });
       setQr('');
-      setMessage('Sesi WhatsApp diputus.');
+      setMessage('Sesi WhatsApp diputus. Tekan Hubungkan WhatsApp untuk membuat QR baru.');
       await refreshStatus();
     } catch (error: any) {
       setMessage(error.message || 'Gagal memutus WhatsApp.');
@@ -151,13 +152,14 @@ export default function WhatsAppGatewayPanel({ request }: Props) {
         <div className="quote" style={{ marginTop: 16 }}>
           <b>Status koneksi WhatsApp</b>
           <span>{connected ? 'WhatsApp berhasil terhubung' : status?.connecting ? 'Sedang menghubungkan…' : 'Belum terhubung'}</span>
-          <small>{connected ? 'Nomor pengirim: ' + (status?.phoneNumber || status?.phone || 'Tidak terbaca') : 'Klik Hubungkan WhatsApp untuk membuat QR.'}</small>
+          <small>{connected ? 'Nomor pengirim: ' + (status?.phone || 'Tidak terbaca') : status?.qr_available ? 'QR siap dipindai.' : 'Gateway sedang menyiapkan koneksi atau menunggu QR.'}</small>
+          {status?.last_error && <small style={{ color: '#b45309', display: 'block', marginTop: 6 }}>Diagnostik: {status.last_error}</small>}
         </div>
 
         {!connected && <div style={{ display: 'grid', placeItems: 'center', padding: 20, minHeight: 230 }}>
           {qr
-            ? <><img src={qr} alt="QR WhatsApp" style={{ width: 'min(280px,75vw)', height: 'auto', borderRadius: 12, background: '#fff', padding: 10 }} /><b style={{ marginTop: 12 }}>Pindai dari WhatsApp di ponsel</b></>
-            : <p className="muted">QR akan muncul setelah tombol Hubungkan WhatsApp ditekan.</p>}
+            ? <><img src={qr} alt="QR WhatsApp" style={{ width: 'min(300px,75vw)', height: 'auto', borderRadius: 12, background: '#fff', padding: 10 }} /><b style={{ marginTop: 12 }}>Pindai dari WhatsApp di ponsel</b></>
+            : <p className="muted">{status?.connecting ? 'Menghubungkan ke WhatsApp dan menyiapkan QR…' : 'QR akan muncul otomatis setelah Gateway siap.'}</p>}
         </div>}
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
