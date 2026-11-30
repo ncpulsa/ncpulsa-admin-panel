@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyDigiflazzProductHealth } from '../src/product-health';
+import { classifyDigiflazzProductHealth, classifyDigiflazzFailureCode } from '../src/product-health';
 
 describe('Digiflazz product health classification', () => {
   it('marks a product normal when buyer and seller are active', () => {
@@ -27,5 +27,23 @@ describe('Digiflazz product health classification', () => {
 
   it('does not infer a failure when provider status fields are missing', () => {
     expect(classifyDigiflazzProductHealth({}).status).toBe('tidak_diketahui');
+  });
+});
+
+describe('Digiflazz transaction failure-code health signals', () => {
+  it('maps documented product outage codes to Gangguan', () => {
+    expect(classifyDigiflazzFailureCode('55')?.status).toBe('gangguan');
+    expect(classifyDigiflazzFailureCode('71')?.status).toBe('gangguan');
+    expect(classifyDigiflazzFailureCode('70')?.status).toBe('gangguan');
+  });
+
+  it('maps stock exhaustion to Stok habis', () => {
+    expect(classifyDigiflazzFailureCode('68')?.status).toBe('stok_habis');
+  });
+
+  it('does not misclassify customer, balance, signature, or router errors as product outages', () => {
+    for (const rc of ['41', '44', '45', '51', '52', '54', '99']) {
+      expect(classifyDigiflazzFailureCode(rc)).toBeNull();
+    }
   });
 });
