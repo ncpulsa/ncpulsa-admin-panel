@@ -1,5 +1,5 @@
 import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret,isAllowedAppOrigin} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import transactionAdminRoutes from './transaction-admin';import {notifyMember,sendBroadcastPush} from './firebase-push';
-import {reconcilePendingDigiflazz} from './digiflazz-reconcile';
+// Automatic prepaid transaction retries are intentionally disabled. Pending orders require manual status review.
 import {generateGeminiContent} from './gemini-support';
 import emailRoutes, { memberEmailRoutes } from './email';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
@@ -413,5 +413,5 @@ async function cleanupSupportHistory(env:Env):Promise<void>{
  ]);
 }
 export default {fetch:app.fetch,async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){ctx.waitUntil(Promise.all([
- cleanupSupportHistory(env),cleanupOperationalHistory(env),reconcilePendingDigiflazz(env)
+ cleanupSupportHistory(env),cleanupOperationalHistory(env)
  ]));}};
