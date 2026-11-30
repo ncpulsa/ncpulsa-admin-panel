@@ -1305,7 +1305,45 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         }
         if (selectedCategory == null) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawBehind {
+                        // Motif vektor ringan: tidak memakai bitmap atau aset gambar tambahan.
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(0xFFE8FAFC),
+                                    Color(0xFFF2FAFC),
+                                    Color(0xFFE7F7FA)
+                                )
+                            )
+                        )
+                        val motif = Color(0xFF17A2B8).copy(alpha = 0.13f)
+                        val dot = Color(0xFF17A2B8).copy(alpha = 0.17f)
+                        for (row in 0..12) {
+                            for (column in 0..7) {
+                                drawCircle(
+                                    color = dot,
+                                    radius = if ((row + column) % 3 == 0) 2.2.dp.toPx() else 1.5.dp.toPx(),
+                                    center = androidx.compose.ui.geometry.Offset(
+                                        x = (column * 46 + if (row % 2 == 0) 8 else 25).dp.toPx(),
+                                        y = (row * 38 + 12).dp.toPx()
+                                    )
+                                )
+                            }
+                        }
+                        val waveOne = Path().apply {
+                            moveTo(0f, size.height * 0.28f)
+                            cubicTo(size.width * 0.28f, size.height * 0.18f, size.width * 0.62f, size.height * 0.40f, size.width, size.height * 0.27f)
+                        }
+                        val waveTwo = Path().apply {
+                            moveTo(0f, size.height * 0.72f)
+                            cubicTo(size.width * 0.32f, size.height * 0.58f, size.width * 0.68f, size.height * 0.88f, size.width, size.height * 0.70f)
+                        }
+                        drawPath(waveOne, color = motif, style = Stroke(width = 7.dp.toPx()))
+                        drawPath(waveTwo, color = motif, style = Stroke(width = 5.dp.toPx()))
+                    }
+                    .padding(horizontal = 6.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Menu prabayar dipisah dari pascabayar, dengan warna asli NcPulsa.
