@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
 import { audit } from './security';
-import { getDigiflazzCredentials, requestDigiflazzPostpaidStatus, parseDigiflazzPayment, logDigiflazzRequest } from './digiflazz-service';
+import { getDigiflazzCredentials, requestDigiflazzPrepaid, requestDigiflazzPostpaidStatus, parseDigiflazzPayment, logDigiflazzRequest, reserveDigiflazzStatusCheck } from './digiflazz-service';
 import { settleTransaction } from './transaction-settlement';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
@@ -9,7 +9,7 @@ const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 router.post('/:id/recheck', async c => {
   const id = c.req.param('id');
   const tx = await c.env.DB.prepare(`
-    SELECT t.id,t.status,t.provider_mode,t.provider_ref,t.destination,p.provider_sku,p.product_type
+    SELECT t.id,t.status,t.provider_mode,t.provider_ref,t.destination,t.created_at,p.provider_sku,p.product_type
     FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.id=?
   `).bind(id).first<any>();
   if (!tx) return c.json({ error: 'Transaksi tidak ditemukan' }, 404);
@@ -18,14 +18,15 @@ router.post('/:id/recheck', async c => {
     return c.json({ error: 'Data transaksi produksi tidak lengkap; status tidak dapat dicek ke Digiflazz' }, 400);
 
   const postpaid = String(tx.product_type || '').toLowerCase() === 'postpaid';
-  // Digiflazz prepaid's transaction endpoint is not a read-only status inquiry.
-  // Never call it again for a pending order: doing so could resubmit a paid order.
-  // Prepaid pending orders are resolved by the authenticated webhook or reviewed manually.
-  if (!postpaid) {
-    return c.json({
-      error: 'Pengecekan ulang prabayar melalui API dinonaktifkan untuk mencegah pengiriman transaksi ganda. Tunggu webhook Digiflazz atau lakukan pemeriksaan manual sebelum mengambil keputusan.'
-    }, 409);
-  }
+  // Digiflazz permits a status check by repeating the original request with the same ref_id.
+  // Never generate a new ref_id here. The provider warns against checks <1 minute apart
+  // and checks older than 90 days can create a new prepaid transaction.
+  const createdAt = Date.parse(String(tx.created_at || ''));
+  const ageMs = Date.now() - createdAt;
+  if (!Number.isFinite(createdAt) || ageMs < -5 * 60 * 1000)
+    return c.json({ error: 'Waktu transaksi tidak valid; status tidak dikirim ke Digiflazz.' }, 409);
+  if (ageMs > 90 * 24 * 60 * 60 * 1000)
+    return c.json({ error: 'Transaksi sudah lebih dari 90 hari. Cek ulang API diblokir agar tidak membuat transaksi baru di Digiflazz.' }, 409);
 
   const gate = await c.env.DB.prepare("SELECT production_enabled FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>();
   if (Number(gate?.production_enabled || 0) !== 1)
@@ -34,13 +35,18 @@ router.post('/:id/recheck', async c => {
   const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.configured) return c.json({ error: 'Kredensial Digiflazz Production belum lengkap' }, 503);
 
+  const logRef = 'status-check:' + String(tx.provider_ref);
+  const reserved = await reserveDigiflazzStatusCheck(c.env.DB, String(tx.provider_ref));
+  if (!reserved)
+    return c.json({ error: 'Cek status dibatasi minimal 1 menit sekali untuk mencegah race condition. Tunggu hingga 1 menit sejak pengecekan terakhir.' }, 429);
+
   const started = Date.now();
   try {
-    const outcome: any = await requestDigiflazzPostpaidStatus(
-      credentials, String(tx.provider_sku), String(tx.destination), String(tx.provider_ref), c.env
-    );
-    await logDigiflazzRequest(c.env.DB, String(tx.provider_ref), outcome.httpStatus, outcome.raw, Date.now() - started);
-    const parsed = parseDigiflazzPayment(outcome.httpStatus, outcome.raw);
+    const outcome: any = postpaid
+      ? await requestDigiflazzPostpaidStatus(credentials, String(tx.provider_sku), String(tx.destination), String(tx.provider_ref), c.env)
+      : await requestDigiflazzPrepaid(credentials, String(tx.provider_sku), String(tx.destination), String(tx.provider_ref), c.env);
+    await logDigiflazzRequest(c.env.DB, logRef, outcome.httpStatus, outcome.raw, Date.now() - started);
+    const parsed = outcome.parsed || parseDigiflazzPayment(outcome.httpStatus, outcome.raw);
 
     let settled = false;
     if (parsed.status === 'success' || parsed.status === 'failed') {
@@ -57,7 +63,7 @@ router.post('/:id/recheck', async c => {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Gagal menghubungi Digiflazz';
-    await logDigiflazzRequest(c.env.DB, String(tx.provider_ref), 0, 'STATUS_CHECK_ERROR: ' + message.slice(0, 1000), Date.now() - started).catch(() => undefined);
+    await logDigiflazzRequest(c.env.DB, logRef, 0, 'STATUS_CHECK_ERROR: ' + message.slice(0, 1000), Date.now() - started).catch(() => undefined);
     return c.json({ error: message }, 502);
   }
 });
