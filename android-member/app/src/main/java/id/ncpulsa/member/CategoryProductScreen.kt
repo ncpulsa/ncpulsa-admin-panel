@@ -694,7 +694,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 )
                                 Text(
                                     args.plnInquiry.optString("customer_no").ifBlank { args.destination },
-                                    modifier = Modifier.weight(0.62f),
+                                    modifier = Modifier.weight(0.58f),
                                     color = Color(0xFF263238),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -706,7 +706,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     "Nama Pelanggan",
-                                    modifier = Modifier.weight(0.38f),
+                                    modifier = Modifier.weight(0.42f),
                                     color = Color(0xFF475569),
                                     fontSize = 12.sp
                                 )
