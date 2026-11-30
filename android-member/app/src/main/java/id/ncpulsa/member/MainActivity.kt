@@ -889,8 +889,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     }
     // Refresh the member catalogue periodically so provider-health labels stay current.
     // This only reads NcPulsa's cached API data; the APK never calls Digiflazz directly.
-    LaunchedEffect(token, isOnline, selectedCategory) {
-        if (token.isNullOrBlank() || !isOnline || selectedCategory == "Omni Pascabayar") return@LaunchedEffect
+    LaunchedEffect(token, selectedCategory) {
+        if (token.isNullOrBlank() || selectedCategory == "Omni Pascabayar") return@LaunchedEffect
         while (true) {
             delay(5L * 60L * 1000L)
             productRefresh += 1
