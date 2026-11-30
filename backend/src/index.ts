@@ -1,5 +1,6 @@
 import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret,isAllowedAppOrigin} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import transactionAdminRoutes from './transaction-admin';import {notifyMember,sendBroadcastPush} from './firebase-push';
-// Automatic prepaid transaction retries are intentionally disabled. Pending orders require manual status review.
+// Automatic order retries remain disabled; scheduled status reconciliation only checks the original Digiflazz ref_id.
+import {reconcilePendingDigiflazzTransactions} from './digiflazz-auto-recheck';
 import {generateGeminiContent} from './gemini-support';
 import emailRoutes, { memberEmailRoutes } from './email';
 import whatsappRoutes from './whatsapp';
@@ -421,6 +422,4 @@ async function cleanupSupportHistory(env:Env):Promise<void>{
   env.DB.prepare('DELETE FROM support_tickets WHERE rowid IN (SELECT rowid FROM support_tickets WHERE datetime(updated_at) < datetime(?) ORDER BY datetime(updated_at) ASC LIMIT 500)').bind(cutoff)
  ]);
 }
-export default {fetch:app.fetch,async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){ctx.waitUntil(Promise.all([
- cleanupSupportHistory(env),cleanupOperationalHistory(env),refreshDigiflazzProductHealth(env)
- ]));}};
+export default {fetch:app.fetch,async scheduled(event:ScheduledController,env:Env,ctx:ExecutionContext){const tasks:Promise<unknown>[]=[reconcilePendingDigiflazzTransactions(env)];if(event.cron==='*/5 * * * *'){tasks.push(cleanupSupportHistory(env),cleanupOperationalHistory(env),refreshDigiflazzProductHealth(env));}ctx.waitUntil(Promise.all(tasks));}};
