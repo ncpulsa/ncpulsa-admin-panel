@@ -1,6 +1,6 @@
 # NcPulsa Android APK Build Rules
 
-These rules are the source-of-truth for all future NcPulsa Member APK builds.
+These rules are the source-of-truth for all future NcPulsa Member APK builds. Follow them for every Android change, not only release tasks.
 
 ## Mandatory version source
 - Set `versionName` and `versionCode` only in `android-member/app/build.gradle.kts`.
@@ -27,6 +27,19 @@ These rules are the source-of-truth for all future NcPulsa Member APK builds.
 - Keep the package ID `id.ncpulsa.member` unchanged unless the owner explicitly requests a package migration.
 - Preserve existing app features, assets, and project structure. Do not change backend/provider/transaction configuration as part of an APK-only task.
 - Treat a failed or incomplete workflow as not ready to distribute. Never claim a build is successful until all required checks above pass.
+- For every code change, inspect the actual diff, run the relevant tests/build, and verify the resulting main-branch commit. Do not report work as completed based only on a PR being created or merged.
+
+## Android icon and asset standards
+- Keep the NcPulsa visual identity consistent with the app's blue/teal palette. Use the established theme colors (including teal `#17A2B8`) rather than introducing unrelated icon colors.
+- Use Android Vector Drawable XML for standalone Android icons wherever possible. This includes launcher/adaptive icon foreground artwork, notification icons, navigation icons, category/menu icons, and action/status icons.
+- Do not add PNG/JPG/WebP files for icons that can be represented cleanly as vector paths. Avoid duplicate raster and vector versions of the same icon.
+- Use XML resources in `res/drawable` or `res/drawable-anydpi` as appropriate; use adaptive icon XML resources for launcher icons where supported. Ensure foreground/background and monochrome variants are valid for the relevant Android launcher versions.
+- Replace icon references consistently throughout the app and remove obsolete icon resources only after confirming there are no remaining references.
+- Inventory and audit every icon location before declaring the migration complete: launcher, notification, bottom navigation, home shortcuts, category tiles, product/provider marks, buttons, dialogs, history/status indicators, and profile/settings.
+- Jetpack Compose icons drawn with vector paths are also resolution-independent, but when the explicit project requirement is XML resources, prefer referencing the shared Vector Drawable XML resources rather than creating a second independent icon set in Compose.
+- Do not convert photographic, branded provider artwork, or complex illustrations into crude XML paths if that damages their appearance. Keep those as optimized WebP only when they are genuine illustrations/images rather than UI icons, and document the exception.
+- After changing icons, check light/dark surfaces, tint behavior, sizing, alignment, accessibility descriptions, and rendering on different densities. Confirm no icon is clipped or invisible.
+- Do not claim “all icons converted to XML” until the full icon inventory has been checked and remaining exceptions are documented.
 
 ## Responsive UI standards for every Android release
 - Treat phones with compact widths, different pixel densities, and larger Android font scales as supported layouts—not as exceptions.
