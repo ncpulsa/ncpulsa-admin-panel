@@ -71,6 +71,11 @@ export default function ProductPanel() {
     finally { setLoading(false); }
   }
   useEffect(() => { refresh(); }, []);
+  // Keep the admin's health indicators in sync with the five-minute provider monitor.
+  useEffect(() => {
+    const timer = window.setInterval(() => { refresh().catch(() => undefined); }, 5 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const categoryNames = useMemo(() => new Map(categories.map(c => [c.id, c.name])), [categories]);
   const categoryNumbers = useMemo(() => new Map(categories.map((c, i) => [c.id, i + 1])), [categories]);
