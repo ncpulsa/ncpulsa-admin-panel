@@ -703,31 +703,33 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                     softWrap = false
                                 )
                             }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
                                     "Nama Pelanggan",
-                                    modifier = Modifier.weight(0.42f),
+                                    modifier = Modifier.width(112.dp),
                                     color = Color(0xFF475569),
-                                    fontSize = 12.sp
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
-                                Box(
-                                    modifier = Modifier.weight(0.58f).fillMaxWidth(),
-                                    contentAlignment = Alignment.CenterEnd
-                                ) {
-                                    Text(
-                                        args.plnInquiry.optString("customer_name").ifBlank { "-" },
-                                        modifier = Modifier.fillMaxWidth().basicMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            initialDelayMillis = 1000
-                                        ),
-                                        color = Color(0xFF16803C),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.End,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    args.plnInquiry.optString("customer_name").ifBlank { "-" },
+                                    modifier = Modifier.weight(1f).basicMarquee(
+                                        iterations = Int.MAX_VALUE,
+                                        initialDelayMillis = 1000,
+                                        velocity = 24.dp
+                                    ),
+                                    color = Color(0xFF16803C),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.End,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
                         }
                     }
