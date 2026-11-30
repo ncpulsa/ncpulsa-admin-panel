@@ -48,11 +48,14 @@ const PRODUCT_FAILURE_CODES: Record<string, { status: 'gangguan' | 'stok_habis';
   '71': { status: 'gangguan', message: 'Produk sedang tidak stabil.' }
 };
 
+export function classifyDigiflazzFailureCode(rcValue: unknown): { status: 'gangguan' | 'stok_habis'; message: string } | null {
+  return PRODUCT_FAILURE_CODES[String(rcValue ?? '').trim()] || null;
+}
+
 /** Record only documented SKU-level failure codes from a real provider response. */
 export async function markDigiflazzProductFailure(db: D1Database, skuValue: string, rcValue: unknown): Promise<void> {
   const sku = String(skuValue || '').trim();
-  const rc = String(rcValue ?? '').trim();
-  const failure = PRODUCT_FAILURE_CODES[rc];
+  const failure = classifyDigiflazzFailureCode(rcValue);
   if (!sku || sku.length > 100 || !failure) return;
   const now = new Date().toISOString();
   const failureUntil = new Date(Date.now() + 15 * 60 * 1000).toISOString();
