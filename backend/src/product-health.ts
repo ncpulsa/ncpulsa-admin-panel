@@ -36,6 +36,39 @@ export function classifyDigiflazzProductHealth(row: any): DigiflazzProductHealth
   return { status, message, buyer, seller, stock, unlimited };
 }
 
+const PRODUCT_FAILURE_CODES: Record<string, { status: 'gangguan' | 'stok_habis'; message: string }> = {
+  '43': { status: 'gangguan', message: 'SKU tidak ditemukan atau dinonaktifkan di Digiflazz.' },
+  '53': { status: 'gangguan', message: 'Produk seller sedang tidak tersedia.' },
+  '55': { status: 'gangguan', message: 'Produk sedang mengalami gangguan.' },
+  '58': { status: 'gangguan', message: 'Produk sedang dalam jadwal cut off.' },
+  '62': { status: 'gangguan', message: 'Seller sedang mengalami gangguan.' },
+  '66': { status: 'gangguan', message: 'Seller sedang melakukan perbaikan sistem/cut off.' },
+  '68': { status: 'stok_habis', message: 'Stok produk sedang habis.' },
+  '70': { status: 'gangguan', message: 'Biller mengalami timeout.' },
+  '71': { status: 'gangguan', message: 'Produk sedang tidak stabil.' }
+};
+
+/** Record only documented SKU-level failure codes from a real provider response. */
+export async function markDigiflazzProductFailure(db: D1Database, skuValue: string, rcValue: unknown): Promise<void> {
+  const sku = String(skuValue || '').trim();
+  const rc = String(rcValue ?? '').trim();
+  const failure = PRODUCT_FAILURE_CODES[rc];
+  if (!sku || sku.length > 100 || !failure) return;
+  const now = new Date().toISOString();
+  const failureUntil = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+  await db.batch([
+    db.prepare(`INSERT INTO provider_product_health(
+      provider_sku,status,message,buyer_product_status,seller_product_status,stock,unlimited_stock,checked_at,failure_until
+    ) VALUES(?,?,?,NULL,NULL,NULL,0,?,?)
+    ON CONFLICT(provider_sku) DO UPDATE SET
+      status=excluded.status,message=excluded.message,
+      checked_at=excluded.checked_at,failure_until=excluded.failure_until`)
+      .bind(sku, failure.status, failure.message, now, failureUntil),
+    db.prepare('UPDATE products SET provider_active=0,updated_at=? WHERE provider_sku=?')
+      .bind(now, sku)
+  ]);
+}
+
 /**
  * Read-only catalogue health monitor. It never sends a purchase or status-check
  * transaction. One full catalogue refresh per five-minute cron bucket is allowed.
@@ -84,11 +117,13 @@ export async function refreshDigiflazzProductHealth(env: Env): Promise<void> {
         provider_sku,status,message,buyer_product_status,seller_product_status,stock,unlimited_stock,checked_at
       ) VALUES(?,?,?,?,?,?,?,?)
       ON CONFLICT(provider_sku) DO UPDATE SET
-        status=excluded.status,message=excluded.message,
+        status=CASE WHEN provider_product_health.failure_until IS NOT NULL AND datetime(provider_product_health.failure_until)>datetime('now') THEN provider_product_health.status ELSE excluded.status END,
+        message=CASE WHEN provider_product_health.failure_until IS NOT NULL AND datetime(provider_product_health.failure_until)>datetime('now') THEN provider_product_health.message ELSE excluded.message END,
         buyer_product_status=excluded.buyer_product_status,
         seller_product_status=excluded.seller_product_status,
         stock=excluded.stock,unlimited_stock=excluded.unlimited_stock,
-        checked_at=excluded.checked_at`)
+        checked_at=excluded.checked_at,
+        failure_until=CASE WHEN provider_product_health.failure_until IS NOT NULL AND datetime(provider_product_health.failure_until)>datetime('now') THEN provider_product_health.failure_until ELSE NULL END`)
         .bind(item.sku, item.status, item.message,
           item.buyer === true || item.buyer === 1 ? 1 : item.buyer === false || item.buyer === 0 ? 0 : null,
           item.seller === true || item.seller === 1 ? 1 : item.seller === false || item.seller === 0 ? 0 : null,
@@ -103,8 +138,11 @@ export async function refreshDigiflazzProductHealth(env: Env): Promise<void> {
     const activeUpdates = [...bySku.values()]
       .filter(item => item.status === 'normal' || item.status === 'gangguan' || item.status === 'stok_habis')
       .map((item) =>
-        env.DB.prepare('UPDATE products SET provider_active=?,updated_at=? WHERE provider_sku=?')
-          .bind(item.status === 'normal' ? 1 : 0, checkedAt, item.sku)
+        env.DB.prepare(`UPDATE products SET provider_active=CASE
+          WHEN (SELECT status FROM provider_product_health WHERE provider_sku=?)='normal' THEN 1
+          WHEN (SELECT status FROM provider_product_health WHERE provider_sku=?) IN ('gangguan','stok_habis') THEN 0
+          ELSE provider_active END,updated_at=? WHERE provider_sku=?`)
+          .bind(item.sku, item.sku, checkedAt, item.sku)
       );
     for (let i = 0; i < activeUpdates.length; i += 80) {
       await env.DB.batch(activeUpdates.slice(i, i + 80));
