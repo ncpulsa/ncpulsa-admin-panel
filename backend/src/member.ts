@@ -338,7 +338,7 @@ routes.get('/products/version', async c => {
     SELECT
       (SELECT COUNT(*) FROM products p JOIN categories cat ON cat.id=p.category_id
         WHERE p.status='active' AND p.provider_sku IS NOT NULL AND cat.status='active'
-          AND (p.provider_active=1 OR EXISTS(SELECT 1 FROM provider_product_health h WHERE h.provider_sku=p.provider_sku AND h.status IN ('gangguan','stok_habis')))) AS product_count,
+          AND (p.provider_active=1 OR EXISTS(SELECT 1 FROM provider_product_health h WHERE h.provider_sku=p.provider_sku))) AS product_count,
       (SELECT COUNT(*) FROM categories WHERE status='active') AS category_count,
       (SELECT COUNT(*) FROM price_rules) AS rule_count,
       COALESCE((SELECT MAX(updated_at) FROM products), '') AS products_updated,
@@ -456,7 +456,7 @@ routes.get('/products', async c => {
     JOIN users u ON u.id=?
     LEFT JOIN provider_product_health h ON h.provider_sku=p.provider_sku
     WHERE p.status='active' AND c.status='active' AND p.provider_sku IS NOT NULL
-      AND (p.provider_active=1 OR (h.status IN ('gangguan','stok_habis') AND datetime(h.checked_at)>=datetime('now','-15 minutes')))
+      AND (p.provider_active=1 OR h.provider_sku IS NOT NULL)
     ORDER BY c.sort_order,p.name`).bind(member.id).all();
   c.header('Cache-Control', 'private, no-store, max-age=0');
   c.header('Vary', 'Authorization');
