@@ -1236,15 +1236,15 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         if (backgroundHeight > 0f) {
                             drawRect(
                                 brush = Brush.verticalGradient(
-                                    colors = listOf(Color(0xFFE8FAFC), Color(0xFFF2FAFC), Color(0xFFE7F7FA)),
+                                    colors = listOf(Color(0xFFD9EFF8), Color(0xFFCBE7F4), Color(0xFFD4ECF6)),
                                     startY = backgroundStartY,
                                     endY = size.height
                                 ),
                                 topLeft = androidx.compose.ui.geometry.Offset(0f, backgroundStartY),
                                 size = androidx.compose.ui.geometry.Size(size.width, backgroundHeight)
                             )
-                            val motif = Color(0xFF078BA3).copy(alpha = 0.36f)
-                            val dot = Color(0xFF078BA3).copy(alpha = 0.42f)
+                            val motif = Color(0xFF087FA5).copy(alpha = 0.42f)
+                            val dot = Color(0xFF087FA5).copy(alpha = 0.48f)
                             for (row in 0..18) {
                                 for (column in 0..7) {
                                     drawCircle(
