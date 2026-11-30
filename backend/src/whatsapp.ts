@@ -1,0 +1,10 @@
+import {Hono} from 'hono';import type {Env} from './types';import {auth} from './security';
+const r=new Hono<{Bindings:Env;Variables:{admin:any}}>();r.use('*',auth);
+async function call(env:Env,path:string,method='GET'){const base=String(env.WHATSAPP_GATEWAY_URL||'').trim(),secret=String(env.WHATSAPP_GATEWAY_SECRET||'');if(!base||secret.length<32)throw Error('NOT_CONFIGURED');let u:URL;try{u=new URL(base)}catch{throw Error('BAD_URL')}if(u.protocol!=='https:')throw Error('HTTPS_REQUIRED');const x=await fetch(new URL(path,u),{method,headers:{'X-NcPulsa-Gateway-Secret':secret,'Content-Type':'application/json'},body:method==='POST'?'{}':undefined,signal:AbortSignal.timeout(12000)});const d=await x.json().catch(()=>({}));if(!x.ok)throw Error('GATEWAY_'+x.status);return d;}
+function denied(c:any){return c.get('admin')?.role!=='Super Admin'}
+function fail(c:any,e:any){console.error('WHATSAPP_GATEWAY',e);if(e?.message==='NOT_CONFIGURED')return c.json({error:'Gateway belum dikonfigurasi di Cloudflare Worker.'},503);if(['BAD_URL','HTTPS_REQUIRED'].includes(e?.message))return c.json({error:'URL gateway harus HTTPS yang valid.'},503);return c.json({error:'Gateway tidak dapat dihubungi. Periksa layanan FadeHost.'},502)}
+r.get('/status',async c=>{if(denied(c))return c.json({error:'Hanya Super Admin.'},403);try{return c.json(await call(c.env,'/status'))}catch(e){return fail(c,e)}});
+r.get('/qr',async c=>{if(denied(c))return c.json({error:'Hanya Super Admin.'},403);try{c.header('Cache-Control','no-store');return c.json(await call(c.env,'/qr'))}catch(e){return fail(c,e)}});
+r.post('/connect',async c=>{if(denied(c))return c.json({error:'Hanya Super Admin.'},403);try{return c.json(await call(c.env,'/connect','POST'))}catch(e){return fail(c,e)}});
+r.post('/disconnect',async c=>{if(denied(c))return c.json({error:'Hanya Super Admin.'},403);try{return c.json(await call(c.env,'/disconnect','POST'))}catch(e){return fail(c,e)}});
+export default r;
