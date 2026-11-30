@@ -1244,13 +1244,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                 topLeft = androidx.compose.ui.geometry.Offset(0f, backgroundStartY),
                                 size = androidx.compose.ui.geometry.Size(size.width, backgroundHeight)
                             )
-                            val motif = Color(0xFF17A2B8).copy(alpha = 0.13f)
-                            val dot = Color(0xFF17A2B8).copy(alpha = 0.17f)
+                            val motif = Color(0xFF17A2B8).copy(alpha = 0.22f)
+                            val dot = Color(0xFF17A2B8).copy(alpha = 0.29f)
                             for (row in 0..18) {
                                 for (column in 0..7) {
                                     drawCircle(
                                         color = dot,
-                                        radius = if ((row + column) % 3 == 0) 2.2.dp.toPx() else 1.5.dp.toPx(),
+                                        radius = if ((row + column) % 3 == 0) 2.8.dp.toPx() else 1.9.dp.toPx(),
                                         center = androidx.compose.ui.geometry.Offset(
                                             x = (column * 46 + if (row % 2 == 0) 8 else 25).dp.toPx(),
                                             y = backgroundStartY + (row * 38 + 12).dp.toPx()
@@ -1266,8 +1266,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                 moveTo(0f, backgroundStartY + backgroundHeight * 0.70f)
                                 cubicTo(size.width * 0.32f, backgroundStartY + backgroundHeight * 0.56f, size.width * 0.68f, backgroundStartY + backgroundHeight * 0.84f, size.width, backgroundStartY + backgroundHeight * 0.68f)
                             }
-                            drawPath(waveOne, color = motif, style = Stroke(width = 7.dp.toPx()))
-                            drawPath(waveTwo, color = motif, style = Stroke(width = 5.dp.toPx()))
+                            drawPath(waveOne, color = motif, style = Stroke(width = 9.dp.toPx()))
+                            drawPath(waveTwo, color = motif, style = Stroke(width = 7.dp.toPx()))
                         }
                     }
                 }
