@@ -4,6 +4,7 @@ import { hashPassword, verifyPassword, createSession, readSession, refreshSessio
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus, requestDigiflazzPlnInquiry } from './digiflazz-service';
 import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
 import { notifyMember } from './firebase-push';
+import { markDigiflazzProductFailure } from './product-health';
 import { generateGeminiContent } from './gemini-support';
 
 async function productionGate(db: D1Database): Promise<boolean> {
@@ -337,11 +338,12 @@ routes.get('/products/version', async c => {
   const state = await c.env.DB.prepare(`
     SELECT
       (SELECT COUNT(*) FROM products p JOIN categories cat ON cat.id=p.category_id
-        WHERE p.status='active' AND p.provider_active=1 AND p.provider_sku IS NOT NULL
-          AND cat.status='active') AS product_count,
+        WHERE p.status='active' AND p.provider_sku IS NOT NULL AND cat.status='active'
+          AND (p.provider_active=1 OR EXISTS(SELECT 1 FROM provider_product_health h WHERE h.provider_sku=p.provider_sku))) AS product_count,
       (SELECT COUNT(*) FROM categories WHERE status='active') AS category_count,
       (SELECT COUNT(*) FROM price_rules) AS rule_count,
       COALESCE((SELECT MAX(updated_at) FROM products), '') AS products_updated,
+      COALESCE((SELECT MAX(checked_at) FROM provider_product_health), '') AS health_updated,
       COALESCE((SELECT MAX(updated_at) FROM categories), '') AS categories_updated,
       COALESCE((SELECT MAX(updated_at) FROM price_rules), '') AS rules_updated,
       (SELECT COUNT(*) FROM user_prices WHERE user_id=?) AS member_price_count,
@@ -355,6 +357,7 @@ routes.get('/products/version', async c => {
     state?.category_count || 0,
     state?.rule_count || 0,
     state?.products_updated || '',
+    state?.health_updated || '',
     state?.categories_updated || '',
     state?.rules_updated || '',
     state?.member_price_count || 0,
@@ -445,11 +448,24 @@ routes.get('/products', async c => {
         ELSE p.selling_price
       END)
     ) AS selling_price,
-    p.product_type,c.name category,c.slug category_slug
+    p.product_type,c.name category,c.slug category_slug,p.provider_active,
+    CASE
+      WHEN p.provider_active=0 AND (h.status IS NULL OR h.status='normal') THEN 'gangguan'
+      WHEN h.status IS NOT NULL THEN h.status
+      ELSE 'tidak_diketahui'
+    END AS availability_status,
+    CASE
+      WHEN p.provider_active=0 AND (h.status IS NULL OR h.status='normal') THEN 'Produk dinonaktifkan dari katalog Digiflazz.'
+      WHEN h.status IS NOT NULL THEN h.message
+      ELSE 'Status produk belum diperbarui. Periksa kembali sebelum membeli.'
+    END AS availability_message,
+    h.checked_at AS health_checked_at
     FROM products p
     JOIN categories c ON c.id=p.category_id
     JOIN users u ON u.id=?
-    WHERE p.status='active' AND c.status='active' AND p.provider_active=1 AND p.provider_sku IS NOT NULL
+    LEFT JOIN provider_product_health h ON h.provider_sku=p.provider_sku
+    WHERE p.status='active' AND c.status='active' AND p.provider_sku IS NOT NULL
+      AND (p.provider_active=1 OR h.provider_sku IS NOT NULL)
     ORDER BY c.sort_order,p.name`).bind(member.id).all();
   c.header('Cache-Control', 'private, no-store, max-age=0');
   c.header('Vary', 'Authorization');
@@ -591,7 +607,8 @@ function safeIdempotencyKey(value: unknown): string {
 }
 
 export async function memberQuote(db: D1Database, userId: string, productId: string) {
-  const row = await db.prepare(`SELECT p.*,u.level FROM products p JOIN users u ON u.id=? JOIN categories c ON c.id=p.category_id WHERE p.id=? AND p.status='active' AND c.status='active' AND p.provider_active=1 AND u.status='active'`)
+  const row = await db.prepare(`SELECT p.*,u.level FROM products p JOIN users u ON u.id=? JOIN categories c ON c.id=p.category_id WHERE p.id=? AND p.status='active' AND c.status='active' AND p.provider_active=1 AND u.status='active'
+      AND NOT EXISTS(SELECT 1 FROM provider_product_health h WHERE h.provider_sku=p.provider_sku AND h.status IN ('gangguan','stok_habis'))`)
     .bind(userId, productId).first<any>();
   if (!row || !row.provider_sku) throw new Error('Produk tidak tersedia untuk transaksi Digiflazz API.');
   const custom = await db.prepare('SELECT selling_price FROM user_prices WHERE user_id=? AND product_id=?')
@@ -676,6 +693,13 @@ routes.post('/transactions', async c => {
     await logDigiflazzRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed') {
       await settleTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'digiflazz_response', c.env);
+      if (outcome.parsed.status === 'failed') {
+        try {
+          await markDigiflazzProductFailure(c.env.DB, String(quote.product.provider_sku), outcome.parsed.data?.rc);
+        } catch (healthError) {
+          console.error('DIGIFLAZZ_PRODUCT_HEALTH_RECORD_ERROR', healthError instanceof Error ? healthError.message : String(healthError));
+        }
+      }
     } else {
       // Keep the wallet reserved, but expose the actual provider response instead of implying acceptance.
       await c.env.DB.prepare('UPDATE transactions SET provider_message=?,updated_at=? WHERE id=? AND status="pending"')

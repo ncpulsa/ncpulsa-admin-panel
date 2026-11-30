@@ -2,6 +2,7 @@ import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from 
 // Automatic prepaid transaction retries are intentionally disabled. Pending orders require manual status review.
 import {generateGeminiContent} from './gemini-support';
 import emailRoutes, { memberEmailRoutes } from './email';
+import {refreshDigiflazzProductHealth} from './product-health';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token' ,'X-Callback-Secret','X-Hub-Signature']}));
 app.use('/api/*',async(c,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(c.req.method)){const path=new URL(c.req.url).pathname,origin=c.req.header('Origin');const externalCallback=path==='/api/auth/bootstrap'||path==='/api/provider/digiflazz/webhook';if(path.startsWith('/api/member/'))return next();if(!externalCallback&&!isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS))return c.json({error:'Origin tidak diizinkan atau tidak tersedia'},403);}await next();});
@@ -177,10 +178,15 @@ for(const resource of resources){
    ]);
    return c.json({items:rows.results,total:Number(total?.total||0),limit,offset,filters:{status,from,to}});
   }
+  if(resource==='products'){
+   // Include provider-inactive SKUs so admins can see why they are unavailable.
+   // Health is joined by provider SKU; manual products remain visible as unknown.
+   const rows=await c.env.DB.prepare(`SELECT p.*,h.status AS availability_status,h.message AS availability_message,h.checked_at AS availability_checked_at,h.stock AS availability_stock FROM products p LEFT JOIN provider_product_health h ON h.provider_sku=p.provider_sku ORDER BY p.created_at DESC LIMIT ? OFFSET ?`).bind(limit,offset).all();
+   return c.json({items:rows.results,limit,offset});
+  }
   const select=resource==='users'?'u.id,u.username,u.email,u.phone,u.name,u.level,u.status,u.upline_id,u.created_at,u.updated_at,COALESCE(w.balance,0) balance':'*';
   const source=resource==='users'?'users u LEFT JOIN wallets w ON w.user_id=u.id':resource;
-  const productFilter = resource==='products' ? ' WHERE provider_active=1 OR provider_sku IS NULL' : '';
-  const rows=await c.env.DB.prepare('SELECT '+select+' FROM '+source+productFilter+' ORDER BY created_at DESC LIMIT ? OFFSET ?').bind(limit,offset).all();
+  const rows=await c.env.DB.prepare('SELECT '+select+' FROM '+source+' ORDER BY created_at DESC LIMIT ? OFFSET ?').bind(limit,offset).all();
   return c.json({items:rows.results,limit,offset});
  });
 }
@@ -400,6 +406,8 @@ async function cleanupOperationalHistory(env:Env):Promise<void>{
  const purge=(table:string,days:number)=>env.DB.prepare('DELETE FROM '+table+' WHERE rowid IN (SELECT rowid FROM '+table+' WHERE datetime(created_at) < datetime(?) ORDER BY datetime(created_at) ASC LIMIT 500)').bind(cutoff(days));
  await env.DB.batch([
   purge('provider_request_logs',30),purge('transaction_logs',30),purge('sync_logs',30),
+  env.DB.prepare('DELETE FROM provider_product_health_runs WHERE rowid IN (SELECT rowid FROM provider_product_health_runs WHERE datetime(started_at) < datetime(\'now\',\'-30 days\') ORDER BY datetime(started_at) ASC LIMIT 500)'),
+  env.DB.prepare('DELETE FROM provider_price_list_locks WHERE rowid IN (SELECT rowid FROM provider_price_list_locks WHERE datetime(started_at) < datetime(\'now\',\'-30 days\') ORDER BY datetime(started_at) ASC LIMIT 500)'),
   purge('notifications',90),purge('provider_callbacks',90),purge('admin_logs',180),
   env.DB.prepare('DELETE FROM login_attempts WHERE rowid IN (SELECT rowid FROM login_attempts WHERE datetime(created_at) < datetime(\'now\',\'-2 days\') ORDER BY datetime(created_at) ASC LIMIT 500)')
  ]);
@@ -413,5 +421,5 @@ async function cleanupSupportHistory(env:Env):Promise<void>{
  ]);
 }
 export default {fetch:app.fetch,async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){ctx.waitUntil(Promise.all([
- cleanupSupportHistory(env),cleanupOperationalHistory(env)
+ cleanupSupportHistory(env),cleanupOperationalHistory(env),refreshDigiflazzProductHealth(env)
  ]));}};

@@ -174,7 +174,10 @@ private data class ProductCardPresentation(
     val title: String,
     val price: String,
     val description: String,
-    val showDescription: Boolean
+    val showDescription: Boolean,
+    val availabilityStatus: String,
+    val availabilityMessage: String,
+    val purchaseEnabled: Boolean
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -427,7 +430,10 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     price = if (isPostpaidCatalogProduct(product)) "Cek tagihan dahulu"
                         else rupiah(product.optLong("selling_price", 0L)),
                     description = product.optString("description").trim(),
-                    showDescription = product.optString("description").isNotBlank() && args.category != "Pulsa" && args.category != "Token PLN"
+                    showDescription = product.optString("description").isNotBlank() && args.category != "Pulsa" && args.category != "Token PLN",
+                    availabilityStatus = product.optString("availability_status", "tidak_diketahui").ifBlank { "tidak_diketahui" },
+                    availabilityMessage = product.optString("availability_message"),
+                    purchaseEnabled = product.optInt("provider_active", 1) == 1 && product.optString("availability_status", "normal") !in setOf("gangguan", "stok_habis")
                 )
             }
         }
@@ -445,6 +451,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 price = card.price,
                 description = card.description,
                 showDescription = card.showDescription,
+                availabilityStatus = card.availabilityStatus,
+                availabilityMessage = card.availabilityMessage,
+                purchaseEnabled = card.purchaseEnabled,
                 product = card.product
             )
         }
@@ -963,7 +972,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             }
                         ) { _, card ->
                             Card(
-                                modifier = Modifier.fillMaxWidth().clickable { args.onSelectProduct(card.product) },
+                                modifier = Modifier.fillMaxWidth().clickable(enabled = card.purchaseEnabled) { if (card.purchaseEnabled) args.onSelectProduct(card.product) },
                                 shape = RoundedCornerShape(15.dp),
                                 border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
                                 colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -1016,6 +1025,21 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Bold
                                         )
+                                        val statusLabel = when (card.availabilityStatus) {
+                                            "gangguan" -> "Gangguan"
+                                            "stok_habis" -> "Stok habis"
+                                            "normal" -> "Normal"
+                                            else -> "Belum diperiksa"
+                                        }
+                                        val statusColor = when (card.availabilityStatus) {
+                                            "gangguan", "stok_habis" -> Color(0xFFB42318)
+                                            "normal" -> Color(0xFF16803C)
+                                            else -> Color(0xFFB7791F)
+                                        }
+                                        Text(statusLabel, color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        if (card.availabilityStatus != "normal" && card.availabilityMessage.isNotBlank()) {
+                                            Text(card.availabilityMessage, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 2)
+                                        }
                                     }
                                     Icon(
                                         Icons.Default.ArrowDropDown,

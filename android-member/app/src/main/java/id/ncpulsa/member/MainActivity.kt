@@ -887,6 +887,16 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
         }
     }
+    // Refresh the member catalogue periodically so provider-health labels stay current.
+    // This only reads NcPulsa's cached API data; the APK never calls Digiflazz directly.
+    LaunchedEffect(token, selectedCategory) {
+        if (token.isNullOrBlank() || selectedCategory == "Omni Pascabayar") return@LaunchedEffect
+        while (true) {
+            delay(5L * 60L * 1000L)
+            productRefresh += 1
+        }
+    }
+
     // Keep catalog loading lazy, but make every category entry check a cheap,
     // member-scoped version before deciding whether the full list must be downloaded.
     // Cached rows are only for display; the server still validates every transaction.
@@ -953,8 +963,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
 
         // Cache yang masih segar dipakai langsung tanpa request katalog maupun
         // request versi ke server. Refresh manual tetap memaksa satu pengambilan.
-        // TTL 6 jam membatasi beban API, sementara transaksi selalu divalidasi server.
-        if (cached != null && cacheAgeMs < 6L * 60L * 60L * 1000L && productRefresh == 0) {
+        // TTL 5 menit menjaga label gangguan tetap segar; transaksi tetap divalidasi server.
+        if (cached != null && cacheAgeMs < 5L * 60L * 1000L && productRefresh == 0) {
             catalogLoadedForToken = token
             catalogLoadedRefresh = productRefresh
             productsLoading = false

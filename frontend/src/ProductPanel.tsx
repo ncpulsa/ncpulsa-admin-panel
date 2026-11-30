@@ -23,6 +23,8 @@ type Product = {
   id: string; provider_sku?: string; name: string; category_id: string; brand?: string;
   cost_price: number; selling_price: number; pricing_mode: string; status: string;
   product_type: string; last_synced_at?: string; provider_active?: number;
+  availability_status?: 'normal' | 'gangguan' | 'stok_habis' | 'tidak_diketahui' | null;
+  availability_message?: string | null; availability_checked_at?: string | null; availability_stock?: number | null;
 };
 
 export default function ProductPanel() {
@@ -38,6 +40,7 @@ export default function ProductPanel() {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 20;
   const [statusFilter, setStatusFilter] = useState('all');
+  const [availabilityFilter, setAvailabilityFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [message, setMessage] = useState('');
   const [summary, setSummary] = useState<any>(null);
@@ -68,6 +71,11 @@ export default function ProductPanel() {
     finally { setLoading(false); }
   }
   useEffect(() => { refresh(); }, []);
+  // Keep the admin's health indicators in sync with the five-minute provider monitor.
+  useEffect(() => {
+    const timer = window.setInterval(() => { refresh().catch(() => undefined); }, 5 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const categoryNames = useMemo(() => new Map(categories.map(c => [c.id, c.name])), [categories]);
   const categoryNumbers = useMemo(() => new Map(categories.map((c, i) => [c.id, i + 1])), [categories]);
@@ -76,9 +84,10 @@ export default function ProductPanel() {
     const text = [p.name, p.provider_sku, p.brand, categoryNames.get(p.category_id)].join(' ').toLowerCase();
     return text.includes(query.toLowerCase()) &&
       (statusFilter === 'all' || p.status === statusFilter) &&
+      (availabilityFilter === 'all' || (p.availability_status || 'tidak_diketahui') === availabilityFilter) &&
       (typeFilter === 'all' || p.product_type === typeFilter) &&
       (categoryFilter === 'all' || p.category_id === categoryFilter);
-  }), [products, query, statusFilter, typeFilter, categoryFilter, categoryNames]);
+  }), [products, query, statusFilter, availabilityFilter, typeFilter, categoryFilter, categoryNames]);
   const pageCount = Math.max(1, Math.ceil(visible.length / pageSize));
   const pageProducts = visible.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const rangeStart = visible.length ? (currentPage - 1) * pageSize + 1 : 0;
@@ -86,6 +95,9 @@ export default function ProductPanel() {
   useEffect(() => { setCurrentPage(1); }, [query, statusFilter, typeFilter, categoryFilter]);
   useEffect(() => { if (currentPage > pageCount) setCurrentPage(pageCount); }, [currentPage, pageCount]);
   const activeCount = products.filter(p => p.status === 'active').length;
+  const healthCount = (status: string) => products.filter(p => (p.availability_status || 'tidak_diketahui') === status).length;
+  const healthLabel = (status?: string | null) => status === 'normal' ? 'Normal' : status === 'gangguan' ? 'Gangguan' : status === 'stok_habis' ? 'Stok habis' : 'Belum diperiksa';
+  const healthClass = (status?: string | null) => status === 'normal' ? 'is-active' : status === 'gangguan' || status === 'stok_habis' ? 'is-inactive' : '';
   const openEdit = (p: Product) => {
     setEditing(p);
     setEditForm({ name: p.name || '', brand: p.brand || '', cost_price: String(p.cost_price ?? 0),
@@ -180,14 +192,17 @@ export default function ProductPanel() {
     </div>
     <div className="stat-grid">
       <div className="stat"><div className="stat-top"><span>Total produk</span></div><strong>{products.length}</strong><small>Database D1</small></div>
-      <div className="stat"><div className="stat-top"><span>Produk aktif</span></div><strong>{activeCount}</strong><small>Siap ditampilkan di katalog</small></div>
-      <div className="stat"><div className="stat-top"><span>Produk nonaktif</span></div><strong>{products.length - activeCount}</strong><small>Status aktif/nonaktif panel; katalog provider aktif saja</small></div>
+      <div className="stat"><div className="stat-top"><span>Produk aktif</span></div><strong>{activeCount}</strong><small>Status internal panel</small></div>
+      <div className="stat"><div className="stat-top"><span>Gangguan</span></div><strong>{healthCount('gangguan')}</strong><small>Deteksi otomatis provider</small></div>
+      <div className="stat"><div className="stat-top"><span>Stok habis</span></div><strong>{healthCount('stok_habis')}</strong><small>Tidak dapat dibeli member</small></div>
+      <div className="stat"><div className="stat-top"><span>Normal</span></div><strong>{healthCount('normal')}</strong><small>Hasil pemeriksaan terakhir</small></div>
       <div className="stat"><div className="stat-top"><span>Mode katalog</span></div><strong>LIVE</strong><small>{configured ? 'Kredensial Production tersimpan' : 'Kredensial perlu diatur'}</small></div>
     </div>
     <div className="product-filters">
       <input aria-label="Cari produk" placeholder="Cari nama produk atau SKU…" value={query} onChange={e => setQuery(e.target.value)} />
       <select aria-label="Filter kategori" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="all">Semua kategori</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-      <select aria-label="Filter status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select>
+      <select aria-label="Filter status panel" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">Semua status panel</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select>
+      <select aria-label="Filter kesehatan provider" value={availabilityFilter} onChange={e => setAvailabilityFilter(e.target.value)}><option value="all">Semua kesehatan provider</option><option value="normal">Normal</option><option value="gangguan">Gangguan</option><option value="stok_habis">Stok habis</option><option value="tidak_diketahui">Belum diperiksa</option></select>
       <select aria-label="Filter tipe" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}><option value="all">Semua tipe</option><option value="prepaid">Prabayar</option><option value="postpaid">Pascabayar</option></select>
     </div>
     {message && <div className="alert">{message}</div>}
@@ -202,7 +217,7 @@ export default function ProductPanel() {
           <div className="product-list-head"><b>Daftar Produk</b><span>Menampilkan {rangeStart}–{rangeEnd} dari {visible.length} produk</span></div>
           <div className="table-wrap product-table-wrap">
             <table>
-              <thead><tr><th>ID Produk</th><th>Produk / SKU</th><th>ID Kategori</th><th>Kategori</th><th>Brand</th><th>Tipe</th><th>Harga modal</th><th>Harga jual</th><th>Margin</th><th>Status</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>ID Produk</th><th>Produk / SKU</th><th>ID Kategori</th><th>Kategori</th><th>Brand</th><th>Tipe</th><th>Harga modal</th><th>Harga jual</th><th>Margin</th><th>Kesehatan provider</th><th>Status panel</th><th>Aksi</th></tr></thead>
               <tbody>{pageProducts.map(p => <tr key={p.id}>
                 <td>{productNumbers.get(p.id) || '—'}</td>
                 <td><b>{p.name}</b><small style={{ display: 'block' }}>{p.provider_sku || 'SKU manual'}</small></td>
@@ -213,6 +228,7 @@ export default function ProductPanel() {
                 <td>{rupiah(p.cost_price)}</td>
                 <td>{rupiah(p.selling_price)}<small style={{ display: 'block' }}>{p.pricing_mode === 'manual' ? 'Manual' : 'Otomatis'}</small></td>
                 <td>{rupiah(Number(p.selling_price) - Number(p.cost_price))}</td>
+                <td><span className={`pill ${healthClass(p.availability_status)}`}>{healthLabel(p.availability_status)}</span><small style={{ display: 'block' }}>{p.availability_checked_at ? 'Dicek ' + new Date(p.availability_checked_at).toLocaleString('id-ID') : 'Belum ada pemeriksaan'}</small>{p.availability_message && <small style={{ display: 'block' }}>{p.availability_message}</small>}</td>
                 <td><span className="pill">{p.status === 'active' ? 'Aktif' : 'Nonaktif'}</span></td>
                 <td><div className="heading-actions product-row-actions"><button className="mini-action" disabled={bulkBusy} onClick={() => openEdit(p)}>Edit</button><button className="mini-action" disabled={bulkBusy} onClick={() => toggleProductStatus(p)}>{p.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button><button className="mini-action" disabled={bulkBusy} onClick={() => deleteProduct(p)}>Hapus</button></div></td>
               </tr>)}</tbody>
@@ -225,7 +241,7 @@ export default function ProductPanel() {
                   <div><span className="product-card-id">ID #{productNumbers.get(p.id) || '—'}</span><h4>{p.name}</h4><small>{p.provider_sku || 'SKU manual'}</small></div>
                   <span className={`product-status ${p.status === 'active' ? 'is-active' : 'is-inactive'}`}>{p.status === 'active' ? 'Aktif' : 'Nonaktif'}</span>
                 </div>
-                <div className="product-card-meta"><span>{categoryNames.get(p.category_id) || 'Tanpa kategori'}</span><span>{p.product_type === 'postpaid' ? 'Pascabayar' : 'Prabayar'}</span>{p.brand && <span>{p.brand}</span>}</div>
+                <div className="product-card-meta"><span>{categoryNames.get(p.category_id) || 'Tanpa kategori'}</span><span>{p.product_type === 'postpaid' ? 'Pascabayar' : 'Prabayar'}</span><span>Kondisi: {healthLabel(p.availability_status)}</span>{p.brand && <span>{p.brand}</span>}</div>
                 <div className="product-card-prices">
                   <div><small>Harga modal</small><b>{rupiah(p.cost_price)}</b></div>
                   <div><small>Harga jual</small><b>{rupiah(p.selling_price)}</b></div>
@@ -243,7 +259,7 @@ export default function ProductPanel() {
       )}
     </div>
     {!loading && visible.length > 0 && <div className="product-pagination"><span>Halaman {currentPage} dari {pageCount}</span><div><button disabled={currentPage===1} onClick={()=>setCurrentPage(1)} aria-label="Halaman pertama">«</button><button disabled={currentPage===1} onClick={()=>setCurrentPage(v=>v-1)} aria-label="Sebelumnya">‹</button><button className="current">{currentPage}</button><button disabled={currentPage===pageCount} onClick={()=>setCurrentPage(v=>v+1)} aria-label="Berikutnya">›</button><button disabled={currentPage===pageCount} onClick={()=>setCurrentPage(pageCount)} aria-label="Halaman terakhir">»</button></div></div>}
-    <p className="muted tiny">Menampilkan {rangeStart}–{rangeEnd} dari {visible.length} hasil filter ({products.length} produk total). Harga modal mengikuti sinkronisasi katalog; harga jual manual dipertahankan, sedangkan margin harga otomatis dipertahankan ketika modal berubah. Pembelian pelanggan menggunakan Digiflazz Buyer API secara langsung.</p>
+    <p className="muted tiny">Menampilkan {rangeStart}–{rangeEnd} dari {visible.length} hasil filter ({products.length} produk total). Status kesehatan provider berasal dari pemantauan daftar harga Digiflazz dan diperbarui otomatis setiap lima menit setelah fitur produksi aktif. Status internal panel dan status provider ditampilkan terpisah.</p>
     {editing && <div className="product-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget && !saving) setEditing(null); }}>
       <section className="product-modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
         <div className="product-modal-head"><div><h3 id="product-modal-title">Edit Produk</h3><p>Perbarui informasi produk tanpa meninggalkan daftar</p></div><button className="icon-btn" disabled={saving} onClick={() => setEditing(null)} aria-label="Tutup">×</button></div>
