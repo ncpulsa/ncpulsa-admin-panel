@@ -337,11 +337,12 @@ routes.get('/products/version', async c => {
   const state = await c.env.DB.prepare(`
     SELECT
       (SELECT COUNT(*) FROM products p JOIN categories cat ON cat.id=p.category_id
-        WHERE p.status='active' AND p.provider_active=1 AND p.provider_sku IS NOT NULL
-          AND cat.status='active') AS product_count,
+        WHERE p.status='active' AND p.provider_sku IS NOT NULL AND cat.status='active'
+          AND (p.provider_active=1 OR EXISTS(SELECT 1 FROM provider_product_health h WHERE h.provider_sku=p.provider_sku AND h.status IN ('gangguan','stok_habis')))) AS product_count,
       (SELECT COUNT(*) FROM categories WHERE status='active') AS category_count,
       (SELECT COUNT(*) FROM price_rules) AS rule_count,
       COALESCE((SELECT MAX(updated_at) FROM products), '') AS products_updated,
+      COALESCE((SELECT MAX(checked_at) FROM provider_product_health), '') AS health_updated,
       COALESCE((SELECT MAX(updated_at) FROM categories), '') AS categories_updated,
       COALESCE((SELECT MAX(updated_at) FROM price_rules), '') AS rules_updated,
       (SELECT COUNT(*) FROM user_prices WHERE user_id=?) AS member_price_count,
@@ -355,6 +356,7 @@ routes.get('/products/version', async c => {
     state?.category_count || 0,
     state?.rule_count || 0,
     state?.products_updated || '',
+    state?.health_updated || '',
     state?.categories_updated || '',
     state?.rules_updated || '',
     state?.member_price_count || 0,
@@ -445,11 +447,16 @@ routes.get('/products', async c => {
         ELSE p.selling_price
       END)
     ) AS selling_price,
-    p.product_type,c.name category,c.slug category_slug
+    p.product_type,c.name category,c.slug category_slug,p.provider_active,
+    CASE WHEN h.checked_at IS NOT NULL AND datetime(h.checked_at)>=datetime('now','-15 minutes') THEN h.status ELSE 'tidak_diketahui' END AS availability_status,
+    CASE WHEN h.checked_at IS NOT NULL AND datetime(h.checked_at)>=datetime('now','-15 minutes') THEN h.message ELSE 'Status produk belum diperbarui. Periksa kembali sebelum membeli.' END AS availability_message,
+    h.checked_at AS health_checked_at
     FROM products p
     JOIN categories c ON c.id=p.category_id
     JOIN users u ON u.id=?
-    WHERE p.status='active' AND c.status='active' AND p.provider_active=1 AND p.provider_sku IS NOT NULL
+    LEFT JOIN provider_product_health h ON h.provider_sku=p.provider_sku
+    WHERE p.status='active' AND c.status='active' AND p.provider_sku IS NOT NULL
+      AND (p.provider_active=1 OR (h.status IN ('gangguan','stok_habis') AND datetime(h.checked_at)>=datetime('now','-15 minutes')))
     ORDER BY c.sort_order,p.name`).bind(member.id).all();
   c.header('Cache-Control', 'private, no-store, max-age=0');
   c.header('Vary', 'Authorization');
