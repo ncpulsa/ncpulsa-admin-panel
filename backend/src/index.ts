@@ -422,4 +422,26 @@ async function cleanupSupportHistory(env:Env):Promise<void>{
   env.DB.prepare('DELETE FROM support_tickets WHERE rowid IN (SELECT rowid FROM support_tickets WHERE datetime(updated_at) < datetime(?) ORDER BY datetime(updated_at) ASC LIMIT 500)').bind(cutoff)
  ]);
 }
-export default {fetch:app.fetch,async scheduled(event:ScheduledController,env:Env,ctx:ExecutionContext){const tasks:Promise<unknown>[]=[reconcilePendingDigiflazzTransactions(env)];if(event.cron==='*/5 * * * *'){tasks.push(cleanupSupportHistory(env),cleanupOperationalHistory(env),refreshDigiflazzProductHealth(env));}ctx.waitUntil(Promise.all(tasks));}};
+export default {
+ fetch: app.fetch,
+ async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
+  // Pending transaction reconciliation remains on its existing schedule.
+  // Catalogue health writes are throttled to every six hours instead of every five minutes.
+  // History cleanup runs once daily, avoiding repeated DELETE batches throughout the day.
+  const tasks: Promise<unknown>[] = [reconcilePendingDigiflazzTransactions(env)];
+  if (event.cron === '*/5 * * * *') {
+   const scheduledAt = new Date(event.scheduledTime);
+   const hour = scheduledAt.getUTCHours();
+   const minute = scheduledAt.getUTCMinutes();
+
+   if (minute === 0 && hour % 6 === 0) {
+    tasks.push(refreshDigiflazzProductHealth(env));
+   }
+
+   if (minute === 0 && hour === 3) {
+    tasks.push(cleanupSupportHistory(env), cleanupOperationalHistory(env));
+   }
+  }
+  ctx.waitUntil(Promise.all(tasks));
+ }
+};
