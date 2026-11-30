@@ -47,8 +47,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t VERSION_CODES < <(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+)[[:space:]]*$/\\1/p' app/build.gradle.kts)
-          mapfile -t VERSION_NAMES < <(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)"[[:space:]]*$/\\1/p' app/build.gradle.kts)
+          mapfile -t VERSION_CODES < <(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+)[[:space:]]*$/\1/p' app/build.gradle.kts)
+          mapfile -t VERSION_NAMES < <(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)"[[:space:]]*$/\1/p' app/build.gradle.kts)
           if [[ "${#VERSION_CODES[@]}" -ne 1 || "${#VERSION_NAMES[@]}" -ne 1 ]]; then
             echo "::error::Expected exactly one versionCode and versionName in app/build.gradle.kts"
             exit 1
