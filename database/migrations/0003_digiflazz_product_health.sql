@@ -26,3 +26,5 @@ CREATE TABLE IF NOT EXISTS provider_price_list_locks (
   source TEXT NOT NULL,
   started_at TEXT NOT NULL
 );
+
+ALTER TABLE provider_product_health ADD COLUMN failure_until TEXT;
