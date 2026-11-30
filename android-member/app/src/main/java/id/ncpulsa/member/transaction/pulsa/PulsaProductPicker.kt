@@ -3,6 +3,7 @@ package id.ncpulsa.member.transaction.pulsa
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,10 +33,13 @@ internal fun PulsaProductPicker(
     onSelectGroup: (String) -> Unit
 ) {
     val validGroups = productGroups.filter { it.isNotBlank() && it != "Operator lainnya" }
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        // Use one full-width card on narrow phones to avoid squeezed operator choices.
+        val columnsPerRow = if (maxWidth < 360.dp) 1 else 2
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 "Pilih operator",
@@ -97,7 +101,7 @@ internal fun PulsaProductPicker(
                 )
             }
         } else {
-            validGroups.chunked(2).forEach { pair ->
+            validGroups.chunked(columnsPerRow).forEach { pair ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -166,6 +170,7 @@ internal fun PulsaProductPicker(
                     }
                 }
             }
+        }
         }
     }
 }
