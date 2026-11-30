@@ -229,6 +229,23 @@ export async function requestDigiflazzPostpaid(
   }, env);
 }
 
+export async function reserveDigiflazzStatusCheck(db: D1Database, refId: string): Promise<boolean> {
+  const now = new Date().toISOString();
+  const requestRef = 'status-check:' + refId;
+  // Atomic reservation: simultaneous admin clicks cannot both pass the 60-second gate.
+  // julianday() avoids lexical differences between ISO timestamps and SQLite datetime().
+  const result = await db.prepare(`
+    INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at)
+    SELECT ?, 'digiflazz-api', 'production', ?, 0, 'STATUS_CHECK_STARTED', 0, ?
+    WHERE NOT EXISTS (
+      SELECT 1 FROM provider_request_logs
+      WHERE provider='digiflazz-api' AND mode='production' AND request_ref=?
+        AND julianday(created_at) > julianday(?) - (1.0 / 1440.0)
+    )
+  `).bind(crypto.randomUUID(), requestRef, now, requestRef, now).run();
+  return Number(result.meta?.changes || 0) === 1;
+}
+
 export async function logDigiflazzRequest(db: D1Database, refId: string, httpStatus: number, raw: string, durationMs: number) {
   await db.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
     .bind(crypto.randomUUID(), 'digiflazz-api', 'production', refId, httpStatus, raw.slice(0, 4000), durationMs, new Date().toISOString()).run();

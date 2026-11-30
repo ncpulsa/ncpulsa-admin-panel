@@ -100,9 +100,9 @@ export default function TransactionPanel({ request }: Props) {
       </div>
       <p className="muted tiny">Pesan provider</p><p>{selected.provider_message || 'Belum ada pesan dari provider.'}</p>
       {selected.status === 'pending' && <>
-        <p className="muted tiny">Cek Ulang meminta status terbaru ke Digiflazz. Sukseskan atau Batalkan hanya jika sudah dipastikan secara manual.</p>
+        <p className="muted tiny">Cek Status mengirim permintaan dengan ref_id transaksi yang sama. Minimal jeda 1 menit; transaksi di atas 90 hari tidak dapat dicek ulang. Sukseskan atau Batalkan hanya jika sudah dipastikan secara manual.</p>
         <div className="heading-actions" style={{marginTop:12,flexWrap:'wrap'}}>
-          <button className="mini-action" disabled={actionBusy} onClick={() => transactionAction('recheck')}>{actionBusy ? 'Memproses…' : 'Cek Ulang Digiflazz'}</button>
+          <button className="mini-action" disabled={actionBusy} onClick={() => transactionAction('recheck')}>{actionBusy ? 'Memproses…' : 'Cek Status Digiflazz'}</button>
           <button className="mini-action approve" disabled={actionBusy} onClick={() => transactionAction('success')}>Sukseskan</button>
           <button className="mini-action reject" disabled={actionBusy} onClick={() => transactionAction('cancel')}>Batalkan</button>
         </div>
