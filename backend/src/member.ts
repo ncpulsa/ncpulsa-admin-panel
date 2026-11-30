@@ -450,12 +450,12 @@ routes.get('/products', async c => {
     p.product_type,c.name category,c.slug category_slug,p.provider_active,
     CASE
       WHEN p.provider_active=0 AND (h.status IS NULL OR h.status='normal') THEN 'gangguan'
-      WHEN h.checked_at IS NOT NULL AND datetime(h.checked_at)>=datetime('now','-15 minutes') THEN h.status
+      WHEN h.status IS NOT NULL THEN h.status
       ELSE 'tidak_diketahui'
     END AS availability_status,
     CASE
       WHEN p.provider_active=0 AND (h.status IS NULL OR h.status='normal') THEN 'Produk dinonaktifkan dari katalog Digiflazz.'
-      WHEN h.checked_at IS NOT NULL AND datetime(h.checked_at)>=datetime('now','-15 minutes') THEN h.message
+      WHEN h.status IS NOT NULL THEN h.message
       ELSE 'Status produk belum diperbarui. Periksa kembali sebelum membeli.'
     END AS availability_message,
     h.checked_at AS health_checked_at
