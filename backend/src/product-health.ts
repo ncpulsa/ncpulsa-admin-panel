@@ -56,6 +56,10 @@ export async function refreshDigiflazzProductHealth(env: Env): Promise<void> {
 
   const bucket = Math.floor(Date.now() / 300000);
   const startedAt = new Date().toISOString();
+  const priceListLock = await env.DB.prepare(
+    "INSERT OR IGNORE INTO provider_price_list_locks(bucket,source,started_at) VALUES(?,'scheduled_health',?)"
+  ).bind(bucket, startedAt).run();
+  if (Number(priceListLock.meta?.changes || 0) !== 1) return;
   const lock = await env.DB.prepare(
     "INSERT OR IGNORE INTO provider_product_health_runs(bucket,status,started_at) VALUES(?,'running',?)"
   ).bind(bucket, startedAt).run();
