@@ -1225,7 +1225,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             Modifier.weight(1f).fillMaxWidth()
                 // Omni hosts a WebView that needs bounded height. A parent verticalScroll
                 // gives it unbounded constraints and collapses its weighted AndroidView.
-                .then(if (selectedCategory == "Omni Pascabayar") Modifier else Modifier.verticalScroll(homeScrollState))
                 .drawBehind {
                     if (selectedCategory == null && favoritePage.isBlank()) {
                         // Latar dimulai setelah area banner dan mengisi seluruh area scroll Beranda.
@@ -1244,13 +1243,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                 topLeft = androidx.compose.ui.geometry.Offset(0f, backgroundStartY),
                                 size = androidx.compose.ui.geometry.Size(size.width, backgroundHeight)
                             )
-                            val motif = Color(0xFF17A2B8).copy(alpha = 0.22f)
-                            val dot = Color(0xFF17A2B8).copy(alpha = 0.29f)
+                            val motif = Color(0xFF078BA3).copy(alpha = 0.36f)
+                            val dot = Color(0xFF078BA3).copy(alpha = 0.42f)
                             for (row in 0..18) {
                                 for (column in 0..7) {
                                     drawCircle(
                                         color = dot,
-                                        radius = if ((row + column) % 3 == 0) 2.8.dp.toPx() else 1.9.dp.toPx(),
+                                        radius = if ((row + column) % 3 == 0) 3.6.dp.toPx() else 2.6.dp.toPx(),
                                         center = androidx.compose.ui.geometry.Offset(
                                             x = (column * 46 + if (row % 2 == 0) 8 else 25).dp.toPx(),
                                             y = backgroundStartY + (row * 38 + 12).dp.toPx()
@@ -1266,11 +1265,12 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                 moveTo(0f, backgroundStartY + backgroundHeight * 0.70f)
                                 cubicTo(size.width * 0.32f, backgroundStartY + backgroundHeight * 0.56f, size.width * 0.68f, backgroundStartY + backgroundHeight * 0.84f, size.width, backgroundStartY + backgroundHeight * 0.68f)
                             }
-                            drawPath(waveOne, color = motif, style = Stroke(width = 9.dp.toPx()))
-                            drawPath(waveTwo, color = motif, style = Stroke(width = 7.dp.toPx()))
+                            drawPath(waveOne, color = motif, style = Stroke(width = 12.dp.toPx()))
+                            drawPath(waveTwo, color = motif, style = Stroke(width = 9.dp.toPx()))
                         }
                     }
                 }
+                .then(if (selectedCategory == "Omni Pascabayar") Modifier else Modifier.verticalScroll(homeScrollState))
                 .padding(horizontal = if (selectedCategory == null && favoritePage.isBlank()) 18.dp else 0.dp).padding(top = if (selectedCategory == null && favoritePage.isBlank()) 10.dp else 0.dp),
             verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
         ) {
