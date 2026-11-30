@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseDigiflazzInquiry, parseDigiflazzPayment, parseDigiflazzPrepaid, verifyDigiflazzWebhook } from '../src/digiflazz-service';
 import { jakartaDayExpiry } from '../src/transaction-settlement';
+import { MAX_WEBHOOK_BODY_BYTES, readWebhookBody } from '../src/digiflazz';
 
 describe('Digiflazz Buyer API prepaid response parser', () => {
   it('classifies success, failure and pending using the official data envelope', () => {
@@ -76,5 +77,26 @@ describe('Digiflazz webhook HMAC-SHA1 verification', () => {
     await expect(verifyDigiflazzWebhook(body + ' ', 'sha1=' + digest, secret)).resolves.toBe(false);
     await expect(verifyDigiflazzWebhook(body, '', secret)).resolves.toBe(false);
     await expect(verifyDigiflazzWebhook(body, 'sha1=' + digest, secret + '-wrong')).resolves.toBe(false);
+  });
+});
+
+
+describe('Digiflazz webhook request body size limit', () => {
+  it('accepts a body exactly at the configured limit', async () => {
+    const body = 'x'.repeat(MAX_WEBHOOK_BODY_BYTES);
+    await expect(readWebhookBody(new Request('https://example.test/webhook', { method: 'POST', body })))
+      .resolves.toBe(body);
+  });
+
+  it('rejects a body larger than the configured limit', async () => {
+    const body = 'x'.repeat(MAX_WEBHOOK_BODY_BYTES + 1);
+    await expect(readWebhookBody(new Request('https://example.test/webhook', { method: 'POST', body })))
+      .resolves.toBeNull();
+  });
+
+  it('rejects invalid UTF-8 instead of parsing replacement characters', async () => {
+    const body = new Uint8Array([0xff, 0xfe]);
+    await expect(readWebhookBody(new Request('https://example.test/webhook', { method: 'POST', body })))
+      .rejects.toThrow();
   });
 });
