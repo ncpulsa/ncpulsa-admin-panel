@@ -26,6 +26,29 @@ export async function encryptSecret(value: string, secret: string) {
   return `v1.${b64(iv)}.${b64(new Uint8Array(encrypted))}`;
 }
 
+function isExactHttpsOrigin(value: string | undefined): boolean {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:'
+      && parsed.origin === value
+      && parsed.username === ''
+      && parsed.password === '';
+  } catch {
+    return false;
+  }
+}
+
+export function isAllowedAppOrigin(origin: string | undefined, configuredOrigin: string, additionalOrigins = ''): boolean {
+  if (!isExactHttpsOrigin(origin)) return false;
+  if (isExactHttpsOrigin(configuredOrigin) && origin === configuredOrigin) return true;
+  return additionalOrigins
+    .split(',')
+    .map(value => value.trim())
+    .filter(isExactHttpsOrigin)
+    .some(value => value === origin);
+}
+
 export async function decryptSecret(value: string, secret: string) {
   const [version, ivText, dataText] = value.split('.');
   if (version !== 'v1' || !ivText || !dataText) throw new Error('Format secret terenkripsi tidak valid');
@@ -62,40 +85,27 @@ export async function hashPassword(password: string) {
 }
 
 export async function verifyPassword(password: string, stored: string) {
-  const [alg, it, salt, expected] = stored.split('$');
-
-  if (alg !== 'pbkdf2_sha256' || !it || !salt || !expected) {
+  try {
+    if (typeof password !== 'string' || typeof stored !== 'string' || stored.length > 256) return false;
+    const parts = stored.split('$');
+    if (parts.length !== 4) return false;
+    const [alg, it, saltText, expectedText] = parts;
+    if (alg !== 'pbkdf2_sha256' || !it || !saltText || !expectedText) return false;
+    const iterations = Number(it);
+    if (!Number.isSafeInteger(iterations) || iterations < 1 || iterations > 100000) return false;
+    if (!/^[A-Za-z0-9_-]+$/.test(saltText) || !/^[A-Za-z0-9_-]+$/.test(expectedText)) return false;
+    const salt = unb64(saltText);
+    const expected = unb64(expectedText);
+    if (salt.length !== 16 || expected.length !== 32) return false;
+    const material = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, material, 256));
+    let difference = 0;
+    for (let i = 0; i < bits.length; i++) difference |= bits[i] ^ expected[i];
+    return difference === 0;
+  } catch {
     return false;
   }
-
-  const iterations = Number(it);
-
-  if (!Number.isInteger(iterations) || iterations < 1 || iterations > 100000) {
-    return false;
-  }
-
-  const material = await crypto.subtle.importKey(
-    'raw',
-    enc.encode(password),
-    'PBKDF2',
-    false,
-    ['deriveBits']
-  );
-
-  const bits = await crypto.subtle.deriveBits(
-    {
-      name: 'PBKDF2',
-      salt: unb64(salt),
-      iterations,
-      hash: 'SHA-256'
-    },
-    material,
-    256
-  );
-
-  return b64(new Uint8Array(bits)) === expected;
 }
-
 async function sign(value: string, secret: string) {
   const key = await crypto.subtle.importKey(
     'raw',
@@ -119,7 +129,7 @@ export async function createSession(env: Env, adminId: string, audience: 'admin'
   // Member sessions are isolated from the admin TTL. The persisted version
   // allows password recovery to revoke every previously issued member token.
   const ttlSeconds = audience === 'member'
-    ? 180 * 24 * 60 * 60
+    ? Number(env.MEMBER_SESSION_TTL_SECONDS || 2592000)
     : Number(env.SESSION_TTL_SECONDS || 2592000);
   const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
   const sessionVersion = audience === 'member'
@@ -148,8 +158,9 @@ export async function refreshSession(env: Env, token: string, audience: 'admin' 
     const payload = token.split('.')[0];
     const claims = JSON.parse(new TextDecoder().decode(unb64(payload)));
     const remaining = Number(claims.exp) - Math.floor(Date.now() / 1000);
-    // Avoid rotating on every app launch; renew when fewer than 30 days remain.
-    return remaining <= 30 * 24 * 60 * 60
+    // Keep active sessions rolling, but renew only during the final 7 days.
+    const refreshWindow = 7 * 24 * 60 * 60;
+    return remaining <= refreshWindow
       ? await createSession(env, id, audience)
       : token;
   } catch {

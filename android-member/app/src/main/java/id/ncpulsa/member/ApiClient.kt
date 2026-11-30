@@ -27,13 +27,36 @@ object NcPulsaApi {
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
                 val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    .replace("https://ncpulsa-api.ncpulsa.workers.dev", "server NcPulsa", ignoreCase = true)
+                    .replace("http://ncpulsa-api.ncpulsa.workers.dev", "server NcPulsa", ignoreCase = true)
+                    .replace("ncpulsa-api.ncpulsa.workers.dev", "server NcPulsa", ignoreCase = true)
                 val json = if (raw.isBlank()) JSONObject() else JSONObject(raw)
-                if (code !in 200..299) throw IllegalStateException(json.optString("error", "Permintaan gagal (HTTP $code)"))
+                if (code !in 200..299) {
+                    val serverMessage = json.optString("error", "Permintaan gagal (HTTP $code)")
+                    throw IllegalStateException(sanitizeMemberError(serverMessage, code))
+                }
                 json
+            } catch (error: Exception) {
+                val message = error.message.orEmpty()
+                if (message.contains("ncpulsa-api.ncpulsa.workers.dev", ignoreCase = true)) {
+                    throw IllegalStateException("Layanan NcPulsa sedang sulit dijangkau. Periksa koneksi lalu coba lagi.")
+                }
+                throw error
             } finally {
                 connection.disconnect()
             }
         }
+
+    private fun sanitizeMemberError(message: String, httpCode: Int): String {
+        val safeMessage = message
+            .replace(
+                Regex("(?i)https?://ncpulsa-api\\.ncpulsa\\.workers\\.dev(?:/[^\\s\\\"']*)?"),
+                "server NcPulsa"
+            )
+            .replace(Regex("(?i)ncpulsa-api\\.ncpulsa\\.workers\\.dev"), "server NcPulsa")
+            .trim()
+        return safeMessage.ifBlank { "Permintaan gagal (HTTP $httpCode)" }
+    }
 
     suspend fun login(username: String, password: String) =
         request("/api/member/auth/login", "POST", JSONObject().put("username", username).put("password", password))
@@ -67,6 +90,7 @@ object NcPulsaApi {
             JSONObject().put("prepaid_profit", prepaidProfit).put("postpaid_profit", postpaidProfit), token)
 
     suspend fun products(token: String) = request("/api/member/products", token = token)
+    suspend fun productCatalogVersion(token: String) = request("/api/member/products/version", token = token)
 
     suspend fun transactions(token: String) = request("/api/member/transactions", token = token)
 

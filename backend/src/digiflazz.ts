@@ -4,6 +4,33 @@ import { getDigiflazzCredentials, verifyDigiflazzWebhook, logDigiflazzRequest } 
 import { settleTransaction } from './transaction-settlement';
 import { decryptSecret } from './security';
 
+export const MAX_WEBHOOK_BODY_BYTES = 64 * 1024;
+
+export async function readWebhookBody(request: Request): Promise<string | null> {
+  const reader = request.body?.getReader();
+  if (!reader) return '';
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_WEBHOOK_BODY_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 
 function equalSecret(a: string, b: string): boolean {
@@ -30,7 +57,13 @@ function classifyWebhook(data: any): 'success' | 'failed' | 'pending' | 'unknown
 router.post('/webhook', async c => {
   // Store only minimal diagnostic metadata. Never persist the raw callback body:
   // it contains customer numbers and other transaction data.
-  const raw = await c.req.text();
+  const declaredLength = Number(c.req.header('Content-Length') || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_WEBHOOK_BODY_BYTES)
+    return c.text('PAYLOAD TOO LARGE', 413);
+  let raw: string | null;
+  try { raw = await readWebhookBody(c.req.raw); }
+  catch { return c.text('INVALID BODY ENCODING', 400); }
+  if (raw === null) return c.text('PAYLOAD TOO LARGE', 413);
   const event = String(c.req.header('X-Digiflazz-Event') || '').trim().toLowerCase();
   const userAgent = String(c.req.header('User-Agent') || '').trim().slice(0, 120);
   const signature = c.req.header('X-Hub-Signature') || '';

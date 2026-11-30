@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.content.ContentValues
+import android.content.Context
 import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
@@ -21,6 +22,10 @@ import android.provider.Settings
 import android.provider.ContactsContract
 import android.content.Intent
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -40,6 +45,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -79,6 +87,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.barcode.common.Barcode
+import org.json.JSONArray
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
@@ -87,6 +96,91 @@ import java.security.MessageDigest
 private val Navy = Color(0xFF17A2B8)
 private val Blue = Color(0xFF17A2B8)
 private val Page = Color(0xFFF4F7FB)
+
+private fun hasValidatedInternet(context: Context): Boolean {
+    val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val network = manager.activeNetwork ?: return false
+    val capabilities = manager.getNetworkCapabilities(network) ?: return false
+    return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+}
+
+@Composable
+private fun OfflineStatusBanner(onRetry: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color(0xFFFFF4E5),
+        shadowElevation = 2.dp
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(Icons.Default.WifiOff, contentDescription = null, tint = Color(0xFFB45309), modifier = Modifier.size(17.dp))
+            Text(
+                "Tidak ada koneksi internet. Mode offline aktif.",
+                color = Color(0xFF92400E),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = onRetry, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)) {
+                Text("Coba lagi", color = Color(0xFF92400E), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun OfflineScreen(onRetry: () -> Unit) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    BackHandler(enabled = true) { }
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color(0xFFF4F7FB)).padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(82.dp).background(Color(0xFFFFF1E8), RoundedCornerShape(50)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.WifiOff, contentDescription = null, tint = Color(0xFFE87932), modifier = Modifier.size(42.dp))
+                }
+                Text("Anda Sedang Offline", color = Color(0xFF172B4D), fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(
+                    "Tidak ada koneksi internet. Periksa jaringan Anda dan coba kembali.",
+                    color = Color(0xFF64748B), fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp
+                )
+                Button(
+                    onClick = onRetry,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Coba Lagi", fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    "Aplikasi akan kembali normal setelah koneksi internet tersedia.",
+                    color = Color(0xFF94A3B8), fontSize = 11.sp, textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}
+
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -112,6 +206,37 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String? = null) {
     val context = LocalContext.current
+    var isOnline by remember { mutableStateOf(hasValidatedInternet(context)) }
+    DisposableEffect(context) {
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                isOnline = hasValidatedInternet(context)
+            }
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                isOnline = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            }
+            override fun onLost(network: Network) {
+                isOnline = hasValidatedInternet(context)
+            }
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                connectivity.registerDefaultNetworkCallback(callback)
+            } else {
+                val request = NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build()
+                connectivity.registerNetworkCallback(request, callback)
+            }
+        } catch (_: Exception) {
+            isOnline = hasValidatedInternet(context)
+        }
+        onDispose {
+            try { connectivity.unregisterNetworkCallback(callback) } catch (_: Exception) { }
+        }
+    }
     val prefs = remember { context.getSharedPreferences("ncpulsa_member", 0) }
     val sessionPrefs = remember {
         val masterKey = MasterKey.Builder(context)
@@ -137,6 +262,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
     var shopName by remember { mutableStateOf("NC PULSA") }
     var balance by remember { mutableLongStateOf(0L) }
     var loading by remember { mutableStateOf(false) }
+    var startupSplashVisible by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(if (openSupportChat) 6 else 0) }
     var isCategoryScreen by remember { mutableStateOf(false) }
@@ -152,8 +278,18 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
         )
     }
 
-    LaunchedEffect(token) {
+    // Tampilkan splash singkat saat startup untuk sesi baru/offline.
+    // Jika sesi tersimpan, splash menunggu pemeriksaan dashboard selesai.
+    LaunchedEffect(token, isOnline) {
+        if (token.isNullOrBlank() || !isOnline) {
+            delay(700)
+            startupSplashVisible = false
+        }
+    }
+
+    LaunchedEffect(token, isOnline) {
         val sessionToken = token
+        if (!isOnline) return@LaunchedEffect
         if (!sessionToken.isNullOrBlank()) {
             FirebaseMessaging.getInstance().token
                 .addOnSuccessListener { fcmToken ->
@@ -166,8 +302,8 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
         }
     }
 
-    LaunchedEffect(token) {
-        if (!token.isNullOrBlank()) {
+    LaunchedEffect(token, isOnline) {
+        if (isOnline && !token.isNullOrBlank()) {
             loading = true
             try {
                 var activeToken = token!!
@@ -198,12 +334,15 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 }
             } finally {
                 loading = false
+                startupSplashVisible = false
             }
         }
     }
 
     MaterialTheme(colorScheme = lightColorScheme(primary = Blue, secondary = Color(0xFF17A2B8), background = Page, surface = Color.White)) {
-        if (token.isNullOrBlank()) {
+        if (!isOnline) {
+            OfflineScreen(onRetry = { isOnline = hasValidatedInternet(context) })
+        } else if (token.isNullOrBlank()) {
             AuthScreen(
                 onLogin = { username, password ->
                     scope.launch {
@@ -312,7 +451,9 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                     }
                 }
             ) { padding ->
-                when (selectedTab) {
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when (selectedTab) {
                     0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { selectedTab = 5 }, onOpenHistory = { selectedTab = 1 }, onRefresh = {
                         scope.launch {
                             loading = true
@@ -347,6 +488,8 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         onLiveChat = { selectedTab = 6 },
                         onBack = { selectedTab = 0 }
                     )
+                        }
+                    }
                 }
             }
             if (showContactDialog) {
@@ -385,6 +528,69 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 )
             }
         }
+        if (startupSplashVisible) {
+            NcPulsaStartupScreen()
+        }
+    }
+}
+
+@Composable
+private fun NcPulsaStartupScreen() {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color(0xFFF8FBFF)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier.size(82.dp).background(Color(0xFFE5F1FF), RoundedCornerShape(26.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Bolt,
+                    contentDescription = "NcPulsa",
+                    tint = Color(0xFF1672CE),
+                    modifier = Modifier.size(46.dp)
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                "NcPulsa",
+                color = Color(0xFF1456A0),
+                fontSize = 29.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.2.sp
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                "Pulsa & Pembayaran Digital",
+                color = Color(0xFF718096),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Spacer(Modifier.height(34.dp))
+            CircularProgressIndicator(
+                modifier = Modifier.size(22.dp),
+                color = Color(0xFF2780D8),
+                strokeWidth = 2.4.dp
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "Mohon tunggu...",
+                color = Color(0xFF8291A5),
+                fontSize = 11.sp
+            )
+        }
+        Text(
+            "NcPulsa",
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp),
+            color = Color(0xFFA0AEC0),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium
+        )
     }
 }
 
@@ -504,14 +710,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var isBalanceVisible by remember { mutableStateOf(true) }
     var availableCommissionLabel by remember { mutableStateOf("Memuat...") }
     var announcement by remember { mutableStateOf<JSONObject?>(null) }
+    // Load announcements once when Home opens. Avoid polling every minute
+    // from every active member session; the user can reopen Home to refresh.
     LaunchedEffect(token) {
-        while (true) {
-            try {
-                announcement = NcPulsaApi.announcements(token).optJSONArray("items")?.optJSONObject(0)
-            } catch (_: Exception) {
-                // Keep the last successfully loaded announcement if the network is temporarily unavailable.
-            }
-            delay(60_000)
+        try {
+            announcement = NcPulsaApi.announcements(token).optJSONArray("items")?.optJSONObject(0)
+        } catch (_: Exception) {
+            // Keep the last successfully loaded announcement if the network is temporarily unavailable.
         }
     }
     LaunchedEffect(token) {
@@ -533,6 +738,50 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var productsLoading by remember { mutableStateOf(false) }
     var productsError by remember { mutableStateOf("") }
     var productRefresh by remember { mutableIntStateOf(0) }
+    var catalogLoadedForToken by remember { mutableStateOf<String?>(null) }
+    var catalogLoadedRefresh by remember { mutableIntStateOf(-1) }
+    var catalogVersion by remember { mutableStateOf("") }
+    var catalogIncludesOmni by remember { mutableStateOf(false) }
+    // Derive provider menus only when the catalog changes, not on every
+    // recomposition caused by input fields, dialogs, or navigation state.
+    val walletBrands = remember(products) {
+        products.asSequence()
+            .filter { isEWalletCatalogProduct(it) }
+            .map { walletProviderName(it) }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .sorted()
+            .toList()
+    }
+    val gameBrands = remember(products) {
+        products.asSequence()
+            .filter { isGameCatalogProduct(it) }
+            .map { gameProviderName(it) }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .sorted()
+            .toList()
+    }
+    // Cache larger catalog-derived menus as well; recompositions from dialogs,
+    // text input, or navigation must not regroup the full product list.
+    val postpaidCategories = remember(products) {
+        products.asSequence()
+            .filter { isPostpaidCatalogProduct(it) }
+            .map { it.optString("category").trim() }
+            .filter { it.isNotBlank() }
+            .groupBy { it.lowercase() }
+            .map { (_, rows) -> rows.first() to rows.size }
+            .sortedBy { it.first.lowercase() }
+    }
+    val voucherBrands = remember(products) {
+        products.asSequence()
+            .filter { isVoucherCatalogProduct(it) }
+            .map { voucherProviderName(it) }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+            .sorted()
+            .toList()
+    }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(selectedCategory) {
         if (selectedCategory == "Omni Pascabayar" && Build.VERSION.SDK_INT >= 33 &&
@@ -638,117 +887,139 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
         }
     }
-    // Keep the home screen light: fetch the catalog only after a member opens
-    // a category that needs provider choices, or confirms a destination number.
-    LaunchedEffect(token, productRefresh, selectedCategory, destinationConfirmed) {
+    // Keep catalog loading lazy, but make every category entry check a cheap,
+    // member-scoped version before deciding whether the full list must be downloaded.
+    // Cached rows are only for display; the server still validates every transaction.
+    LaunchedEffect(token, productRefresh, selectedCategory == "Omni Pascabayar") {
         val categoryForCatalog = selectedCategory
-        val needsCatalog = categoryForCatalog != null && (
-            destinationConfirmed ||
-                categoryForCatalog in setOf("Game", "E-Wallet", "Voucher", "Token PLN", "PLN Pascabayar", "Internet Pascabayar", "GAS Pascabayar", "Pascabayar Lainnya", "Omni Pascabayar") ||
-                categoryForCatalog.startsWith("Pascabayar:")
-            )
-        if (!needsCatalog) {
-            productsLoading = false
+        // Warm the member catalog as soon as HomeScreen opens. Menu navigation
+        // does not restart this job, so a tap can use the already prepared list.
+        // Omni keeps its dedicated live loading path below.
+        val isOmniSelected = categoryForCatalog == "Omni Pascabayar"
+
+        if (catalogLoadedForToken != null && catalogLoadedForToken != token) {
+            products = emptyList()
+            catalogVersion = ""
+            catalogLoadedForToken = null
+            catalogLoadedRefresh = -1
+            catalogIncludesOmni = false
+        }
+        // Preserve Omni Pascabayar's existing uncached catalog-loading path.
+        // Its flow is intentionally excluded from this cache change.
+        if (isOmniSelected) {
+            if (catalogLoadedForToken == token && catalogLoadedRefresh == productRefresh &&
+                catalogIncludesOmni && products.isNotEmpty()
+            ) {
+                productsLoading = false
+                return@LaunchedEffect
+            }
+            productsLoading = true
+            productsError = ""
+            try {
+                val response = NcPulsaApi.products(token)
+                val rows = response.optJSONArray("items")
+                    ?: throw IllegalStateException("Respons katalog tidak valid.")
+                val fetchedProducts = withContext(Dispatchers.Default) {
+                    (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                }
+                if (fetchedProducts.isEmpty()) throw IllegalStateException("Katalog produk belum tersedia.")
+                products = fetchedProducts
+                catalogLoadedForToken = token
+                catalogLoadedRefresh = productRefresh
+                catalogIncludesOmni = true
+            } catch (e: Exception) {
+                productsError = e.message ?: "Katalog produk gagal dimuat."
+            } finally {
+                productsLoading = false
+            }
             return@LaunchedEffect
         }
-        productsLoading = true
+
+
+        val cached = withContext(Dispatchers.IO) { ProductCatalogCache.read(context, token) }
+        val cacheAgeMs = cached?.let {
+            (System.currentTimeMillis() - it.fetchedAt).coerceAtLeast(0L)
+        } ?: Long.MAX_VALUE
+        if (products.isEmpty() && cached != null) {
+            val cachedProducts = withContext(Dispatchers.Default) {
+                (0 until cached.items.length()).mapNotNull { cached.items.optJSONObject(it) }
+            }
+            products = cachedProducts
+            catalogVersion = cached.version
+            catalogLoadedForToken = token
+            catalogLoadedRefresh = productRefresh
+            catalogIncludesOmni = false
+        }
+
+        // Cache yang masih segar dipakai langsung tanpa request katalog maupun
+        // request versi ke server. Refresh manual tetap memaksa satu pengambilan.
+        // TTL 6 jam membatasi beban API, sementara transaksi selalu divalidasi server.
+        if (cached != null && cacheAgeMs < 6L * 60L * 60L * 1000L && productRefresh == 0) {
+            catalogLoadedForToken = token
+            catalogLoadedRefresh = productRefresh
+            productsLoading = false
+            productsError = ""
+            return@LaunchedEffect
+        }
+
+        // Cache lama tetap ditampilkan saat satu permintaan pembaruan berjalan.
+        productsLoading = products.isEmpty()
         productsError = ""
+
         try {
+            // Hanya satu request katalog saat cache belum ada/kedaluwarsa atau
+            // member menekan refresh. Tidak ada request versi tambahan.
             val response = NcPulsaApi.products(token)
             val rows = response.optJSONArray("items")
-            val fetchedProducts = (0 until (rows?.length() ?: 0)).mapNotNull { rows?.optJSONObject(it) }
-            products = fetchedProducts
+                ?: throw IllegalStateException("Respons katalog tidak valid.")
+            val fetchedProducts = withContext(Dispatchers.Default) {
+                (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+            }
+            if (fetchedProducts.isEmpty()) {
+                if (products.isEmpty()) throw IllegalStateException("Katalog produk belum tersedia.")
+                // Empty/partial responses must never erase the last known-good catalog.
+                productsError = ""
+                productsLoading = false
+                return@LaunchedEffect
+            }
 
-            // PLN Pascabayar is a direct-entry service: resolve its provider
-            // product automatically so the member goes straight to the customer ID.
-            if (categoryForCatalog == "PLN Pascabayar") {
-                val plnCandidates = fetchedProducts.filter { product ->
-                    if (!isPostpaidCatalogProduct(product)) false
-                    else {
-                        val source = listOf(
-                            product.optString("name"),
-                            product.optString("brand"),
-                            product.optString("category"),
-                            product.optString("category_slug"),
-                            product.optString("code"),
-                            product.optString("description")
-                        ).joinToString(" ").lowercase()
-                        source.contains("pln") || source.contains("listrik")
-                    }
-                }
-                val exactPlnCandidates = plnCandidates.filter { product ->
-                    listOf(
-                        product.optString("name"),
-                        product.optString("category"),
-                        product.optString("category_slug")
-                    ).any { value ->
-                        val key = value.lowercase().replace(Regex("[^a-z0-9]"), "")
-                        key in setOf("plnpascabayar", "plnpostpaid", "tagihanpln")
-                    }
-                }
-                val directPlnProduct = exactPlnCandidates.singleOrNull() ?: plnCandidates.singleOrNull()
-                if (directPlnProduct != null) {
-                    selectedProduct = directPlnProduct
-                    inquiry = null
-                    postpaidReviewVisible = false
-                    purchaseError = ""
-                } else {
-                    selectedProduct = null
-                    productsError = if (plnCandidates.isEmpty()) {
-                        "Layanan PLN Pascabayar belum tersedia di katalog aktif."
-                    } else {
-                        "Layanan PLN Pascabayar belum dapat ditentukan secara aman karena ada beberapa produk yang cocok."
-                    }
-                }
-            }
-            if (categoryForCatalog == "Internet Pascabayar" || categoryForCatalog == "GAS Pascabayar") {
-                val serviceTokens = if (categoryForCatalog == "Internet Pascabayar")
-                    listOf("internet", "wifi", "indihome", "speedy", "broadband")
-                else listOf("gas", "pgas", "elpiji", "pertagas")
-                val serviceCandidates = fetchedProducts.filter { product ->
-                    if (!isPostpaidCatalogProduct(product)) false
-                    else {
-                        val fields = listOf(
-                            product.optString("name"), product.optString("brand"),
-                            product.optString("category"), product.optString("category_slug"),
-                            product.optString("code"), product.optString("description")
-                        )
-                        fields.any { field ->
-                            val normalized = field.lowercase()
-                            serviceTokens.any { token ->
-                                Regex("(^|[^a-z0-9])" + Regex.escape(token) + "([^a-z0-9]|$)")
-                                    .containsMatchIn(normalized)
-                            }
+            products = fetchedProducts
+            catalogIncludesOmni = true
+
+            // Gunakan satu penanda lokal dari waktu pengambilan. Endpoint versi
+            // terpisah sengaja tidak dipanggil agar satu refresh cukup satu request.
+            val cacheVersion = response.optString("version").trim()
+                .ifBlank { System.currentTimeMillis().toString() }
+            catalogVersion = cacheVersion
+            // Persist only non-Omni rows. Omni Pascabayar keeps its live path.
+            val cacheRows = withContext(Dispatchers.Default) {
+                JSONArray().also { output ->
+                    for (index in 0 until rows.length()) {
+                        val item = rows.optJSONObject(index) ?: continue
+                        if (!item.optString("category").equals("Omni Pascabayar", ignoreCase = true)) {
+                            output.put(item)
                         }
                     }
                 }
-                val exactServiceCandidates = serviceCandidates.filter { product ->
-                    listOf(product.optString("category"), product.optString("category_slug"))
-                        .any { field ->
-                            val key = field.lowercase().replace(Regex("[^a-z0-9]"), "")
-                            if (categoryForCatalog == "Internet Pascabayar")
-                                key in setOf("internetpascabayar", "internetpostpaid", "indihome", "speedypostpaid")
-                            else key in setOf("gaspascabayar", "gaspostpaid", "pgas", "pertagas")
-                        }
-                }
-                val directServiceProduct = exactServiceCandidates.singleOrNull() ?: serviceCandidates.singleOrNull()
-                if (directServiceProduct != null) {
-                    selectedProduct = directServiceProduct
-                    inquiry = null
-                    postpaidReviewVisible = false
-                    purchaseError = ""
-                } else {
-                    selectedProduct = null
-                    productsError = if (serviceCandidates.isEmpty()) {
-                        "Layanan " + (if (categoryForCatalog == "Internet Pascabayar") "Internet" else "Gas") + " Pascabayar belum tersedia di katalog aktif."
-                    } else {
-                        "Layanan belum dapat ditentukan secara aman karena ada beberapa produk yang cocok."
-                    }
-                }
             }
+            withContext(Dispatchers.IO) {
+                ProductCatalogCache.write(context, token, cacheVersion, cacheRows)
+            }
+            catalogLoadedForToken = token
+            catalogLoadedRefresh = productRefresh
+
+            // Postpaid services use the explicit flow: enter customer ID, choose
+            // the matching product, then check the bill. No provider is auto-selected.
         } catch (e: Exception) {
-            productsError = e.message ?: "Katalog produk gagal dimuat."
-        } finally { productsLoading = false }
+            if (products.isEmpty()) {
+                productsError = e.message ?: "Katalog produk gagal dimuat."
+            } else {
+                // Preserve the last valid list during network/API failures.
+                productsError = ""
+            }
+        } finally {
+            productsLoading = false
+        }
     }
     LaunchedEffect(token) {
         try {
@@ -1003,9 +1274,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
             }
             val context = LocalContext.current
-            val bannerIds = listOf("banner1", "banner2", "banner3").map {
-                context.resources.getIdentifier(it, "drawable", context.packageName)
-            }.filter { it != 0 }
+            val bannerIds = remember(context) {
+                listOf("banner1", "banner2", "banner3").map {
+                    context.resources.getIdentifier(it, "drawable", context.packageName)
+                }.filter { it != 0 }
+            }
             if (bannerIds.isNotEmpty()) {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(bannerScrollState),
@@ -1090,7 +1363,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                     CategoryShortcut("TV", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV Kabel" }
                                 }
                             }
-                            if (productsLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                            if (productsLoading && selectedCategory != null) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                             if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
                         }
                     }
@@ -1229,13 +1502,14 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             }
                         }
                     },
-                    onCodeDetected = { paymentCode ->
+                    onCodeDetected = { paymentCode, onReviewOpened ->
                         val omniProduct = products.firstOrNull { product ->
                             isPostpaidCatalogProduct(product) &&
                                 (product.optString("name") + " " + product.optString("brand") + " " + product.optString("category")).contains("omni", true)
                         }
                         if (omniProduct == null) {
                             purchaseError = "Produk Telkomsel Omni tidak ditemukan di katalog pascabayar. Hubungi admin untuk memeriksa katalog."
+                            onReviewOpened(false)
                         } else if (!purchaseBusy) {
                             destination = paymentCode
                             inquiry = null
@@ -1258,8 +1532,13 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                     purchaseError = e.message ?: "Pengecekan kode bayar gagal."
                                 } finally {
                                     purchaseBusy = false
+                                    // Remove the WebView cover only after the review dialog
+                                    // has been prepared (or the inquiry has failed).
+                                    onReviewOpened(selectedProduct != null && inquiry != null)
                                 }
                             }
+                        } else {
+                            onReviewOpened(false)
                         }
                     }
                 )
@@ -1334,7 +1613,9 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 },
                 onSelectProduct = { product ->
-                    // PLN inquiry is optional; never block prepaid token selection.
+                    // PLN token selection must never depend on optional customer inquiry.
+                    // The prepaid confirmation flow and server transaction validation use
+                    // the meter/customer ID; inquiry only enriches the optional customer details.
                     selectedProduct = product
                     inquiry = null
                     postpaidReviewVisible = false
@@ -1342,24 +1623,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     purchaseNotice = ""
                 }
             )
-            if (selectedCategory == "Internet Pascabayar" || selectedCategory == "GAS Pascabayar") {
-                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (productsLoading) CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
-                    Text(
-                        if (productsLoading) "Menyiapkan layanan " + if (selectedCategory == "Internet Pascabayar") "Internet" else "Gas" else productsError.ifBlank { "Layanan belum tersedia." },
-                        color = if (productsLoading) Navy else Color(0xFFB42318),
-                        textAlign = TextAlign.Center,
-                        fontSize = 13.sp
-                    )
-                }
-            } else if (selectedCategory == "Pascabayar Lainnya") {
-                val postpaidCategories = products
-                    .filter { isPostpaidCatalogProduct(it) }
-                    .map { it.optString("category").trim() }
-                    .filter { it.isNotBlank() }
-                    .groupBy { it.lowercase() }
-                    .map { (_, rows) -> rows.first() to rows.size }
-                    .sortedBy { it.first.lowercase() }
+            if (selectedCategory == "Pascabayar Lainnya") {
+
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (postpaidCategories.isEmpty() && !productsLoading) {
@@ -1401,12 +1666,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 }
                         } else if (selectedCategory == "Voucher" && selectedVoucherBrand.isBlank()) {
-                val voucherBrands = products
-                    .filter { isVoucherCatalogProduct(it) }
-                    .map { voucherProviderName(it) }
-                    .filter { it.isNotBlank() }
-                    .distinctBy { it.lowercase() }
-                    .sortedBy { it }
+
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (voucherBrands.isEmpty() && !productsLoading) EmptyHistory("Voucher belum tersedia", "Produk voucher belum aktif di katalog.")
@@ -1430,14 +1690,12 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 }
                         } else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isBlank()) {
-                val walletBrands = products.filter { isEWalletCatalogProduct(it) }.map { walletProviderName(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (walletBrands.isEmpty() && !productsLoading) EmptyHistory("E-Wallet belum tersedia", "Produk DANA/OVO atau e-wallet lain belum aktif di katalog.")
                     walletBrands.forEach { brand -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedWalletBrand = brand; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
                 }
             } else if (selectedCategory == "Game" && selectedGameBrand.isBlank()) {
-                val gameBrands = products.filter { isGameCatalogProduct(it) }.map { gameProviderName(it) }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.sortedBy { it }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (gameBrands.isEmpty() && !productsLoading) EmptyHistory("Game belum tersedia", "Produk game belum aktif di katalog.")
@@ -1482,6 +1740,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 inquiry = inquiry,
                 busy = purchaseBusy,
                 error = purchaseError,
+                balance = balance,
+                onDeposit = onDeposit,
                 onBack = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; omniReviewVisible = false; postpaidReviewVisible = false; purchaseError = "" } },
                 onRetry = {
                     purchaseScope.launch {
@@ -1529,6 +1789,10 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                 purchaseError = "Saldo tidak mencukupi. Total tagihan ${rupiah(amountDue)}, saldo tersedia ${rupiah(balance)}, kekurangan ${rupiah(amountDue - balance)}. Silakan isi saldo terlebih dahulu."
                                 return@launch
                             }
+                            if (!hasValidatedInternet(context)) {
+                                purchaseError = "Koneksi internet terputus. Pembayaran belum dikirim. Sambungkan internet dan periksa Riwayat sebelum mencoba kembali."
+                                return@launch
+                            }
                             val response = NcPulsaApi.payPostpaid(inquiryId, token)
                             val tx = response.optJSONObject("transaction")
                             val status = tx?.optString("status", "pending") ?: "pending"
@@ -1545,7 +1809,23 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             Toast.makeText(context, purchaseNotice, Toast.LENGTH_LONG).show()
                             onOpenHistory()
                         } catch (e: Exception) {
-                            purchaseError = e.message ?: "Pembayaran Omni gagal dikirim."
+                            // Server-side insufficient balance is still a failed transaction.
+                            // Add a diagnostic marker so the reason is identifiable without
+                            // showing the member the local "saldo tidak cukup" review panel.
+                            val serverError = (e.message ?: "").lowercase()
+                            val serverBalanceInsufficient =
+                                serverError.contains("saldo") &&
+                                    (serverError.contains("tidak cukup") ||
+                                     serverError.contains("kurang") ||
+                                     serverError.contains("insufficient"))
+                            if (serverBalanceInsufficient) {
+                                android.util.Log.w("NcPulsaOmni", "Payment rejected: server balance insufficient")
+                            }
+                            purchaseError = ""
+                            // Keep the reason private; members only see a generic disruption notice.
+                            purchaseNotice = "Transaksi gagal. Silakan coba beberapa saat lagi."
+                            Toast.makeText(context, purchaseNotice, Toast.LENGTH_LONG).show()
+                            onRefresh()
                             onOpenHistory()
                         } finally { purchaseBusy = false }
                     }
@@ -1557,7 +1837,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             isDirectPostpaidService = true, // Semua layanan Pascabayar memakai alur input -> cek tagihan -> detail -> bayar/batal.
             product = currentProduct,
             destination = destination,
-            onDestinationChange = { destination = it; inquiry = null; purchaseError = "" },
             inquiry = inquiry,
             busy = purchaseBusy,
             error = purchaseError,
@@ -1577,8 +1856,17 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     }
                 }
             },
-            onEditNumber = { if (!purchaseBusy) { inquiry = null; postpaidReviewVisible = false; omniReviewVisible = false; purchaseError = "" } },
+            onEditNumber = {
+                if (!purchaseBusy && !omniReviewVisible) {
+                    selectedProduct = null
+                    inquiry = null
+                    postpaidReviewVisible = false
+                    destinationConfirmed = false
+                    purchaseError = ""
+                }
+            },
             onCheck = {
+                postpaidReviewVisible = true
                 purchaseScope.launch {
                     if (purchaseBusy) return@launch
                     purchaseBusy = true
@@ -1630,6 +1918,10 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         }
                         if (balance < amountDue) {
                             purchaseError = "Saldo tidak mencukupi. Total tagihan ${rupiah(amountDue)}, saldo tersedia ${rupiah(balance)}, kekurangan ${rupiah(amountDue - balance)}. Silakan isi saldo terlebih dahulu."
+                            return@launch
+                        }
+                        if (!hasValidatedInternet(context)) {
+                            purchaseError = "Koneksi internet terputus. Pembayaran belum dikirim. Sambungkan internet dan periksa Riwayat sebelum mencoba kembali."
                             return@launch
                         }
                         val response = NcPulsaApi.payPostpaid(inquiryId, token)
@@ -1706,6 +1998,10 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         val idempotencyKey = savedKey
                             ?: ("APP_" + java.util.UUID.randomUUID().toString().replace("-", ""))
                         purchasePrefs.edit().putString(attemptKey, idempotencyKey).remove(legacyAttemptKey).apply()
+                        if (!hasValidatedInternet(context)) {
+                            purchaseError = "Koneksi internet terputus. Transaksi belum dikirim. Sambungkan internet lalu periksa Riwayat sebelum mencoba kembali."
+                            return@launch
+                        }
                         val response = NcPulsaApi.buyPrepaid(productId, target, idempotencyKey, token)
                         val tx = response.optJSONObject("transaction")
                         val status = tx?.optString("status", "pending") ?: "pending"
@@ -2639,6 +2935,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
 
 @Composable
 private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier = Modifier, onBack: () -> Unit) {
+    val context = LocalContext.current
     var deposits by remember { mutableStateOf(emptyList<JSONObject>()) }
     var bankAccounts by remember { mutableStateOf(emptyList<JSONObject>()) }
     var bankError by remember { mutableStateOf("") }
@@ -2875,6 +3172,10 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     notice = ""
                     scope.launch {
                         try {
+                            if (!hasValidatedInternet(context)) {
+                                error = "Koneksi internet terputus. Permintaan deposit belum dikirim."
+                                return@launch
+                            }
                             val response = NcPulsaApi.createDeposit(amount, token)
                             activeDeposit = response
                             showDepositDialog = true
@@ -3041,6 +3342,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
     var shopNameSaved by remember { mutableStateOf(false) }
     var showShopNameEditor by remember { mutableStateOf(false) }
     var showReferral by remember { mutableStateOf(false) }
+    var showLogoutConfirm by remember { mutableStateOf(false) }
     LaunchedEffect(shopName) { editableShopName = shopName }
 
     LaunchedEffect(token, refresh) {
@@ -3284,7 +3586,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         }
 
         OutlinedButton(
-            onClick = onLogout,
+            onClick = { showLogoutConfirm = true },
             modifier = Modifier.fillMaxWidth().height(51.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB42318)),
@@ -3296,6 +3598,47 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         }
         Text("NcPulsa • Akun Anda dilindungi", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
+    }
+
+    if (showLogoutConfirm) {
+        AlertDialog(
+            onDismissRequest = { showLogoutConfirm = false },
+            icon = {
+                Surface(color = Color(0xFFFFEEEE), shape = RoundedCornerShape(50)) {
+                    Icon(
+                        Icons.Default.Logout,
+                        contentDescription = null,
+                        tint = Color(0xFFB42318),
+                        modifier = Modifier.padding(12.dp).size(28.dp)
+                    )
+                }
+            },
+            title = { Text("Keluar dari Akun?", color = Navy, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "Apakah kamu yakin ingin keluar dari akun NcPulsa ini? Saldo dan riwayat transaksi tetap tersimpan.",
+                    color = Color(0xFF64748B),
+                    textAlign = TextAlign.Center
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showLogoutConfirm = false
+                        onLogout()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC4444)),
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("Ya, Keluar", color = Color.White, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutConfirm = false }) {
+                    Text("Batal", color = Blue, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = Color.White
+        )
     }
 }
 
@@ -3499,6 +3842,8 @@ private fun OmniReviewScreen(
     inquiry: JSONObject?,
     busy: Boolean,
     error: String,
+    balance: Long,
+    onDeposit: () -> Unit,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onPay: () -> Unit
@@ -3516,6 +3861,10 @@ private fun OmniReviewScreen(
         .ifBlank { inquiry?.optString("service_name").orEmpty() }
         .ifBlank { product.optString("category").ifBlank { "Telkomsel Omni" } }
     val total = inquiry?.let { it.optLong("customer_amount", it.optLong("total_amount", it.optLong("bill_amount"))) } ?: 0L
+    // Review only shows the local pre-payment balance check. A server rejection
+    // during payment is handled as a failed transaction, not as this balance panel.
+    val insufficientBalance = inquiry != null && ready && total > balance
+    val shortage = (total - balance).coerceAtLeast(0L)
 
     Column(modifier.fillMaxSize().background(Page)) {
         Surface(color = Blue, shadowElevation = 3.dp) {
@@ -3556,7 +3905,37 @@ private fun OmniReviewScreen(
                         BillInfoRow("TOTAL PEMBAYARAN", rupiah(total), total = true)
                     }
                 }
-                Text("Saldo hanya dipotong setelah Anda menekan BAYAR SEKARANG.", color = Color(0xFF64748B), fontSize = 11.sp)
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("RINGKASAN SALDO", color = Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        BillInfoRow("Saldo tersedia", rupiah(balance))
+                        BillInfoRow("Total pembayaran", rupiah(total))
+                        if (insufficientBalance) {
+                            Divider(color = Color(0xFFF3C7C7), thickness = 1.dp)
+                            BillInfoRow("Saldo yang kurang", rupiah(shortage), total = true)
+                            PostpaidStatusCard(
+                                "SALDO TIDAK CUKUP",
+                                "Saldo Anda belum mencukupi untuk membayar tagihan ini. Silakan isi saldo sebesar kekurangannya atau lebih.",
+                                "error"
+                            )
+                        } else {
+                            PostpaidStatusCard(
+                                "SALDO MENCUKUPI",
+                                "Saldo tersedia cukup untuk melanjutkan pembayaran.",
+                                "success"
+                            )
+                        }
+                    }
+                }
+                Text(
+                    if (insufficientBalance) "Pembayaran belum dapat dilanjutkan sebelum saldo mencukupi."
+                    else "Saldo hanya dipotong setelah Anda menekan BAYAR SEKARANG.",
+                    color = Color(0xFF64748B),
+                    fontSize = 11.sp
+                )
             } else {
                 PostpaidStatusCard("STATUS BELUM PASTI", inquiry.optString("provider_message").ifBlank { "Status kode pembayaran belum dikonfirmasi." }, "warning")
             }
@@ -3566,6 +3945,20 @@ private fun OmniReviewScreen(
                 when {
                     inquiry == null && busy -> Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(50.dp)) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White) }
                     inquiry == null || failed -> Button(onClick = onRetry, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("COBA VERIFIKASI LAGI") }
+                    ready && insufficientBalance -> {
+                        Button(
+                            onClick = onDeposit,
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth().height(50.dp)
+                        ) {
+                            Text("ISI SALDO SEKARANG", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = onBack,
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("KEMBALI") }
+                    }
                     ready -> {
                         Button(onClick = onPay, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) {
                             if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White)
@@ -3587,7 +3980,6 @@ private fun PostpaidFlowScreen(
     isDirectPostpaidService: Boolean = false,
     product: JSONObject,
     destination: String,
-    onDestinationChange: (String) -> Unit,
     inquiry: JSONObject?,
     busy: Boolean,
     error: String,
@@ -3616,14 +4008,19 @@ private fun PostpaidFlowScreen(
         inquiry?.optString("message").orEmpty(),
         inquiry?.optString("description").orEmpty(),
         inquiry?.optString("provider_message").orEmpty(),
-        inquiry?.optString("customer_name").orEmpty()
+        inquiry?.optString("customer_name").orEmpty(),
+        error
     ).joinToString(" ").lowercase()
     val isPaid = status in listOf("paid", "settled", "completed", "already_paid", "lunas") ||
         listOf("sudah dibayar", "sudah lunas", "already paid", "already been paid").any { detailText.contains(it) }
     val isSuccess = status == "success"
-    val isWrongNumber = status in listOf("invalid", "not_found", "wrong_number", "customer_not_found") ||
-        (status == "failed" && listOf("nomor", "pelanggan", "customer", "id tidak", "tidak ditemukan", "not found", "invalid").any { detailText.contains(it) })
-    val isFailed = status == "failed" && !isWrongNumber
+    val isBillUnavailable = status in listOf("bill_unavailable", "no_bill", "no_outstanding_bill", "not_available", "bill_not_found") ||
+        listOf("tagihan belum tersedia", "tagihan tidak tersedia", "belum ada tagihan", "no bill available", "no outstanding bill", "bill not available").any { detailText.contains(it) }
+    val isWrongNumber = !isBillUnavailable && (
+        status in listOf("invalid", "not_found", "wrong_number", "customer_not_found") ||
+            listOf("nomor tidak valid", "id pelanggan tidak valid", "pelanggan tidak ditemukan", "wrong number", "invalid customer", "customer not found").any { detailText.contains(it) }
+    )
+    val isFailed = status == "failed" && !isWrongNumber && !isBillUnavailable
     val title = if (reviewMode) "Detail Tagihan" else "Cek Tagihan"
     val customerName = inquiry?.optString("customer_name").orEmpty().ifBlank { "-" }
     val customerNo = inquiry?.optString("customer_no").orEmpty()
@@ -3643,7 +4040,32 @@ private fun PostpaidFlowScreen(
     val insufficientBalance = reviewMode && validPaymentAmount && (total > balance || serverInsufficientBalance)
     val shortage = (total - balance).coerceAtLeast(0L)
 
-    Column(modifier.fillMaxSize().background(Page)) {
+    if (reviewMode && busy && inquiry == null) {
+        Box(modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(28.dp)) {
+                CircularProgressIndicator(color = Blue, strokeWidth = 3.dp)
+                Text("Sedang Memeriksa Tagihan", color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Mohon tunggu. Kami sedang menghubungi penyedia layanan untuk mendapatkan data tagihan.", color = Color(0xFF64748B), fontSize = 12.sp, textAlign = TextAlign.Center)
+            }
+        }
+        return
+    }
+
+    Box(modifier.fillMaxSize().background(if (reviewMode) Color(0x660D1B2A) else Page)) {
+        AnimatedVisibility(
+            visible = true,
+            modifier = if (reviewMode) Modifier.align(Alignment.BottomCenter) else Modifier.fillMaxSize(),
+            enter = if (reviewMode) slideInVertically(initialOffsetY = { it }) + fadeIn() else fadeIn()
+        ) {
+        Column(
+            if (reviewMode) Modifier.fillMaxWidth().heightIn(max = 760.dp).background(Page, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            else modifier.fillMaxSize().background(Page)
+        ) {
+        if (reviewMode) {
+            Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+                Surface(Modifier.size(width = 42.dp, height = 5.dp), shape = RoundedCornerShape(50), color = Color(0xFFCBD5E1)) {}
+            }
+        }
         Surface(color = Blue, shadowElevation = 3.dp) {
             Row(
                 Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 12.dp),
@@ -3670,18 +4092,28 @@ private fun PostpaidFlowScreen(
                             Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Blue, modifier = Modifier.padding(12.dp).size(28.dp))
                         }
                         Text(product.optString("name", "Pascabayar"), color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text("Masukkan nomor atau ID pelanggan sesuai layanan yang dipilih. Tagihan akan langsung dicek saat tombol ditekan.", color = Color(0xFF64748B), fontSize = 12.sp)
-                        OutlinedTextField(
-                            value = destination,
-                            onValueChange = onDestinationChange,
+                        Text("Pastikan ID pelanggan sudah benar. Nomor ini digunakan untuk memeriksa tagihan dan tidak perlu dimasukkan ulang.", color = Color(0xFF64748B), fontSize = 12.sp)
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            enabled = !busy,
-                            singleLine = true,
-                            label = { Text(if (isDirectPostpaidService) destinationLabel else "Nomor / ID Pelanggan", maxLines = 1, softWrap = false) },
-                            placeholder = { Text(if (isDirectPostpaidService) destinationPlaceholder else "Masukkan nomor tujuan", maxLines = 1, softWrap = false) },
-                            leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null, tint = Blue) },
-                            shape = RoundedCornerShape(12.dp)
-                        )
+                            color = Color(0xFFF4F8FC),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFFE1EAF2))
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(Icons.Default.Badge, contentDescription = null, tint = Blue, modifier = Modifier.size(21.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(destinationLabel, color = Color(0xFF64748B), fontSize = 10.sp)
+                                    Text(destination.ifBlank { "ID pelanggan belum diisi" }, color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                }
+                                TextButton(onClick = onEditNumber, enabled = !busy) {
+                                    Text("UBAH", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                         if (isDirectPostpaidService) {
                             Button(
                                 onClick = onCheck,
@@ -3702,20 +4134,25 @@ private fun PostpaidFlowScreen(
                 }
                 if (error.isNotBlank()) PostpaidStatusCard("CEK TAGIHAN GAGAL", error, "error")
             } else if (inquiry == null) {
-                if (busy) {
-                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CircularProgressIndicator(color = Blue)
-                            Text("Sedang mengecek tagihan...", color = Navy, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text("Mohon tunggu, data pelanggan sedang diminta ke penyedia layanan.", color = Color(0xFF64748B), fontSize = 12.sp, textAlign = TextAlign.Center)
+                when {
+                    busy -> {
+                        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                CircularProgressIndicator(color = Blue)
+                                Text("Sedang mengecek tagihan...", color = Navy, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text("Mohon tunggu, data pelanggan sedang diminta ke penyedia layanan.", color = Color(0xFF64748B), fontSize = 12.sp, textAlign = TextAlign.Center)
+                            }
                         }
                     }
-                } else {
-                    PostpaidStatusCard("PENGECEKAN BELUM BERHASIL", error.ifBlank { "Data tagihan belum diterima. Silakan coba lagi." }, "error")
+                    isPaid -> PostpaidStatusCard("TAGIHAN SUDAH LUNAS", "Tagihan untuk pelanggan ini sudah dibayar. Tidak ada pembayaran yang perlu dilakukan.", "success")
+                    isBillUnavailable -> PostpaidStatusCard("TAGIHAN BELUM TERSEDIA", error.ifBlank { "Belum ada tagihan yang dapat ditampilkan untuk ID pelanggan ini. Silakan coba kembali nanti." }, "warning")
+                    isWrongNumber -> PostpaidStatusCard("NOMOR PELANGGAN TIDAK SESUAI", error.ifBlank { "Periksa kembali nomor atau ID pelanggan." }, "error")
+                    else -> PostpaidStatusCard("PENGECEKAN BELUM BERHASIL", error.ifBlank { "Data tagihan belum diterima. Silakan coba lagi." }, "error")
                 }
             } else {
                 when {
                     isPaid -> PostpaidStatusCard("TAGIHAN SUDAH LUNAS", "Tagihan untuk pelanggan ini sudah dibayar. Tidak ada pembayaran yang perlu dilakukan.", "success")
+                    isBillUnavailable -> PostpaidStatusCard("TAGIHAN BELUM TERSEDIA", "Belum ada tagihan yang dapat ditampilkan untuk ID pelanggan ini. Nomor tetap tersimpan; silakan coba kembali nanti.", "warning")
                     isWrongNumber -> PostpaidStatusCard("NOMOR PELANGGAN TIDAK SESUAI", "Periksa kembali nomor atau ID pelanggan. Kamu bisa mengubah nomor lalu melakukan pengecekan ulang.", "error")
                     isFailed -> PostpaidStatusCard("PENGECEKAN TAGIHAN GAGAL", inquiry.optString("provider_message").ifBlank { "Penyedia layanan gagal memproses pengecekan. Pembayaran belum dapat dilakukan." }, "error")
                     isSuccess -> {
@@ -3786,9 +4223,22 @@ private fun PostpaidFlowScreen(
                         else Text("CEK TAGIHAN", fontWeight = FontWeight.Bold)
                     }
                     reviewMode && inquiry == null && busy -> Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text("MEMERIKSA TAGIHAN") }
-                    reviewMode && inquiry == null -> Button(onClick = onCheck, enabled = !busy && destination.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { Text("COBA LAGI", fontWeight = FontWeight.Bold) }
+                    reviewMode && inquiry == null && isPaid -> OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("CEK ID PELANGGAN LAIN") }
+                    reviewMode && inquiry == null && isBillUnavailable -> {
+                        Button(onClick = onCheck, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { Text("COBA LAGI", fontWeight = FontWeight.Bold) }
+                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
+                    }
+                    reviewMode && inquiry == null && isWrongNumber -> OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("UBAH ID PELANGGAN") }
+                    reviewMode && inquiry == null -> {
+                        Button(onClick = onCheck, enabled = !busy && destination.isNotBlank(), modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { Text("COBA LAGI", fontWeight = FontWeight.Bold) }
+                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
+                    }
                     isPaid -> {
                         OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("CEK ID PELANGGAN LAIN") }
+                    }
+                    isBillUnavailable -> {
+                        Button(onClick = onCheck, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { Text("COBA LAGI", fontWeight = FontWeight.Bold) }
+                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
                     }
                     isWrongNumber -> {
                         OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
@@ -3821,6 +4271,8 @@ private fun PostpaidFlowScreen(
                     }
                 }
             }
+        }
+    }
         }
     }
 }

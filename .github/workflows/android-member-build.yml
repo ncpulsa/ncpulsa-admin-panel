@@ -1,8 +1,6 @@
 name: Android Member Build
-# Version 0.5.31 adds floating referral button to bottom navigation
-# Referral button floats halfway above the shorter bottom navigation bar.
-# Account screens keep full-width sticky headers with inset scroll content.
-# Verify versionCode 54 and versionName 0.5.31
+# Secure product catalog cache build
+# Verify package id.ncpulsa.member, versionCode 56, versionName 0.5.33
 
 on:
   workflow_dispatch:
@@ -16,6 +14,7 @@ on:
       - "main"
       - "feature/ncpulsa-android-member"
       - "feature/member-live-chat-customer-service"
+      - "feat/v0.5.33-pln-click-forgot-password-logout"
     paths:
       - "android-member/**"
       - "backend/**"
@@ -54,11 +53,11 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           test -f "$APK"
           "$AAPT" dump badging "$APK" | tee /tmp/ncpulsa-apk-badging.txt
-          grep -F "package: name='id.ncpulsa.member' versionCode='54' versionName='0.5.31'" /tmp/ncpulsa-apk-badging.txt
+          grep -F "package: name='id.ncpulsa.member' versionCode='56' versionName='0.5.33'" /tmp/ncpulsa-apk-badging.txt
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ncpulsa-member-v0.5.31-code54-${{ github.sha }}
+          name: ncpulsa-member-v0.5.33-code56-${{ github.sha }}
           path: android-member/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
@@ -71,14 +70,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Upgrade npm to 11.6.0
-        run: npm install --global npm@11.6.0
-      - name: Install backend dependencies
-        working-directory: backend
-        run: npm install --no-audit --no-fund
+      - name: Install locked workspace dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Type-check backend
-        working-directory: backend
-        run: npm run typecheck
+        run: npm run typecheck --workspace backend
       - name: Test backend
-        working-directory: backend
-        run: npm run test
+        run: npm run test --workspace backend

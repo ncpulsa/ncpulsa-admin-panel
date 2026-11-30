@@ -13,8 +13,17 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,6 +32,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 
@@ -35,23 +47,86 @@ private const val TELKOMSEL_OMNI_URL = "https://www.telkomsel.com/shops/channel/
  * - never debit balance here; the code is only forwarded to Review Pembelian
  */
 private class OmniPaymentCodeBridge(
-    private val onCode: (String) -> Unit,
-    private val onFailure: () -> Unit
+    private val onCode: (String, (Boolean) -> Unit) -> Unit,
+    private val onFailure: () -> Unit,
+    private val onProcessingChanged: (Boolean) -> Unit,
+    private val onVerificationFailed: () -> Unit
 ) {
     private var lastCode: String? = null
     @Volatile private var awaitingCode = false
+    // Permanently stop Omni detection once Review Pembayaran takes over.
+    @Volatile private var captureCompleted = false
+    @Volatile private var attachedWebView: WebView? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val captureTimeout = Runnable {
+        if (awaitingCode) {
+            awaitingCode = false
+            reportFailure()
+        }
+    }
+
+    private fun showProcessing() {
+        mainHandler.post {
+            onProcessingChanged(true)
+            mainHandler.removeCallbacks(captureTimeout)
+            mainHandler.postDelayed(captureTimeout, 15_000L)
+        }
+    }
+
+    fun attachWebView(view: WebView) {
+        attachedWebView = view
+    }
+
+    fun detachWebView(view: WebView) {
+        if (attachedWebView !== view) return
+        attachedWebView = null
+        awaitingCode = false
+        captureCompleted = true
+        mainHandler.removeCallbacks(captureTimeout)
+    }
 
     @JavascriptInterface
     fun onUrlChanged(url: String) {
-        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
-        val host = uri.host.orEmpty().lowercase()
+        if (captureCompleted) return
+        val reportedUri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+        val currentUrl = attachedWebView?.url ?: return
+        val currentUri = runCatching { Uri.parse(currentUrl) }.getOrNull() ?: return
+
+        // addJavascriptInterface is visible to frames, so never trust a URL supplied
+        // by JavaScript alone. Match it against the actual top-level WebView URL.
+        if (reportedUri.host != currentUri.host || reportedUri.path != currentUri.path) return
+
+        val host = currentUri.host.orEmpty().lowercase()
         if ((host == "telkomsel.com" || host.endsWith(".telkomsel.com")) &&
             Regex("""/shops/channel/o2o/\d+/success(?:[?#]|$)""", RegexOption.IGNORE_CASE)
-                .containsMatchIn(uri.path.orEmpty() + (uri.query?.let { "?$it" } ?: ""))
+                .containsMatchIn(currentUri.path.orEmpty() + (currentUri.query?.let { "?$it" } ?: ""))
         ) {
             awaitingCode = true
+            // Handles Angular history.pushState/replaceState navigation where
+            // WebViewClient page callbacks may not fire.
+            onTrustedSuccessUrl(currentUrl)
         }
+    }
+
+    /**
+     * Called only by the native WebViewClient after observing the top-level URL.
+     * Telkomsel places the 9-digit Omni payment code in the success URL path:
+     * /shops/channel/o2o/{paymentCode}/success
+     */
+    fun onTrustedSuccessUrl(url: String) {
+        if (captureCompleted) return
+        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+        val host = uri.host.orEmpty().lowercase()
+        if (host != "www.telkomsel.com" && host != "telkomsel.com") return
+
+        val paymentCode = Regex(
+            """^/shops/channel/o2o/(\d{9})/success/?$""",
+            RegexOption.IGNORE_CASE
+        ).matchEntire(uri.path.orEmpty())?.groupValues?.getOrNull(1) ?: return
+
+        awaitingCode = true
+        showProcessing()
+        acceptCandidate(paymentCode)
     }
 
     @JavascriptInterface
@@ -69,38 +144,81 @@ private class OmniPaymentCodeBridge(
     }
 
     private fun acceptCandidate(raw: String) {
-        if (!awaitingCode) return
+        if (!awaitingCode || captureCompleted) return
         val match = Regex("""(?<!\d)(\d{3}[\s -]*\d{3}[\s -]*\d{3})(?!\d)""")
             .find(raw) ?: return
         val digits = match.value.filter(Char::isDigit)
         if (digits.length != 9 || digits == lastCode) return
         lastCode = digits
         awaitingCode = false
+        captureCompleted = true
+        // Stop the in-page watcher as soon as the review flow takes over.
+        attachedWebView?.post {
+            attachedWebView?.evaluateJavascript("window.__ncOmniCaptureCompleted = true;", null)
+        }
+        mainHandler.removeCallbacks(captureTimeout)
         android.util.Log.d("NcPulsaOmni", "Payment code captured (9 digits)")
-        mainHandler.post { onCode(digits) }
+        // Keep the secure processing cover visible long enough to be rendered
+        // before handing the captured code to the Review screen.
+        mainHandler.postDelayed({
+            onCode(digits) { reviewOpened ->
+                mainHandler.post {
+                    if (reviewOpened) onProcessingChanged(false) else onVerificationFailed()
+                }
+            }
+        }, 650L)
+    }
+
+    fun retryCapture() {
+        mainHandler.post {
+            lastCode = null
+            captureCompleted = false
+            awaitingCode = true
+            onProcessingChanged(true)
+            mainHandler.removeCallbacks(captureTimeout)
+            mainHandler.postDelayed(captureTimeout, 15_000L)
+            attachedWebView?.evaluateJavascript(
+                "window.__ncOmniCaptureCompleted = false; if (window.__ncOmniRetryCapture) window.__ncOmniRetryCapture();",
+                null
+            )
+            // If the trusted URL itself contains the code, re-read it immediately.
+            attachedWebView?.url?.let(::onTrustedSuccessUrl)
+        }
     }
 
     fun reportFailure() {
-        mainHandler.post { onFailure() }
+        awaitingCode = false
+        mainHandler.removeCallbacks(captureTimeout)
+        mainHandler.post {
+            onProcessingChanged(true)
+            onFailure()
+        }
     }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun OmniPascabayarScreen(
-    onCodeDetected: (String) -> Unit,
+    onCodeDetected: (String, (Boolean) -> Unit) -> Unit,
     onCodeStatus: (String) -> Unit
 ) {
     val context = LocalContext.current
+    var isProcessing by remember { mutableStateOf(false) }
+    var verificationFailed by remember { mutableStateOf(false) }
     val bridge = remember(onCodeDetected, onCodeStatus) {
         OmniPaymentCodeBridge(
-            onCode = { code ->
+            onCode = { code, onReviewOpened ->
+                verificationFailed = false
                 onCodeStatus("success")
-                onCodeDetected(code)
+                onCodeDetected(code, onReviewOpened)
             },
             onFailure = {
                 onCodeStatus("failed")
-            }
+                verificationFailed = true
+                isProcessing = true
+            },
+            onProcessingChanged = { processing -> isProcessing = processing },
+            onVerificationFailed = { verificationFailed = true; isProcessing = true }
         )
     }
 
@@ -124,6 +242,7 @@ fun OmniPascabayarScreen(
             modifier = Modifier.fillMaxSize(),
             factory = { viewContext ->
                 WebView(viewContext).apply {
+                    bridge.attachWebView(this)
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.javaScriptCanOpenWindowsAutomatically = false
@@ -144,6 +263,7 @@ fun OmniPascabayarScreen(
                             if (host != "telkomsel.com" && !host.endsWith(".telkomsel.com")) return
                             if (!uri.path.orEmpty().contains("/success", ignoreCase = true)) return
                             bridge.onUrlChanged(url)
+                            bridge.onTrustedSuccessUrl(url)
                             if (handledUrl != url) {
                                 handledUrl = url
                                 android.util.Log.d("NcPulsaOmni", "Omni success URL detected")
@@ -161,6 +281,16 @@ fun OmniPascabayarScreen(
                             inspectFinishUrl(url)
                         }
 
+                        // Telkomsel Omni is a single-page app. A success URL can be
+                        // installed with history.pushState/replaceState without a full
+                        // navigation, so WebViewClient page callbacks alone are not enough.
+                        // Android reports same-document history changes here; inspect the
+                        // native top-level URL directly instead of relying on JS bridge timing.
+                        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                            super.doUpdateVisitedHistory(view, url, isReload)
+                            inspectFinishUrl(url)
+                        }
+
                         override fun onPageFinished(view: WebView, url: String) {
                             inspectFinishUrl(url)
                             val host = Uri.parse(url).host.orEmpty().lowercase()
@@ -173,10 +303,14 @@ fun OmniPascabayarScreen(
                                   window.__ncOmniWatcherInstalled = true;
                                   var copyAttempted = false;
                                   function isSuccess() {
+                                    if (window.__ncOmniCaptureCompleted) return false;
                                     return /\/shops\/channel\/o2o\/\d+\/success(?:[?#]|$)/i.test(location.href);
                                   }
                                   function send(text) {
                                     if (!text || !isSuccess() || !window.NcPulsaBridge) return;
+                                    if (retryTimer) { clearInterval(retryTimer); retryTimer = null; }
+                                    if (scanTimer) { clearTimeout(scanTimer); scanTimer = null; }
+                                    if (observer) observer.disconnect();
                                     try { window.NcPulsaBridge.onCopyText(String(text)); } catch(e) {}
                                   }
                                   document.addEventListener('copy', function(event) {
@@ -194,7 +328,18 @@ fun OmniPascabayarScreen(
                                       };
                                     }
                                   } catch(e) {}
+                                  var retryTimer = null;
+                                  var scanTimer = null;
+                                  var observer = null;
+                                  function scheduleScan() {
+                                    if (scanTimer || window.__ncOmniCaptureCompleted) return;
+                                    scanTimer = setTimeout(function() {
+                                      scanTimer = null;
+                                      scanPaymentText();
+                                    }, 220);
+                                  }
                                   function scanPaymentText() {
+                                    if (window.__ncOmniCaptureCompleted) return;
                                     if (!isSuccess() || !document.body) return;
                                     var bodyText = document.body.innerText || '';
                                     var patterns = [
@@ -223,6 +368,7 @@ fun OmniPascabayarScreen(
                                     ].filter(Boolean).join(' ').trim();
                                   }
                                   function tryCopyButton() {
+                                    if (window.__ncOmniCaptureCompleted) return false;
                                     if (!isSuccess()) return false;
                                     scanPaymentText();
                                     if (copyAttempted) return true;
@@ -252,17 +398,30 @@ fun OmniPascabayarScreen(
                                     return false;
                                   }
                                   function routeChanged() {
+                                    if (window.__ncOmniCaptureCompleted) return;
                                     if (!isSuccess()) return;
                                     try { window.NcPulsaBridge.onUrlChanged(location.href); } catch(e) {}
                                     if (!copyAttempted) {
                                       var attempts = 0;
-                                      var timer = setInterval(function() {
+                                      if (retryTimer) clearInterval(retryTimer);
+                                      retryTimer = setInterval(function() {
                                         attempts++;
                                         var clicked = tryCopyButton();
-                                        if (clicked || attempts >= 40) clearInterval(timer);
-                                      }, 300);
+                                        if (clicked || attempts >= 24 || window.__ncOmniCaptureCompleted) {
+                                          clearInterval(retryTimer);
+                                          retryTimer = null;
+                                        }
+                                      }, 450);
                                     }
                                   }
+                                  window.__ncOmniRetryCapture = function() {
+                                    copyAttempted = false;
+                                    if (observer && document.documentElement) {
+                                      try { observer.observe(document.documentElement, {childList:true,subtree:true,characterData:true}); } catch(e) {}
+                                    }
+                                    scheduleScan();
+                                    routeChanged();
+                                  };
                                   ['pushState','replaceState'].forEach(function(name) {
                                     var original = history[name];
                                     history[name] = function() {
@@ -274,8 +433,8 @@ fun OmniPascabayarScreen(
                                   window.addEventListener('popstate', routeChanged);
                                   window.addEventListener('hashchange', routeChanged);
                                   try {
-                                    var observer = new MutationObserver(function() {
-                                      if (isSuccess()) scanPaymentText();
+                                    observer = new MutationObserver(function() {
+                                      if (isSuccess()) scheduleScan();
                                     });
                                     observer.observe(document.documentElement, {childList:true,subtree:true,characterData:true});
                                   } catch(e) {}
@@ -299,7 +458,75 @@ fun OmniPascabayarScreen(
                     loadUrl(TELKOMSEL_OMNI_URL)
                 }
             },
-            update = { }
+            update = { },
+            onRelease = { view ->
+                // Explicitly release the embedded browser when the Omni screen
+                // leaves composition so its renderer and page resources do not
+                // linger while the member navigates elsewhere.
+                bridge.detachWebView(view)
+                view.stopLoading()
+                view.webChromeClient = null
+                view.webViewClient = WebViewClient()
+                view.removeJavascriptInterface("NcPulsaBridge")
+                view.loadUrl("about:blank")
+                view.clearHistory()
+                view.removeAllViews()
+                view.destroy()
+            }
         )
+
+        // Cover Telkomsel's success page so the member never sees the payment code.
+        if (isProcessing) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFFF4F8FF)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier.padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    if (!verificationFailed) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(48.dp),
+                            color = Color(0xFF1769E0),
+                            strokeWidth = 4.dp
+                        )
+                    } else {
+                        Text(
+                            text = "Verifikasi belum berhasil",
+                            color = Color(0xFFB42318),
+                            style = androidx.compose.material3.MaterialTheme.typography.titleMedium
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(22.dp))
+                    Text(
+                        text = if (verificationFailed) "Kode pembayaran belum berhasil diverifikasi. Tekan Coba Lagi untuk menangkap ulang kode dari halaman Telkomsel." else "Memproses pembayaran",
+                        color = Color(0xFF17365D),
+                        style = androidx.compose.material3.MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    if (!verificationFailed) {
+                        Text(
+                            text = "Sedang mengamankan dan memverifikasi data pembayaran Anda…",
+                            color = Color(0xFF63748B),
+                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium
+                        )
+                    } else {
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                verificationFailed = false
+                                bridge.retryCapture()
+                            },
+                            modifier = Modifier.padding(top = 12.dp)
+                        ) {
+                            Text("Coba Lagi")
+                        }
+                    }
+                }
+            }
+        }
     }
 }
