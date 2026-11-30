@@ -178,10 +178,15 @@ for(const resource of resources){
    ]);
    return c.json({items:rows.results,total:Number(total?.total||0),limit,offset,filters:{status,from,to}});
   }
+  if(resource==='products'){
+   // Include provider-inactive SKUs so admins can see why they are unavailable.
+   // Health is joined by provider SKU; manual products remain visible as unknown.
+   const rows=await c.env.DB.prepare(`SELECT p.*,h.status AS availability_status,h.message AS availability_message,h.checked_at AS availability_checked_at,h.stock AS availability_stock FROM products p LEFT JOIN provider_product_health h ON h.provider_sku=p.provider_sku ORDER BY p.created_at DESC LIMIT ? OFFSET ?`).bind(limit,offset).all();
+   return c.json({items:rows.results,limit,offset});
+  }
   const select=resource==='users'?'u.id,u.username,u.email,u.phone,u.name,u.level,u.status,u.upline_id,u.created_at,u.updated_at,COALESCE(w.balance,0) balance':'*';
   const source=resource==='users'?'users u LEFT JOIN wallets w ON w.user_id=u.id':resource;
-  const productFilter = resource==='products' ? ' WHERE provider_active=1 OR provider_sku IS NULL' : '';
-  const rows=await c.env.DB.prepare('SELECT '+select+' FROM '+source+productFilter+' ORDER BY created_at DESC LIMIT ? OFFSET ?').bind(limit,offset).all();
+  const rows=await c.env.DB.prepare('SELECT '+select+' FROM '+source+' ORDER BY created_at DESC LIMIT ? OFFSET ?').bind(limit,offset).all();
   return c.json({items:rows.results,limit,offset});
  });
 }
