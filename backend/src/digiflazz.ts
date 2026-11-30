@@ -3,6 +3,7 @@ import type { Env } from './types';
 import { getDigiflazzCredentials, verifyDigiflazzWebhook, logDigiflazzRequest } from './digiflazz-service';
 import { settleTransaction } from './transaction-settlement';
 import { decryptSecret } from './security';
+import { markDigiflazzProductFailure } from './product-health';
 
 export const MAX_WEBHOOK_BODY_BYTES = 64 * 1024;
 
@@ -230,6 +231,14 @@ router.post('/webhook', async c => {
       classifiedStatus: status, transactionStatus: String(tx.status)
     });
     return c.text('OK', 200);
+  }
+
+  if (status === 'failed') {
+    try {
+      await markDigiflazzProductFailure(c.env.DB, sku, rc);
+    } catch (healthError) {
+      console.error('DIGIFLAZZ_WEBHOOK_PRODUCT_HEALTH_ERROR', healthError instanceof Error ? healthError.message : String(healthError));
+    }
   }
 
   let settled = false;
