@@ -658,7 +658,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             modifier = Modifier.height(56.dp).widthIn(min = 84.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF1769E0),
+                                containerColor = Color(0xFF17A2B8),
                                 contentColor = Color.White,
                                 disabledContainerColor = Color(0xFFE2E8F0),
                                 disabledContentColor = Color(0xFF94A3B8)
@@ -688,7 +688,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     "No. Pengisian",
-                                    modifier = Modifier.weight(0.38f),
+                                    modifier = Modifier.weight(0.42f),
                                     color = Color(0xFF475569),
                                     fontSize = 12.sp
                                 )
@@ -711,7 +711,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                     fontSize = 12.sp
                                 )
                                 Box(
-                                    modifier = Modifier.weight(0.62f).fillMaxWidth(),
+                                    modifier = Modifier.weight(0.58f).fillMaxWidth(),
                                     contentAlignment = Alignment.CenterEnd
                                 ) {
                                     Text(
@@ -730,8 +730,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 }
                             }
                         }
-                    } else {
-                        Text("Cek pelanggan opsional: gunakan jika ingin memastikan nama dan tarif daya. Tanpa cek, token tetap bisa dipilih.", color = Color(0xFF64748B), fontSize = 12.sp)
                     }
                 } else if (!phoneTargetCategory && !tvTargetCategory) {
                     OutlinedTextField(
@@ -778,12 +776,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     if (walletCategory) {
                         Text(
                             "Masukkan nomor HP, lalu tekan tombol Pilih Produk untuk melihat daftar nominal.",
-                            color = Color(0xFF64748B), fontSize = 12.sp
-                        )
-                    }
-                    if (categoryKey == "token pln" && args.plnInquiry == null) {
-                        Text(
-                            "Masukkan nomor meter/ID pelanggan untuk melihat pilihan token. Cek pelanggan bersifat opsional.",
                             color = Color(0xFF64748B), fontSize = 12.sp
                         )
                     }
