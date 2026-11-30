@@ -132,24 +132,25 @@ internal fun PrepaidConfirmationSheet(
                     Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(22.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (maxWidth < 360.dp) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = onLater,
                         enabled = !busy,
-                        modifier = Modifier.weight(1f).height(56.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                         shape = RoundedCornerShape(11.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
                     ) {
-                        Text("Batal", color = Color(0xFF17A2B8), fontSize = 16.sp)
+                        Text("Batal", color = Color(0xFF17A2B8), fontSize = 16.sp, maxLines = 1)
                     }
                     Button(
                         onClick = if (insufficientBalance) onDeposit else onBuy,
                         enabled = !busy && !invalidPrice && (insufficientBalance || canBuy),
-                        modifier = Modifier.weight(1f).height(56.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                         shape = RoundedCornerShape(11.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                     ) {
                         if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
@@ -159,8 +160,43 @@ internal fun PrepaidConfirmationSheet(
                                 insufficientBalance -> "Isi Saldo"
                                 else -> "Beli"
                             },
-                            color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold
+                            color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, textAlign = TextAlign.Center
                         )
+                    }
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onLater,
+                        enabled = !busy,
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                        shape = RoundedCornerShape(11.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
+                    ) {
+                        Text("Batal", color = Color(0xFF17A2B8), fontSize = 16.sp, maxLines = 1)
+                    }
+                    Button(
+                        onClick = if (insufficientBalance) onDeposit else onBuy,
+                        enabled = !busy && !invalidPrice && (insufficientBalance || canBuy),
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                        shape = RoundedCornerShape(11.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
+                    ) {
+                        if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                        else Text(
+                            when {
+                                invalidPrice -> "Harga Tidak Valid"
+                                insufficientBalance -> "Isi Saldo"
+                                else -> "Beli"
+                            },
+                            color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, textAlign = TextAlign.Center
+                        )
+                    }
+                        }
                     }
                 }
             }
