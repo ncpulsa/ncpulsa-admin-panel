@@ -1,4 +1,7 @@
-import http from 'node:http';import crypto from 'node:crypto';import {mkdir} from 'node:fs/promises';import makeWASocket,{DisconnectReason,fetchLatestBaileysVersion,useMultiFileAuthState} from '@whiskeysockets/baileys';import QRCode from 'qrcode';
+import http from 'node:http';import crypto from 'node:crypto';import {mkdir} from 'node:fs/promises';import * as baileys from '@whiskeysockets/baileys';
+const makeWASocket = typeof baileys.default === 'function' ? baileys.default : typeof baileys.default?.default === 'function' ? baileys.default.default : baileys.makeWASocket;
+const {DisconnectReason,fetchLatestBaileysVersion,useMultiFileAuthState} = baileys;
+if (typeof makeWASocket !== 'function') throw new Error('Baileys export tidak valid: makeWASocket tidak ditemukan');import QRCode from 'qrcode';
 const PORT=Number(process.env.PORT||3000),SECRET=String(process.env.NCPULSA_GATEWAY_SECRET||''),AUTH_DIR=process.env.AUTH_DIR||'./auth_state';if(SECRET.length<32)throw Error('NCPULSA_GATEWAY_SECRET must be at least 32 chars');await mkdir(AUTH_DIR,{recursive:true});
 let sock=null,qr='',connected=false,phone='',last_error='',starting=false,retry=null;const sent=new Map();
 const eq=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&crypto.timingSafeEqual(x,y)};
