@@ -1226,6 +1226,51 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 // Omni hosts a WebView that needs bounded height. A parent verticalScroll
                 // gives it unbounded constraints and collapses its weighted AndroidView.
                 .then(if (selectedCategory == "Omni Pascabayar") Modifier else Modifier.verticalScroll(homeScrollState))
+                .drawBehind {
+                    if (selectedCategory == null && favoritePage.isBlank()) {
+                        // Latar dimulai setelah area banner dan mengisi seluruh area scroll Beranda.
+                        val backgroundStartY = (
+                            (if (announcement?.optString("message").orEmpty().isNotBlank()) 44.dp else 0.dp) +
+                                110.dp + 36.dp
+                            ).toPx()
+                        val backgroundHeight = (size.height - backgroundStartY).coerceAtLeast(0f)
+                        if (backgroundHeight > 0f) {
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(Color(0xFFE8FAFC), Color(0xFFF2FAFC), Color(0xFFE7F7FA)),
+                                    startY = backgroundStartY,
+                                    endY = size.height
+                                ),
+                                topLeft = androidx.compose.ui.geometry.Offset(0f, backgroundStartY),
+                                size = androidx.compose.ui.geometry.Size(size.width, backgroundHeight)
+                            )
+                            val motif = Color(0xFF17A2B8).copy(alpha = 0.13f)
+                            val dot = Color(0xFF17A2B8).copy(alpha = 0.17f)
+                            for (row in 0..18) {
+                                for (column in 0..7) {
+                                    drawCircle(
+                                        color = dot,
+                                        radius = if ((row + column) % 3 == 0) 2.2.dp.toPx() else 1.5.dp.toPx(),
+                                        center = androidx.compose.ui.geometry.Offset(
+                                            x = (column * 46 + if (row % 2 == 0) 8 else 25).dp.toPx(),
+                                            y = backgroundStartY + (row * 38 + 12).dp.toPx()
+                                        )
+                                    )
+                                }
+                            }
+                            val waveOne = Path().apply {
+                                moveTo(0f, backgroundStartY + backgroundHeight * 0.22f)
+                                cubicTo(size.width * 0.28f, backgroundStartY + backgroundHeight * 0.12f, size.width * 0.62f, backgroundStartY + backgroundHeight * 0.34f, size.width, backgroundStartY + backgroundHeight * 0.21f)
+                            }
+                            val waveTwo = Path().apply {
+                                moveTo(0f, backgroundStartY + backgroundHeight * 0.70f)
+                                cubicTo(size.width * 0.32f, backgroundStartY + backgroundHeight * 0.56f, size.width * 0.68f, backgroundStartY + backgroundHeight * 0.84f, size.width, backgroundStartY + backgroundHeight * 0.68f)
+                            }
+                            drawPath(waveOne, color = motif, style = Stroke(width = 7.dp.toPx()))
+                            drawPath(waveTwo, color = motif, style = Stroke(width = 5.dp.toPx()))
+                        }
+                    }
+                }
                 .padding(horizontal = if (selectedCategory == null && favoritePage.isBlank()) 18.dp else 0.dp).padding(top = if (selectedCategory == null && favoritePage.isBlank()) 10.dp else 0.dp),
             verticalArrangement = Arrangement.spacedBy(if (selectedCategory == null) 18.dp else 0.dp)
         ) {
@@ -1307,42 +1352,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .drawBehind {
-                        // Motif vektor ringan: tidak memakai bitmap atau aset gambar tambahan.
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    Color(0xFFE8FAFC),
-                                    Color(0xFFF2FAFC),
-                                    Color(0xFFE7F7FA)
-                                )
-                            )
-                        )
-                        val motif = Color(0xFF17A2B8).copy(alpha = 0.13f)
-                        val dot = Color(0xFF17A2B8).copy(alpha = 0.17f)
-                        for (row in 0..12) {
-                            for (column in 0..7) {
-                                drawCircle(
-                                    color = dot,
-                                    radius = if ((row + column) % 3 == 0) 2.2.dp.toPx() else 1.5.dp.toPx(),
-                                    center = androidx.compose.ui.geometry.Offset(
-                                        x = (column * 46 + if (row % 2 == 0) 8 else 25).dp.toPx(),
-                                        y = (row * 38 + 12).dp.toPx()
-                                    )
-                                )
-                            }
-                        }
-                        val waveOne = Path().apply {
-                            moveTo(0f, size.height * 0.28f)
-                            cubicTo(size.width * 0.28f, size.height * 0.18f, size.width * 0.62f, size.height * 0.40f, size.width, size.height * 0.27f)
-                        }
-                        val waveTwo = Path().apply {
-                            moveTo(0f, size.height * 0.72f)
-                            cubicTo(size.width * 0.32f, size.height * 0.58f, size.width * 0.68f, size.height * 0.88f, size.width, size.height * 0.70f)
-                        }
-                        drawPath(waveOne, color = motif, style = Stroke(width = 7.dp.toPx()))
-                        drawPath(waveTwo, color = motif, style = Stroke(width = 5.dp.toPx()))
-                    }
                     .padding(horizontal = 6.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
