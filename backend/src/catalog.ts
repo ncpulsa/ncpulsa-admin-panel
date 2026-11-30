@@ -96,6 +96,15 @@ router.post('/sync', async c => {
     return c.json({ error: 'Pemeriksaan status produk otomatis baru saja berjalan. Tunggu hingga jendela API lima menit berikutnya.', retry_at: retryAt }, 429);
   }
 
+  const bucket = Math.floor(Date.now() / 300000);
+  const lockTime = new Date().toISOString();
+  const priceListLock = await c.env.DB.prepare(
+    "INSERT OR IGNORE INTO provider_price_list_locks(bucket,source,started_at) VALUES(?,'manual_sync',?)"
+  ).bind(bucket, lockTime).run();
+  if (Number(priceListLock.meta?.changes || 0) !== 1) {
+    return c.json({ error: 'Pemeriksaan daftar harga sudah berjalan pada jendela lima menit ini.', retry_at: new Date((bucket + 1) * 300000).toISOString() }, 429);
+  }
+
   const syncId = crypto.randomUUID(), started = new Date().toISOString(), startedMs = Date.now();
   await c.env.DB.prepare('INSERT INTO sync_logs(id,provider,mode,status,started_at,created_at) VALUES(?,?,?,?,?,?)')
     .bind(syncId, PROVIDER, MODE, 'running', started, started).run();
