@@ -4,9 +4,9 @@ import { getDigiflazzCredentials, verifyDigiflazzWebhook, logDigiflazzRequest } 
 import { settleTransaction } from './transaction-settlement';
 import { decryptSecret } from './security';
 
-const MAX_WEBHOOK_BODY_BYTES = 64 * 1024;
+export const MAX_WEBHOOK_BODY_BYTES = 64 * 1024;
 
-async function readWebhookBody(request: Request): Promise<string | null> {
+export async function readWebhookBody(request: Request): Promise<string | null> {
   const reader = request.body?.getReader();
   if (!reader) return '';
   const chunks: Uint8Array[] = [];
