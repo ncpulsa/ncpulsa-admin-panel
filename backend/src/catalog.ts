@@ -88,6 +88,14 @@ router.post('/sync', async c => {
     return c.json({ error: 'Batas API daftar harga: sinkronisasi seluruh katalog maksimal sekali setiap 5 menit.', retry_at: retryAt }, 429);
   }
 
+  const latestHealthRun = await c.env.DB.prepare(
+    'SELECT started_at FROM provider_product_health_runs ORDER BY bucket DESC LIMIT 1'
+  ).first<any>();
+  if (latestHealthRun?.started_at && Date.now() - Date.parse(String(latestHealthRun.started_at)) < 5 * 60 * 1000) {
+    const retryAt = new Date(Date.parse(String(latestHealthRun.started_at)) + 5 * 60 * 1000).toISOString();
+    return c.json({ error: 'Pemeriksaan status produk otomatis baru saja berjalan. Tunggu hingga jendela API lima menit berikutnya.', retry_at: retryAt }, 429);
+  }
+
   const syncId = crypto.randomUUID(), started = new Date().toISOString(), startedMs = Date.now();
   await c.env.DB.prepare('INSERT INTO sync_logs(id,provider,mode,status,started_at,created_at) VALUES(?,?,?,?,?,?)')
     .bind(syncId, PROVIDER, MODE, 'running', started, started).run();
