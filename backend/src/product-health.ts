@@ -72,10 +72,12 @@ export async function refreshDigiflazzProductHealth(env: Env): Promise<void> {
 
     // Keep the existing purchase guard authoritative: unavailable SKUs are blocked
     // at checkout, while a SKU that becomes healthy again is re-enabled by this verified feed.
-    const activeUpdates = [...bySku.values()].map((item) =>
-      env.DB.prepare('UPDATE products SET provider_active=?,updated_at=? WHERE provider_sku=?')
-        .bind(item.status === 'normal' ? 1 : 0, checkedAt, item.sku)
-    );
+    const activeUpdates = [...bySku.values()]
+      .filter(item => item.status === 'normal' || item.status === 'gangguan' || item.status === 'stok_habis')
+      .map((item) =>
+        env.DB.prepare('UPDATE products SET provider_active=?,updated_at=? WHERE provider_sku=?')
+          .bind(item.status === 'normal' ? 1 : 0, checkedAt, item.sku)
+      );
     for (let i = 0; i < activeUpdates.length; i += 80) {
       await env.DB.batch(activeUpdates.slice(i, i + 80));
     }
