@@ -658,7 +658,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             modifier = Modifier.height(56.dp).widthIn(min = 84.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF1769E0),
+                                containerColor = Color(0xFF17A2B8),
                                 contentColor = Color.White,
                                 disabledContainerColor = Color(0xFFE2E8F0),
                                 disabledContentColor = Color(0xFF94A3B8)
@@ -688,13 +688,13 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     "No. Pengisian",
-                                    modifier = Modifier.weight(0.38f),
+                                    modifier = Modifier.weight(0.42f),
                                     color = Color(0xFF475569),
                                     fontSize = 12.sp
                                 )
                                 Text(
                                     args.plnInquiry.optString("customer_no").ifBlank { args.destination },
-                                    modifier = Modifier.weight(0.62f),
+                                    modifier = Modifier.weight(0.58f),
                                     color = Color(0xFF263238),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -703,35 +703,35 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                     softWrap = false
                                 )
                             }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
                                     "Nama Pelanggan",
-                                    modifier = Modifier.weight(0.38f),
+                                    modifier = Modifier.width(112.dp),
                                     color = Color(0xFF475569),
-                                    fontSize = 12.sp
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
-                                Box(
-                                    modifier = Modifier.weight(0.62f).fillMaxWidth(),
-                                    contentAlignment = Alignment.CenterEnd
-                                ) {
-                                    Text(
-                                        args.plnInquiry.optString("customer_name").ifBlank { "-" },
-                                        modifier = Modifier.fillMaxWidth().basicMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            initialDelayMillis = 1000
-                                        ),
-                                        color = Color(0xFF16803C),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.End,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    args.plnInquiry.optString("customer_name").ifBlank { "-" },
+                                    modifier = Modifier.weight(1f).basicMarquee(
+                                        iterations = Int.MAX_VALUE,
+                                        initialDelayMillis = 1000,
+                                        velocity = 24.dp
+                                    ),
+                                    color = Color(0xFF16803C),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.End,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
                         }
-                    } else {
-                        Text("Cek pelanggan opsional: gunakan jika ingin memastikan nama dan tarif daya. Tanpa cek, token tetap bisa dipilih.", color = Color(0xFF64748B), fontSize = 12.sp)
                     }
                 } else if (!phoneTargetCategory && !tvTargetCategory) {
                     OutlinedTextField(
@@ -778,12 +778,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     if (walletCategory) {
                         Text(
                             "Masukkan nomor HP, lalu tekan tombol Pilih Produk untuk melihat daftar nominal.",
-                            color = Color(0xFF64748B), fontSize = 12.sp
-                        )
-                    }
-                    if (categoryKey == "token pln" && args.plnInquiry == null) {
-                        Text(
-                            "Masukkan nomor meter/ID pelanggan untuk melihat pilihan token. Cek pelanggan bersifat opsional.",
                             color = Color(0xFF64748B), fontSize = 12.sp
                         )
                     }

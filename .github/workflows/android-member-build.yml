@@ -41,11 +41,35 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Read app version from Gradle
+        id: app_version
+        working-directory: android-member
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t VERSION_CODES < <(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+)[[:space:]]*$/\1/p' app/build.gradle.kts)
+          mapfile -t VERSION_NAMES < <(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)"[[:space:]]*$/\1/p' app/build.gradle.kts)
+          if [[ "${#VERSION_CODES[@]}" -ne 1 || "${#VERSION_NAMES[@]}" -ne 1 ]]; then
+            echo "::error::Expected exactly one versionCode and versionName in app/build.gradle.kts"
+            exit 1
+          fi
+          VERSION_CODE="${VERSION_CODES[0]}"
+          VERSION_NAME="${VERSION_NAMES[0]}"
+          if [[ ! "$VERSION_CODE" =~ ^[0-9]+$ || -z "$VERSION_NAME" ]]; then
+            echo "::error::Invalid Android version metadata"
+            exit 1
+          fi
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "Building NcPulsa Member v$VERSION_NAME (versionCode $VERSION_CODE)"
       - name: Build debug APK
         working-directory: android-member
         run: gradle clean assembleDebug --no-build-cache --stacktrace
       - name: Verify APK package and version
         working-directory: android-member
+        env:
+          EXPECTED_VERSION_CODE: ${{ steps.app_version.outputs.version_code }}
+          EXPECTED_VERSION_NAME: ${{ steps.app_version.outputs.version_name }}
         shell: bash
         run: |
           set -euo pipefail
@@ -53,11 +77,15 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           test -f "$APK"
           "$AAPT" dump badging "$APK" | tee /tmp/ncpulsa-apk-badging.txt
-          grep -F "package: name='id.ncpulsa.member' versionCode='58' versionName='0.5.35'" /tmp/ncpulsa-apk-badging.txt
+          EXPECTED="package: name='id.ncpulsa.member' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'"
+          if ! grep -Fq "$EXPECTED" /tmp/ncpulsa-apk-badging.txt; then
+            echo "::error::APK metadata does not match app/build.gradle.kts. Expected: $EXPECTED"
+            exit 1
+          fi
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ncpulsa-member-v0.5.35-code58-${{ github.sha }}
+          name: ncpulsa-member-v${{ steps.app_version.outputs.version_name }}-code${{ steps.app_version.outputs.version_code }}-${{ github.sha }}
           path: android-member/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
