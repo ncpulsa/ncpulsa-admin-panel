@@ -430,7 +430,7 @@ export default {
   // History cleanup runs once daily, avoiding repeated DELETE batches throughout the day.
   const tasks: Promise<unknown>[] = [reconcilePendingDigiflazzTransactions(env)];
   if (event.cron === '*/5 * * * *') {
-   const scheduledAt = new Date(event.scheduledTime * 1000);
+   const scheduledAt = new Date(event.scheduledTime);
    const hour = scheduledAt.getUTCHours();
    const minute = scheduledAt.getUTCMinutes();
 
