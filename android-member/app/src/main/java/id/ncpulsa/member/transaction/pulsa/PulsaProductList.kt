@@ -18,6 +18,9 @@ internal data class PulsaProductItem(
     val price: String,
     val description: String,
     val showDescription: Boolean,
+    val availabilityStatus: String,
+    val availabilityMessage: String,
+    val purchaseEnabled: Boolean,
     val product: JSONObject
 )
 
@@ -38,7 +41,10 @@ internal fun PulsaProductList(
                 price = item.price,
                 description = item.description,
                 showDescription = item.showDescription,
-                onClick = { onSelectProduct(item.product) }
+                availabilityStatus = item.availabilityStatus,
+                availabilityMessage = item.availabilityMessage,
+                purchaseEnabled = item.purchaseEnabled,
+                onClick = { if (item.purchaseEnabled) onSelectProduct(item.product) }
             )
         }
     }
