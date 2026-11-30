@@ -117,13 +117,13 @@ export async function refreshDigiflazzProductHealth(env: Env): Promise<void> {
         provider_sku,status,message,buyer_product_status,seller_product_status,stock,unlimited_stock,checked_at
       ) VALUES(?,?,?,?,?,?,?,?)
       ON CONFLICT(provider_sku) DO UPDATE SET
-        status=CASE WHEN provider_product_health.failure_until IS NOT NULL AND datetime(provider_product_health.failure_until)>datetime('now') THEN provider_product_health.status ELSE excluded.status END,
-        message=CASE WHEN provider_product_health.failure_until IS NOT NULL AND datetime(provider_product_health.failure_until)>datetime('now') THEN provider_product_health.message ELSE excluded.message END,
+        status=CASE WHEN excluded.status IN ('normal','tidak_diketahui') AND provider_product_health.failure_until IS NOT NULL AND datetime(provider_product_health.failure_until)>datetime('now') THEN provider_product_health.status ELSE excluded.status END,
+        message=CASE WHEN excluded.status IN ('normal','tidak_diketahui') AND provider_product_health.failure_until IS NOT NULL AND datetime(provider_product_health.failure_until)>datetime('now') THEN provider_product_health.message ELSE excluded.message END,
         buyer_product_status=excluded.buyer_product_status,
         seller_product_status=excluded.seller_product_status,
         stock=excluded.stock,unlimited_stock=excluded.unlimited_stock,
         checked_at=excluded.checked_at,
-        failure_until=CASE WHEN provider_product_health.failure_until IS NOT NULL AND datetime(provider_product_health.failure_until)>datetime('now') THEN provider_product_health.failure_until ELSE NULL END`)
+        failure_until=CASE WHEN excluded.status IN ('normal','tidak_diketahui') AND provider_product_health.failure_until IS NOT NULL AND datetime(provider_product_health.failure_until)>datetime('now') THEN provider_product_health.failure_until ELSE NULL END`)
         .bind(item.sku, item.status, item.message,
           item.buyer === true || item.buyer === 1 ? 1 : item.buyer === false || item.buyer === 0 ? 0 : null,
           item.seller === true || item.seller === 1 ? 1 : item.seller === false || item.seller === 0 ? 0 : null,
