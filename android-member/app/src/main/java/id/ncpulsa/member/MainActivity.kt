@@ -54,6 +54,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.drawBehind
@@ -199,7 +201,11 @@ class MainActivity : ComponentActivity() {
             ).apply { description = "Pemberitahuan transaksi berhasil atau gagal" }
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
-        setContent { NcPulsaApp(openSupportChat = intent?.getBooleanExtra("open_support_chat", false) == true, supportTicketId = intent?.getStringExtra("support_ticket_id")) }
+        setContent {
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 48.dp) {
+                NcPulsaApp(openSupportChat = intent?.getBooleanExtra("open_support_chat", false) == true, supportTicketId = intent?.getStringExtra("support_ticket_id"))
+            }
+        }
     }
 }
 
