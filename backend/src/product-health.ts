@@ -1,6 +1,41 @@
 import type { Env } from './types';
 import { getDigiflazzCredentials, requestDigiflazzPriceList } from './digiflazz-service';
 
+export type DigiflazzProductHealth = {
+  status: 'normal' | 'gangguan' | 'stok_habis' | 'tidak_diketahui';
+  message: string;
+  buyer: unknown;
+  seller: unknown;
+  stock: number | null;
+  unlimited: boolean;
+};
+
+export function classifyDigiflazzProductHealth(row: any): DigiflazzProductHealth {
+  const buyer = row?.buyer_product_status;
+  const seller = row?.seller_product_status;
+  const unlimited = row?.unlimited_stock === true || row?.unlimited_stock === 1;
+  const stockValue = Number(row?.stock);
+  const stock = row?.stock === null || row?.stock === undefined || row?.stock === ''
+    ? null : Number.isFinite(stockValue) ? Math.trunc(stockValue) : null;
+  let status: DigiflazzProductHealth['status'] = 'tidak_diketahui';
+  let message = 'Status produk belum dapat dipastikan dari katalog Digiflazz.';
+  if (buyer === false || buyer === 0 || seller === false || seller === 0) {
+    status = 'gangguan';
+    message = buyer === false || buyer === 0
+      ? 'Produk dinonaktifkan untuk Buyer.'
+      : 'Produk dinonaktifkan oleh Seller.';
+  } else if ((buyer === true || buyer === 1) && (seller === true || seller === 1)) {
+    if (!unlimited && stock !== null && stock <= 0) {
+      status = 'stok_habis';
+      message = 'Stok produk sedang habis.';
+    } else {
+      status = 'normal';
+      message = 'Produk tersedia menurut katalog Digiflazz.';
+    }
+  }
+  return { status, message, buyer, seller, stock, unlimited };
+}
+
 /**
  * Read-only catalogue health monitor. It never sends a purchase or status-check
  * transaction. One full catalogue refresh per five-minute cron bucket is allowed.
@@ -25,28 +60,7 @@ export async function refreshDigiflazzProductHealth(env: Env): Promise<void> {
     for (const row of [...prepaid, ...postpaid]) {
       const sku = String(row?.buyer_sku_code || '').trim();
       if (!sku || sku.length > 100) continue;
-      const buyer = row?.buyer_product_status;
-      const seller = row?.seller_product_status;
-      const unlimited = row?.unlimited_stock === true || row?.unlimited_stock === 1;
-      const stockValue = Number(row?.stock);
-      const stock = Number.isFinite(stockValue) ? Math.trunc(stockValue) : null;
-      let status: 'normal' | 'gangguan' | 'stok_habis' | 'tidak_diketahui' = 'tidak_diketahui';
-      let message = 'Status produk belum dapat dipastikan dari katalog Digiflazz.';
-      if (buyer === false || buyer === 0 || seller === false || seller === 0) {
-        status = 'gangguan';
-        message = buyer === false || buyer === 0
-          ? 'Produk dinonaktifkan untuk Buyer.'
-          : 'Produk dinonaktifkan oleh Seller.';
-      } else if ((buyer === true || buyer === 1) && (seller === true || seller === 1)) {
-        if (!unlimited && stock !== null && stock <= 0) {
-          status = 'stok_habis';
-          message = 'Stok produk sedang habis.';
-        } else {
-          status = 'normal';
-          message = 'Produk tersedia menurut katalog Digiflazz.';
-        }
-      }
-      bySku.set(sku, { sku, status, message, buyer, seller, stock, unlimited });
+      bySku.set(sku, { sku, ...classifyDigiflazzProductHealth(row) });
     }
     if (bySku.size === 0) throw new Error('Katalog Digiflazz kosong atau tidak memiliki SKU valid; status lama dipertahankan.');
 
