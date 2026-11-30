@@ -165,7 +165,7 @@ internal fun PulsaProductPicker(
                             }
                         }
                     }
-                    if (pair.size == 1) {
+                    if (columnsPerRow == 2 && pair.size == 1) {
                         Box(Modifier.weight(1f))
                     }
                 }
