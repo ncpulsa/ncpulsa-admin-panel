@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
 import { audit } from './security';
-import { getDigiflazzCredentials, requestDigiflazzPrepaid, requestDigiflazzPostpaidStatus, parseDigiflazzPayment, logDigiflazzRequest } from './digiflazz-service';
+import { getDigiflazzCredentials, requestDigiflazzPostpaidStatus, parseDigiflazzPayment, logDigiflazzRequest } from './digiflazz-service';
 import { settleTransaction } from './transaction-settlement';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
@@ -17,6 +17,16 @@ router.post('/:id/recheck', async c => {
   if (tx.provider_mode !== 'production' || !tx.provider_ref || !tx.provider_sku || !tx.destination)
     return c.json({ error: 'Data transaksi produksi tidak lengkap; status tidak dapat dicek ke Digiflazz' }, 400);
 
+  const postpaid = String(tx.product_type || '').toLowerCase() === 'postpaid';
+  // Digiflazz prepaid's transaction endpoint is not a read-only status inquiry.
+  // Never call it again for a pending order: doing so could resubmit a paid order.
+  // Prepaid pending orders are resolved by the authenticated webhook or reviewed manually.
+  if (!postpaid) {
+    return c.json({
+      error: 'Pengecekan ulang prabayar melalui API dinonaktifkan untuk mencegah pengiriman transaksi ganda. Tunggu webhook Digiflazz atau lakukan pemeriksaan manual sebelum mengambil keputusan.'
+    }, 409);
+  }
+
   const gate = await c.env.DB.prepare("SELECT production_enabled FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>();
   if (Number(gate?.production_enabled || 0) !== 1)
     return c.json({ error: 'Akses Digiflazz Production sedang nonaktif' }, 409);
@@ -26,14 +36,11 @@ router.post('/:id/recheck', async c => {
 
   const started = Date.now();
   try {
-    const postpaid = String(tx.product_type || '').toLowerCase() === 'postpaid';
-    const outcome: any = postpaid
-      ? await requestDigiflazzPostpaidStatus(credentials, String(tx.provider_sku), String(tx.destination), String(tx.provider_ref), c.env)
-      : await requestDigiflazzPrepaid(credentials, String(tx.provider_sku), String(tx.destination), String(tx.provider_ref), c.env);
+    const outcome: any = await requestDigiflazzPostpaidStatus(
+      credentials, String(tx.provider_sku), String(tx.destination), String(tx.provider_ref), c.env
+    );
     await logDigiflazzRequest(c.env.DB, String(tx.provider_ref), outcome.httpStatus, outcome.raw, Date.now() - started);
-    const parsed = postpaid
-      ? parseDigiflazzPayment(outcome.httpStatus, outcome.raw)
-      : outcome.parsed;
+    const parsed = parseDigiflazzPayment(outcome.httpStatus, outcome.raw);
 
     let settled = false;
     if (parsed.status === 'success' || parsed.status === 'failed') {
