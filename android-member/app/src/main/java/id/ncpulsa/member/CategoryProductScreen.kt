@@ -433,7 +433,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     showDescription = product.optString("description").isNotBlank() && args.category != "Pulsa" && args.category != "Token PLN",
                     availabilityStatus = product.optString("availability_status", "tidak_diketahui").ifBlank { "tidak_diketahui" },
                     availabilityMessage = product.optString("availability_message"),
-                    purchaseEnabled = product.optString("availability_status", "normal") !in setOf("gangguan", "stok_habis")
+                    purchaseEnabled = product.optInt("provider_active", 1) == 1 && product.optString("availability_status", "normal") !in setOf("gangguan", "stok_habis")
                 )
             }
         }
