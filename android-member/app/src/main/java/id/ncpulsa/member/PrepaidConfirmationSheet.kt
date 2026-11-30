@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
@@ -133,7 +134,8 @@ internal fun PrepaidConfirmationSheet(
                 }
                 Spacer(Modifier.height(22.dp))
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    if (maxWidth < 360.dp) {
+                    val stackActions = maxWidth < 400.dp || LocalDensity.current.fontScale > 1.15f
+                    if (stackActions) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = onLater,
