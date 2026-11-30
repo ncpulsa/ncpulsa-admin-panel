@@ -4,6 +4,7 @@ import { hashPassword, verifyPassword, createSession, readSession, refreshSessio
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus, requestDigiflazzPlnInquiry } from './digiflazz-service';
 import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
 import { notifyMember } from './firebase-push';
+import { markDigiflazzProductFailure } from './product-health';
 import { generateGeminiContent } from './gemini-support';
 
 async function productionGate(db: D1Database): Promise<boolean> {
@@ -691,6 +692,13 @@ routes.post('/transactions', async c => {
     await logDigiflazzRequest(c.env.DB, idtrx, outcome.httpStatus, outcome.raw, Date.now() - started);
     if (outcome.parsed.status === 'success' || outcome.parsed.status === 'failed') {
       await settleTransaction(c.env.DB, transactionId, outcome.parsed.status, outcome.parsed.serialNumber, outcome.parsed.message, 'digiflazz_response', c.env);
+      if (outcome.parsed.status === 'failed') {
+        try {
+          await markDigiflazzProductFailure(c.env.DB, String(quote.product.provider_sku), outcome.parsed.data?.rc);
+        } catch (healthError) {
+          console.error('DIGIFLAZZ_PRODUCT_HEALTH_RECORD_ERROR', healthError instanceof Error ? healthError.message : String(healthError));
+        }
+      }
     } else {
       // Keep the wallet reserved, but expose the actual provider response instead of implying acceptance.
       await c.env.DB.prepare('UPDATE transactions SET provider_message=?,updated_at=? WHERE id=? AND status="pending"')
