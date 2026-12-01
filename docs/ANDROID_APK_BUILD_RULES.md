@@ -118,3 +118,13 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Keep 18dp spacing above the action row and 18dp bottom padding after the outer container applies the navigation-bar inset.
 - Do not change button actions, price/balance validation, or transaction routing. All detail content must remain reachable by scrolling.
 - Preserve adaptive sheet height (up to 760dp and below the status bar); compact screens reduce the scroll viewport while keeping the action area available.
+
+
+## 14. Responsive sizing and Android Back behavior for purchase details
+
+- Calculate the sheet height from the actual space remaining after system navigation insets, then subtract the status-bar inset and a 16dp safety gap; cap the result at 760dp.
+- Keep the detail viewport independently scrollable and the bottom action area outside that scroll container.
+- On narrow screens, long action labels may wrap to at most two lines and use an appropriate readable text size without changing the 60dp button height or the side-by-side action layout.
+- Android system Back and predictive/edge Back dismiss the sheet like BATAL while no transaction is in progress. Disable Back dismissal and outside-tap dismissal while `busy` so the confirmation does not disappear during processing.
+- Preserve NcPulsa Teal `#17A2B8`, 18dp horizontal button spacing, 18dp spacing above the action row, and 18dp bottom padding after navigation insets.
+- Validate compact widths (320–360dp) and font scale of at least 1.2x on emulators/devices when available. Do not claim universal device testing without actual tests.
