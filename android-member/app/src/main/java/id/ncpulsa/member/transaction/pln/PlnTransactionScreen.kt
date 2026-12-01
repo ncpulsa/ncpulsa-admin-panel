@@ -44,8 +44,6 @@ internal fun PlnTransactionScreen(args: CategoryScreenArgs) {
                         Text("Detail Nomor", modifier = Modifier.padding(end = 22.dp), color = Color(0xFF263238), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         PlnDetailRow("No. Pengisian", detail.optString("customer_no", args.destination))
                         Divider(modifier = Modifier.padding(end = 22.dp), color = Color(0xFFE5E7EB))
-                        PlnDetailRow("Nama Pelanggan", detail.optString("customer_name", "-"))
-                        Divider(modifier = Modifier.padding(end = 22.dp), color = Color(0xFFE5E7EB))
                         PlnDetailRow("Tarif Daya", detail.optString("segment_power", "-"))
                         Spacer(Modifier.height(4.dp))
                         Button(onClick = { args.onDismissPlnDetails() }, modifier = Modifier.fillMaxWidth().padding(end = 22.dp).height(56.dp), shape = RoundedCornerShape(12.dp)) {
