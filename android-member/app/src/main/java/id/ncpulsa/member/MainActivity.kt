@@ -188,11 +188,26 @@ private fun OfflineScreen(onRetry: () -> Unit) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Standar status bar NcPulsa: latar teal dan ikon sistem putih.
-        // Gunakan WindowCompat agar pengaturan ikon konsisten pada Android API 23+.
+        // Ikuti palet warna dinamis Android 12+ dengan ikon yang selalu kontras.
+        // Android hanya menyediakan ikon status bar terang/gelap; tint bebas untuk
+        // baterai, Wi-Fi, dan sinyal tidak dapat diatur oleh aplikasi pihak ketiga.
         WindowCompat.setDecorFitsSystemWindows(window, true)
-        window.statusBarColor = android.graphics.Color.rgb(23, 162, 184)
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+        val isSystemDark = (resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val dynamicStatusBarColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val colorName = if (isSystemDark) "system_neutral1_900" else "system_neutral1_10"
+            val colorId = resources.getIdentifier(colorName, "color", "android")
+            if (colorId != 0) ContextCompat.getColor(this, colorId)
+            else if (isSystemDark) android.graphics.Color.rgb(24, 28, 32)
+            else android.graphics.Color.rgb(250, 249, 255)
+        } else {
+            // Fallback untuk Android 6–11: identitas Teal NcPulsa.
+            android.graphics.Color.rgb(23, 162, 184)
+        }
+        window.statusBarColor = dynamicStatusBarColor
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
+            !isSystemDark
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isStatusBarContrastEnforced = false
         }
