@@ -57,3 +57,15 @@ These rules are the source-of-truth for all future NcPulsa Member APK builds. Fo
 - Do not reuse an old APK or artifact after source changes. The release artifact must come from the successful workflow run for the exact merged commit (or explicitly identified tested PR commit).
 - After merging a PR, verify the main branch commit and the post-merge build run before describing the update as released. Keep source changes and APK artifact links traceable to their commit SHA and workflow run.
 - Never merge an unbuilt Android change merely because the PR is ready; wait for the APK build, version read, package/version verification, and upload steps to succeed.
+
+
+## Main-branch source and future change workflow
+- Before every Android task, read `NC_PULSA_BUILD_RULES.md`, this document, and `android-member/BASELINE.json`.
+- Start each new task from the latest `main` commit. Do not reuse an old feature branch or PR for a new request unless the user explicitly asks to continue it.
+- Inspect the current main commit, Gradle version values, baseline record, and relevant workflow state before editing. Never guess the current version or source revision.
+- Keep each requested change scoped and review the complete diff before merging. Do not combine Android, backend, D1, provider, or production configuration changes unless separately requested.
+- A successful PR build is required but does not itself authorize a merge. Merge only after the user explicitly asks for it or clearly approves it.
+- Before merge, require relevant CI checks to pass, including APK build and metadata verification, backend checks where applicable, dependency audit, and baseline guard.
+- After merge, verify the new main commit and post-merge workflow. Do not claim the change is on main until that verification is complete.
+- Use the newly merged main as the only starting source for subsequent work. Never base a new update on an old APK, stale artifact, or outdated branch.
+- Update `android-member/BASELINE.json` only after the user approves the new APK as the release baseline; preserve traceability to its exact commit and workflow artifact.
