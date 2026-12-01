@@ -81,3 +81,11 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - The release APK must come from the successful workflow run for the exact merged commit, or from an explicitly identified tested PR commit if it is clearly labeled as such.
 - After merge, verify the main branch commit and relevant post-merge build before claiming main is updated/released.
 - Keep source SHA, workflow run, artifact name/ID, and APK metadata traceable in release reporting.
+
+
+## 10. PLN token inquiry presentation
+- Render successful PLN customer inquiry details inline below the meter/customer-number input and Check button on the same screen. Never use a popup, dialog, bottom sheet, or separate overlay for this result.
+- Keep the meter/customer number only in its input field. Do not repeat it in a "No. Pengisian" detail row.
+- Show the verified customer name inline, left-aligned, followed by tariff/power information (for example, `R1 / 900 VA`).
+- Inquiry failures must be shown inline, and stale customer details must be cleared whenever the destination changes.
+- Preserve the existing product selection and purchase confirmation flow. Do not change provider routing or transaction behavior for a UI-only inquiry presentation change.
