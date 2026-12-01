@@ -63,3 +63,10 @@ Setelah rilis baru disetujui:
 7. Setelah merge, verifikasi commit `main` dan jalankan/cek workflow pasca-merge. Jangan menyatakan perubahan sudah menjadi versi utama sebelum commit `main` terkonfirmasi.
 8. Jangan memperbarui `BASELINE.json` hanya karena PR sudah di-merge atau build berhasil. Perbarui setelah APK rilis disetujui pengguna, dengan jejak versi, commit, run, dan artifact yang tepat.
 9. Untuk setiap pekerjaan berikutnya, gunakan source `main` terbaru setelah merge ini, bukan salinan lokal, artifact APK lama, atau commit cabang terdahulu.
+
+
+## 10. Ukuran tombol konfirmasi prabayar
+
+- Tombol BATAL dan BELI harus selalu sejajar dalam satu baris, masing-masing memiliki lebar yang sama.
+- Tinggi kedua tombol wajib 70dp agar area sentuh lebih nyaman; jangan menurunkan tinggi atau menyusun tombol secara vertikal.
+- Ukuran teks dan padding horizontal boleh menyesuaikan lebar layar, tetapi label harus tetap terlihat dan fungsi tombol tidak berubah.
