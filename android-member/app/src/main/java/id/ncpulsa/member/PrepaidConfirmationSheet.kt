@@ -73,9 +73,20 @@ internal fun PrepaidConfirmationSheet(
                 .navigationBarsPadding(),
             contentAlignment = Alignment.BottomCenter
         ) {
-            Column(
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                // Keep the sheet below the status bar and adapt its usable height to each device.
+                // On regular phones it opens taller; on compact screens the content remains scrollable.
+                val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                val sheetMaxHeight = (maxHeight - statusBarTop - 16.dp)
+                    .coerceAtLeast(0.dp)
+                    .coerceAtMost(760.dp)
+                val sheetMinHeight = minOf(560.dp, sheetMaxHeight)
+                Column(
                 Modifier.fillMaxWidth()
-                    .heightIn(max = 620.dp)
+                    .heightIn(min = sheetMinHeight, max = sheetMaxHeight)
                     .background(Color.White, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                     .clickable(enabled = false) {}
                     .verticalScroll(rememberScrollState())
@@ -167,6 +178,7 @@ internal fun PrepaidConfirmationSheet(
                             maxLines = 1, textAlign = TextAlign.Center
                         )
                     }
+                }
                 }
             }
         }

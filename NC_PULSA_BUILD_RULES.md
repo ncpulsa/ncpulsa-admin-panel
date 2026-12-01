@@ -93,3 +93,14 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Pada latar teal, minta ikon status bar terang agar jam dan glyph sistem memiliki kontras yang baik.
 - Aplikasi pihak ketiga tidak dapat memberi tint bebas pada glyph baterai, Wi-Fi, dan sinyal; Android/System UI yang menggambarnya. Pertahankan warna latar teal dan gunakan mode ikon terang.
 - Terapkan warna yang sama secara konsisten pada seluruh layar/Activity NcPulsa dan periksa perilaku edge-to-edge pada Android 15+.
+
+
+## 11. Standar tinggi popup Detail Pembelian yang responsif
+
+- Popup Detail Pembelian tetap berupa bottom sheet putih yang muncul dari bawah dengan animasi dan dapat ditutup melalui Batal atau tarik ke bawah.
+- Pada ponsel dengan ruang layar normal, sheet dibuka lebih tinggi (target minimum 560dp) agar detail lebih nyaman terlihat.
+- Tinggi maksimum dihitung dari tinggi layar yang tersedia setelah memperhitungkan inset status bar, menyisakan jarak aman 16dp di bawah status bar, dan dibatasi 760dp.
+- Pada layar pendek atau font sistem besar, sheet tidak boleh menutupi status bar; konten tetap dapat digulir sampai tombol BATAL/BELI.
+- Terapkan perhitungan tinggi secara adaptif menggunakan BoxWithConstraints dan WindowInsets.statusBars; jangan memakai tinggi tetap yang sama untuk semua perangkat.
+- Pertahankan tombol BATAL/BELI berdampingan, tinggi 60dp, jarak 18dp, serta jarak bawah 18dp terhadap area navigasi sistem. Jangan ubah alur pembelian atau aksi tombol.
+- Validasi lebar 320–360dp, font scale minimal 1.2x, dan mode navigasi gesture maupun 3 tombol jika emulator/perangkat tersedia. Jangan mengklaim semua HP telah diuji tanpa pengujian fisik.
