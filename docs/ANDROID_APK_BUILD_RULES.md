@@ -89,3 +89,12 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Show the verified customer name inline, left-aligned, followed by tariff/power information (for example, `R1 / 900 VA`).
 - Inquiry failures must be shown inline, and stale customer details must be cleared whenever the destination changes.
 - Preserve the existing product selection and purchase confirmation flow. Do not change provider routing or transaction behavior for a UI-only inquiry presentation change.
+
+
+## 11. System status bar color behavior
+
+- The status-bar background MUST always use NcPulsa Teal `#17A2B8` on every supported Android version (Android 6/API 23 through the latest), in both light and dark system themes.
+- Never replace the status-bar background with wallpaper-derived, system-neutral, or Android dynamic colors.
+- On the teal background, request light status-bar icons for adequate contrast.
+- Third-party apps cannot freely tint system-drawn battery, Wi-Fi, or signal glyphs. Android System UI draws them; keep the teal background and request light icon appearance.
+- Apply this consistently across all NcPulsa screens/Activities and validate edge-to-edge behavior on Android 15+.

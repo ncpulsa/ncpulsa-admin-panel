@@ -188,8 +188,9 @@ private fun OfflineScreen(onRetry: () -> Unit) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Standar status bar NcPulsa: latar teal dan ikon sistem putih.
-        // Gunakan WindowCompat agar pengaturan ikon konsisten pada Android API 23+.
+        // Standar NcPulsa: latar status bar selalu Teal #17A2B8 pada semua versi Android.
+        // Android mengatur glyph baterai, Wi-Fi, sinyal, dan jam; aplikasi hanya memilih
+        // ikon terang/gelap. Pada latar teal, gunakan ikon terang agar kontras.
         WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = android.graphics.Color.rgb(23, 162, 184)
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
