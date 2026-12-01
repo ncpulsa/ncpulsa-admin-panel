@@ -18,18 +18,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Tahap input nomor Pulsa/Paket seluler sebelum katalog produk dibuka. */
+/** Input nomor Pulsa/Paket Data; daftar produk ditampilkan langsung di halaman. */
 @Composable
 internal fun PulsaDestinationEntry(
     destination: String,
     operatorName: String?,
-    productsLoading: Boolean,
     error: String,
     onDestinationChange: (String) -> Unit,
     onContact: () -> Unit,
     onFavorite: () -> Unit,
-    onAddFavorite: () -> Unit,
-    onContinue: () -> Unit
+    onAddFavorite: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -72,15 +70,6 @@ internal fun PulsaDestinationEntry(
                 Spacer(Modifier.width(4.dp))
                 Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
             }
-        }
-        Button(
-            onClick = onContinue,
-            enabled = destination.filter(Char::isDigit).length in 10..13 && !productsLoading,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
-        ) {
-            Text("Lanjutkan", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
     }
