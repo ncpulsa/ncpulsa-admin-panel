@@ -147,7 +147,7 @@ internal fun PrepaidConfirmationSheet(
                 Spacer(Modifier.height(22.dp))
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     OutlinedButton(
                         onClick = onLater,
@@ -157,7 +157,7 @@ internal fun PrepaidConfirmationSheet(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
                     ) {
-                        Text("Batal", color = Color(0xFF17A2B8), fontSize = 16.sp, maxLines = 1)
+                        Text("BATAL", modifier = Modifier.fillMaxWidth(), color = Color(0xFF17A2B8), fontSize = 16.sp, maxLines = 1, textAlign = TextAlign.Center)
                     }
                     Button(
                         onClick = if (insufficientBalance) onDeposit else onBuy,
@@ -170,11 +170,11 @@ internal fun PrepaidConfirmationSheet(
                         if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                         else Text(
                             when {
-                                invalidPrice -> "Harga Tidak Valid"
-                                insufficientBalance -> "Isi Saldo"
-                                else -> "Beli"
+                                invalidPrice -> "HARGA TIDAK VALID"
+                                insufficientBalance -> "ISI SALDO"
+                                else -> "BELI"
                             },
-                            color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.fillMaxWidth(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                             maxLines = 1, textAlign = TextAlign.Center
                         )
                     }
