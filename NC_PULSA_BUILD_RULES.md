@@ -102,8 +102,8 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Hitung batas tinggi dengan `BoxWithConstraints`, perhitungkan inset status bar, sisakan jarak aman 16dp di bawah status bar, dan batasi maksimum 760dp.
 - Rincian pembelian berada di area yang dapat digulir ketika konten melebihi ruang yang tersedia.
 - Footer aksi harus terpisah dari area scroll dan selalu terlihat di bagian bawah sheet.
-- **Tombol BATAL dan BELI disusun vertikal/bertumpuk, bukan berdampingan**: masing-masing selebar area konten, tinggi 56dp, jarak vertikal 16dp, margin horizontal 20dp, dan padding bawah 18dp.
-- Tombol BATAL menggunakan outline teal NcPulsa; tombol BELI memakai isi teal NcPulsa `#17A2B8`. Pertahankan teks, aksi, status loading, validasi harga, dan aturan saldo yang sudah ada.
+- **Tombol BATAL dan BELI wajib sejajar dalam satu baris**: BATAL di kiri dan BELI di kanan, lebar sama (`weight(1f)`), tinggi 60dp, jarak horizontal 18dp, margin horizontal 20dp, dan padding bawah 18dp.
+- Tombol BATAL menggunakan outline teal NcPulsa; tombol BELI memakai isi teal NcPulsa `#17A2B8`. Pertahankan teks, aksi, status loading, validasi harga, dan aturan saldo yang sudah ada. Struktur wajib satu `Row`, kedua tombol `weight(1f).height(60.dp)`, dan `Arrangement.spacedBy(18.dp)`.
 - Scrim/dim harus memenuhi seluruh layar termasuk area navigation bar. Sheet dan footer harus berada di atas navigation bar dengan menerapkan inset navigasi tepat satu kali pada container konten sheet, bukan pada scrim.
 - Jangan sampai footer terpotong pada layar pendek, font scale besar, gesture navigation, atau navigasi 3 tombol. Jika tinggi layar terbatas, area detail yang mengecil dan menggulir; footer tetap utuh.
 - Jangan mengubah provider, API, saldo, settlement, atau jalur transaksi saat mengubah layout UI.
