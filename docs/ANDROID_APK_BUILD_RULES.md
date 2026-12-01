@@ -100,12 +100,16 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Apply this consistently across all NcPulsa screens/Activities and validate edge-to-edge behavior on Android 15+.
 
 
-## 12. Responsive purchase-detail sheet height
+## 12. Responsive purchase-detail sheet height (latest approved layout behavior)
 
-- Keep the purchase detail as a white bottom sheet that rises from the bottom, with its existing dismissal behavior (Cancel or drag down).
-- Open the sheet taller on regular phones (560dp minimum target) so purchase details are easier to view.
-- Calculate maximum height from the available screen height after accounting for the status-bar inset, keep a 16dp safety gap below the status bar, and cap the sheet at 760dp.
-- On compact screens or large system font scales, never cover the status bar; keep the content scrollable so BATAL/BELI remain reachable.
-- Use adaptive sizing with BoxWithConstraints and WindowInsets.statusBars; do not use one fixed sheet height for every device.
-- Preserve side-by-side BATAL/BELI actions, 60dp height, 18dp horizontal gap, and 18dp bottom spacing above system navigation. Do not change purchase actions or transaction behavior.
+- Keep purchase detail as a white bottom sheet that rises from the bottom and can be dismissed by Cancel or drag-down.
+- **Do not set a fixed minimum height** (including 560dp) and do not force the sheet to full-screen. Let the sheet wrap its detail content whenever it fits in the available screen space.
+- Calculate the maximum height from available screen height after accounting for the status-bar inset, retain a 16dp safety gap below the status bar, and cap the sheet at 760dp.
+- Use `BoxWithConstraints` and `WindowInsets.statusBars` for adaptive bounds. Use `.heightIn(max = sheetMaxHeight)` without a minimum height.
+- Let the detail area wrap content; make it scroll only when it exceeds available space. The latest implementation pattern uses `.weight(1f, fill = false)` for the detail area.
+- Keep the BATAL/BELI footer fixed at the bottom and outside the scroll area. Buttons remain side-by-side with equal weights, 60dp height, 18dp horizontal spacing, and 18dp bottom content padding.
+- Apply `navigationBarsPadding()` once on the outer sheet/dialog container so buttons stay above Android system navigation. Do not duplicate navigation insets inside.
+- Do not change purchase actions, business rules, or provider/transaction routing as part of layout changes.
 - Validate 320–360dp widths, at least 1.2x font scale, and gesture/3-button navigation modes on emulators/devices when available. Never claim universal device testing without performing it.
+
+**Current source note:** inline Pulsa/Paket Data products and the compact adaptive confirmation sheet are merged to `main` in Gradle version `0.5.50 (73)`. This is not an approval to update the release APK baseline.
