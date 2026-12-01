@@ -113,3 +113,16 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Validate 320–360dp widths, at least 1.2x font scale, and gesture/3-button navigation modes on emulators/devices when available. Never claim universal device testing without performing it.
 
 **Current source note:** inline Pulsa/Paket Data products and the compact adaptive confirmation sheet are merged to `main` in Gradle version `0.5.50 (73)`. This is not an approval to update the release APK baseline.
+
+
+## 13. Pulsa and Data Package product selection (inline)
+
+- On Pulsa and Data Package categories, the user enters the destination number first.
+- Once the number is valid and its operator is detected, render the matching products directly on the same screen below the number input/actions.
+- Do not open a popup, dialog, or bottom sheet for the product list. Do not add a "Continue to choose product" step/button.
+- Show only products belonging to the detected operator. When the number changes or operator detection is invalid/pending, do not leave products from the previous operator visible.
+- Selecting a product may still open the existing purchase confirmation sheet/dialog. This rule removes the product-picker popup, not the purchase confirmation.
+- Preserve existing product ordering and transaction rules; do not modify provider/API/backend routing for this UI-only behavior.
+- Test valid and invalid numbers, operator changes, loading, empty product results, and compact screens. Ensure the product list does not obscure the destination input or navigation actions.
+
+**Current source implementation:** Gradle `0.5.50 (73)`, merged to `main`.
