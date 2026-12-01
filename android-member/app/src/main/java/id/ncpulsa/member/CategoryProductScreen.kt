@@ -247,8 +247,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     }
     var productMenuExpanded by remember { androidx.compose.runtime.mutableStateOf(false) }
     var selectedProductGroup by remember(args.category, args.brandFilter, detectedOperator?.name, args.destination, args.destinationConfirmed) {
-        // Every category starts with the picker closed. Members can open "Pilih Produk"
-        // as soon as the destination is valid. PLN inquiry is optional and never gates tokens.
+        // Cellular products become visible automatically once a complete number
+        // and its operator are recognized. Other categories keep explicit selection.
         androidx.compose.runtime.mutableStateOf(
             if (mobileCategory && detectedOperator != null &&
                 args.destination.filter(Char::isDigit).length in 10..13
