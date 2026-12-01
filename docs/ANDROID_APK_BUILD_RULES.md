@@ -1,59 +1,83 @@
 # NcPulsa Android APK Build Rules
 
-These rules are the source-of-truth for all future NcPulsa Member APK builds. Follow them for every Android change, not only release tasks.
+These rules are mandatory for every NcPulsa Member Android change and release.
 
-## Mandatory version source
+## 1. Source of truth: latest main vs approved APK baseline
+- Always start new work from the latest `main` branch SHA. Inspect the current main SHA before creating a work branch.
+- `android-member/BASELINE.json` is release metadata for the last user-approved APK. It is **not** the source checkout target and must never cause new work to be based on an old source commit.
+- Before editing, inspect the latest main, working branches/PRs, baseline metadata, Gradle version, build workflow, and relevant CI state.
+- Create a fresh branch from latest main for each new task. Do not reuse a stale PR/experiment branch unless the user explicitly asks to continue that exact PR.
+- Never reuse an old APK or artifact after any source change.
+
+## 2. Mandatory version source and monotonic versioning
 - Set `versionName` and `versionCode` only in `android-member/app/build.gradle.kts`.
-- Never hardcode an APK version in `.github/workflows/android-member-build.yml`, artifact names, shell commands, or verification strings.
-- The GitHub Actions workflow must read both values from Gradle at build time.
-- The workflow must fail if it cannot find exactly one valid `versionName` and one valid `versionCode`.
+- Every distributed Android build must use a versionCode higher than the highest previously released/shared build. Never decrease or reuse a versionCode.
+- Keep versionName consistent with the intended release.
+- Never hardcode the APK version in workflow YAML, artifact names, shell commands, or verification strings.
+- The workflow must read exactly one valid versionName and versionCode from Gradle and fail if either value is missing, duplicated, or invalid.
+- Artifact names and verification must use the Gradle-derived version and the exact source commit SHA.
 
-## Mandatory APK verification
-- Build the existing member app module; do not create a stripped-down replacement app.
+## 3. Mandatory pre-build workflow
+1. Read `NC_PULSA_BUILD_RULES.md`, this document, and `android-member/BASELINE.json`.
+2. Inspect latest main SHA, baseline release metadata, Gradle version values, workflow configuration, open PRs/branches relevant to the task, and CI state.
+3. Create a new task branch from latest main. Never start from an old APK, baseline source commit, or stale branch.
+4. Make only the requested change; preserve existing app features, assets, package ID, and project structure.
+5. Review the complete diff and ensure unrelated files/configuration have not changed.
+6. Run the official Android build workflow and all required checks.
+7. Open a PR to main. Confirm checks and APK artifact correspond to the exact PR head SHA.
+8. Merge only with explicit user approval. After merge, verify the main SHA and the post-merge build when a main-triggered workflow is configured.
+9. Share an APK only after successful build, metadata verification, and artifact upload/inspection.
+
+## 4. Mandatory APK build and metadata verification
+- Build the existing full member app module; do not create a stripped-down replacement application.
 - Verify the generated APK with Android build-tools `aapt dump badging`.
-- Verify all three values against the Gradle-derived values: application ID `id.ncpulsa.member`, `versionCode`, and `versionName`.
-- Stop the workflow on any mismatch. Do not upload an unverified APK.
-- Generate the uploaded artifact name from the Gradle-derived version and the commit SHA.
+- Verify all three values against Gradle-derived values: application ID `id.ncpulsa.member`, versionCode, and versionName.
+- Stop the workflow on any mismatch. Never upload an unverified APK.
+- Generate artifact name from Gradle-derived version and exact commit SHA.
+- Confirm build job, Gradle version-reading step, APK package/version verification, and artifact upload all succeeded.
+- Inspect the actual artifact name and size. Confirm its workflow run and source SHA match the code being reported.
+- A running, failed, missing, or incomplete workflow/artifact means the APK is not ready. Never substitute an older artifact link.
+- Report versionName, versionCode, source SHA, workflow run URL, artifact name, and verification status accurately.
 
-## Required checks before sharing an APK
-1. Confirm the GitHub Actions build job succeeded.
-2. Confirm the Gradle version-reading step succeeded.
-3. Confirm APK package/version verification succeeded.
-4. Confirm artifact upload succeeded and inspect its artifact name and size.
-5. Share only the artifact produced by that successful run; never reuse an old artifact link as the newest build.
+## 5. Baseline management
+- Do not update `android-member/BASELINE.json` merely because CI passed or a PR was merged.
+- Update baseline only after a new APK has been built, package/version metadata and artifact have been verified, and the user explicitly approves that APK as the new baseline.
+- Record package ID, versionName, versionCode, source commit, workflow run ID/URL, artifact ID/name, and checksum when available.
+- Update baseline through a reviewable Git commit; preserve history and never erase the previous baseline trail.
 
-## Change discipline
-- For a new app release, update the version values in Gradle and let the workflow derive the rest.
-- Keep the package ID `id.ncpulsa.member` unchanged unless the owner explicitly requests a package migration.
-- Preserve existing app features, assets, and project structure. Do not change backend/provider/transaction configuration as part of an APK-only task.
-- Treat a failed or incomplete workflow as not ready to distribute. Never claim a build is successful until all required checks above pass.
-- For every code change, inspect the actual diff, run the relevant tests/build, and verify the resulting main-branch commit. Do not report work as completed based only on a PR being created or merged.
+## 6. Scope and safety
+- Keep package ID `id.ncpulsa.member` unchanged unless the owner explicitly requests a package migration.
+- Preserve all existing app features, assets, and project structure. Do not silently simplify or replace the complete app.
+- Do not change backend, API, D1/database, provider, transaction, secrets, or production deployment configuration as part of an APK-only task without separate explicit authorization.
+- Do not run real transactions, database migrations, or production deployments without explicit instructions.
+- Never merge only because a PR exists or a build passed; wait for all required checks and explicit user approval.
+- If a build fails, investigate and fix the cause, then rerun checks. Never distribute a failed build.
 
-## Android icon and asset standards
-- Keep the NcPulsa visual identity consistent with the app's blue/teal palette. Use the established theme colors (including teal `#17A2B8`) rather than introducing unrelated icon colors.
-- Use Android Vector Drawable XML for standalone Android icons wherever possible. This includes launcher/adaptive icon foreground artwork, notification icons, navigation icons, category/menu icons, and action/status icons.
+## 7. Android icon and asset standards
+- Keep the NcPulsa visual identity consistent with the app's blue/teal palette. Use established theme colors, including teal `#17A2B8`, rather than unrelated icon colors.
+- Use Android Vector Drawable XML for standalone Android icons wherever possible, including launcher/adaptive icon foreground artwork, notification, navigation, category/menu, and action/status icons.
 - Do not add PNG/JPG/WebP files for icons that can be represented cleanly as vector paths. Avoid duplicate raster and vector versions of the same icon.
-- Use XML resources in `res/drawable` or `res/drawable-anydpi` as appropriate; use adaptive icon XML resources for launcher icons where supported. Ensure foreground/background and monochrome variants are valid for the relevant Android launcher versions.
-- Replace icon references consistently throughout the app and remove obsolete icon resources only after confirming there are no remaining references.
-- Inventory and audit every icon location before declaring the migration complete: launcher, notification, bottom navigation, home shortcuts, category tiles, product/provider marks, buttons, dialogs, history/status indicators, and profile/settings.
-- Jetpack Compose icons drawn with vector paths are also resolution-independent, but when the explicit project requirement is XML resources, prefer referencing the shared Vector Drawable XML resources rather than creating a second independent icon set in Compose.
-- Do not convert photographic, branded provider artwork, or complex illustrations into crude XML paths if that damages their appearance. Keep those as optimized WebP only when they are genuine illustrations/images rather than UI icons, and document the exception.
-- After changing icons, check light/dark surfaces, tint behavior, sizing, alignment, accessibility descriptions, and rendering on different densities. Confirm no icon is clipped or invisible.
-- Do not claim “all icons converted to XML” until the full icon inventory has been checked and remaining exceptions are documented.
+- Use XML resources in `res/drawable` or `res/drawable-anydpi` as appropriate; use adaptive icon XML resources for launcher icons where supported. Ensure foreground/background and monochrome variants are valid for relevant launcher versions.
+- Replace icon references consistently and remove obsolete resources only after confirming there are no remaining references.
+- Inventory every icon location before declaring migration complete: launcher, notification, bottom navigation, home shortcuts, category tiles, product/provider marks, buttons, dialogs, history/status indicators, and profile/settings.
+- Jetpack Compose vector paths are resolution-independent, but when the project requirement is shared XML resources, prefer referencing shared Vector Drawable XML resources rather than creating a second independent icon set in Compose.
+- Do not convert photographic, branded provider artwork, or complex illustrations into crude XML paths if that damages appearance. Keep genuine image/illustration exceptions optimized and document them.
+- After icon changes, check light/dark surfaces, tint, sizing, alignment, accessibility descriptions, and rendering at different densities.
+- Do not claim all icons are XML until the full inventory is checked and exceptions are documented.
 
-## Responsive UI standards for every Android release
-- Treat phones with compact widths, different pixel densities, and larger Android font scales as supported layouts—not as exceptions.
-- Use adaptive width constraints; avoid fixed-width controls and text layouts that clip or overlap on narrow screens.
+## 8. Responsive UI and device validation
+- Treat compact widths, different pixel densities, and larger Android font scales as supported layouts.
+- Use adaptive width constraints; avoid fixed-width controls and layouts that clip or overlap on narrow screens.
 - All interactive controls must have at least a 48dp touch target. Prefer 56dp minimum height for primary actions such as Beli, Batal, Lanjut, Konfirmasi, and deposit actions.
-- Make the whole visible control clickable, not only its text or icon. Keep adequate spacing between adjacent actions to reduce accidental taps.
-- On narrow screens or larger system font scales, stack side-by-side actions vertically when needed. Do not shrink text below a comfortable readable size just to force a row layout.
-- Support system font scaling. Use wrapping or adaptive layout for long labels; do not truncate essential transaction, price, customer, or status information.
-- Apply these rules consistently to home, product/category screens, purchase confirmation, deposits, postpaid/PLN, games, e-wallets, history, profile, and dialogs.
-- Before merging UI changes, run the Android build and APK metadata verification. Review changed screens at a compact width (around 320–360dp) and with enlarged font scale (at least 1.2x) using emulator/device testing when available.
-- CI success proves the code compiled and APK metadata matched; it does not prove visual compatibility on every physical phone. Record any device/emulator coverage honestly and do not claim universal device testing unless it was actually performed.
+- Make the whole visible control clickable, not only its text or icon. Keep adequate spacing between adjacent actions.
+- On narrow screens or larger system font scales, stack side-by-side actions vertically when needed. Do not shrink text below comfortable readability merely to force a row.
+- Support system font scaling. Wrap/adapt long labels; do not truncate essential transaction, price, customer, or status information.
+- Apply these rules to home, product/category screens, purchase confirmation, deposits, postpaid/PLN, games, e-wallets, history, profile, and dialogs.
+- Before merging UI changes, review changed screens at compact width (around 320–360dp) and enlarged font scale (at least 1.2x) using emulator/device testing when available.
+- CI success proves compilation and configured checks only. It does not prove visual compatibility on every physical phone. Record actual device/emulator coverage and never claim universal testing unless performed.
 
-## Release and version discipline
-- Every user-visible Android release must increment versionCode and set the intended versionName in android-member/app/build.gradle.kts before building.
-- Do not reuse an old APK or artifact after source changes. The release artifact must come from the successful workflow run for the exact merged commit (or explicitly identified tested PR commit).
-- After merging a PR, verify the main branch commit and the post-merge build run before describing the update as released. Keep source changes and APK artifact links traceable to their commit SHA and workflow run.
-- Never merge an unbuilt Android change merely because the PR is ready; wait for the APK build, version read, package/version verification, and upload steps to succeed.
+## 9. Release traceability
+- Every user-visible Android release must increment versionCode and set intended versionName in Gradle before building.
+- The release APK must come from the successful workflow run for the exact merged commit, or from an explicitly identified tested PR commit if it is clearly labeled as such.
+- After merge, verify the main branch commit and relevant post-merge build before claiming main is updated/released.
+- Keep source SHA, workflow run, artifact name/ID, and APK metadata traceable in release reporting.
