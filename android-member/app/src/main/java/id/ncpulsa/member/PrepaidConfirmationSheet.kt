@@ -149,7 +149,7 @@ internal fun PrepaidConfirmationSheet(
                         OutlinedButton(
                             onClick = onLater,
                             enabled = !busy,
-                            modifier = Modifier.weight(1f).height(60.dp),
+                            modifier = Modifier.weight(1f).height(70.dp),
                             shape = RoundedCornerShape(11.dp),
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
@@ -165,7 +165,7 @@ internal fun PrepaidConfirmationSheet(
                         Button(
                             onClick = if (insufficientBalance) onDeposit else onBuy,
                             enabled = !busy && !invalidPrice && (insufficientBalance || canBuy),
-                            modifier = Modifier.weight(1f).height(60.dp),
+                            modifier = Modifier.weight(1f).height(70.dp),
                             shape = RoundedCornerShape(11.dp),
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
