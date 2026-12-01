@@ -685,51 +685,28 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16803C), modifier = Modifier.size(16.dp))
                                 Text("Nomor pelanggan terverifikasi", color = Color(0xFF16803C), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                             }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "No. Pengisian",
-                                    modifier = Modifier.weight(0.42f),
-                                    color = Color(0xFF475569),
-                                    fontSize = 12.sp
-                                )
-                                Text(
-                                    args.plnInquiry.optString("customer_no").ifBlank { args.destination },
-                                    modifier = Modifier.weight(0.58f),
-                                    color = Color(0xFF263238),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    textAlign = TextAlign.End,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                            Row(
+                            Surface(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                                color = Color(0xFFF1F8F5),
+                                shape = RoundedCornerShape(10.dp)
                             ) {
-                                Text(
-                                    "Nama Pelanggan",
-                                    modifier = Modifier.width(112.dp),
-                                    color = Color(0xFF475569),
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    args.plnInquiry.optString("customer_name").ifBlank { "-" },
-                                    modifier = Modifier.weight(1f).basicMarquee(
-                                        iterations = Int.MAX_VALUE,
-                                        initialDelayMillis = 1000,
-                                        velocity = 24.dp
-                                    ),
-                                    color = Color(0xFF16803C),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.End,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        "Nama pelanggan",
+                                        color = Color(0xFF64748B),
+                                        fontSize = 11.sp
+                                    )
+                                    Text(
+                                        args.plnInquiry.optString("customer_name").ifBlank { "-" },
+                                        color = Color(0xFF16803C),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 2
+                                    )
+                                }
                             }
                         }
                     }
