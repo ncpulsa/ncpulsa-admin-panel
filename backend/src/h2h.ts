@@ -66,14 +66,14 @@ router.put('/resellers/:userId/prices/:productId', async c => {
   const [user,product,existing] = await Promise.all([
     c.env.DB.prepare("SELECT id FROM users WHERE id=? AND level='reseller' AND status='active'").bind(userId).first<any>(),
     c.env.DB.prepare("SELECT id,cost_price,status FROM products WHERE id=?").bind(productId).first<any>(),
-    c.env.DB.prepare('SELECT selling_price FROM user_prices WHERE user_id=? AND product_id=?').bind(userId,productId).first<any>()
+    c.env.DB.prepare('SELECT selling_price FROM h2h_reseller_prices WHERE user_id=? AND product_id=?').bind(userId,productId).first<any>()
   ]);
   if (!user) return c.json({ error: 'Reseller tidak ditemukan atau tidak aktif.' }, 404);
   if (!product || product.status !== 'active') return c.json({ error: 'Produk tidak ditemukan atau tidak aktif.' }, 404);
   if (price < Number(product.cost_price)) return c.json({ error: 'Harga reseller tidak boleh di bawah modal produk.' }, 400);
   const timestamp=now(), id=crypto.randomUUID();
   await c.env.DB.batch([
-    c.env.DB.prepare(`INSERT INTO user_prices(id,user_id,product_id,selling_price,created_at,updated_at) VALUES(?,?,?,?,?,?)
+    c.env.DB.prepare(`INSERT INTO h2h_reseller_prices(id,user_id,product_id,selling_price,created_at,updated_at) VALUES(?,?,?,?,?,?)
       ON CONFLICT(user_id,product_id) DO UPDATE SET selling_price=excluded.selling_price,updated_at=excluded.updated_at`)
       .bind(id,userId,productId,price,timestamp,timestamp),
     c.env.DB.prepare('INSERT INTO price_history(id,product_id,user_id,old_price,new_price,source,changed_by,created_at,price_kind) VALUES(?,?,?,?,?,?,?,?,?)')
@@ -89,7 +89,7 @@ router.get('/resellers/:userId/prices', async c => {
     SELECT p.id product_id,p.provider_sku,p.name,p.cost_price,
       COALESCE(up.selling_price,p.selling_price) selling_price,
       CASE WHEN up.id IS NULL THEN 0 ELSE 1 END is_custom
-    FROM products p LEFT JOIN user_prices up ON up.product_id=p.id AND up.user_id=?
+    FROM products p LEFT JOIN h2h_reseller_prices up ON up.product_id=p.id AND up.user_id=?
     WHERE p.status='active' ORDER BY p.name COLLATE NOCASE LIMIT 500
   `).bind(userId).all<any>();
   return c.json({ items: rows.results || [] });
