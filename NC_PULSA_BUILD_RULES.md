@@ -121,3 +121,12 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Uji nomor valid, nomor tidak valid, perubahan operator, loading, daftar kosong, serta ukuran layar ringkas. Pastikan daftar produk tidak menutupi input nomor atau tombol navigasi.
 
 **Versi sumber implementasi saat ini:** Gradle `0.5.50 (73)`, sudah digabung ke `main`.
+
+## 13. Area status bar dan navigation bar Android (wajib)
+- Latar kedua area sistem Android (status bar dan navigation bar) wajib memakai Teal NcPulsa `#17A2B8`, termasuk Android 15+ yang memaksa edge-to-edge.
+- Ikon jam, Wi-Fi, sinyal, baterai, dan tombol navigasi sistem harus memakai mode ikon terang di atas latar teal. Glyph sistem digambar Android; aplikasi hanya memilih mode terang/gelap, bukan tint warna bebas.
+- Gunakan edge-to-edge secara konsisten: gambar latar teal di belakang system bars, lalu letakkan seluruh konten aplikasi di dalam safe area dengan inset status bar dan navigation bar.
+- Terapkan inset system bars tepat satu kali pada root Activity. Jangan menerapkan `navigationBarsPadding()` lagi pada bottom navigation Activity bila root sudah mengonsumsi inset.
+- Dialog/bottom sheet yang memakai window terpisah harus mengelola inset-nya sendiri tepat satu kali; footer aksi harus berada di atas navigation bar dengan jarak aman yang ditentukan.
+- Jangan biarkan header, tombol navigasi aplikasi, atau tombol BATAL/BELI tertutup system bars. Uji gesture navigation dan 3-button navigation pada perangkat/emulator bila tersedia.
+- Pertahankan warna brand NcPulsa `#17A2B8`; jangan mengganti warna tema aplikasi demi meniru warna brand lain.
