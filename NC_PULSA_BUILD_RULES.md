@@ -88,9 +88,8 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 
 ## 10. Standar warna status bar dan ikon sistem
 
-- Pada Android 12+ (API 31+), latar status bar mengikuti warna netral dinamis sistem yang bersumber dari tema/wallpaper HP: warna terang untuk tema terang dan warna gelap untuk tema gelap.
-- Ikon status bar (baterai, Wi-Fi, sinyal, dan jam) harus memilih mode terang/gelap berdasarkan kontras latar. Jangan memaksa ikon selalu putih.
-- Pada Android 6–11, gunakan fallback Teal NcPulsa `#17A2B8` dengan ikon terang karena Android versi tersebut tidak menyediakan palet warna dinamis sistem yang sama.
-- Aplikasi pihak ketiga tidak dapat memberi tint warna bebas pada ikon baterai/Wi-Fi/sinyal di status bar; Android/ System UI yang menggambar ikon tersebut. Jangan menjanjikan ikon sistem akan berubah menjadi warna aksen tertentu.
-- Pertahankan warna teal pada header dan komponen brand di dalam aplikasi. Perubahan ini hanya mengatur latar status bar dan mode kontras ikon sistem.
-- Validasi tema terang/gelap pada Android 12+ serta fallback Android 6–11. Perhatikan Android 15+ edge-to-edge yang dapat mengabaikan warna statusBarColor; uji pada perangkat nyata bila tersedia.
+- Latar status bar wajib selalu memakai warna Teal NcPulsa `#17A2B8` pada semua versi Android yang didukung (Android 6/API 23 hingga versi terbaru), baik tema terang maupun gelap.
+- Jangan mengganti latar status bar dengan palet wallpaper, warna netral sistem, atau warna dinamis Android.
+- Pada latar teal, minta ikon status bar terang agar jam dan glyph sistem memiliki kontras yang baik.
+- Aplikasi pihak ketiga tidak dapat memberi tint bebas pada glyph baterai, Wi-Fi, dan sinyal; Android/System UI yang menggambarnya. Pertahankan warna latar teal dan gunakan mode ikon terang.
+- Terapkan warna yang sama secara konsisten pada seluruh layar/Activity NcPulsa dan periksa perilaku edge-to-edge pada Android 15+.
