@@ -206,8 +206,10 @@ class MainActivity : ComponentActivity() {
             android.graphics.Color.rgb(23, 162, 184)
         }
         window.statusBarColor = dynamicStatusBarColor
+        val useDarkStatusBarIcons =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isSystemDark
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
-            !isSystemDark
+            useDarkStatusBarIcons
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isStatusBarContrastEnforced = false
         }
