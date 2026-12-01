@@ -62,6 +62,26 @@ jobs:
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "Building NcPulsa Member v$VERSION_NAME (versionCode $VERSION_CODE)"
+      - name: Enforce versionCode increase over target branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          CANDIDATE_VERSION_CODE: ${{ steps.app_version.outputs.version_code }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          mapfile -t BASE_CODES < <(git show "origin/$BASE_REF:android-member/app/build.gradle.kts" | sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+)[[:space:]]*$/\\1/p')
+          if [[ "${#BASE_CODES[@]}" -ne 1 || ! "${BASE_CODES[0]}" =~ ^[0-9]+$ ]]; then
+            echo "::error::Could not read exactly one base-branch versionCode"
+            exit 1
+          fi
+          BASE_VERSION_CODE="${BASE_CODES[0]}"
+          if (( CANDIDATE_VERSION_CODE <= BASE_VERSION_CODE )); then
+            echo "::error::versionCode $CANDIDATE_VERSION_CODE must be greater than target branch versionCode $BASE_VERSION_CODE"
+            exit 1
+          fi
+          echo "Version increase verified: $BASE_VERSION_CODE -> $CANDIDATE_VERSION_CODE"
       - name: Build debug APK
         working-directory: android-member
         run: gradle clean assembleDebug --no-build-cache --stacktrace
