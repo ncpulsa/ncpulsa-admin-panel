@@ -42,7 +42,6 @@ internal fun PulsaProductCard(
                 color = Color(0xFF263238),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
-                maxLines = 2
             )
             Text(
                 text = price,
@@ -72,8 +71,7 @@ internal fun PulsaProductCard(
                     text = availabilityMessage,
                     color = Color(0xFF64748B),
                     fontSize = 10.sp,
-                    maxLines = 2
-                )
+                    )
             }
             if (showDescription) {
                 Text(
@@ -81,8 +79,7 @@ internal fun PulsaProductCard(
                     color = Color(0xFF64748B),
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
-                    maxLines = 2
-                )
+                    )
             }
         }
     }

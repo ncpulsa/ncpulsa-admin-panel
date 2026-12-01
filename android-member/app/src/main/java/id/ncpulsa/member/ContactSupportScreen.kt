@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -48,7 +50,7 @@ fun ContactSupportScreen(
             }
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
         Column(
@@ -139,7 +141,7 @@ private fun SupportOptionCard(
             }
             Divider(color = Color(0xFFEEF2F6))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(actionLabel, color = actionColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(actionLabel, modifier = Modifier.weight(1f), color = actionColor, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, softWrap = true)
                 Spacer(Modifier.weight(1f))
                 Text("BUKA", color = actionColor, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
             }

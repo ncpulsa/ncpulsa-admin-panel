@@ -104,3 +104,16 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Terapkan perhitungan tinggi secara adaptif menggunakan BoxWithConstraints dan WindowInsets.statusBars; jangan memakai tinggi tetap yang sama untuk semua perangkat.
 - Pertahankan tombol BATAL/BELI berdampingan, tinggi 60dp, jarak 18dp, serta jarak bawah 18dp terhadap area navigasi sistem. Jangan ubah alur pembelian atau aksi tombol.
 - Validasi lebar 320–360dp, font scale minimal 1.2x, dan mode navigasi gesture maupun 3 tombol jika emulator/perangkat tersedia. Jangan mengklaim semua HP telah diuji tanpa pengujian fisik.
+
+
+## Standar adaptasi responsif seluruh halaman Android
+
+- Terapkan pemeriksaan responsif pada Beranda, kategori/produk, input tujuan, daftar produk, Detail Pembelian, PLN/pascabayar, Game, E-Wallet, Deposit, Riwayat, Profil/Referral, Hubungi, dan Live Chat.
+- Konten panjang harus tetap dapat digulir pada layar pendek; tombol penting dan kolom input tidak boleh tertutup keyboard atau navigasi sistem.
+- Hindari tinggi tetap pada komponen teks yang dapat membesar karena font scale. Gunakan tinggi minimum (heightIn) bila konten perlu bertambah tinggi.
+- Nama produk, deskripsi penting, nomor pelanggan, status, dan nilai tagihan tidak boleh dipotong hanya demi mempertahankan satu baris.
+- Baris aksi yang berisi beberapa tombol harus menyesuaikan lebar layar; pada layar sempit, susun ulang tombol non-transaksi agar label dan area sentuh tetap nyaman.
+- Ringkasan dengan label dan nilai panjang harus mengizinkan teks membungkus, tanpa membuat nilai penting keluar dari layar.
+- Target audit visual: lebar konten 320–360dp dan font scale minimal 1.2x. Periksa juga layar tinggi pendek, keyboard terbuka, gesture navigation, dan navigasi 3 tombol bila emulator/perangkat tersedia.
+- Tombol BATAL/BELI pada konfirmasi prabayar tetap mengikuti standar khusus: satu baris, masing-masing 60dp, jarak 18dp, dan jarak bawah 18dp setelah inset navigasi. Jangan mengubah susunan atau aksi tombol tersebut.
+- CI/build sukses tidak membuktikan semua model HP telah diuji. Catat hanya perangkat/emulator yang benar-benar diperiksa.

@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -183,6 +184,9 @@ private data class ProductCardPresentation(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
+    val productListMaxHeight = (LocalConfiguration.current.screenHeightDp.dp * 0.52f)
+        .coerceAtMost(520.dp)
+        .coerceAtLeast(220.dp)
     // Keep keystrokes local to this screen. Updating MainActivity's destination on
     // every character caused the entire home screen to recompose while typing.
     var localDestination by remember(incomingArgs.category, incomingArgs.brandFilter) {
@@ -480,41 +484,19 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 OutlinedTextField(
                     value = args.destination,
                     onValueChange = args.onDestinationChange,
-                    modifier = Modifier.fillMaxWidth().height(62.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = if (args.category == "Game") KeyboardType.Text else KeyboardType.Phone),
                     label = { Text(if (args.category == "Game") "Player ID / User ID" else if (args.category.contains("Pascabayar")) "ID pelanggan / nomor meter" else "Nomor HP tujuan", maxLines = 1, softWrap = false) },
                     leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
                     shape = RoundedCornerShape(12.dp)
                 )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (phoneNumberCategory || categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln") || categoryKey.contains("pascabayar")) {
-                        OutlinedButton(
-                            onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
-                            shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                            border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-                        ) {
-                            Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                            Spacer(Modifier.width(4.dp)); Text("Get Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = args.onFavorite, modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                        border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-                    ) {
-                        Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                        Spacer(Modifier.width(4.dp)); Text("Favorit", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-                    }
-                    OutlinedButton(
-                        onClick = args.onAddFavorite, modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                        border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-                    ) {
-                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                        Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-                    }
-                }
+                DestinationQuickActions(
+                    showContact = phoneNumberCategory || categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln") || categoryKey.contains("pascabayar"),
+                    onContact = args.onContact,
+                    onFavorite = args.onFavorite,
+                    onAddFavorite = args.onAddFavorite
+                )
                 Button(
                     onClick = args.onContinue,
                     enabled = (
@@ -525,7 +507,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             args.destination.trim().length >= 5
                         else args.destination.filter(Char::isDigit).length >= 8
                     ) && !args.productsLoading,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                 ) {
@@ -629,7 +611,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     OutlinedTextField(
                         value = args.destination,
                         onValueChange = { value -> args.onDestinationChange(if (phoneTargetCategory) value.filter(Char::isDigit).take(13) else value.take(40)) },
-                        modifier = Modifier.fillMaxWidth().height(62.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         label = { Text(if (tvTargetCategory) "Nomor pelanggan TV *" else "Nomor HP tujuan *", maxLines = 1, softWrap = false) },
@@ -642,7 +624,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         OutlinedTextField(
                             value = args.destination,
                             onValueChange = { args.onDestinationChange(it.filter(Char::isDigit).take(13)) },
-                            modifier = Modifier.weight(1f).height(66.dp), singleLine = true,
+                            modifier = Modifier.weight(1f).heightIn(min = 66.dp), singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             label = { Text("Nomor Pengisian *", maxLines = 1, softWrap = false) },
                             trailingIcon = {
@@ -729,34 +711,12 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         shape = RoundedCornerShape(12.dp)
                     )
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln")) {
-                        OutlinedButton(
-                            onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
-                            shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                            border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-                        ) {
-                            Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                            Spacer(Modifier.width(4.dp)); Text("Get Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = args.onFavorite, modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                        border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-                    ) {
-                        Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                        Spacer(Modifier.width(4.dp)); Text("Favorit", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-                    }
-                    OutlinedButton(
-                        onClick = args.onAddFavorite, modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                        border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-                    ) {
-                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                        Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-                    }
-                }
+                DestinationQuickActions(
+                    showContact = categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln"),
+                    onContact = args.onContact,
+                    onFavorite = args.onFavorite,
+                    onAddFavorite = args.onAddFavorite
+                )
             }
             if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || walletCategory || (categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar")) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -794,7 +754,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 enabled = !args.productsLoading && !categoryPreparing &&
                                     (!phoneNumberCategory || args.destination.filter(Char::isDigit).length >= 8) &&
                                     (categoryKey != "token pln" || args.destination.filter(Char::isDigit).length >= 8),
-                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                             ) {
@@ -938,7 +898,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     )
                 } else {
                     LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = productListMaxHeight),
                         contentPadding = PaddingValues(bottom = 28.dp, top = 2.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
@@ -985,8 +945,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                             color = Color(0xFF1E293B),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            softWrap = false
                                         )
                                         if (card.showDescription) {
                                             Text(
@@ -994,8 +952,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                                 color = Color(0xFF64748B),
                                                 fontSize = 11.sp,
                                                 lineHeight = 15.sp,
-                                                maxLines = 1,
-                                                softWrap = false
                                             )
                                         }
                                         Text(
@@ -1017,7 +973,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                         }
                                         Text(statusLabel, color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                         if (card.availabilityStatus != "normal" && card.availabilityMessage.isNotBlank()) {
-                                            Text(card.availabilityMessage, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 2)
+                                            Text(card.availabilityMessage, color = Color(0xFF64748B), fontSize = 10.sp)
                                         }
                                     }
                                     Icon(

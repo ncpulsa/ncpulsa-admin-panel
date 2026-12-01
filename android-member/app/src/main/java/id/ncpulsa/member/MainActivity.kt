@@ -423,7 +423,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                                         ) {
                                             Icon(icon, contentDescription = label, tint = if (selectedTab == tab) Color.White else Color(0xFFCAC6E8), modifier = Modifier.size(25.dp))
                                             Spacer(Modifier.height(4.dp))
-                                            Text(label, fontSize = 9.sp, fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium, color = Color.White, maxLines = 1)
+                                            Text(label, fontSize = 9.sp, fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium, color = Color.White, maxLines = 2, softWrap = true, textAlign = TextAlign.Center, lineHeight = 11.sp)
                                             if (selectedTab == tab) {
                                                 Spacer(Modifier.height(3.dp))
                                                 Box(Modifier.width(30.dp).height(3.dp).background(Color(0xFF9B35FF), RoundedCornerShape(8.dp)))
@@ -1168,7 +1168,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 Text("TOTAL SALDO", color = Color.White.copy(alpha = 0.82f), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 if (loading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
-                                else Text(if (isBalanceVisible) rupiah(balance) else "****", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+                                else Text(if (isBalanceVisible) rupiah(balance) else "****", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, softWrap = true)
                             }
                             IconButton(onClick = { isBalanceVisible = !isBalanceVisible }, modifier = Modifier.size(32.dp)) {
                                 Icon(if (isBalanceVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff, contentDescription = "Tampilkan/sembunyikan saldo", tint = Color.White, modifier = Modifier.size(18.dp))
@@ -1201,7 +1201,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                                     if (loading) CircularProgressIndicator(color = Color.White, modifier = Modifier.size(21.dp), strokeWidth = 2.dp)
-                                    else Text(if (isBalanceVisible) rupiah(balance) else "****", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+                                    else Text(if (isBalanceVisible) rupiah(balance) else "****", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, softWrap = true)
                                 }
                                 Button(
                                     onClick = onDeposit,
@@ -2197,7 +2197,7 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
         shape = RoundedCornerShape(20.dp),
         color = Color.White,
         shadowElevation = 0.dp,
-        modifier = Modifier.width(72.dp).height(108.dp)
+        modifier = Modifier.width(72.dp).heightIn(min = 108.dp)
     ) {
         Column(
             modifier = Modifier
@@ -2222,8 +2222,8 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
                 color = Navy,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false,
+                maxLines = 2,
+                softWrap = true,
                 textAlign = TextAlign.Center,
                 lineHeight = 12.sp
             )
@@ -2852,22 +2852,34 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 val active = selectedHistoryTab == index
                 Surface(
                     onClick = { selectedHistoryTab = index; historySearch = "" },
-                    modifier = Modifier.weight(1f).height(43.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                     shape = RoundedCornerShape(13.dp),
                     color = if (active) Blue else Color.White,
                     border = if (active) null else BorderStroke(1.dp, Color(0xFFDCE8F0)),
                     shadowElevation = if (active) 3.dp else 0.dp
                 ) {
-                    Row(Modifier.fillMaxSize().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Column(
+                        Modifier.fillMaxSize().padding(horizontal = 5.dp, vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
                         if (active) {
                             Icon(
                                 when (index) { 0 -> Icons.Default.Smartphone; 1 -> Icons.Default.ReceiptLong; else -> Icons.Default.AccountBalanceWallet },
                                 contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp)
                             )
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.height(2.dp))
                         }
-                        Text(label, maxLines = 1, fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
-                            color = if (active) Color.White else Color(0xFF557080))
+                        Text(
+                            label,
+                            maxLines = 2,
+                            softWrap = true,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 12.sp,
+                            fontSize = 10.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                            color = if (active) Color.White else Color(0xFF557080)
+                        )
                     }
                 }
             }
@@ -4360,9 +4372,27 @@ private fun PostpaidStatusCard(title: String, message: String, kind: String) {
 
 @Composable
 private fun BillInfoRow(label: String, value: String, total: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = if (total) Navy else Color(0xFF64748B), fontSize = if (total) 13.sp else 11.sp, fontWeight = if (total) FontWeight.Bold else FontWeight.Normal)
-        Text(value, color = if (total) Blue else Navy, fontSize = if (total) 15.sp else 12.sp, fontWeight = FontWeight.Bold)
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            label,
+            modifier = Modifier.weight(1f),
+            color = if (total) Navy else Color(0xFF64748B),
+            fontSize = if (total) 13.sp else 11.sp,
+            fontWeight = if (total) FontWeight.Bold else FontWeight.Normal
+        )
+        Text(
+            value,
+            modifier = Modifier.weight(1f),
+            color = if (total) Blue else Navy,
+            fontSize = if (total) 15.sp else 12.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.End,
+            softWrap = true
+        )
     }
 }
 

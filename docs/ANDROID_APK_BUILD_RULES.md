@@ -109,3 +109,16 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Use adaptive sizing with BoxWithConstraints and WindowInsets.statusBars; do not use one fixed sheet height for every device.
 - Preserve side-by-side BATAL/BELI actions, 60dp height, 18dp horizontal gap, and 18dp bottom spacing above system navigation. Do not change purchase actions or transaction behavior.
 - Validate 320–360dp widths, at least 1.2x font scale, and gesture/3-button navigation modes on emulators/devices when available. Never claim universal device testing without performing it.
+
+
+## App-wide responsive layout requirements
+
+- Review all member-facing surfaces: Home, category/product selection, destination entry, product lists, purchase confirmation, PLN/postpaid, games, e-wallet, deposits, transaction history, profile/referral, support, and live chat.
+- Long content must remain vertically scrollable on short displays. Important actions and input fields must not be hidden behind the keyboard or system navigation area.
+- Avoid fixed heights for text-bearing controls where larger system font scales may need extra space. Prefer minimum heights when content can grow.
+- Do not truncate essential product names, descriptions, customer identifiers, statuses, or bill values to force a single line.
+- Multi-action rows must adapt to compact widths so labels remain readable and touch targets remain comfortable.
+- Summary rows must allow long labels and values to wrap without leaving the visible screen.
+- Review compact content widths around 320–360dp and font scale of at least 1.2x, plus short-height displays, open keyboard, gesture navigation, and 3-button navigation when emulator/device testing is available.
+- Preserve the prepaid confirmation BATAL/BELI special layout: side-by-side, 60dp height each, 18dp horizontal spacing, and 18dp bottom spacing after navigation insets.
+- A successful CI build does not prove compatibility on every phone model. Report only devices/emulators actually tested.
