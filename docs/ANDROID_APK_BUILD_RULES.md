@@ -53,6 +53,9 @@ These rules are the source-of-truth for all future NcPulsa Member APK builds. Fo
 - CI success proves the code compiled and APK metadata matched; it does not prove visual compatibility on every physical phone. Record any device/emulator coverage honestly and do not claim universal device testing unless it was actually performed.
 
 ## Release and version discipline
+- Every new APK candidate for a user-requested Android change must use a strictly higher `versionCode` than the target branch (`main`). Increment even for small bug fixes; never reuse a code from a failed or abandoned candidate.
+- Before editing Gradle, inspect the target branch's current `versionCode` and choose the next unused integer. Keep `versionName` aligned with the requested release label.
+- CI rejects a pull request if its `versionCode` is less than or equal to the target branch's value. Re-running CI for the same commit is not a new build candidate and does not require another increment.
 - Every user-visible Android release must increment versionCode and set the intended versionName in android-member/app/build.gradle.kts before building.
 - Do not reuse an old APK or artifact after source changes. The release artifact must come from the successful workflow run for the exact merged commit (or explicitly identified tested PR commit).
 - After merging a PR, verify the main branch commit and the post-merge build run before describing the update as released. Keep source changes and APK artifact links traceable to their commit SHA and workflow run.
