@@ -62,3 +62,15 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - CI sukses membuktikan proses yang dijalankan berhasil, bukan bahwa aplikasi pasti sempurna di semua model HP.
 - Untuk perubahan UI, tinjau layar pada lebar ringkas sekitar 320–360dp dan skala font besar minimal 1.2x menggunakan emulator/perangkat bila tersedia.
 - Catat perangkat/emulator yang benar-benar diuji. Jangan menjanjikan kompatibilitas 100% atau menyatakan uji perangkat jika tidak dilakukan.
+
+
+## 8. Standar wajib tombol konfirmasi BATAL/BELI
+
+- Pada layar konfirmasi pembelian prabayar, tombol **BATAL** dan **BELI** wajib berada sejajar dalam satu baris, dengan lebar seimbang menggunakan bobot yang sama.
+- Tinggi kedua tombol wajib tepat **60dp** dan tidak boleh memakai `heightIn(min = ...)` yang membuat tinggi aktual berbeda.
+- Jarak horizontal antara kedua tombol wajib tepat **18dp**.
+- Jarak vertikal dari tepi bawah tombol ke area navigasi sistem Android wajib tepat **18dp**, setelah inset navigation bar diterapkan pada container luar.
+- Terapkan `navigationBarsPadding()` pada container luar sheet/dialog, bukan berulang pada container dalam. Sisakan padding bawah konten sebesar 18dp agar jarak visual dari tombol ke batas area navigasi tepat.
+- Jangan mengubah tombol menjadi bertumpuk hanya berdasarkan lebar layar atau font scale untuk layar konfirmasi ini tanpa persetujuan pengguna. Pastikan label tetap terbaca dan tombol tetap dapat ditekan pada lebar layar ringkas.
+- Verifikasi struktur layout: satu `Row`, `Arrangement.spacedBy(18.dp)`, kedua tombol `weight(1f).height(60.dp)`, dan padding bawah konten `18.dp`.
+- Pengujian CI tidak membuktikan jarak fisik di semua perangkat. Uji tampilan dan area sentuh pada emulator/perangkat dengan gesture navigation dan 3-button navigation jika tersedia.
