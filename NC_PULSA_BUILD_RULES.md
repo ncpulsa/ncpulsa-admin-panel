@@ -84,3 +84,13 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Jangan menampilkan nama pelanggan melalui popup. Jika inquiry gagal, tampilkan pesan kesalahan inline dan jangan menampilkan data pelanggan lama.
 - Perubahan nomor tujuan harus membersihkan hasil inquiry sebelumnya agar nama dan tarif tidak tertaut ke nomor yang berbeda.
 - Pertahankan alur pemilihan nominal dan konfirmasi pembelian yang sudah ada; jangan mengubah jalur transaksi/provider hanya untuk perubahan tampilan ini.
+
+
+## 10. Standar warna status bar dan ikon sistem
+
+- Pada Android 12+ (API 31+), latar status bar mengikuti warna netral dinamis sistem yang bersumber dari tema/wallpaper HP: warna terang untuk tema terang dan warna gelap untuk tema gelap.
+- Ikon status bar (baterai, Wi-Fi, sinyal, dan jam) harus memilih mode terang/gelap berdasarkan kontras latar. Jangan memaksa ikon selalu putih.
+- Pada Android 6–11, gunakan fallback Teal NcPulsa `#17A2B8` dengan ikon terang karena Android versi tersebut tidak menyediakan palet warna dinamis sistem yang sama.
+- Aplikasi pihak ketiga tidak dapat memberi tint warna bebas pada ikon baterai/Wi-Fi/sinyal di status bar; Android/ System UI yang menggambar ikon tersebut. Jangan menjanjikan ikon sistem akan berubah menjadi warna aksen tertentu.
+- Pertahankan warna teal pada header dan komponen brand di dalam aplikasi. Perubahan ini hanya mengatur latar status bar dan mode kontras ikon sistem.
+- Validasi tema terang/gelap pada Android 12+ serta fallback Android 6–11. Perhatikan Android 15+ edge-to-edge yang dapat mengabaikan warna statusBarColor; uji pada perangkat nyata bila tersedia.
