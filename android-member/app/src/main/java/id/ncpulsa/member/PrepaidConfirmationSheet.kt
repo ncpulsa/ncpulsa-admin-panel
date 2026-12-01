@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
@@ -135,79 +134,55 @@ internal fun PrepaidConfirmationSheet(
                 }
                 Spacer(Modifier.height(22.dp))
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    // Keep actions side by side on regular screens. Stack them only
-                    // when the available width or system font scale would make taps/text cramped.
-                    val stackActions = maxWidth < 380.dp || LocalDensity.current.fontScale > 1.15f
-                    if (stackActions) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                    // Always keep BATAL and BELI in one horizontal row.
+                    // Fit the label size to each half-width button and the user's font scale.
+                    val fontScale = LocalDensity.current.fontScale
+                    val actionFontSize = (
+                        ((maxWidth.value - 48f) / 2f - 8f) / (9.5f * fontScale)
+                    ).coerceIn(8.5f, 15f).sp
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = onLater,
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f).height(60.dp),
+                            shape = RoundedCornerShape(11.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
                         ) {
-                            OutlinedButton(
-                                onClick = onLater,
-                                enabled = !busy,
-                                modifier = Modifier.fillMaxWidth().height(60.dp),
-                                shape = RoundedCornerShape(11.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
-                            ) {
-                                Text("Batal", color = Color(0xFF17A2B8), fontSize = 16.sp, maxLines = 1)
-                            }
-                            Button(
-                                onClick = if (insufficientBalance) onDeposit else onBuy,
-                                enabled = !busy && !invalidPrice && (insufficientBalance || canBuy),
-                                modifier = Modifier.fillMaxWidth().height(60.dp),
-                                shape = RoundedCornerShape(11.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
-                            ) {
-                                if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                                else Text(
-                                    when {
-                                        invalidPrice -> "Harga Tidak Valid"
-                                        insufficientBalance -> "Isi Saldo"
-                                        else -> "Beli"
-                                    },
-                                    color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1, textAlign = TextAlign.Center
-                                )
-                            }
+                            Text(
+                                "Batal",
+                                color = Color(0xFF17A2B8),
+                                fontSize = actionFontSize,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Button(
+                            onClick = if (insufficientBalance) onDeposit else onBuy,
+                            enabled = !busy && !invalidPrice && (insufficientBalance || canBuy),
+                            modifier = Modifier.weight(1f).height(60.dp),
+                            shape = RoundedCornerShape(11.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                         ) {
-                            OutlinedButton(
-                                onClick = onLater,
-                                enabled = !busy,
-                                modifier = Modifier.weight(1f).height(60.dp),
-                                shape = RoundedCornerShape(11.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
-                            ) {
-                                Text("Batal", color = Color(0xFF17A2B8), fontSize = 16.sp, maxLines = 1)
-                            }
-                            Button(
-                                onClick = if (insufficientBalance) onDeposit else onBuy,
-                                enabled = !busy && !invalidPrice && (insufficientBalance || canBuy),
-                                modifier = Modifier.weight(1f).height(60.dp),
-                                shape = RoundedCornerShape(11.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
-                            ) {
-                                if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                                else Text(
-                                    when {
-                                        invalidPrice -> "Harga Tidak Valid"
-                                        insufficientBalance -> "Isi Saldo"
-                                        else -> "Beli"
-                                    },
-                                    color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1, textAlign = TextAlign.Center
-                                )
-                            }
+                            if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                            else Text(
+                                when {
+                                    invalidPrice -> "Harga Tidak Valid"
+                                    insufficientBalance -> "Isi Saldo"
+                                    else -> "Beli"
+                                },
+                                color = Color.White,
+                                fontSize = actionFontSize,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 }
