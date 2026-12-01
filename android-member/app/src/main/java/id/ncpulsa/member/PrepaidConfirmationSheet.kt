@@ -68,6 +68,7 @@ internal fun PrepaidConfirmationSheet(
         Box(
             Modifier.fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.34f))
+                .navigationBarsPadding()
                 .clickable(enabled = !busy) { onLater() },
             contentAlignment = Alignment.BottomCenter
         ) {
