@@ -19,13 +19,11 @@ import androidx.compose.ui.unit.sp
 internal fun PulsaDestinationEntry(
     destination: String,
     operatorName: String?,
-    productsLoading: Boolean,
     error: String,
     onDestinationChange: (String) -> Unit,
     onContact: () -> Unit,
     onFavorite: () -> Unit,
-    onAddFavorite: () -> Unit,
-    onContinue: () -> Unit
+    onAddFavorite: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -45,15 +43,6 @@ internal fun PulsaDestinationEntry(
             onAddFavorite = onAddFavorite
         )
         PulsaOperatorStatus(operatorName = operatorName)
-        Button(
-            onClick = onContinue,
-            enabled = destination.filter(Char::isDigit).length in 10..13 && !productsLoading,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
-        ) {
-            Text("Lanjutkan", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        }
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
     }
 }
