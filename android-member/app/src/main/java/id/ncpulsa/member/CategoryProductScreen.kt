@@ -3,6 +3,7 @@ package id.ncpulsa.member
 import id.ncpulsa.member.transaction.pulsa.detectIndonesianOperator
 import id.ncpulsa.member.transaction.pulsa.filterProductsForOperator
 import id.ncpulsa.member.transaction.pulsa.PulsaDestinationEntry
+import id.ncpulsa.member.transaction.pulsa.DestinationQuickActions
 import id.ncpulsa.member.transaction.pulsa.PulsaProductPicker
 import id.ncpulsa.member.transaction.pulsa.PulsaProductList
 import id.ncpulsa.member.transaction.pulsa.PulsaOperatorStatus
@@ -487,34 +488,14 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
                     shape = RoundedCornerShape(12.dp)
                 )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (phoneNumberCategory || categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln") || categoryKey.contains("pascabayar")) {
-                        OutlinedButton(
-                            onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
-                            shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                            border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-                        ) {
-                            Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                            Spacer(Modifier.width(4.dp)); Text("Get Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = args.onFavorite, modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                        border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-                    ) {
-                        Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                        Spacer(Modifier.width(4.dp)); Text("Favorit", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-                    }
-                    OutlinedButton(
-                        onClick = args.onAddFavorite, modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                        border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-                    ) {
-                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                        Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-                    }
-                }
+                DestinationQuickActions(
+                    onContact = args.onContact,
+                    onFavorite = args.onFavorite,
+                    onAddFavorite = args.onAddFavorite,
+                    showContact = phoneNumberCategory ||
+                        categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln") ||
+                        categoryKey.contains("pascabayar")
+                )
                 Button(
                     onClick = args.onContinue,
                     enabled = (
@@ -729,34 +710,12 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         shape = RoundedCornerShape(12.dp)
                     )
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln")) {
-                        OutlinedButton(
-                            onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
-                            shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                            border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-                        ) {
-                            Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                            Spacer(Modifier.width(4.dp)); Text("Get Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = args.onFavorite, modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                        border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-                    ) {
-                        Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                        Spacer(Modifier.width(4.dp)); Text("Favorit", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-                    }
-                    OutlinedButton(
-                        onClick = args.onAddFavorite, modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                        border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-                    ) {
-                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                        Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-                    }
-                }
+                DestinationQuickActions(
+                    onContact = args.onContact,
+                    onFavorite = args.onFavorite,
+                    onAddFavorite = args.onAddFavorite,
+                    showContact = categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln")
+                )
             }
             if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || walletCategory || (categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar")) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
