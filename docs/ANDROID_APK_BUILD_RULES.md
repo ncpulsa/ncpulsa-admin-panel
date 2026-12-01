@@ -72,8 +72,8 @@ These rules are the source-of-truth for all future NcPulsa Member APK builds. Fo
 
 
 ## Purchase confirmation action buttons
-- On the prepaid purchase confirmation screen, BATAL and BELI must have equal visual width and equal height, with clear spacing and at least a 56dp touch height (60dp preferred).
-- Keep BATAL on the left and BELI on the right in one horizontal row on every supported phone width; never stack these two actions vertically. Give both buttons equal width and height. Adapt label font size and internal horizontal padding to the available half-width and system font scale so both labels remain on one line. If a device has an exceptionally narrow usable width, preserve the horizontal layout and the 60dp touch height rather than moving either action to a second row.
+- On the prepaid purchase confirmation screen, BATAL and BELI must have equal visual width and equal height, with clear spacing and at least a 56dp touch height (70dp preferred for the prepaid confirmation actions).
+- Keep BATAL on the left and BELI on the right in one horizontal row on every supported phone width; never stack these two actions vertically. Give both buttons equal width and height. Adapt label font size and internal horizontal padding to the available half-width and system font scale so both labels remain on one line. If a device has an exceptionally narrow usable width, preserve the horizontal layout and the 70dp touch height rather than moving either action to a second row.
 - Apply Android navigation-bar insets once at the full-screen dialog/container level. Do not apply the same navigation-bar inset again to the sheet/content, which can double the gap and reduce usable space.
 - Keep both actions fully visible and reachable above the system navigation area. Preserve their original callbacks and purchase/deposit enablement logic when adjusting layout.
 - Validate compact widths (320–360dp), normal widths, and larger font scales in emulator/device testing when available. CI compilation alone is not proof of device touchability.
