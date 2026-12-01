@@ -78,16 +78,15 @@ internal fun PrepaidConfirmationSheet(
                 val sheetMaxHeight = (maxHeight - statusBarTop - 16.dp)
                     .coerceAtLeast(0.dp)
                     .coerceAtMost(760.dp)
-                val sheetMinHeight = minOf(560.dp, sheetMaxHeight)
                 Column(
                     Modifier.fillMaxWidth()
-                        .heightIn(min = sheetMinHeight, max = sheetMaxHeight)
+                        .heightIn(max = sheetMaxHeight)
                         .background(Color.White, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                         .clickable(enabled = false) {}
                 ) {
                     Column(
                         Modifier.fillMaxWidth()
-                            .weight(1f)
+                            .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState())
                             .padding(start = 20.dp, end = 20.dp, top = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(0.dp)
@@ -151,7 +150,7 @@ internal fun PrepaidConfirmationSheet(
                         Spacer(Modifier.height(18.dp))
                         Row(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
                             OutlinedButton(
                                 onClick = onLater,
