@@ -74,3 +74,13 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Jangan mengubah tombol menjadi bertumpuk hanya berdasarkan lebar layar atau font scale untuk layar konfirmasi ini tanpa persetujuan pengguna. Pastikan label tetap terbaca dan tombol tetap dapat ditekan pada lebar layar ringkas.
 - Verifikasi struktur layout: satu `Row`, `Arrangement.spacedBy(18.dp)`, kedua tombol `weight(1f).height(60.dp)`, dan padding bawah konten `18.dp`.
 - Pengujian CI tidak membuktikan jarak fisik di semua perangkat. Uji tampilan dan area sentuh pada emulator/perangkat dengan gesture navigation dan 3-button navigation jika tersedia.
+
+
+## 9. Standar wajib alur Token PLN
+
+- Hasil cek nomor meter/ID pelanggan PLN wajib tampil langsung di halaman Token PLN, tepat di bawah input dan tombol Cek. Jangan tampilkan hasil inquiry dalam popup, dialog, bottom sheet, atau jendela terpisah.
+- Nomor meter/ID pelanggan tetap terlihat pada input. Jangan tampilkan baris kedua seperti "No. Pengisian" atau mengulang nomor tersebut pada detail hasil inquiry.
+- Setelah inquiry sukses, tampilkan nama pelanggan secara inline dan rata kiri. Tampilkan informasi tarif/daya di bawahnya, misalnya `R1 / 900 VA`.
+- Jangan menampilkan nama pelanggan melalui popup. Jika inquiry gagal, tampilkan pesan kesalahan inline dan jangan menampilkan data pelanggan lama.
+- Perubahan nomor tujuan harus membersihkan hasil inquiry sebelumnya agar nama dan tarif tidak tertaut ke nomor yang berbeda.
+- Pertahankan alur pemilihan nominal dan konfirmasi pembelian yang sudah ada; jangan mengubah jalur transaksi/provider hanya untuk perubahan tampilan ini.
