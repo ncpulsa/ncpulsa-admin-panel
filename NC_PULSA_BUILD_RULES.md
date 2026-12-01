@@ -26,6 +26,15 @@ Jangan mengganti baseline diam-diam. Baseline hanya boleh diperbarui setelah APK
 6. Perbarui `versionName` secara konsisten.
 7. Jangan mengubah backend, database, konfigurasi provider, atau deployment produksi sebagai efek samping pekerjaan APK tanpa izin terpisah.
 
+## 2A. Aturan nomor versi wajib setiap build
+
+- Versi acuan PR perbaikan navigasi saat ini: **0.5.48 (Code 71)**.
+- Setiap perubahan Android yang menghasilkan kandidat APK baru wajib menaikkan `versionCode` minimal satu angka dari branch tujuan (`main`). Perbaikan kecil pun tetap mendapat kode baru.
+- Sebelum mengedit, periksa `versionCode` di `android-member/app/build.gradle.kts` branch tujuan. Pilih angka berikutnya yang belum dipakai; jangan mengulang kode dari build gagal/eksperimen.
+- Selaraskan `versionName` dengan nomor rilis yang diminta. Sumber versi tunggal tetap file Gradle.
+- CI harus menolak PR bila `versionCode` tidak lebih tinggi dari branch tujuan.
+- `android-member/BASELINE.json` tetap merupakan baseline yang disetujui; jangan mengubahnya hanya karena nomor versi kandidat sudah dinaikkan. Perbarui setelah APK berhasil diverifikasi dan pengguna menyetujui rilis.
+
 ## 3. Pemeriksaan wajib sebelum menyerahkan APK
 
 - Tinjau daftar file yang berubah dan pastikan sesuai ruang lingkup permintaan.
