@@ -130,3 +130,12 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Test valid and invalid numbers, operator changes, loading, empty product results, and compact screens. Ensure the product list does not obscure the destination input or navigation actions.
 
 **Current source implementation:** Gradle `0.5.50 (73)`, merged to `main`.
+
+## 14. Android system bars: status and navigation areas
+- Both Android system-bar background strips (status bar and navigation bar) must use NcPulsa teal `#17A2B8`, including Android 15+ edge-to-edge enforcement.
+- Request light system icons for the clock, Wi-Fi, signal, battery, and navigation controls on the teal background. Android draws these glyphs; the app selects light/dark appearance and cannot freely tint each system glyph.
+- Use edge-to-edge consistently: draw the teal background behind system bars and place app content inside the safe area using status-bar and navigation-bar insets.
+- Apply system-bar insets exactly once at the Activity root. Do not add a second `navigationBarsPadding()` to the Activity bottom navigation when the root already consumes that inset.
+- Separate dialog windows/bottom sheets must manage their own insets exactly once; keep action footers above the system navigation area.
+- Prevent headers, app navigation, and BATAL/BELI actions from being obscured. Test gesture and 3-button navigation when emulator/device access is available.
+- Preserve NcPulsa brand teal `#17A2B8`; do not replace it with another brand's color.
