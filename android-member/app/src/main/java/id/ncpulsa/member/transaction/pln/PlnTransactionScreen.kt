@@ -3,7 +3,6 @@ package id.ncpulsa.member.transaction.pln
 import id.ncpulsa.member.CategoryProductScreen
 import id.ncpulsa.member.CategoryScreenArgs
 
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 internal fun PlnTransactionScreen(args: CategoryScreenArgs) {
@@ -71,17 +71,14 @@ private fun PlnDetailRow(label: String, value: String) {
         Spacer(Modifier.width(8.dp))
         Text(
             value,
-            modifier = Modifier.weight(1f).basicMarquee(
-                iterations = Int.MAX_VALUE,
-                initialDelayMillis = 1000,
-                velocity = 24.dp
-            ),
+            modifier = Modifier.weight(1f),
             color = Color(0xFF263238),
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.End,
             maxLines = 1,
-            softWrap = false
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
