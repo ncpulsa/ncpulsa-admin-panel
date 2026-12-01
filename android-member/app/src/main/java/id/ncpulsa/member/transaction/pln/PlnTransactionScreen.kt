@@ -5,6 +5,7 @@ import id.ncpulsa.member.CategoryScreenArgs
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -68,22 +69,16 @@ private fun PlnDetailRow(label: String, value: String) {
             maxLines = 1,
             softWrap = false
         )
-        Spacer(Modifier.width(8.dp))
-        Box(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentAlignment = Alignment.CenterEnd
-        ) {
-            Text(
-                value,
-                modifier = Modifier.fillMaxWidth(),
-                color = Color(0xFF263238),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        Text(
+            value.trim(),
+            modifier = Modifier.weight(1f).wrapContentWidth(Alignment.End).basicMarquee(),
+            color = Color(0xFF263238),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Clip
+        )
     }
 }
