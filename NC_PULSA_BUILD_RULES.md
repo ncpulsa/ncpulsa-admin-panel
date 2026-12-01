@@ -113,3 +113,13 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Sisakan jarak 18dp di atas baris tombol dan padding bawah 18dp setelah inset navigation bar diterapkan pada container luar.
 - Jangan mengubah aksi BATAL/BELI, validasi harga/saldo, maupun jalur transaksi. Pastikan konten detail tetap bisa digulir sampai bagian terakhir.
 - Pertahankan tinggi sheet adaptif (maksimum 760dp dan aman dari status bar); pada layar pendek ruang scroll mengecil, sedangkan area tombol tetap tersedia.
+
+
+## 13. Standar adaptasi layar popup Detail Pembelian
+
+- Tinggi sheet harus dihitung dari ruang yang benar-benar tersedia setelah inset navigasi sistem diterapkan, dikurangi inset status bar dan jarak aman 16dp, lalu dibatasi maksimum 760dp.
+- Area detail memakai scroll tersendiri; area aksi tetap berada di bawah dan tidak ikut tergulir.
+- Pada lebar layar sempit, label aksi yang panjang boleh membungkus maksimal dua baris dan menyesuaikan ukuran teks agar tetap terbaca, tanpa mengubah tinggi tombol 60dp atau susunan tombol sejajar.
+- Tombol Back sistem dan gestur Back menutup popup seperti BATAL selama transaksi belum diproses. Saat `busy`, Back dan tutup dari luar dinonaktifkan agar popup tidak hilang ketika transaksi sedang berjalan.
+- Tetap pertahankan warna Teal NcPulsa `#17A2B8`, jarak horizontal 18dp, jarak atas tombol 18dp, dan padding bawah 18dp setelah inset navigasi.
+- Verifikasi pada lebar 320–360dp dan font scale 1.2x atau lebih bila emulator/perangkat tersedia. Jangan mengklaim semua perangkat telah diuji tanpa pengujian nyata.
