@@ -67,13 +67,17 @@ internal fun PrepaidConfirmationSheet(
             Modifier.fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.34f))
                 .clickable(enabled = !busy) { onLater() }
-                .navigationBarsPadding(),
-            contentAlignment = Alignment.BottomCenter
         ) {
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxSize(),
+            // Keep the scrim behind the complete system navigation area, while
+            // placing the sheet itself above that area so its actions stay reachable.
+            Box(
+                Modifier.fillMaxSize().navigationBarsPadding(),
                 contentAlignment = Alignment.BottomCenter
             ) {
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
                 val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                 val sheetMaxHeight = (maxHeight - statusBarTop - 16.dp)
                     .coerceAtLeast(0.dp)
@@ -148,16 +152,16 @@ internal fun PrepaidConfirmationSheet(
                         Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 18.dp)
                     ) {
                         Spacer(Modifier.height(18.dp))
-                        Row(
+                        Column(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(18.dp)
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             OutlinedButton(
                                 onClick = onLater,
                                 enabled = !busy,
-                                modifier = Modifier.weight(1f).height(60.dp),
+                                modifier = Modifier.fillMaxWidth().height(56.dp),
                                 shape = RoundedCornerShape(11.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
                             ) {
                                 Text(
@@ -172,9 +176,9 @@ internal fun PrepaidConfirmationSheet(
                             Button(
                                 onClick = if (insufficientBalance) onDeposit else onBuy,
                                 enabled = !busy && !invalidPrice && (insufficientBalance || canBuy),
-                                modifier = Modifier.weight(1f).height(60.dp),
+                                modifier = Modifier.fillMaxWidth().height(56.dp),
                                 shape = RoundedCornerShape(11.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                             ) {
                                 if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
@@ -193,6 +197,7 @@ internal fun PrepaidConfirmationSheet(
                                 )
                             }
                         }
+                    }
                     }
                 }
             }
