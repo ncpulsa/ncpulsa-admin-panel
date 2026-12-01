@@ -95,20 +95,21 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Terapkan warna yang sama secara konsisten pada seluruh layar/Activity NcPulsa dan periksa perilaku edge-to-edge pada Android 15+.
 
 
-## 11. Standar tinggi popup Detail Pembelian yang responsif (aturan terbaru)
+## 11. Standar popup Detail Pembelian Prabayar yang responsif (aturan terbaru)
 
-- Popup Detail Pembelian tetap berupa bottom sheet putih yang muncul dari bawah dan dapat ditutup melalui Batal atau tarik ke bawah.
-- **Jangan menetapkan tinggi minimum tetap** (termasuk 560dp) dan jangan memaksa sheet memenuhi layar. Tinggi sheet harus mengikuti isi detail selama masih muat di ruang layar yang tersedia.
-- Hitung tinggi maksimum secara adaptif dari ruang layar setelah memperhitungkan inset status bar, sisakan jarak aman 16dp di bawah status bar, dan batasi maksimum 760dp.
-- Gunakan `BoxWithConstraints` dan `WindowInsets.statusBars` untuk batas tinggi adaptif. Terapkan `.heightIn(max = sheetMaxHeight)` tanpa argumen `min`.
-- Area detail boleh membesar mengikuti konten; gunakan scroll hanya ketika konten melebihi ruang yang tersedia. Pola yang disetujui pada implementasi terbaru adalah `.weight(1f, fill = false)` pada area konten.
-- Footer BATAL/BELI harus tetap terlihat di bagian bawah sheet dan tidak ikut tergulung. Pertahankan kedua tombol berdampingan dengan bobot sama, tinggi 60dp, jarak horizontal 18dp, dan padding bawah konten 18dp.
-- Terapkan `navigationBarsPadding()` satu kali pada container luar agar footer berada di atas navigasi sistem Android. Jangan menambahkan inset navigasi berulang di container dalam.
-- Jangan mengubah aksi tombol, proses pembelian, atau jalur transaksi saat mengubah layout.
-- Validasi lebar 320–360dp, font scale minimal 1.2x, dan navigasi gesture maupun 3 tombol jika emulator/perangkat tersedia. Jangan mengklaim semua HP telah diuji tanpa pengujian nyata.
+- Popup tetap berupa bottom sheet putih dengan sudut atas membulat, handle di tengah, dan judul Detail Pembelian.
+- Tinggi sheet harus adaptif terhadap ruang layar yang tersedia; jangan menetapkan tinggi minimum tetap dan jangan memaksa sheet memenuhi layar.
+- Hitung batas tinggi dengan `BoxWithConstraints`, perhitungkan inset status bar, sisakan jarak aman 16dp di bawah status bar, dan batasi maksimum 760dp.
+- Rincian pembelian berada di area yang dapat digulir ketika konten melebihi ruang yang tersedia.
+- Footer aksi harus terpisah dari area scroll dan selalu terlihat di bagian bawah sheet.
+- **Tombol BATAL dan BELI disusun vertikal/bertumpuk, bukan berdampingan**: masing-masing selebar area konten, tinggi 56dp, jarak vertikal 16dp, margin horizontal 20dp, dan padding bawah 18dp.
+- Tombol BATAL menggunakan outline teal NcPulsa; tombol BELI memakai isi teal NcPulsa `#17A2B8`. Pertahankan teks, aksi, status loading, validasi harga, dan aturan saldo yang sudah ada.
+- Scrim/dim harus memenuhi seluruh layar termasuk area navigation bar. Sheet dan footer harus berada di atas navigation bar dengan menerapkan inset navigasi tepat satu kali pada container konten sheet, bukan pada scrim.
+- Jangan sampai footer terpotong pada layar pendek, font scale besar, gesture navigation, atau navigasi 3 tombol. Jika tinggi layar terbatas, area detail yang mengecil dan menggulir; footer tetap utuh.
+- Jangan mengubah provider, API, saldo, settlement, atau jalur transaksi saat mengubah layout UI.
+- Validasi lebar 320–360dp, font scale minimal 1.2x, serta navigasi gesture dan 3 tombol jika emulator/perangkat tersedia. Jangan mengklaim semua HP telah diuji tanpa pengujian nyata.
 
-**Catatan versi implementasi:** perubahan popup ringkas/adaptif dan produk Pulsa/Paket Data inline telah digabung ke `main` pada versi Gradle `0.5.50 (73)`. Ini adalah versi source/build saat ini, bukan otomatis baseline APK yang disetujui.
-
+**Versi sumber implementasi:** perubahan popup pada PR berjalan di Gradle `0.5.51 (74)`.
 
 ## 12. Standar alur produk Pulsa dan Paket Data (inline)
 
