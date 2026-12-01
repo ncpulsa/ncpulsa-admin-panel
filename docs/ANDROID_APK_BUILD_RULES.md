@@ -69,3 +69,11 @@ These rules are the source-of-truth for all future NcPulsa Member APK builds. Fo
 - After merge, verify the new main commit and post-merge workflow. Do not claim the change is on main until that verification is complete.
 - Use the newly merged main as the only starting source for subsequent work. Never base a new update on an old APK, stale artifact, or outdated branch.
 - Update `android-member/BASELINE.json` only after the user approves the new APK as the release baseline; preserve traceability to its exact commit and workflow artifact.
+
+
+## Purchase confirmation action buttons
+- On the prepaid purchase confirmation screen, BATAL and BELI must have equal visual width and equal height, with clear spacing and at least a 56dp touch height (60dp preferred).
+- Keep the two actions side by side on normal-width screens. Automatically stack them at compact widths or enlarged system font scales when a side-by-side layout would make labels or touch targets cramped.
+- Apply Android navigation-bar insets once at the full-screen dialog/container level. Do not apply the same navigation-bar inset again to the sheet/content, which can double the gap and reduce usable space.
+- Keep both actions fully visible and reachable above the system navigation area. Preserve their original callbacks and purchase/deposit enablement logic when adjusting layout.
+- Validate compact widths (320–360dp), normal widths, and larger font scales in emulator/device testing when available. CI compilation alone is not proof of device touchability.
