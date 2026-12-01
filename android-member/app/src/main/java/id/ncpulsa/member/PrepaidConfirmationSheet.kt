@@ -196,7 +196,6 @@ internal fun PrepaidConfirmationSheet(
             }
         }
     }
-}
 
 @Composable
 private fun PrepaidSummaryRow(label: String, value: String) {
