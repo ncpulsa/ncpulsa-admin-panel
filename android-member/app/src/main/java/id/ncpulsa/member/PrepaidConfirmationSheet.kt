@@ -63,7 +63,12 @@ internal fun PrepaidConfirmationSheet(
 
     Dialog(
         onDismissRequest = { if (!busy) onLater() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        properties = DialogProperties(
+            dismissOnBackPress = !busy,
+            dismissOnClickOutside = !busy,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
         Box(
             Modifier.fillMaxSize()
@@ -83,107 +88,123 @@ internal fun PrepaidConfirmationSheet(
                 val sheetMaxHeight = (maxHeight - statusBarTop - 16.dp)
                     .coerceAtLeast(0.dp)
                     .coerceAtMost(760.dp)
-                val sheetMinHeight = minOf(560.dp, sheetMaxHeight)
+                // Use the full safe height (capped at 760dp); the detail viewport takes the remaining space.
                 Column(
-                Modifier.fillMaxWidth()
-                    .heightIn(min = sheetMinHeight, max = sheetMaxHeight)
-                    .background(Color.White, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                    .clickable(enabled = false) {}
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(0.dp)
-            ) {
-                Box(
-                    Modifier.align(Alignment.CenterHorizontally)
-                        .width(46.dp).height(4.dp)
-                        .background(Color(0xFFD4DADD), RoundedCornerShape(8.dp))
-                )
-                Spacer(Modifier.height(20.dp))
-                Text(
-                    "Detail Pembelian",
-                    color = Color(0xFF263238),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(18.dp))
-                PrepaidSummaryRow("No. Pengisian", destination)
-                Divider(color = Color(0xFFE5E7EB))
-                PrepaidSummaryRow("Produk", productLabel)
-                HorizontalDivider(color = Color(0xFFE5E7EB))
-                PrepaidSummaryRow("Total Bayar", rupiah(price))
-                HorizontalDivider(color = Color(0xFFE5E7EB))
-                PrepaidSummaryRow("Saldo Tersedia", rupiah(balance))
-                if (invalidPrice) {
-                    Spacer(Modifier.height(8.dp))
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEC)), shape = RoundedCornerShape(12.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("HARGA PRODUK TIDAK VALID", color = Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text(
-                                "Harga jual produk belum tersedia atau tidak valid. Pembelian dikunci agar saldo tidak terpotong dengan nominal yang keliru. Muat ulang katalog atau hubungi admin.",
-                                color = Color(0xFFB42318), fontSize = 12.sp
-                            )
-                        }
-                    }
-                }
-                if (insufficientBalance) {
-                    Spacer(Modifier.height(8.dp))
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEC)), shape = RoundedCornerShape(12.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("SALDO TIDAK MENCUKUPI", color = Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text(
-                                if (shortage > 0L) "Saldo kurang ${rupiah(shortage)}. Silakan isi saldo sebelum melanjutkan transaksi."
-                                else error.ifBlank { "Saldo akun belum mencukupi. Perbarui saldo sebelum mencoba kembali." },
-                                color = Color(0xFFB42318), fontSize = 12.sp
-                            )
-                        }
-                    }
-                }
-                HorizontalDivider(color = Color(0xFFE5E7EB))
-                PrepaidSummaryRow("Cashback (Premium)", rupiah(referralBalance))
-                if (error.isNotBlank() && !insufficientBalance) {
-                    Spacer(Modifier.height(12.dp))
-                    Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
-                }
-                Spacer(Modifier.height(22.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp)
+                    Modifier.fillMaxWidth()
+                        .height(sheetMaxHeight)
+                        .background(Color.White, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                        .clickable(enabled = false) {}
                 ) {
-                    OutlinedButton(
-                        onClick = onLater,
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f).height(60.dp),
-                        shape = RoundedCornerShape(11.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
+                    // Hanya detail yang digulir; tombol aksi tetap terlihat di bagian bawah sheet.
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = 20.dp, end = 20.dp, top = 14.dp)
                     ) {
-                        Text("Batal", color = Color(0xFF17A2B8), fontSize = 16.sp, maxLines = 1)
+                    Box(
+                        Modifier.align(Alignment.CenterHorizontally)
+                            .width(46.dp).height(4.dp)
+                            .background(Color(0xFFD4DADD), RoundedCornerShape(8.dp))
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Text(
+                        "Detail Pembelian",
+                        color = Color(0xFF263238),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(18.dp))
+                    PrepaidSummaryRow("No. Pengisian", destination)
+                    Divider(color = Color(0xFFE5E7EB))
+                    PrepaidSummaryRow("Produk", productLabel)
+                    HorizontalDivider(color = Color(0xFFE5E7EB))
+                    PrepaidSummaryRow("Total Bayar", rupiah(price))
+                    HorizontalDivider(color = Color(0xFFE5E7EB))
+                    PrepaidSummaryRow("Saldo Tersedia", rupiah(balance))
+                    if (invalidPrice) {
+                        Spacer(Modifier.height(8.dp))
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEC)), shape = RoundedCornerShape(12.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("HARGA PRODUK TIDAK VALID", color = Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(
+                                    "Harga jual produk belum tersedia atau tidak valid. Pembelian dikunci agar saldo tidak terpotong dengan nominal yang keliru. Muat ulang katalog atau hubungi admin.",
+                                    color = Color(0xFFB42318), fontSize = 12.sp
+                                )
+                            }
+                        }
                     }
-                    Button(
-                        onClick = if (insufficientBalance) onDeposit else onBuy,
-                        enabled = !busy && !invalidPrice && (insufficientBalance || canBuy),
-                        modifier = Modifier.weight(1f).height(60.dp),
-                        shape = RoundedCornerShape(11.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
+                    if (insufficientBalance) {
+                        Spacer(Modifier.height(8.dp))
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEC)), shape = RoundedCornerShape(12.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("SALDO TIDAK MENCUKUPI", color = Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(
+                                    if (shortage > 0L) "Saldo kurang ${rupiah(shortage)}. Silakan isi saldo sebelum melanjutkan transaksi."
+                                    else error.ifBlank { "Saldo akun belum mencukupi. Perbarui saldo sebelum mencoba kembali." },
+                                    color = Color(0xFFB42318), fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = Color(0xFFE5E7EB))
+                    PrepaidSummaryRow("Cashback (Premium)", rupiah(referralBalance))
+                    if (error.isNotBlank() && !insufficientBalance) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
+                    }
+    
+                    }
+                    // Area aksi terpisah dari konten scroll, sehingga BATAL/BELI tidak ikut menghilang.
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .padding(start = 20.dp, end = 20.dp, bottom = 18.dp)
                     ) {
-                        if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                        else Text(
-                            when {
-                                invalidPrice -> "Harga Tidak Valid"
-                                insufficientBalance -> "Isi Saldo"
-                                else -> "Beli"
-                            },
-                            color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                            maxLines = 1, textAlign = TextAlign.Center
-                        )
+                        Spacer(Modifier.height(18.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onLater,
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f).height(60.dp),
+                            shape = RoundedCornerShape(11.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
+                        ) {
+                            Text("BATAL", color = Color(0xFF17A2B8), fontSize = 16.sp, maxLines = 1)
+                        }
+                        Button(
+                            onClick = if (insufficientBalance) onDeposit else onBuy,
+                            enabled = !busy && !invalidPrice && (insufficientBalance || canBuy),
+                            modifier = Modifier.weight(1f).height(60.dp),
+                            shape = RoundedCornerShape(11.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
+                        ) {
+                            if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                            else Text(
+                                when {
+                                    invalidPrice -> "HARGA TIDAK VALID"
+                                    insufficientBalance -> "ISI SALDO"
+                                    else -> "BELI"
+                                },
+                                color = Color.White,
+                                fontSize = if (invalidPrice) 14.sp else 16.sp,
+                                lineHeight = if (invalidPrice) 16.sp else 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
                     }
                 }
                 }
             }
         }
     }
-}
 
 @Composable
 private fun PrepaidSummaryRow(label: String, value: String) {
