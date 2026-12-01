@@ -152,16 +152,17 @@ internal fun PrepaidConfirmationSheet(
                         Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 18.dp)
                     ) {
                         Spacer(Modifier.height(18.dp))
-                        Column(
+                        Row(
                             Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                            horizontalArrangement = Arrangement.spacedBy(18.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             OutlinedButton(
                                 onClick = onLater,
                                 enabled = !busy,
-                                modifier = Modifier.fillMaxWidth().height(56.dp),
+                                modifier = Modifier.weight(1f).height(60.dp),
                                 shape = RoundedCornerShape(11.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
                             ) {
                                 Text(
@@ -176,9 +177,9 @@ internal fun PrepaidConfirmationSheet(
                             Button(
                                 onClick = if (insufficientBalance) onDeposit else onBuy,
                                 enabled = !busy && !invalidPrice && (insufficientBalance || canBuy),
-                                modifier = Modifier.fillMaxWidth().height(56.dp),
+                                modifier = Modifier.weight(1f).height(60.dp),
                                 shape = RoundedCornerShape(11.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                             ) {
                                 if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
