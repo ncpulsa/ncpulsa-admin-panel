@@ -191,11 +191,18 @@ class MainActivity : ComponentActivity() {
         // Standar NcPulsa: latar status bar selalu Teal #17A2B8 pada semua versi Android.
         // Android mengatur glyph baterai, Wi-Fi, sinyal, dan jam; aplikasi hanya memilih
         // ikon terang/gelap. Pada latar teal, gunakan ikon terang agar kontras.
-        WindowCompat.setDecorFitsSystemWindows(window, true)
-        window.statusBarColor = android.graphics.Color.rgb(23, 162, 184)
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+        // Draw teal behind both system bars. The app content itself is inset below them,
+        // so status/navigation icons remain readable on Android 15+ edge-to-edge devices.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -206,8 +213,14 @@ class MainActivity : ComponentActivity() {
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
         setContent {
-            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 48.dp) {
-                NcPulsaApp(openSupportChat = intent?.getBooleanExtra("open_support_chat", false) == true, supportTicketId = intent?.getStringExtra("support_ticket_id"))
+            // Keep the system-bar strips in NcPulsa teal; app content is laid out
+            // only inside the safe area so no header or bottom action is obscured.
+            Box(Modifier.fillMaxSize().background(Navy)) {
+                Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 48.dp) {
+                        NcPulsaApp(openSupportChat = intent?.getBooleanExtra("open_support_chat", false) == true, supportTicketId = intent?.getStringExtra("support_ticket_id"))
+                    }
+                }
             }
         }
     }
@@ -401,7 +414,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 bottomBar = {
                     // Navigasi bawah bergaya gradasi NcPulsa. Semua aksi tetap memakai route lama.
                     if (!isReceiptPreview && selectedTab != 6 && !(selectedTab == 0 && isCategoryScreen)) {
-                        Box(Modifier.fillMaxWidth().navigationBarsPadding().height(70.dp)) {
+                        Box(Modifier.fillMaxWidth().height(70.dp)) {
                             Surface(
                                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(70.dp),
                                 shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),

@@ -67,13 +67,17 @@ internal fun PrepaidConfirmationSheet(
             Modifier.fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.34f))
                 .clickable(enabled = !busy) { onLater() }
-                .navigationBarsPadding(),
-            contentAlignment = Alignment.BottomCenter
         ) {
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxSize(),
+            // Keep the scrim behind the complete system navigation area, while
+            // placing the sheet itself above that area so its actions stay reachable.
+            Box(
+                Modifier.fillMaxSize().navigationBarsPadding(),
                 contentAlignment = Alignment.BottomCenter
             ) {
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
                 val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                 val sheetMaxHeight = (maxHeight - statusBarTop - 16.dp)
                     .coerceAtLeast(0.dp)
@@ -150,7 +154,8 @@ internal fun PrepaidConfirmationSheet(
                         Spacer(Modifier.height(18.dp))
                         Row(
                             Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(18.dp)
+                            horizontalArrangement = Arrangement.spacedBy(18.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             OutlinedButton(
                                 onClick = onLater,
@@ -193,6 +198,7 @@ internal fun PrepaidConfirmationSheet(
                                 )
                             }
                         }
+                    }
                     }
                 }
             }

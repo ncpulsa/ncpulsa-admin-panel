@@ -70,7 +70,7 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Use adaptive width constraints; avoid fixed-width controls and layouts that clip or overlap on narrow screens.
 - All interactive controls must have at least a 48dp touch target. Prefer 56dp minimum height for primary actions such as Beli, Batal, Lanjut, Konfirmasi, and deposit actions.
 - Make the whole visible control clickable, not only its text or icon. Keep adequate spacing between adjacent actions.
-- On narrow screens or larger system font scales, stack side-by-side actions vertically when needed. Do not shrink text below comfortable readability merely to force a row.
+- For the prepaid purchase confirmation sheet, keep BATAL and BELI side-by-side in one horizontal row on compact screens too. Both actions use equal weighted widths, 60dp height, and 18dp horizontal spacing. Do not stack these two actions vertically or allow either to fall below the visible sheet footer.
 - Support system font scaling. Wrap/adapt long labels; do not truncate essential transaction, price, customer, or status information.
 - Apply these rules to home, product/category screens, purchase confirmation, deposits, postpaid/PLN, games, e-wallets, history, profile, and dialogs.
 - Before merging UI changes, review changed screens at compact width (around 320–360dp) and enlarged font scale (at least 1.2x) using emulator/device testing when available.
@@ -116,7 +116,7 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Do not change purchase actions, business rules, or provider/transaction routing as part of layout changes.
 - Validate 320–360dp widths, at least 1.2x font scale, and gesture/3-button navigation modes on emulators/devices when available. Never claim universal device testing without performing it.
 
-**Current source note:** inline Pulsa/Paket Data products and the compact adaptive confirmation sheet are merged to `main` in Gradle version `0.5.50 (73)`. This is not an approval to update the release APK baseline.
+**Historical source note:** inline Pulsa/Paket Data products and the earlier compact adaptive confirmation sheet were merged to `main` in Gradle version `0.5.50 (73)`. The current PR branch updates the purchase-sheet actions and system bars in Gradle `0.5.51 (74)`. Do not update the approved APK baseline until the user explicitly approves a verified APK.
 
 
 ## 13. Pulsa and Data Package product selection (inline)
@@ -129,4 +129,13 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Preserve existing product ordering and transaction rules; do not modify provider/API/backend routing for this UI-only behavior.
 - Test valid and invalid numbers, operator changes, loading, empty product results, and compact screens. Ensure the product list does not obscure the destination input or navigation actions.
 
-**Current source implementation:** Gradle `0.5.50 (73)`, merged to `main`.
+**Current PR source implementation:** Gradle `0.5.51 (74)` on `fix/android-system-bars-teal-v0.5.51`; verify the actual `main` SHA/version after merge.
+
+## 14. Android system bars: status and navigation areas
+- Both Android system-bar background strips (status bar and navigation bar) must use NcPulsa teal `#17A2B8`, including Android 15+ edge-to-edge enforcement.
+- Request light system icons for the clock, Wi-Fi, signal, battery, and navigation controls on the teal background. Android draws these glyphs; the app selects light/dark appearance and cannot freely tint each system glyph.
+- Use edge-to-edge consistently: draw the teal background behind system bars and place app content inside the safe area using status-bar and navigation-bar insets.
+- Apply system-bar insets exactly once at the Activity root. Do not add a second `navigationBarsPadding()` to the Activity bottom navigation when the root already consumes that inset.
+- Separate dialog windows/bottom sheets must manage their own insets exactly once; keep action footers above the system navigation area.
+- Prevent headers, app navigation, and BATAL/BELI actions from being obscured. Test gesture and 3-button navigation when emulator/device access is available.
+- Preserve NcPulsa brand teal `#17A2B8`; do not replace it with another brand's color.
