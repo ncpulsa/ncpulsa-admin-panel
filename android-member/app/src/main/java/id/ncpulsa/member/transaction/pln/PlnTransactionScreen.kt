@@ -44,7 +44,7 @@ internal fun PlnTransactionScreen(args: CategoryScreenArgs) {
                         PlnDetailRow("No. Pengisian", detail.optString("customer_no", args.destination))
                         Divider(modifier = Modifier.padding(end = 22.dp), color = Color(0xFFE5E7EB))
                         PlnDetailRow("Nama Pelanggan", detail.optString("customer_name", "-"))
-                        Divider(color = Color(0xFFE5E7EB))
+                        Divider(modifier = Modifier.padding(end = 22.dp), color = Color(0xFFE5E7EB))
                         PlnDetailRow("Tarif Daya", detail.optString("segment_power", "-"))
                         Spacer(Modifier.height(4.dp))
                         Button(onClick = { args.onDismissPlnDetails() }, modifier = Modifier.fillMaxWidth().padding(end = 22.dp).height(56.dp), shape = RoundedCornerShape(12.dp)) {
@@ -59,7 +59,7 @@ internal fun PlnTransactionScreen(args: CategoryScreenArgs) {
 
 @Composable
 private fun PlnDetailRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             label,
             modifier = Modifier.width(120.dp),
@@ -69,16 +69,21 @@ private fun PlnDetailRow(label: String, value: String) {
             softWrap = false
         )
         Spacer(Modifier.width(8.dp))
-        Text(
-            value,
-            modifier = Modifier.weight(1f),
-            color = Color(0xFF263238),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
+        Box(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            Text(
+                value,
+                modifier = Modifier.fillMaxWidth(),
+                color = Color(0xFF263238),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
