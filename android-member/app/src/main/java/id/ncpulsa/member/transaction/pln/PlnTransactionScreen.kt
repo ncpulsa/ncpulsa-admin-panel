@@ -36,18 +36,18 @@ internal fun PlnTransactionScreen(args: CategoryScreenArgs) {
                 ) {
                     Column(
                         Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                            .clickable(enabled = false) {}.padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 28.dp),
+                            .clickable(enabled = false) {}.padding(start = 22.dp, end = 0.dp, top = 14.dp, bottom = 28.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Box(Modifier.align(Alignment.CenterHorizontally).width(48.dp).height(4.dp).background(Color(0xFFD7E0E0), RoundedCornerShape(4.dp)))
-                        Text("Detail Nomor", color = Color(0xFF263238), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Detail Nomor", modifier = Modifier.padding(end = 22.dp), color = Color(0xFF263238), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         PlnDetailRow("No. Pengisian", detail.optString("customer_no", args.destination))
-                        Divider(color = Color(0xFFE5E7EB))
+                        Divider(modifier = Modifier.padding(end = 22.dp), color = Color(0xFFE5E7EB))
                         PlnDetailRow("Nama Pelanggan", detail.optString("customer_name", "-"))
                         Divider(color = Color(0xFFE5E7EB))
                         PlnDetailRow("Tarif Daya", detail.optString("segment_power", "-"))
                         Spacer(Modifier.height(4.dp))
-                        Button(onClick = { args.onDismissPlnDetails() }, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(12.dp)) {
+                        Button(onClick = { args.onDismissPlnDetails() }, modifier = Modifier.fillMaxWidth().padding(end = 22.dp).height(56.dp), shape = RoundedCornerShape(12.dp)) {
                             Text("Ok, Mengerti", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
