@@ -63,7 +63,12 @@ internal fun PrepaidConfirmationSheet(
 
     Dialog(
         onDismissRequest = { if (!busy) onLater() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        properties = DialogProperties(
+            dismissOnBackPress = !busy,
+            dismissOnClickOutside = !busy,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
         Box(
             Modifier.fillMaxSize()
@@ -83,7 +88,7 @@ internal fun PrepaidConfirmationSheet(
                 val sheetMaxHeight = (maxHeight - statusBarTop - 16.dp)
                     .coerceAtLeast(0.dp)
                     .coerceAtMost(760.dp)
-                val sheetMinHeight = minOf(560.dp, sheetMaxHeight)
+                // Use the full safe height (capped at 760dp); the detail viewport takes the remaining space.
                 Column(
                     Modifier.fillMaxWidth()
                         .height(sheetMaxHeight)
@@ -185,8 +190,12 @@ internal fun PrepaidConfirmationSheet(
                                     insufficientBalance -> "Isi Saldo"
                                     else -> "Beli"
                                 },
-                                color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                                maxLines = 1, textAlign = TextAlign.Center
+                                color = Color.White,
+                                fontSize = if (invalidPrice) 14.sp else 16.sp,
+                                lineHeight = if (invalidPrice) 16.sp else 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
