@@ -68,5 +68,5 @@ Setelah rilis baru disetujui:
 ## 10. Ukuran tombol konfirmasi prabayar
 
 - Tombol BATAL dan BELI harus selalu sejajar dalam satu baris, masing-masing memiliki lebar yang sama.
-- Tinggi kedua tombol wajib 70dp agar area sentuh lebih nyaman; jangan menurunkan tinggi atau menyusun tombol secara vertikal.
+- Tinggi kedua tombol wajib 60dp. Jarak bawah tombol ke area navigasi sistem Android wajib 18dp; terapkan navigation-bar inset satu kali dan sisakan padding konten 18dp di atas inset. Jangan menyusun tombol secara vertikal.
 - Ukuran teks dan padding horizontal boleh menyesuaikan lebar layar, tetapi label harus tetap terlihat dan fungsi tombol tidak berubah.
