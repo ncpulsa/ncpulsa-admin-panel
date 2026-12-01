@@ -108,3 +108,16 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Validasi lebar 320–360dp, font scale minimal 1.2x, dan navigasi gesture maupun 3 tombol jika emulator/perangkat tersedia. Jangan mengklaim semua HP telah diuji tanpa pengujian nyata.
 
 **Catatan versi implementasi:** perubahan popup ringkas/adaptif dan produk Pulsa/Paket Data inline telah digabung ke `main` pada versi Gradle `0.5.50 (73)`. Ini adalah versi source/build saat ini, bukan otomatis baseline APK yang disetujui.
+
+
+## 12. Standar alur produk Pulsa dan Paket Data (inline)
+
+- Pada kategori Pulsa dan Paket Data, pengguna memasukkan nomor tujuan terlebih dahulu.
+- Setelah nomor valid dan operator berhasil dikenali, tampilkan daftar produk yang cocok langsung di halaman yang sama, di bawah area input/aksi nomor.
+- Jangan membuka popup, dialog, atau bottom sheet khusus untuk memilih daftar produk. Jangan menambahkan langkah/tombol "Lanjutkan pilih produk".
+- Tampilkan hanya produk milik operator yang cocok dengan nomor tujuan. Saat nomor berubah atau operator belum valid, jangan menampilkan produk operator sebelumnya.
+- Memilih salah satu produk tetap boleh membuka layar/dialog konfirmasi pembelian yang sudah ada. Aturan ini menghapus popup pemilih produk, bukan popup konfirmasi pembelian.
+- Pertahankan urutan produk dan aturan transaksi yang sudah ada; jangan mengubah provider/API/backend untuk perubahan UI ini.
+- Uji nomor valid, nomor tidak valid, perubahan operator, loading, daftar kosong, serta ukuran layar ringkas. Pastikan daftar produk tidak menutupi input nomor atau tombol navigasi.
+
+**Versi sumber implementasi saat ini:** Gradle `0.5.50 (73)`, sudah digabung ke `main`.
