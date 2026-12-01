@@ -685,50 +685,35 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16803C), modifier = Modifier.size(16.dp))
                                 Text("Nomor pelanggan terverifikasi", color = Color(0xFF16803C), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                             }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "No. Pengisian",
-                                    modifier = Modifier.weight(0.42f),
-                                    color = Color(0xFF475569),
-                                    fontSize = 12.sp
-                                )
-                                Text(
-                                    args.plnInquiry.optString("customer_no").ifBlank { args.destination },
-                                    modifier = Modifier.weight(0.58f),
-                                    color = Color(0xFF263238),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    textAlign = TextAlign.End,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                            Row(
+                            Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Text(
                                     "Nama Pelanggan",
-                                    modifier = Modifier.width(112.dp),
                                     color = Color(0xFF475569),
                                     fontSize = 12.sp,
-                                    maxLines = 1,
-                                    softWrap = false
+                                    fontWeight = FontWeight.Medium
                                 )
-                                Spacer(Modifier.width(8.dp))
                                 Text(
                                     args.plnInquiry.optString("customer_name").ifBlank { "-" },
-                                    modifier = Modifier.weight(1f).basicMarquee(
+                                    modifier = Modifier.fillMaxWidth().basicMarquee(
                                         iterations = Int.MAX_VALUE,
                                         initialDelayMillis = 1000,
                                         velocity = 24.dp
                                     ),
                                     color = Color(0xFF16803C),
-                                    fontSize = 12.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.End,
+                                    textAlign = TextAlign.Start,
                                     maxLines = 1,
                                     softWrap = false
+                                )
+                                Text(
+                                    "Tarif / daya: " + args.plnInquiry.optString("segment_power").ifBlank { "-" },
+                                    color = Color(0xFF263238),
+                                    fontSize = 12.sp,
+                                    textAlign = TextAlign.Start
                                 )
                             }
                         }
