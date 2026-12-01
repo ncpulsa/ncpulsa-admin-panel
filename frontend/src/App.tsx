@@ -14,7 +14,7 @@ import H2HPanel from './H2HPanel';
 import PromoPanel from './PromoPanel';
 import EmailSettingsPanel from './EmailSettingsPanel';
 import WhatsAppGatewayPanel from './WhatsAppGatewayPanel';
-import {Activity,ArrowDownToLine,ArrowUpRight,BarChart3,Boxes,CheckCircle2,CircleDollarSign,ClipboardList,Command, CreditCard, Gauge, Headphones, LayoutDashboard, Landmark, LogOut, Menu, Package, Plus, Search, Settings, ShieldCheck, Users, Wallet, X, ChevronDown, MessageCircle} from 'lucide-react';
+import {KeyRound,Activity,ArrowDownToLine,ArrowUpRight,BarChart3,Boxes,CheckCircle2,CircleDollarSign,ClipboardList,Command, CreditCard, Gauge, Headphones, LayoutDashboard, Landmark, LogOut, Menu, Package, Plus, Search, Settings, ShieldCheck, Users, Wallet, X, ChevronDown, MessageCircle} from 'lucide-react';
 const API=import.meta.env.VITE_API_BASE_URL||'https://ncpulsa-api.ncpulsa.workers.dev';
 type User={id:string,username:string,display_name:string,role:string};
 function emitToast(type:'success'|'error',message:string){if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('ncpulsa:toast',{detail:{type,message}}));}
