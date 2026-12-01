@@ -12,3 +12,14 @@ CREATE TABLE IF NOT EXISTS h2h_api_credentials (
   last_used_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_h2h_credentials_status ON h2h_api_credentials(status);
+
+CREATE TABLE IF NOT EXISTS h2h_reseller_prices (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  product_id TEXT NOT NULL REFERENCES products(id),
+  selling_price INTEGER NOT NULL CHECK(selling_price>=0),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(user_id,product_id)
+);
+CREATE INDEX IF NOT EXISTS idx_h2h_prices_user ON h2h_reseller_prices(user_id,product_id);
