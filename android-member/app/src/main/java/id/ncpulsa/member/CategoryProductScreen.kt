@@ -674,37 +674,33 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         }
                     }
                     if (args.plnInquiry != null) {
-                        Column(
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            color = Color(0xFFF1F8F5),
+                            shape = RoundedCornerShape(10.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16803C), modifier = Modifier.size(16.dp))
-                                Text("Nomor pelanggan terverifikasi", color = Color(0xFF16803C), fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                            }
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                color = Color(0xFFF1F8F5),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Text(
-                                        "Nama pelanggan",
-                                        color = Color(0xFF64748B),
-                                        fontSize = 11.sp
-                                    )
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Nama pelanggan", color = Color(0xFF64748B), fontSize = 11.sp)
                                     Text(
                                         args.plnInquiry.optString("customer_name").ifBlank { "-" },
                                         color = Color(0xFF16803C),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 2
+                                    )
+                                }
+                                HorizontalDivider(color = Color(0xFFDCEBE2))
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Tarif/daya", color = Color(0xFF64748B), fontSize = 11.sp)
+                                    Text(
+                                        args.plnInquiry.optString("segment_power").ifBlank { "-" },
+                                        color = Color(0xFF263238),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
