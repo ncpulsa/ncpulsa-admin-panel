@@ -249,7 +249,11 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     var selectedProductGroup by remember(args.category, args.brandFilter, detectedOperator?.name, args.destination, args.destinationConfirmed) {
         // Every category starts with the picker closed. Members can open "Pilih Produk"
         // as soon as the destination is valid. PLN inquiry is optional and never gates tokens.
-        androidx.compose.runtime.mutableStateOf("")
+        androidx.compose.runtime.mutableStateOf(
+            if (mobileCategory && detectedOperator != null &&
+                args.destination.filter(Char::isDigit).length in 10..13
+            ) "__ALL__" else ""
+        )
     }
 
     // Cache category filtering and sorting until the catalog inputs change.
@@ -468,14 +472,40 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 PulsaDestinationEntry(
                     destination = args.destination,
                     operatorName = detectedOperator?.name,
-                    productsLoading = args.productsLoading,
                     error = args.purchaseError,
                     onDestinationChange = args.onDestinationChange,
                     onContact = args.onContact,
                     onFavorite = args.onFavorite,
-                    onAddFavorite = args.onAddFavorite,
-                    onContinue = args.onContinue
+                    onAddFavorite = args.onAddFavorite
                 )
+                if (selectedProductGroup == "__ALL__" && detectedOperator != null &&
+                    args.destination.filter(Char::isDigit).length in 10..13
+                ) {
+                    Text(
+                        "Produk ${detectedOperator.name}",
+                        color = Color(0xFF172B4D),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    when {
+                        args.productsLoading || categoryPreparing -> Row(
+                            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("Memuat produk...", color = Color(0xFF64748B), fontSize = 12.sp)
+                        }
+                        pulsaProductItems.isEmpty() -> EmptyHistory(
+                            "Produk belum tersedia",
+                            "Belum ada produk aktif untuk operator ${detectedOperator.name}."
+                        )
+                        else -> PulsaProductList(
+                            items = pulsaProductItems,
+                            onSelectProduct = args.onSelectProduct
+                        )
+                    }
+                }
             } else {
                 Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 OutlinedTextField(
@@ -830,7 +860,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         }
     }
 
-    if (selectedProductGroup.isNotBlank()) {
+    if (selectedProductGroup.isNotBlank() &&
+        !(mobileCategory && !args.destinationConfirmed && selectedProductGroup == "__ALL__")
+    ) {
         ModalBottomSheet(
             onDismissRequest = { selectedProductGroup = "" },
             containerColor = Color(0xFFF7F9FC),
