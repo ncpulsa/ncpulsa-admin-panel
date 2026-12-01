@@ -1,14 +1,10 @@
 package id.ncpulsa.member.transaction.pulsa
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -33,7 +29,6 @@ internal fun PulsaDestinationEntry(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        PulsaOperatorStatus(operatorName = operatorName)
         OutlinedTextField(
             value = destination,
             onValueChange = { onDestinationChange(it.filter(Char::isDigit).take(13)) },
@@ -44,35 +39,12 @@ internal fun PulsaDestinationEntry(
             leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
             shape = RoundedCornerShape(12.dp)
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = onContact, modifier = Modifier.weight(1f).height(54.dp),
-                shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-            ) {
-                Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                Spacer(Modifier.width(4.dp))
-                Text("Get Kontak", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-            }
-            OutlinedButton(
-                onClick = onFavorite, modifier = Modifier.weight(1f).height(54.dp),
-                shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-            ) {
-                Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                Spacer(Modifier.width(4.dp))
-                Text("Favorit", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-            }
-            OutlinedButton(
-                onClick = onAddFavorite, modifier = Modifier.weight(1f).height(54.dp),
-                shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
-                border = BorderStroke(1.dp, Color(0xFFD4D9E2))
-            ) {
-                Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
-                Spacer(Modifier.width(4.dp))
-                Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
-            }
-        }
+        DestinationQuickActions(
+            onContact = onContact,
+            onFavorite = onFavorite,
+            onAddFavorite = onAddFavorite
+        )
+        PulsaOperatorStatus(operatorName = operatorName)
         Button(
             onClick = onContinue,
             enabled = destination.filter(Char::isDigit).length in 10..13 && !productsLoading,
