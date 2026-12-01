@@ -104,3 +104,12 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Terapkan perhitungan tinggi secara adaptif menggunakan BoxWithConstraints dan WindowInsets.statusBars; jangan memakai tinggi tetap yang sama untuk semua perangkat.
 - Pertahankan tombol BATAL/BELI berdampingan, tinggi 60dp, jarak 18dp, serta jarak bawah 18dp terhadap area navigasi sistem. Jangan ubah alur pembelian atau aksi tombol.
 - Validasi lebar 320–360dp, font scale minimal 1.2x, dan mode navigasi gesture maupun 3 tombol jika emulator/perangkat tersedia. Jangan mengklaim semua HP telah diuji tanpa pengujian fisik.
+
+## 12. Standar scroll popup Detail Pembelian dan tombol tetap
+
+- Area detail di dalam bottom sheet wajib dapat digulir vertikal saat isi melebihi ruang yang tersedia.
+- Tombol BATAL dan BELI wajib berada di area aksi tetap di bagian bawah sheet, di luar container yang memakai verticalScroll; tombol tidak boleh ikut bergulir atau hilang saat membaca detail.
+- Pertahankan satu baris tombol berdampingan, lebar seimbang, tinggi tepat 60dp, dan jarak horizontal 18dp.
+- Sisakan jarak 18dp di atas baris tombol dan padding bawah 18dp setelah inset navigation bar diterapkan pada container luar.
+- Jangan mengubah aksi BATAL/BELI, validasi harga/saldo, maupun jalur transaksi. Pastikan konten detail tetap bisa digulir sampai bagian terakhir.
+- Pertahankan tinggi sheet adaptif (maksimum 760dp dan aman dari status bar); pada layar pendek ruang scroll mengecil, sedangkan area tombol tetap tersedia.

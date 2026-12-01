@@ -109,3 +109,12 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Use adaptive sizing with BoxWithConstraints and WindowInsets.statusBars; do not use one fixed sheet height for every device.
 - Preserve side-by-side BATAL/BELI actions, 60dp height, 18dp horizontal gap, and 18dp bottom spacing above system navigation. Do not change purchase actions or transaction behavior.
 - Validate 320–360dp widths, at least 1.2x font scale, and gesture/3-button navigation modes on emulators/devices when available. Never claim universal device testing without performing it.
+
+## 13. Scrollable purchase details with persistent actions
+
+- The purchase-detail content inside the bottom sheet must scroll vertically when it exceeds the available height.
+- Keep BATAL and BELI in a dedicated fixed action area at the bottom of the sheet, outside the vertically scrollable content; the actions must not scroll away.
+- Preserve one side-by-side row with equal weighted widths, exactly 60dp button height, and exactly 18dp horizontal spacing.
+- Keep 18dp spacing above the action row and 18dp bottom padding after the outer container applies the navigation-bar inset.
+- Do not change button actions, price/balance validation, or transaction routing. All detail content must remain reachable by scrolling.
+- Preserve adaptive sheet height (up to 760dp and below the status bar); compact screens reduce the scroll viewport while keeping the action area available.
