@@ -188,11 +188,12 @@ private fun OfflineScreen(onRetry: () -> Unit) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Paksa area status bar memakai warna brand NcPulsa secara konsisten
-        // dan gunakan ikon sistem putih agar kontras di atas latar teal.
+        // Status bar mengikuti warna brand/header NcPulsa.
+        // Tema aplikasi saat ini memakai palet terang, jadi gunakan ikon sistem gelap
+        // agar jam, sinyal, Wi-Fi, dan baterai tetap terbaca di atas warna teal.
         WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = android.graphics.Color.rgb(23, 162, 184)
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isStatusBarContrastEnforced = false
         }
