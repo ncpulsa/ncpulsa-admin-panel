@@ -93,9 +93,8 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 
 ## 11. System status bar color behavior
 
-- On Android 12+ (API 31+), use the system's wallpaper/theme-derived neutral palette for the status bar background: a light neutral surface in light mode and a dark neutral surface in dark mode.
-- Select light or dark status-bar icon appearance to maintain contrast with that background. Do not force white icons in every theme.
-- On Android 6–11, retain the NcPulsa teal `#17A2B8` fallback with light status-bar icons.
-- Third-party apps cannot freely tint the system-drawn battery, Wi-Fi, signal, or clock glyphs. Android System UI controls those glyphs; the app can request light or dark appearance only.
-- Keep NcPulsa teal branding in the app's own headers and components. This change only affects system status-bar background and icon contrast.
-- Validate light/dark modes on Android 12+ and the fallback on Android 6–11. Android 15+ edge-to-edge may ignore legacy statusBarColor; physical-device validation is required where available.
+- The status-bar background MUST always use NcPulsa Teal `#17A2B8` on every supported Android version (Android 6/API 23 through the latest), in both light and dark system themes.
+- Never replace the status-bar background with wallpaper-derived, system-neutral, or Android dynamic colors.
+- On the teal background, request light status-bar icons for adequate contrast.
+- Third-party apps cannot freely tint system-drawn battery, Wi-Fi, or signal glyphs. Android System UI draws them; keep the teal background and request light icon appearance.
+- Apply this consistently across all NcPulsa screens/Activities and validate edge-to-edge behavior on Android 15+.
