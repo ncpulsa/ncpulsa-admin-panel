@@ -98,3 +98,14 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - On the teal background, request light status-bar icons for adequate contrast.
 - Third-party apps cannot freely tint system-drawn battery, Wi-Fi, or signal glyphs. Android System UI draws them; keep the teal background and request light icon appearance.
 - Apply this consistently across all NcPulsa screens/Activities and validate edge-to-edge behavior on Android 15+.
+
+
+## 12. Responsive purchase-detail sheet height
+
+- Keep the purchase detail as a white bottom sheet that rises from the bottom, with its existing dismissal behavior (Cancel or drag down).
+- Open the sheet taller on regular phones (560dp minimum target) so purchase details are easier to view.
+- Calculate maximum height from the available screen height after accounting for the status-bar inset, keep a 16dp safety gap below the status bar, and cap the sheet at 760dp.
+- On compact screens or large system font scales, never cover the status bar; keep the content scrollable so BATAL/BELI remain reachable.
+- Use adaptive sizing with BoxWithConstraints and WindowInsets.statusBars; do not use one fixed sheet height for every device.
+- Preserve side-by-side BATAL/BELI actions, 60dp height, 18dp horizontal gap, and 18dp bottom spacing above system navigation. Do not change purchase actions or transaction behavior.
+- Validate 320–360dp widths, at least 1.2x font scale, and gesture/3-button navigation modes on emulators/devices when available. Never claim universal device testing without performing it.
