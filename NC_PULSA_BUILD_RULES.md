@@ -50,3 +50,16 @@ Setelah rilis baru disetujui:
 - Jangan merge PR, deploy Worker/Pages, menjalankan migrasi D1, atau mengubah data produksi hanya karena build APK diminta.
 - Jika ada perubahan di luar ruang lingkup, hentikan dan minta persetujuan.
 - Bila build gagal, perbaiki penyebabnya dan ulangi pemeriksaan; jangan mengirim APK dari build gagal.
+
+
+## 6. Alur kerja wajib agar pembaruan berikutnya tidak salah sumber
+
+1. Sebelum mengubah aplikasi, baca dokumen aturan ini, `docs/ANDROID_APK_BUILD_RULES.md`, dan `android-member/BASELINE.json`.
+2. Selalu mulai pekerjaan baru dari branch `main` terbaru. Jangan melanjutkan branch/PR lama untuk permintaan baru kecuali pengguna secara jelas meminta melanjutkannya.
+3. Periksa commit terbaru `main`, baseline, versi Gradle, dan status workflow sebelum mengubah kode. Jangan mengasumsikan versi atau source lama masih terbaru.
+4. Buat branch khusus untuk satu kelompok perubahan yang diminta. Jangan mencampur perubahan aplikasi, backend, database, dan konfigurasi provider tanpa permintaan terpisah.
+5. Sebelum merge, tinjau diff seluruh file dan pastikan hanya berisi ruang lingkup yang disetujui. Build Android, verifikasi package/versi, backend test/typecheck yang relevan, dependency audit, dan baseline guard wajib lulus.
+6. Merge ke `main` hanya setelah pengguna memerintahkan merge atau memberi persetujuan yang jelas. Permintaan build saja bukan izin merge.
+7. Setelah merge, verifikasi commit `main` dan jalankan/cek workflow pasca-merge. Jangan menyatakan perubahan sudah menjadi versi utama sebelum commit `main` terkonfirmasi.
+8. Jangan memperbarui `BASELINE.json` hanya karena PR sudah di-merge atau build berhasil. Perbarui setelah APK rilis disetujui pengguna, dengan jejak versi, commit, run, dan artifact yang tepat.
+9. Untuk setiap pekerjaan berikutnya, gunakan source `main` terbaru setelah merge ini, bukan salinan lokal, artifact APK lama, atau commit cabang terdahulu.
