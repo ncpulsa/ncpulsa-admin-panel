@@ -553,7 +553,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         else -> "Lanjutkan"
                     },
                     onClick = args.onContinue,
-                    enabled = ( if (gameCategory) args.destination.isNotBlank() else if (walletCategory || categoryKey in setOf("voucher", "aktivasi voucher", "aktivasi perdana")) args.destination.filter(Char::isDigit).length in 10..13 else if (tvProductCategory || (categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar")) args.destination.trim().length >= 5 else args.destination.filter(Char::isDigit).length >= 8 )
+                    enabled = ( if (gameCategory) args.destination.isNotBlank() else if (walletCategory || categoryKey in setOf("voucher", "aktivasi voucher", "aktivasi perdana")) args.destination.filter(Char::isDigit).length in 10..13 else if (tvProductCategory || (categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar")) args.destination.trim().length >= 5 else args.destination.filter(Char::isDigit).length >= 8 ) && !args.productsLoading
                 )
                 if (categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar") {
                     Text(
