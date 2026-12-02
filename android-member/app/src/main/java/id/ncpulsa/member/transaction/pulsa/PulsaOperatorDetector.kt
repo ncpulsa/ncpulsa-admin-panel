@@ -8,8 +8,10 @@ internal fun detectIndonesianOperator(rawNumber: String): DetectedOperator? {
     if (number.startsWith("62")) number = "0" + number.drop(2)
     if (!number.startsWith("0")) return null
 
+    // By.U uses the 0851 prefix and must not be mixed with Telkomsel products.
     val prefixes = listOf(
-        "Telkomsel" to (listOf("0811", "0812", "0813", "0821", "0822", "0823", "0851", "0852", "0853") to listOf("telkomsel", "tsel", "by.u", "byu")),
+        "By.U" to (listOf("0851") to listOf("by.u", "byu")),
+        "Telkomsel" to (listOf("0811", "0812", "0813", "0821", "0822", "0823", "0852", "0853") to listOf("telkomsel", "tsel")),
         "XL" to (listOf("0817", "0818", "0819", "0859", "0877", "0878") to listOf("xl")),
         "Axis" to (listOf("0831", "0832", "0833", "0838") to listOf("axis")),
         "Indosat" to (listOf("0814", "0815", "0816", "0855", "0856", "0857", "0858") to listOf("indosat", "im3", "mentari", "matrix")),
@@ -19,6 +21,7 @@ internal fun detectIndonesianOperator(rawNumber: String): DetectedOperator? {
     val match = prefixes.firstOrNull { (_, data) -> data.first.any { prefix -> number.startsWith(prefix) } }
     return match?.let { DetectedOperator(it.first, it.second.second) }
 }
+
 /** Filter only cellular products matching the detected operator aliases. */
 internal fun filterProductsForOperator(
     products: List<org.json.JSONObject>,
