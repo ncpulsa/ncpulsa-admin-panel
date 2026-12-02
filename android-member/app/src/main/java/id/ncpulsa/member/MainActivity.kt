@@ -87,6 +87,11 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -402,6 +407,22 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         finally { loading = false }
                     }
                 },
+                onGoogleLogin = { firebaseIdToken ->
+                    scope.launch {
+                        loading = true
+                        error = ""
+                        try {
+                            val result = NcPulsaApi.googleLogin(firebaseIdToken)
+                            val newToken = result.getString("token")
+                            sessionPrefs.edit().putString("session_token", newToken).apply()
+                            token = newToken
+                            NcPulsaMessagingService.showNotification(
+                                context, "Login berhasil", "Anda berhasil masuk ke akun NcPulsa.", null
+                            )
+                        } catch (e: Exception) { error = e.message ?: "Login Google gagal." }
+                        finally { loading = false }
+                    }
+                },
                 loading = loading,
                 error = error
             )
@@ -621,9 +642,51 @@ private fun NcPulsaStartupScreen() {
 private fun AuthScreen(
     onLogin: (String, String) -> Unit,
     onRegister: (String, String, String, String, String, String) -> Unit,
+    onGoogleLogin: (String) -> Unit,
     loading: Boolean,
     error: String
 ) {
+    val context = LocalContext.current
+    var googleError by remember { mutableStateOf("") }
+    val googleWebClientId = remember {
+        val resourceId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+        if (resourceId != 0) context.getString(resourceId) else ""
+    }
+    val googleSignInLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            try {
+                val account = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+                    .getResult(ApiException::class.java)
+                val idToken = account.idToken
+                if (idToken.isNullOrBlank()) {
+                    googleError = "Token Google tidak tersedia. Periksa konfigurasi OAuth Firebase."
+                } else {
+                    googleError = ""
+                    FirebaseAuth.getInstance().signInWithCredential(
+                        GoogleAuthProvider.getCredential(idToken, null)
+                    ).addOnCompleteListener { authTask ->
+                        if (authTask.isSuccessful) {
+                            FirebaseAuth.getInstance().currentUser?.getIdToken(true)
+                                ?.addOnSuccessListener { tokenResult ->
+                                    val firebaseToken = tokenResult.token
+                                    if (!firebaseToken.isNullOrBlank()) onGoogleLogin(firebaseToken)
+                                    else googleError = "Token autentikasi Firebase kosong."
+                                }
+                                ?.addOnFailureListener { googleError = "Gagal mengambil token Firebase. Coba lagi." }
+                        } else {
+                            googleError = authTask.exception?.localizedMessage ?: "Verifikasi Google gagal."
+                        }
+                    }
+                }
+            } catch (e: ApiException) {
+                if (e.statusCode != 12501) googleError = "Login Google gagal (kode ${e.statusCode})."
+            } catch (_: Exception) {
+                googleError = "Tidak dapat memproses akun Google. Coba lagi."
+            }
+        }
+    }
     var registerMode by remember { mutableStateOf(false) }
     var forgotMode by remember { mutableStateOf(false) }
     var resetStep by remember { mutableStateOf(false) }
@@ -640,9 +703,9 @@ private fun AuthScreen(
     val recoveryScope = rememberCoroutineScope()
 
     Column(
-        Modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Top
     ) {
         AppMark()
         Spacer(Modifier.height(12.dp))
@@ -712,6 +775,36 @@ private fun AuthScreen(
                     ) {
                         if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                         else Text(if (registerMode) "Daftar sekarang" else "Masuk")
+                    }
+                    if (!forgotMode) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            HorizontalDivider(Modifier.weight(1f), color = Color(0xFFE2E8F0))
+                            Text("  ATAU  ", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            HorizontalDivider(Modifier.weight(1f), color = Color(0xFFE2E8F0))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                if (googleWebClientId.isBlank()) {
+                                    googleError = "Google Login belum dikonfigurasi di Firebase Console (OAuth Web Client ID)."
+                                } else {
+                                    googleError = ""
+                                    val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                                        .requestEmail()
+                                        .requestIdToken(googleWebClientId)
+                                        .build()
+                                    googleSignInLauncher.launch(GoogleSignIn.getClient(context, options).signInIntent)
+                                }
+                            },
+                            enabled = !loading,
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFFD7E0EA))
+                        ) {
+                            Icon(Icons.Default.AccountCircle, contentDescription = null, tint = Color(0xFF4285F4), modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(9.dp))
+                            Text("Lanjutkan dengan Google", color = Color(0xFF263445), fontWeight = FontWeight.SemiBold)
+                        }
+                        if (googleError.isNotBlank()) Text(googleError, color = Color(0xFFB42318), fontSize = 11.sp)
                     }
                     if (!registerMode) TextButton(onClick = { forgotMode = true; email = ""; recoveryMessage = "" }) { Text("Lupa password?") }
                     TextButton(onClick = { registerMode = !registerMode }) {
