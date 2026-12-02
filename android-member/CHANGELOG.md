@@ -1,5 +1,18 @@
 # Changelog NcPulsa Android
 
+## [0.5.63] - 2026-12-03
+
+### UI transaksi tahap 5 - Komponen aksi bersama
+- Menambahkan NcTransactionActionRow.kt sebagai komponen footer konfirmasi bersama.
+- Komponen dipakai oleh popup konfirmasi Prabayar dan panel review Pascabayar.
+- Ukuran tombol dipusatkan: tinggi 54 dp, jarak 10 dp, radius 12 dp, teks 14 sp.
+- Warna identitas NcPulsa #17A2B8 dipertahankan.
+- Status loading, enabled/disabled, validasi harga, dan callback BELI/BAYAR/ISI SALDO tetap mengikuti logika layar masing-masing.
+- Tidak mengubah API, provider, saldo, maupun proses transaksi.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.62] - 2026-12-03
 
 ### UI transaksi tahap 4 - Konfirmasi Prabayar
