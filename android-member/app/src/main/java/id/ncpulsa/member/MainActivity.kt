@@ -4453,35 +4453,24 @@ private fun PostpaidFlowScreen(
                         OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("BATAL") }
                     }
                     isSuccess && insufficientBalance -> {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(
-                                onClick = onEditNumber, enabled = !busy,
-                                modifier = Modifier.weight(1f).height(54.dp),
-                                shape = RoundedCornerShape(12.dp)
-                            ) { Text("BATAL", fontWeight = FontWeight.SemiBold) }
-                            Button(
-                                onClick = onDeposit, enabled = !busy,
-                                modifier = Modifier.weight(1f).height(54.dp),
-                                shape = RoundedCornerShape(12.dp)
-                            ) { Text("ISI SALDO", fontWeight = FontWeight.Bold) }
-                        }
+                        NcTransactionActionRow(
+                            secondaryText = "BATAL",
+                            primaryText = "ISI SALDO",
+                            onSecondary = onEditNumber,
+                            onPrimary = onDeposit,
+                            enabled = !busy,
+                            busy = busy
+                        )
                     }
                     isSuccess -> {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(
-                                onClick = onEditNumber, enabled = !busy,
-                                modifier = Modifier.weight(1f).height(54.dp),
-                                shape = RoundedCornerShape(12.dp)
-                            ) { Text("BATAL", fontWeight = FontWeight.SemiBold) }
-                            Button(
-                                onClick = onPay, enabled = !busy,
-                                modifier = Modifier.weight(1f).height(54.dp),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                                else Text("BAYAR", fontWeight = FontWeight.Bold)
-                            }
-                        }
+                        NcTransactionActionRow(
+                            secondaryText = "BATAL",
+                            primaryText = "BAYAR",
+                            onSecondary = onEditNumber,
+                            onPrimary = onPay,
+                            enabled = !busy,
+                            busy = busy
+                        )
                     }
                     else -> {
                         Button(onClick = onCheck, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
