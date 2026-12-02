@@ -1,0 +1,117 @@
+package id.ncpulsa.member
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** Shared product card used by cellular and other transaction categories. */
+@Composable
+internal fun NcCatalogProductCard(
+    title: String,
+    price: String,
+    description: String,
+    showDescription: Boolean,
+    availabilityStatus: String = "normal",
+    availabilityMessage: String = "",
+    purchaseEnabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    val statusLabel = when (availabilityStatus) {
+        "gangguan" -> "Gangguan"
+        "stok_habis" -> "Stok habis"
+        "normal" -> "Normal"
+        else -> "Belum diperiksa"
+    }
+    val statusColor = when (availabilityStatus) {
+        "gangguan", "stok_habis" -> Color(0xFFB42318)
+        "normal" -> Color(0xFF16803C)
+        else -> Color(0xFFB7791F)
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(enabled = purchaseEnabled, onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                modifier = Modifier.size(40.dp),
+                shape = RoundedCornerShape(11.dp),
+                color = Color(0xFFE4F7F9)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.ReceiptLong,
+                        contentDescription = null,
+                        tint = Color(0xFF087EAA),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    title,
+                    color = Color(0xFF1E293B),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2
+                )
+                if (showDescription && description.isNotBlank()) {
+                    Text(
+                        description,
+                        color = Color(0xFF64748B),
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        maxLines = 2
+                    )
+                }
+                Text(
+                    price,
+                    color = Color(0xFF087EAA),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(statusLabel, color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                if (availabilityStatus != "normal" && availabilityMessage.isNotBlank()) {
+                    Text(availabilityMessage, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 2)
+                }
+            }
+            Icon(
+                Icons.Default.ArrowDropDown,
+                contentDescription = null,
+                tint = Color(0xFF94A3B8),
+                modifier = Modifier.size(19.dp)
+            )
+        }
+    }
+}
