@@ -17,6 +17,20 @@ android {
         versionName = "0.5.53"
     }
 
+    signingConfigs {
+        create("release") {
+            val storePath = System.getenv("RELEASE_STORE_FILE")
+            val storePasswordValue = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+            val aliasValue = System.getenv("RELEASE_KEY_ALIAS")
+            val keyPasswordValue = System.getenv("RELEASE_KEY_PASSWORD")
+            if (!storePath.isNullOrBlank()) {
+                storeFile = file(storePath)
+                storePassword = storePasswordValue
+                keyAlias = aliasValue
+                keyPassword = keyPasswordValue
+            }
+        }
+    }
 
     buildTypes {
         debug {
@@ -30,6 +44,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
