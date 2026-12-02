@@ -90,7 +90,7 @@ internal fun PrepaidConfirmationSheet(
                 HorizontalDivider(color = Color(0xFFE5E7EB))
                 PrepaidSummaryRow("Produk", productLabel)
                 HorizontalDivider(color = Color(0xFFE5E7EB))
-                PrepaidSummaryRow("Total Bayar", rupiah(price))
+                PrepaidSummaryRow("Total Bayar", rupiah(price), highlight = true)
                 HorizontalDivider(color = Color(0xFFE5E7EB))
                 PrepaidSummaryRow("Saldo Tersedia", rupiah(balance))
                 if (invalidPrice) {
@@ -141,19 +141,36 @@ internal fun PrepaidConfirmationSheet(
 }
 
 @Composable
-private fun PrepaidSummaryRow(label: String, value: String) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, modifier = Modifier.weight(1f), color = Color(0xFF263238), fontSize = 14.sp)
-        Text(
-            value,
-            modifier = Modifier.weight(1f),
-            color = Color(0xFF263238),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.End
-        )
+private fun PrepaidSummaryRow(label: String, value: String, highlight: Boolean = false) {
+    val rowContent: @Composable () -> Unit = {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = if (highlight) 12.dp else 0.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                label,
+                modifier = Modifier.weight(1f),
+                color = if (highlight) Color(0xFF172B4D) else Color(0xFF64748B),
+                fontSize = if (highlight) 13.sp else 12.sp,
+                fontWeight = if (highlight) FontWeight.Bold else FontWeight.Normal
+            )
+            Text(
+                value,
+                modifier = Modifier.weight(1f),
+                color = if (highlight) Color(0xFF087EAA) else Color(0xFF263238),
+                fontSize = if (highlight) 16.sp else 13.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.End
+            )
+        }
+    }
+    if (highlight) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFFF0FAFB),
+            shape = RoundedCornerShape(12.dp)
+        ) { rowContent() }
+    } else {
+        rowContent()
     }
 }
