@@ -2415,10 +2415,13 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     fun money(value: Long?): String = formatPlnMoney(value)
     val productName = transaction.optString("product_name", "")
     val productType = transaction.optString("product_type", "").lowercase()
-    val isPlnPostpaid = productType == "postpaid" &&
-        (productName.contains("pln", true) || productName.contains("listrik", true))
-    val isPlnToken = productType != "postpaid" &&
-        (productName.contains("token", true) || productName.contains("pln", true) || productName.contains("listrik", true))
+    val isPostpaidType = productType in setOf("postpaid", "pascabayar", "pasca-bayar", "post paid")
+    val isPlnProduct = productName.contains("pln", true) ||
+        productName.contains("listrik", true) ||
+        productName.contains("token", true)
+    // Pertahankan format khusus untuk Token PLN dan tagihan PLN pascabayar.
+    val isPlnPostpaid = isPostpaidType && isPlnProduct
+    val isPlnToken = !isPostpaidType && isPlnProduct
     val date = formatReceiptDate(transaction.optString("created_at", "-"))
     centered("** " + (shopName.ifBlank { "NC PULSA" }.uppercase()) + " **")
     centered(date)
@@ -2693,7 +2696,17 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
         val receiptItem = items.firstOrNull { it.optString("id") == receiptPreviewItemId }
         if (receiptItem != null) {
             val editedSellingPrice = receiptItem.optLong("selling_price", 0L)
-            val isPostpaidReceipt = receiptItem.optString("product_type", "").equals("postpaid", ignoreCase = true)
+            val receiptProductType = receiptItem.optString("product_type", "").lowercase()
+            val isPostpaidReceipt = receiptProductType in setOf("postpaid", "pascabayar", "pasca-bayar", "post paid")
+            val isPlnReceipt = receiptItem.optString("product_name", "").let {
+                it.contains("pln", true) || it.contains("listrik", true) || it.contains("token", true)
+            }
+            val receiptKindLabel = when {
+                isPlnReceipt && isPostpaidReceipt -> "STRUK PLN PASCABAYAR"
+                isPlnReceipt -> "STRUK TOKEN PLN"
+                isPostpaidReceipt -> "STRUK PASCABAYAR"
+                else -> "STRUK PRABAYAR"
+            }
             val adminFeePrefKey = if (isPostpaidReceipt) "receipt_admin_fee_postpaid" else "receipt_admin_fee_prepaid"
             val adminFeeLabel = if (isPostpaidReceipt) "Admin Khusus PPOB Pascabayar" else "Admin Khusus PPOB Prabayar"
             var showAdminFeeDialog by remember(receiptPreviewItemId) { mutableStateOf(false) }
@@ -2732,8 +2745,18 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                     verticalArrangement = Arrangement.spacedBy(13.dp)
                 ) {
                     Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                        Text(receiptItem.optString("product_name", "Transaksi"), color = Navy, fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(receiptKindLabel, color = Blue, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                            Text(
+                                receiptItem.optString("product_name", "Transaksi"),
+                                color = Navy,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                        }
                     }
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).widthIn(max = 480.dp).heightIn(min = receiptPaperMinHeight),
