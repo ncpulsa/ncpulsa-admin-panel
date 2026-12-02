@@ -837,7 +837,12 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             }
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.86f)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
@@ -875,15 +880,19 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 }
                 if (args.productsLoading) {
                     Box(
-                        modifier = Modifier.fillMaxWidth().height(150.dp),
+                        modifier = Modifier.fillMaxWidth().weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(color = Color(0xFF17A2B8))
                     }
                 } else if (args.productsError.isNotBlank()) {
-                    Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
+                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
+                    }
                 } else if (visibleProducts.isEmpty()) {
-                    EmptyHistory("Produk belum tersedia", "Belum ada produk aktif untuk pilihan ini.")
+                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        EmptyHistory("Produk belum tersedia", "Belum ada produk aktif untuk pilihan ini.")
+                    }
                 } else if (mobileCategory) {
                     PulsaProductList(
                         items = pulsaProductItems,
@@ -891,9 +900,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     )
                 } else {
                     LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 640.dp),
-                        contentPadding = PaddingValues(bottom = 28.dp, top = 2.dp),
-                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentPadding = PaddingValues(bottom = 16.dp, top = 2.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         itemsIndexed(
                             items = productCards,
