@@ -4414,12 +4414,12 @@ private fun PostpaidFlowScreen(
         }
 
         if (!isDirectPostpaidService || reviewMode) Surface(color = Color.White, shadowElevation = 8.dp) {
-            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = if (reviewMode) 20.dp else 16.dp, end = if (reviewMode) 20.dp else 16.dp, top = if (reviewMode) 14.dp else 13.dp, bottom = if (reviewMode) 12.dp else 13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when {
                     !reviewMode -> Button(
                         onClick = onCheck,
                         enabled = !busy && destination.trim().length >= 5,
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
@@ -4429,7 +4429,7 @@ private fun PostpaidFlowScreen(
                     reviewMode && inquiry == null && isPaid -> OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("CEK ID PELANGGAN LAIN") }
                     reviewMode && inquiry == null && isBillUnavailable -> {
                         Button(onClick = onCheck, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { Text("COBA LAGI", fontWeight = FontWeight.Bold) }
-                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
+                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth().height(54.dp)) { Text("UBAH ID PELANGGAN") }
                     }
                     reviewMode && inquiry == null && isWrongNumber -> OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("UBAH ID PELANGGAN") }
                     reviewMode && inquiry == null -> {
@@ -4437,7 +4437,7 @@ private fun PostpaidFlowScreen(
                         OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UBAH ID PELANGGAN") }
                     }
                     isPaid -> {
-                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("CEK ID PELANGGAN LAIN") }
+                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth().height(54.dp)) { Text("CEK ID PELANGGAN LAIN") }
                     }
                     isBillUnavailable -> {
                         Button(onClick = onCheck, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) { Text("COBA LAGI", fontWeight = FontWeight.Bold) }
