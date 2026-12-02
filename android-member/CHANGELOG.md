@@ -1,5 +1,16 @@
 # Changelog NcPulsa Android
 
+## [0.5.85] - 2026-12-03
+
+### Perbaikan crash deteksi operator dan daftar produk seluler
+- Membuat key setiap baris produk Pulsa/Paket Data/Paket SMS & Telepon unik walaupun ID atau kode dari katalog berulang.
+- Memisahkan prefix 0851 sebagai By.U dari Telkomsel; 0852 tetap Telkomsel.
+- Perubahan dibatasi pada deteksi operator dan tampilan daftar produk seluler; tidak mengubah API, payload, saldo, provider, atau jalur transaksi.
+
+### Catatan pengujian
+- Build otomatis diminta melalui push ke branch main; hasil build dan uji perangkat harus diverifikasi sebelum dinyatakan berhasil.
+
+
 ## [0.5.84] - 2026-12-03
 
 ### UI transaksi tahap 26 - Alur E-Wallet
