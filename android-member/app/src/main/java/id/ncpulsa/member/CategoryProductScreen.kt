@@ -244,6 +244,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             detectIndonesianOperator(operatorPrefix) else null
     }
     var productMenuExpanded by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val productPickerSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedProductGroup by remember(args.category, args.brandFilter, detectedOperator?.name, args.destination, args.destinationConfirmed) {
         // Pulsa and mobile-data products appear inline once the destination number
         // is complete and the detected operator is known; no product-picker popup.
@@ -895,7 +896,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     if (selectedProductGroup.isNotBlank() && !mobileCategory) {
         ModalBottomSheet(
             onDismissRequest = { selectedProductGroup = "" },
-            containerColor = Color(0xFFF7F9FC),
+            sheetState = productPickerSheetState,
+            containerColor = Color.White,
             dragHandle = {
                 Surface(
                     modifier = Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 38.dp, height = 4.dp),
@@ -946,7 +948,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         modifier = Modifier.fillMaxWidth().height(150.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = Color(0xFF087EAA))
+                        CircularProgressIndicator(color = Color(0xFF17A2B8))
                     }
                 } else if (args.productsError.isNotBlank()) {
                     Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
@@ -959,7 +961,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     )
                 } else {
                     LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 640.dp),
                         contentPadding = PaddingValues(bottom = 28.dp, top = 2.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
@@ -986,7 +988,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                     Surface(
                                         modifier = Modifier.size(42.dp),
                                         shape = RoundedCornerShape(12.dp),
-                                        color = Color(0xFFE8F4FA)
+                                        color = Color(0xFFE4F7F9)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
