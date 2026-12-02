@@ -2937,7 +2937,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             Text("Detail Transaksi", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                    Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                         NcTransactionStatusCard(
                             title = "TRANSAKSI $detailStatusLabel",
                             message = when (detailStatus) {
@@ -4158,7 +4158,7 @@ private fun OmniReviewScreen(
     val shortage = (total - balance).coerceAtLeast(0L)
 
     Column(
-        modifier.fillMaxWidth().heightIn(max = 560.dp)
+        modifier.fillMaxWidth().heightIn(min = 260.dp, max = 560.dp)
             .background(Page, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
     ) {
         Surface(color = Blue, shadowElevation = 3.dp) {
@@ -4172,7 +4172,7 @@ private fun OmniReviewScreen(
                 }
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (inquiry == null) {
                 if (busy) PostpaidStatusCard("MEMERIKSA KODE", "Mohon tunggu, kode pembayaran sedang diverifikasi.", "warning")
                 else PostpaidStatusCard("KODE BELUM TERVERIFIKASI", error.ifBlank { "Kode pembayaran belum dapat diverifikasi." }, "error")
@@ -4356,9 +4356,8 @@ private fun PostpaidFlowScreen(
             enter = if (reviewMode) slideInVertically(initialOffsetY = { it }) + fadeIn() else fadeIn()
         ) {
         Column(
-            if (reviewMode) Modifier.fillMaxWidth().heightIn(max = 560.dp)
+            if (reviewMode) Modifier.fillMaxWidth().heightIn(min = 260.dp, max = 560.dp)
                 .background(Page, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
             else modifier.fillMaxSize().background(Page)
         ) {
         if (reviewMode) {
