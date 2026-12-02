@@ -1,5 +1,16 @@
 # Changelog NcPulsa Android
 
+## [0.5.58] - 2026-12-03
+
+### Penyempurnaan UI transaksi SERPAY-style
+- Mempertahankan warna utama NcPulsa (#17A2B8), logo, dan identitas aplikasi.
+- Panel pemilihan produk Prabayar/Pascabayar dibuka penuh, dapat ditarik untuk ditutup, dan menampilkan area daftar produk yang lebih luas.
+- Panel review tagihan Pascabayar dapat ditarik ke bawah melalui handle untuk ditutup; konten daftar tetap dapat digulir tanpa mengubah alur cek/bayar.
+- Jalur transaksi dan validasi server tidak diubah.
+
+### Catatan pengujian
+- Build APK dan pengujian perangkat fisik menunggu verifikasi CI.
+
 ## [0.5.57] - 2026-12-03
 
 ### Penyegaran UI katalog Prabayar dan Pascabayar
