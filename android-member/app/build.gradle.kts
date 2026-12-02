@@ -13,8 +13,8 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 35
-        versionCode = 119
-        versionName = "0.5.96"
+        versionCode = 120
+        versionName = "0.5.97"
     }
 
     signingConfigs {
@@ -81,4 +81,4 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 
-// v0.5.96: enforce a visible minimum review-sheet height for postpaid and Omni; keep detail content scrollable above pinned actions.
+// v0.5.97: use Material 3 ModalBottomSheet for postpaid and Omni review, matching prepaid.
