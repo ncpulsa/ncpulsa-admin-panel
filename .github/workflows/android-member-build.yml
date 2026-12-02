@@ -97,8 +97,14 @@ jobs:
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           test -f "$APK"
           "$APKSIGNER" verify --verbose "$APK"
-          "$APKSIGNER" verify --print-certs "$APK"
+          "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/ncpulsa-release-certs.txt
           "$AAPT" dump badging "$APK" | tee /tmp/ncpulsa-release-badging.txt
+          {
+            echo "### NcPulsa Release certificate fingerprints"
+            echo '```text'
+            grep -E 'Signer #1 certificate SHA-1|Signer #1 certificate SHA-256' /tmp/ncpulsa-release-certs.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
           grep -Fq "package: name='id.ncpulsa.member' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'" /tmp/ncpulsa-release-badging.txt
       - name: Upload signed release APK
         uses: actions/upload-artifact@v4
