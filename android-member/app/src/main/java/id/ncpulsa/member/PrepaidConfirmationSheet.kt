@@ -129,53 +129,19 @@ internal fun PrepaidConfirmationSheet(
                     .fillMaxWidth()
                     .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp)
             ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(
-                        onClick = onLater,
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
-                    ) {
-                        Text(
-                            "BATAL",
-                            modifier = Modifier.fillMaxWidth(),
-                            color = Color(0xFF17A2B8),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                    Button(
-                        onClick = if (insufficientBalance) onDeposit else onBuy,
-                        enabled = !busy && !invalidPrice && (insufficientBalance || canBuy),
-                        modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(11.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
-                    ) {
-                        if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                        else Text(
-                            when {
-                                invalidPrice -> "HARGA TIDAK VALID"
-                                insufficientBalance -> "ISI SALDO"
-                                else -> "BELI"
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
+                NcTransactionActionRow(
+                    secondaryText = "BATAL",
+                    primaryText = when {
+                        invalidPrice -> "HARGA TIDAK VALID"
+                        insufficientBalance -> "ISI SALDO"
+                        else -> "BELI"
+                    },
+                    onSecondary = onLater,
+                    onPrimary = if (insufficientBalance) onDeposit else onBuy,
+                    enabled = !busy,
+                    primaryEnabled = !invalidPrice && (insufficientBalance || canBuy),
+                    busy = busy
+                )
             }
         }
     }
