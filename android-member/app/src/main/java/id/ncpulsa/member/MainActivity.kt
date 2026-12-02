@@ -4261,7 +4261,7 @@ private fun PostpaidFlowScreen(
             enter = if (reviewMode) slideInVertically(initialOffsetY = { it }) + fadeIn() else fadeIn()
         ) {
         Column(
-            if (reviewMode) Modifier.fillMaxWidth().heightIn(max = 760.dp).offset { IntOffset(0, sheetDragOffset.roundToInt()) }.background(Page, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            if (reviewMode) Modifier.fillMaxWidth().fillMaxHeight(0.92f).offset { IntOffset(0, sheetDragOffset.roundToInt()) }.background(Page, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
             else modifier.fillMaxSize().background(Page)
         ) {
         if (reviewMode) {
@@ -4453,17 +4453,35 @@ private fun PostpaidFlowScreen(
                         OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("BATAL") }
                     }
                     isSuccess && insufficientBalance -> {
-                        Button(onClick = onDeposit, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
-                            Text("ISI SALDO", fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(
+                                onClick = onEditNumber, enabled = !busy,
+                                modifier = Modifier.weight(1f).height(54.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text("BATAL", fontWeight = FontWeight.SemiBold) }
+                            Button(
+                                onClick = onDeposit, enabled = !busy,
+                                modifier = Modifier.weight(1f).height(54.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text("ISI SALDO", fontWeight = FontWeight.Bold) }
                         }
-                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("BATAL") }
                     }
                     isSuccess -> {
-                        Button(onClick = onPay, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
-                            if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                            else Text("BAYAR", fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(
+                                onClick = onEditNumber, enabled = !busy,
+                                modifier = Modifier.weight(1f).height(54.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text("BATAL", fontWeight = FontWeight.SemiBold) }
+                            Button(
+                                onClick = onPay, enabled = !busy,
+                                modifier = Modifier.weight(1f).height(54.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                                else Text("BAYAR", fontWeight = FontWeight.Bold)
+                            }
                         }
-                        OutlinedButton(onClick = onEditNumber, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("BATAL") }
                     }
                     else -> {
                         Button(onClick = onCheck, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp)) {
