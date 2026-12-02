@@ -40,13 +40,6 @@ internal fun PulsaProductPicker(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-        Text(
-            "Pilih operator",
-            color = Color(0xFF172B4D),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold
-        )
-
         if (productsLoading) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -63,7 +56,7 @@ internal fun PulsaProductPicker(
                         strokeWidth = 2.dp,
                         color = Color(0xFF087EAA)
                     )
-                    Text("Memuat pilihan operator…", color = Color(0xFF64748B), fontSize = 12.sp)
+                    Text("Memuat produk…", color = Color(0xFF64748B), fontSize = 12.sp)
                 }
             }
         } else if (!operatorDetected || destination.filter(Char::isDigit).length < 8) {
@@ -73,7 +66,7 @@ internal fun PulsaProductPicker(
                 color = Color(0xFFF4F8FB)
             ) {
                 Text(
-                    "Operator akan muncul otomatis setelah nomor tujuan dikenali.",
+                    "Masukkan nomor tujuan untuk melihat produk.",
                     modifier = Modifier.padding(14.dp),
                     color = Color(0xFF64748B),
                     fontSize = 12.sp
