@@ -1,5 +1,5 @@
 name: Android Member Build
-# Build and verify the current member APK version from app/build.gradle.kts.
+# Build debug and signed release APKs from the current member source.
 
 on:
   workflow_dispatch:
@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 jobs:
-  debug-apk:
+  android-apks:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -47,33 +47,44 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t VERSION_CODES < <(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+)[[:space:]]*$/\1/p' app/build.gradle.kts)
-          mapfile -t VERSION_NAMES < <(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)"[[:space:]]*$/\1/p' app/build.gradle.kts)
-          if [[ "${#VERSION_CODES[@]}" -ne 1 || "${#VERSION_NAMES[@]}" -ne 1 ]]; then
-            echo "::error::Expected exactly one versionCode and versionName in app/build.gradle.kts"
-            exit 1
-          fi
-          VERSION_CODE="${VERSION_CODES[0]}"
-          VERSION_NAME="${VERSION_NAMES[0]}"
-          if [[ ! "$VERSION_CODE" =~ ^[0-9]+$ || -z "$VERSION_NAME" ]]; then
-            echo "::error::Invalid Android version metadata"
-            exit 1
-          fi
+          VERSION_CODE="$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+)[[:space:]]*$/\1/p' app/build.gradle.kts)"
+          VERSION_NAME="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)"[[:space:]]*$/\1/p' app/build.gradle.kts)"
+          test -n "$VERSION_CODE" && test -n "$VERSION_NAME"
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
-          echo "Building NcPulsa Member v$VERSION_NAME (versionCode $VERSION_CODE)"
       - name: Build debug APK
         working-directory: android-member
         run: gradle clean assembleDebug --no-build-cache --stacktrace
-      - name: Print debug signing fingerprints (Firebase)
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ncpulsa-member-debug-v${{ steps.app_version.outputs.version_name }}-code${{ steps.app_version.outputs.version_code }}
+          path: android-member/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Restore permanent release keystore
         working-directory: android-member
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
         shell: bash
         run: |
           set -euo pipefail
-          gradle :app:signingReport --console plain | tee /tmp/ncpulsa-signing-report.txt
-          echo "::notice::Copy the SHA1 and SHA-256 values from the Variant: debug section above into Firebase Console."
-          grep -A8 -m1 "Variant: debug" /tmp/ncpulsa-signing-report.txt
-      - name: Verify APK package and version
+          test -n "$RELEASE_KEYSTORE_BASE64" || { echo "::error::Missing RELEASE_KEYSTORE_BASE64 repository secret"; exit 1; }
+          mkdir -p app/keystore
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > app/keystore/ncpulsa-release.jks
+          test -s app/keystore/ncpulsa-release.jks
+          echo "RELEASE_STORE_FILE=app/keystore/ncpulsa-release.jks" >> "$GITHUB_ENV"
+      - name: Build signed release APK
+        working-directory: android-member
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          test -n "$RELEASE_KEYSTORE_PASSWORD"
+          test -n "$RELEASE_KEY_ALIAS"
+          test -n "$RELEASE_KEY_PASSWORD"
+          gradle assembleRelease --no-build-cache --stacktrace
+      - name: Verify release APK signature and package
         working-directory: android-member
         env:
           EXPECTED_VERSION_CODE: ${{ steps.app_version.outputs.version_code }}
@@ -81,20 +92,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-debug.apk"
+          APK="app/build/outputs/apk/release/app-release.apk"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           test -f "$APK"
-          "$AAPT" dump badging "$APK" | tee /tmp/ncpulsa-apk-badging.txt
-          EXPECTED="package: name='id.ncpulsa.member' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'"
-          if ! grep -Fq "$EXPECTED" /tmp/ncpulsa-apk-badging.txt; then
-            echo "::error::APK metadata does not match app/build.gradle.kts. Expected: $EXPECTED"
-            exit 1
-          fi
-      - name: Upload debug APK
+          "$APKSIGNER" verify --verbose "$APK"
+          "$APKSIGNER" verify --print-certs "$APK"
+          "$AAPT" dump badging "$APK" | tee /tmp/ncpulsa-release-badging.txt
+          grep -Fq "package: name='id.ncpulsa.member' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'" /tmp/ncpulsa-release-badging.txt
+      - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: ncpulsa-member-v${{ steps.app_version.outputs.version_name }}-code${{ steps.app_version.outputs.version_code }}-${{ github.sha }}
-          path: android-member/app/build/outputs/apk/debug/app-debug.apk
+          name: ncpulsa-member-release-v${{ steps.app_version.outputs.version_name }}-code${{ steps.app_version.outputs.version_code }}
+          path: android-member/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
   backend-typecheck:
