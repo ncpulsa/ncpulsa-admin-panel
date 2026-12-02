@@ -1,5 +1,17 @@
 # Changelog NcPulsa Android
 
+## [0.5.82] - 2026-12-03
+
+### UI transaksi tahap 24 - Pemilihan provider dan game
+- Mengganti label tombol pemilihan pada kategori Game menjadi Pilih Game dan Voucher menjadi Pilih Provider Voucher.
+- Daftar pilihan provider/game kini menampilkan jumlah produk aktif yang tersedia pada setiap pilihan.
+- Mempertahankan pemilihan grup, urutan katalog, kondisi stok, callback produk, dan alur konfirmasi transaksi.
+- Tidak mengubah API, provider transaksi, saldo, atau proses pembayaran.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
+
 ## [0.5.81] - 2026-12-03
 
 ### UI transaksi tahap 23 - Petunjuk input kategori non-Pulsa
