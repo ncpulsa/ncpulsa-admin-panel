@@ -4363,7 +4363,7 @@ private fun PostpaidFlowScreen(
             enter = if (reviewMode) slideInVertically(initialOffsetY = { it }) + fadeIn() else fadeIn()
         ) {
         Column(
-            if (reviewMode) Modifier.fillMaxWidth().fillMaxHeight(0.92f).navigationBarsPadding().offset { IntOffset(0, sheetDragOffset.roundToInt()) }.background(Page, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            if (reviewMode) Modifier.fillMaxWidth().fillMaxHeight(0.92f).offset { IntOffset(0, sheetDragOffset.roundToInt()) }.background(Page, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
             else modifier.fillMaxSize().background(Page)
         ) {
         if (reviewMode) {
@@ -4526,7 +4526,7 @@ private fun PostpaidFlowScreen(
         }
 
         if (!isDirectPostpaidService || reviewMode) Surface(color = Color.White, shadowElevation = 8.dp) {
-            Column(Modifier.fillMaxWidth().padding(start = if (reviewMode) 20.dp else 16.dp, end = if (reviewMode) 20.dp else 16.dp, top = if (reviewMode) 14.dp else 13.dp, bottom = if (reviewMode) 12.dp else 13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = if (reviewMode) 18.dp else 16.dp, end = if (reviewMode) 18.dp else 16.dp, top = if (reviewMode) 9.dp else 13.dp, bottom = if (reviewMode) 8.dp else 13.dp).then(if (reviewMode) Modifier.padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()) else Modifier), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when {
                     !reviewMode -> Button(
                         onClick = onCheck,
