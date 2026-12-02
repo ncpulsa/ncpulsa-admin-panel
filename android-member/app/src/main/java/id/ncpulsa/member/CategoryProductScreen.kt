@@ -506,19 +506,19 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             } else {
-                Text(if (args.category == "Game") "Masukkan Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(if (gameCategory) "Masukkan User ID / Player ID" else if (args.category.contains("Pascabayar")) "Masukkan ID pelanggan" else "Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 OutlinedTextField(
                     value = args.destination,
                     onValueChange = args.onDestinationChange,
                     modifier = Modifier.fillMaxWidth().height(62.dp),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = if (args.category == "Game") KeyboardType.Text else KeyboardType.Phone),
-                    label = { Text(if (args.category == "Game") "Player ID / User ID" else if (args.category.contains("Pascabayar")) "ID pelanggan / nomor meter" else "Nomor HP tujuan", maxLines = 1, softWrap = false) },
+                    label = { Text(if (gameCategory) "User ID / Player ID" else if (args.category.contains("Pascabayar")) "ID pelanggan / nomor meter" else "Nomor HP tujuan", maxLines = 1, softWrap = false) },
                     leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
                     shape = RoundedCornerShape(12.dp)
                 )
                 val destinationHint = when {
-                    gameCategory -> "Pastikan Player ID benar sebelum memilih nominal game."
+                    gameCategory -> "Masukkan User ID / Player ID sesuai game. Jika game meminta Zone ID, ikuti format tujuan yang ditentukan game/provider."
                     walletCategory -> "Pilih provider e-wallet dari katalog setelah nomor tujuan diisi."
                     categoryKey.contains("pascabayar") -> "Periksa kembali ID pelanggan sebelum melanjutkan pengecekan tagihan."
                     categoryKey == "voucher" || categoryKey == "aktivasi voucher" || categoryKey == "aktivasi perdana" ->
