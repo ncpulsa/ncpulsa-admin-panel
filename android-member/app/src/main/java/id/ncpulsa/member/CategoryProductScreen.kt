@@ -954,7 +954,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     shape = RoundedCornerShape(14.dp),
                     color = Color(0xFFF1FAFB)
                 ) {
-                    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16803C), modifier = Modifier.size(18.dp))
                             Text("Nomor pelanggan terverifikasi", color = Color(0xFF16803C), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
