@@ -1,5 +1,17 @@
 # Changelog NcPulsa Android
 
+## [0.5.81] - 2026-12-03
+
+### UI transaksi tahap 23 - Petunjuk input kategori non-Pulsa
+- Menambahkan petunjuk ringkas di bawah kolom tujuan untuk Game, E-Wallet, Pascabayar, Voucher, dan Aktivasi.
+- Petunjuk menekankan pemeriksaan ID/nomor sebelum memilih produk atau mengecek tagihan.
+- Tidak mengubah jumlah kolom input, format ID, validasi, filter provider, pilihan produk, maupun callback transaksi.
+- Tidak ada perubahan API, provider, saldo, atau proses pembayaran.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
+
 ## [0.5.80] - 2026-12-03
 
 ### UI transaksi tahap 22 - Input nomor dan deteksi operator
