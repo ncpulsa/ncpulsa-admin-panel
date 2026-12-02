@@ -1,5 +1,18 @@
 # Changelog NcPulsa Android
 
+## [0.5.61] - 2026-12-03
+
+### UI transaksi tahap 3 - Pascabayar
+- Panel review tagihan menggunakan lembar bawah dengan tinggi 92% area layar.
+- Area isi tetap dapat digulir, sementara footer aksi tetap di bagian bawah panel.
+- Tombol BATAL dan BAYAR sejajar dalam satu baris, masing-masing setengah lebar dan tinggi 54 dp.
+- Saat saldo kurang, tombol BATAL dan ISI SALDO memakai ukuran serta jarak yang sama.
+- Gestur tarik panel tetap aktif; tombol tetap menjadi bagian panel dan ikut bergerak.
+- Inquiry, validasi nominal, pemeriksaan saldo, endpoint pembayaran, dan proses transaksi tidak diubah.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.60] - 2026-12-03
 
 ### UI transaksi tahap 2
