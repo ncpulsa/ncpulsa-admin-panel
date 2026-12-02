@@ -1,11 +1,8 @@
 package id.ncpulsa.member
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,13 +10,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
@@ -59,146 +53,124 @@ internal fun PrepaidConfirmationSheet(
     val insufficientBalance = !invalidPrice && (balance < price || serverInsufficientBalance)
     val shortage = (price - balance).coerceAtLeast(0L)
 
-    Dialog(
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+
+    ModalBottomSheet(
         onDismissRequest = { if (!busy) onLater() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        containerColor = Color.White,
+        scrimColor = Color.Black.copy(alpha = 0.34f),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0xFFD4DADD)) }
     ) {
-        Box(
-            Modifier.fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.34f))
-                .clickable(enabled = !busy) { onLater() }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(max = 760.dp)
+                .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
         ) {
-            // Keep the scrim behind the complete system navigation area, while
-            // placing the sheet itself above that area so its actions stay reachable.
-            Box(
-                Modifier.fillMaxSize().navigationBarsPadding(),
-                contentAlignment = Alignment.BottomCenter
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .padding(start = 20.dp, end = 20.dp, top = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
-                BoxWithConstraints(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.BottomCenter
+                Text(
+                    "Detail Pembelian",
+                    color = Color(0xFF263238),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(18.dp))
+                PrepaidSummaryRow("No. Pengisian", destination)
+                HorizontalDivider(color = Color(0xFFE5E7EB))
+                PrepaidSummaryRow("Produk", productLabel)
+                HorizontalDivider(color = Color(0xFFE5E7EB))
+                PrepaidSummaryRow("Total Bayar", rupiah(price))
+                HorizontalDivider(color = Color(0xFFE5E7EB))
+                PrepaidSummaryRow("Saldo Tersedia", rupiah(balance))
+                if (invalidPrice) {
+                    Spacer(Modifier.height(8.dp))
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEC)), shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("HARGA PRODUK TIDAK VALID", color = Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(
+                                "Harga jual produk belum tersedia atau tidak valid. Pembelian dikunci agar saldo tidak terpotong dengan nominal yang keliru. Muat ulang katalog atau hubungi admin.",
+                                color = Color(0xFFB42318), fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+                if (insufficientBalance) {
+                    Spacer(Modifier.height(8.dp))
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEC)), shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("SALDO TIDAK MENCUKUPI", color = Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(
+                                if (shortage > 0L) "Saldo kurang ${rupiah(shortage)}. Silakan isi saldo sebelum melanjutkan transaksi."
+                                else error.ifBlank { "Saldo akun belum mencukupi. Perbarui saldo sebelum mencoba kembali." },
+                                color = Color(0xFFB42318), fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+                HorizontalDivider(color = Color(0xFFE5E7EB))
+                PrepaidSummaryRow("Cashback (Premium)", rupiah(referralBalance))
+                if (error.isNotBlank() && !insufficientBalance) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
+                }
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                val sheetMaxHeight = (maxHeight - statusBarTop - 16.dp)
-                    .coerceAtLeast(0.dp)
-                    .coerceAtMost(760.dp)
-                Column(
-                    Modifier.fillMaxWidth()
-                        .heightIn(max = sheetMaxHeight)
-                        .background(Color.White, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                        .clickable(enabled = false) {}
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState())
-                            .padding(start = 20.dp, end = 20.dp, top = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(0.dp)
+                    OutlinedButton(
+                        onClick = onLater,
+                        enabled = !busy,
+                        modifier = Modifier.weight(1f).height(54.dp),
+                        shape = RoundedCornerShape(11.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
                     ) {
-                        Box(
-                            Modifier.align(Alignment.CenterHorizontally)
-                                .width(46.dp).height(4.dp)
-                                .background(Color(0xFFD4DADD), RoundedCornerShape(8.dp))
-                        )
-                        Spacer(Modifier.height(20.dp))
                         Text(
-                            "Detail Pembelian",
-                            color = Color(0xFF263238),
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold
+                            "BATAL",
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFF17A2B8),
+                            fontSize = 16.sp,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center
                         )
-                        Spacer(Modifier.height(18.dp))
-                        PrepaidSummaryRow("No. Pengisian", destination)
-                        Divider(color = Color(0xFFE5E7EB))
-                        PrepaidSummaryRow("Produk", productLabel)
-                        HorizontalDivider(color = Color(0xFFE5E7EB))
-                        PrepaidSummaryRow("Total Bayar", rupiah(price))
-                        HorizontalDivider(color = Color(0xFFE5E7EB))
-                        PrepaidSummaryRow("Saldo Tersedia", rupiah(balance))
-                        if (invalidPrice) {
-                            Spacer(Modifier.height(8.dp))
-                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEC)), shape = RoundedCornerShape(12.dp)) {
-                                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text("HARGA PRODUK TIDAK VALID", color = Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    Text(
-                                        "Harga jual produk belum tersedia atau tidak valid. Pembelian dikunci agar saldo tidak terpotong dengan nominal yang keliru. Muat ulang katalog atau hubungi admin.",
-                                        color = Color(0xFFB42318), fontSize = 12.sp
-                                    )
-                                }
-                            }
-                        }
-                        if (insufficientBalance) {
-                            Spacer(Modifier.height(8.dp))
-                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEC)), shape = RoundedCornerShape(12.dp)) {
-                                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text("SALDO TIDAK MENCUKUPI", color = Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    Text(
-                                        if (shortage > 0L) "Saldo kurang ${rupiah(shortage)}. Silakan isi saldo sebelum melanjutkan transaksi."
-                                        else error.ifBlank { "Saldo akun belum mencukupi. Perbarui saldo sebelum mencoba kembali." },
-                                        color = Color(0xFFB42318), fontSize = 12.sp
-                                    )
-                                }
-                            }
-                        }
-                        HorizontalDivider(color = Color(0xFFE5E7EB))
-                        PrepaidSummaryRow("Cashback (Premium)", rupiah(referralBalance))
-                        if (error.isNotBlank() && !insufficientBalance) {
-                            Spacer(Modifier.height(12.dp))
-                            Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
-                        }
-                        Spacer(Modifier.height(4.dp))
                     }
-                    Column(
-                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 18.dp)
+                    Button(
+                        onClick = if (insufficientBalance) onDeposit else onBuy,
+                        enabled = !busy && !invalidPrice && (insufficientBalance || canBuy),
+                        modifier = Modifier.weight(1f).height(54.dp),
+                        shape = RoundedCornerShape(11.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
                     ) {
-                        Spacer(Modifier.height(18.dp))
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(18.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedButton(
-                                onClick = onLater,
-                                enabled = !busy,
-                                modifier = Modifier.weight(1f).height(60.dp),
-                                shape = RoundedCornerShape(11.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
-                            ) {
-                                Text(
-                                    "BATAL",
-                                    modifier = Modifier.fillMaxWidth(),
-                                    color = Color(0xFF17A2B8),
-                                    fontSize = 16.sp,
-                                    maxLines = 1,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                            Button(
-                                onClick = if (insufficientBalance) onDeposit else onBuy,
-                                enabled = !busy && !invalidPrice && (insufficientBalance || canBuy),
-                                modifier = Modifier.weight(1f).height(60.dp),
-                                shape = RoundedCornerShape(11.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
-                            ) {
-                                if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                                else Text(
-                                    when {
-                                        invalidPrice -> "HARGA TIDAK VALID"
-                                        insufficientBalance -> "ISI SALDO"
-                                        else -> "BELI"
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    color = Color.White,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    }
+                        if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                        else Text(
+                            when {
+                                invalidPrice -> "HARGA TIDAK VALID"
+                                insufficientBalance -> "ISI SALDO"
+                                else -> "BELI"
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }
