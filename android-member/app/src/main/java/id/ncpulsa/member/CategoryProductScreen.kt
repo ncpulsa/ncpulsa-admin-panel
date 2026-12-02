@@ -903,85 +903,16 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 }
                             }
                         ) { _, card ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth().clickable(enabled = card.purchaseEnabled) { if (card.purchaseEnabled) args.onSelectProduct(card.product) },
-                                shape = RoundedCornerShape(15.dp),
-                                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
-                                colors = CardDefaults.cardColors(containerColor = Color.White),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Surface(
-                                        modifier = Modifier.size(42.dp),
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = Color(0xFFE4F7F9)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                Icons.Default.ReceiptLong,
-                                                contentDescription = null,
-                                                tint = Color(0xFF087EAA),
-                                                modifier = Modifier.size(21.dp)
-                                            )
-                                        }
-                                    }
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text(
-                                            card.title,
-                                            color = Color(0xFF1E293B),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                        if (card.showDescription) {
-                                            Text(
-                                                card.description,
-                                                color = Color(0xFF64748B),
-                                                fontSize = 11.sp,
-                                                lineHeight = 15.sp,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
-                                        Text(
-                                            card.price,
-                                            color = Color(0xFF087EAA),
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        val statusLabel = when (card.availabilityStatus) {
-                                            "gangguan" -> "Gangguan"
-                                            "stok_habis" -> "Stok habis"
-                                            "normal" -> "Normal"
-                                            else -> "Belum diperiksa"
-                                        }
-                                        val statusColor = when (card.availabilityStatus) {
-                                            "gangguan", "stok_habis" -> Color(0xFFB42318)
-                                            "normal" -> Color(0xFF16803C)
-                                            else -> Color(0xFFB7791F)
-                                        }
-                                        Text(statusLabel, color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                        if (card.availabilityStatus != "normal" && card.availabilityMessage.isNotBlank()) {
-                                            Text(card.availabilityMessage, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 2)
-                                        }
-                                    }
-                                    Icon(
-                                        Icons.Default.ArrowDropDown,
-                                        contentDescription = null,
-                                        tint = Color(0xFF94A3B8),
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                            }
-                        }
+                            NcCatalogProductCard(
+                                title = card.title,
+                                price = card.price,
+                                description = card.description,
+                                showDescription = card.showDescription,
+                                availabilityStatus = card.availabilityStatus,
+                                availabilityMessage = card.availabilityMessage,
+                                purchaseEnabled = card.purchaseEnabled,
+                                onClick = { args.onSelectProduct(card.product) }
+                            )                        }
                     }
                 }
             }
