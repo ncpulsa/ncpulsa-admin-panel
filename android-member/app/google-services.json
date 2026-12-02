@@ -12,7 +12,20 @@
           "package_name": "id.ncpulsa.member"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "1045509933628-qknsqfkn9lil59tr5e4iqvmau8btajgk.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "id.ncpulsa.member",
+            "certificate_hash": "f32a7d99c5c5b15fc78d1814b7f2ec36580f88ca"
+          }
+        },
+        {
+          "client_id": "1045509933628-9g1sm45o7d73st0m8atavej3sjbts86k.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyACmZs6jgDMN3fkLIGxsi8bu4M0r-x_gpQ"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1045509933628-9g1sm45o7d73st0m8atavej3sjbts86k.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
