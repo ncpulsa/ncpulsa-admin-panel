@@ -1,5 +1,19 @@
 # Changelog NcPulsa Android
 
+## [0.5.66] - 2026-12-03
+
+### UI transaksi tahap 8 - Panel adaptif
+- Panel pilih produk/kategori menggunakan tinggi proporsional layar (86%) agar lebih konsisten pada berbagai ukuran HP.
+- Daftar produk memakai ruang tersisa dan dapat digulir; header tetap terlihat.
+- Keadaan loading, error, dan katalog kosong dipusatkan pada area panel.
+- Jarak antarkartu dalam panel diseragamkan menjadi 8 dp.
+- Popup konfirmasi Prabayar menggunakan tinggi adaptif 90% layar.
+- Rincian konfirmasi dapat digulir sementara tombol BATAL dan BELI/ISI SALDO tetap berada di bagian bawah.
+- Tidak mengubah callback, endpoint, provider, validasi saldo, maupun proses transaksi.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.65] - 2026-12-03
 
 ### UI transaksi tahap 7 - Kartu katalog bersama
