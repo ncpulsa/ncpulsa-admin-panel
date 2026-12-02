@@ -1,5 +1,18 @@
 # Changelog NcPulsa Android
 
+## [0.5.77] - 2026-12-03
+
+### UI transaksi tahap 19 - Panel pemilihan produk
+- Panel pemilihan produk diperluas menjadi 88% tinggi layar agar daftar lebih lega.
+- Header panel memakai latar lembut, menampilkan tujuan/operator dan jumlah produk secara terpisah.
+- Jarak antarproduk diseragamkan menjadi 10dp untuk katalog umum dan Pulsa.
+- Padding awal/akhir daftar dirapikan agar kartu tidak menempel ke tepi panel.
+- Tombol tutup, status loading/error, daftar produk, dan callback pemilihan tetap dipertahankan.
+- Tidak mengubah urutan harga, filter operator, stok, API, provider, maupun proses pembelian.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.76] - 2026-12-03
 
 ### UI transaksi tahap 18 - Hierarki kartu katalog produk
