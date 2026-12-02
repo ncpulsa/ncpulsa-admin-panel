@@ -1,3 +1,13 @@
+## 0.5.88
+- Menghilangkan judul dan keterangan deteksi operator dari tampilan pemilihan produk seluler; proses deteksi dan penyaringan provider tetap berjalan.
+- Menghilangkan nama operator dari subjudul daftar produk agar tampilan lebih ringkas.
+- Menyejajarkan tombol tindakan pada detail Riwayat menjadi SALIN dan PRINT dengan label singkat.
+- Tombol PRINT tetap hanya tersedia untuk transaksi berhasil; fungsi salin detail dan cetak struk tetap dipertahankan.
+- Tidak mengubah API, payload transaksi, saldo, provider, atau database.
+
+### Catatan pengujian
+- Menunggu hasil build Android otomatis; uji perangkat belum dilakukan.
+
 ## 0.5.87
 - Batasi tinggi daftar produk Pulsa agar LazyColumn aman saat ditampilkan di dalam layout yang dapat menggulir.
 - Pertahankan key unik per baris produk untuk mencegah crash akibat ID/SKU duplikat.
