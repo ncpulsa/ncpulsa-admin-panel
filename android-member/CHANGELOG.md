@@ -1,5 +1,16 @@
 # Changelog NcPulsa Android
 
+## [0.5.68] - 2026-12-03
+
+### UI transaksi tahap 10 - Rincian Pascabayar
+- Kartu detail pelanggan dan rincian pembayaran memakai padding 18 dp serta jarak isi 12 dp.
+- Total pembayaran diberi bidang sorotan lembut agar nominal akhir lebih mudah dibaca.
+- Informasi nama pelanggan, ID, layanan, tarif/daya, periode, tagihan, admin, dan saldo tetap menggunakan data inquiry yang sama.
+- Validasi nominal dan saldo, status inquiry, tombol bayar/batal, callback, endpoint, dan provider tidak diubah.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.67] - 2026-12-03
 
 ### UI transaksi tahap 9 - Konsistensi daftar dan footer
