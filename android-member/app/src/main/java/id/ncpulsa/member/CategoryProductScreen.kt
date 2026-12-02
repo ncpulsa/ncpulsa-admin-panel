@@ -517,6 +517,23 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
                     shape = RoundedCornerShape(12.dp)
                 )
+                val destinationHint = when {
+                    gameCategory -> "Pastikan Player ID benar sebelum memilih nominal game."
+                    walletCategory -> "Pilih provider e-wallet dari katalog setelah nomor tujuan diisi."
+                    categoryKey.contains("pascabayar") -> "Periksa kembali ID pelanggan sebelum melanjutkan pengecekan tagihan."
+                    categoryKey == "voucher" || categoryKey == "aktivasi voucher" || categoryKey == "aktivasi perdana" ->
+                        "Gunakan nomor HP yang aktif dan sesuai dengan provider produk."
+                    else -> ""
+                }
+                if (destinationHint.isNotBlank()) {
+                    Text(
+                        text = destinationHint,
+                        color = Color(0xFF64748B),
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        modifier = Modifier.fillMaxWidth().padding(start = 2.dp, top = 1.dp)
+                    )
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (phoneNumberCategory || categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln") || categoryKey.contains("pascabayar")) {
                         OutlinedButton(
