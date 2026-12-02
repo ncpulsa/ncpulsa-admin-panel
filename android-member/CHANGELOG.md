@@ -1,5 +1,18 @@
 # Changelog NcPulsa Android
 
+## [0.5.71] - 2026-12-03
+
+### UI transaksi tahap 13 - Kartu Riwayat bersama
+- Menambahkan NcTransactionHistoryCard.kt sebagai komponen kartu riwayat transaksi.
+- Menyeragamkan ukuran kartu, padding, jarak informasi, badge status, tipografi, dan tombol detail.
+- Status Pending, Berhasil, dan Gagal ditampilkan dengan label serta warna yang konsisten.
+- Nomor referensi menggunakan provider_ref dan fallback ke ID transaksi bila referensi kosong.
+- SN ditampilkan lebih jelas saat tersedia; tombol detail tetap membuka data transaksi yang sama.
+- Tidak mengubah endpoint, data riwayat, debit/refund, maupun proses transaksi.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.70] - 2026-12-03
 
 ### UI transaksi tahap 12 - Detail semua status Riwayat
