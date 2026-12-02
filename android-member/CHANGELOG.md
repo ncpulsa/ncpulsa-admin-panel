@@ -1,5 +1,17 @@
 # Changelog NcPulsa Android
 
+## [0.5.72] - 2026-12-03
+
+### UI transaksi tahap 14 - Detail transaksi
+- Menyeragamkan kartu informasi detail dengan radius 16dp, padding 16dp, dan jarak antarbaris 12dp.
+- Status transaksi ditampilkan sebagai badge berwarna untuk Berhasil, Gagal, dan Pending.
+- Tombol salin detail dan cetak struk diseragamkan menjadi tinggi 54dp.
+- Aturan cetak struk tetap hanya tersedia untuk transaksi berhasil.
+- Tidak mengubah data transaksi, endpoint, proses komplain, atau mekanisme cetak.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.71] - 2026-12-03
 
 ### UI transaksi tahap 13 - Kartu Riwayat bersama
