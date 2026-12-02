@@ -1,5 +1,17 @@
 # Changelog NcPulsa Android
 
+## [0.5.76] - 2026-12-03
+
+### UI transaksi tahap 18 - Hierarki kartu katalog produk
+- Merapikan susunan nama, deskripsi, harga, dan status ketersediaan produk.
+- Harga ditempatkan sejajar dengan badge status agar lebih mudah dipindai.
+- Badge status memakai latar sesuai kondisi: tersedia, gangguan/stok habis, atau belum diperiksa.
+- Memadatkan padding vertikal kartu tanpa mengubah data produk, urutan katalog, status stok, atau callback pemilihan.
+- Komponen bersama tetap dipakai oleh katalog Pulsa dan kategori lainnya.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.75] - 2026-12-03
 
 ### UI transaksi tahap 17 - Konsistensi kontrol nomor tujuan
