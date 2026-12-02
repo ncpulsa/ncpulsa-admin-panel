@@ -912,7 +912,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 availabilityMessage = card.availabilityMessage,
                                 purchaseEnabled = card.purchaseEnabled,
                                 onClick = { args.onSelectProduct(card.product) }
-                            )                        }
+                            )
+                        }
                     }
                 }
             }
