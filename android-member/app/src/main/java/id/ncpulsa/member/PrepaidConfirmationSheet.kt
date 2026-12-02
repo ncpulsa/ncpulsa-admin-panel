@@ -95,28 +95,20 @@ internal fun PrepaidConfirmationSheet(
                 PrepaidSummaryRow("Saldo Tersedia", rupiah(balance))
                 if (invalidPrice) {
                     Spacer(Modifier.height(8.dp))
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEC)), shape = RoundedCornerShape(12.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("HARGA PRODUK TIDAK VALID", color = Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text(
-                                "Harga jual produk belum tersedia atau tidak valid. Pembelian dikunci agar saldo tidak terpotong dengan nominal yang keliru. Muat ulang katalog atau hubungi admin.",
-                                color = Color(0xFFB42318), fontSize = 12.sp
-                            )
-                        }
-                    }
+                    NcTransactionStatusCard(
+                        title = "HARGA PRODUK TIDAK VALID",
+                        message = "Harga jual produk belum tersedia atau tidak valid. Pembelian dikunci agar saldo tidak terpotong dengan nominal yang keliru. Muat ulang katalog atau hubungi admin.",
+                        kind = "error"
+                    )
                 }
                 if (insufficientBalance) {
                     Spacer(Modifier.height(8.dp))
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFDECEC)), shape = RoundedCornerShape(12.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("SALDO TIDAK MENCUKUPI", color = Color(0xFFB42318), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text(
-                                if (shortage > 0L) "Saldo kurang ${rupiah(shortage)}. Silakan isi saldo sebelum melanjutkan transaksi."
-                                else error.ifBlank { "Saldo akun belum mencukupi. Perbarui saldo sebelum mencoba kembali." },
-                                color = Color(0xFFB42318), fontSize = 12.sp
-                            )
-                        }
-                    }
+                    NcTransactionStatusCard(
+                        title = "SALDO TIDAK MENCUKUPI",
+                        message = if (shortage > 0L) "Saldo kurang ${rupiah(shortage)}. Silakan isi saldo sebelum melanjutkan transaksi."
+                            else error.ifBlank { "Saldo akun belum mencukupi. Perbarui saldo sebelum mencoba kembali." },
+                        kind = "error"
+                    )
                 }
                 HorizontalDivider(color = Color(0xFFE5E7EB))
                 PrepaidSummaryRow("Cashback (Premium)", rupiah(referralBalance))
