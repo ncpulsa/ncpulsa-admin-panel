@@ -4381,7 +4381,7 @@ private fun PostpaidFlowScreen(
         }
 
         Column(
-            Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.weight(1f, fill = !reviewMode).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (!reviewMode) {
