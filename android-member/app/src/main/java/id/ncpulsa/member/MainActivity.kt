@@ -2787,41 +2787,91 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             }
                         }
                     }
-                    Text(if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) "Printer terhubung" else "Printer belum terhubung",
-                        color = if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) Color(0xFF16803C) else Color(0xFFB7791F), fontSize = 12.sp)
+                    Surface(
+                        color = if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) Color(0xFFE5F7EB) else Color(0xFFFFF4DF),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) Icons.Default.CheckCircle else Icons.Default.Bluetooth,
+                                contentDescription = null,
+                                tint = if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) Color(0xFF16803C) else Color(0xFF9A6500),
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) "Printer Bluetooth siap digunakan" else "Printer belum terhubung — atur printer terlebih dahulu",
+                                color = if (BluetoothReceiptPrinter.isConnected(selectedPrinterAddress)) Color(0xFF16803C) else Color(0xFF9A6500),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                     if (printerError.isNotBlank()) Text(printerError, color = if (printerError.contains("berhasil") || printerError.contains("terhubung")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 12.sp)
                     if (pngMessage.isNotBlank()) Text(pngMessage, color = Color(0xFF16803C), fontSize = 12.sp)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {
-                        val address = selectedPrinterAddress
-                        if (address.isNullOrBlank() || !BluetoothReceiptPrinter.isConnected(address)) printerError = "Pilih dan hubungkan printer melalui Pengaturan terlebih dahulu."
-                        else {
-                            printingAddress = address
-                            val receipt = formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
-                            scope.launch {
-                                try { BluetoothReceiptPrinter.print(context, address, receipt); printerError = "Struk berhasil dicetak." }
-                                catch (e: Exception) { printerError = e.message ?: "Gagal mencetak struk." }
-                                finally { printingAddress = "" }
-                            }
-                        }
-                    }, modifier = Modifier.weight(1f), enabled = printingAddress.isBlank() && pngBusyId.isBlank()) {
-                        Icon(Icons.Default.Print, contentDescription = null); Spacer(Modifier.width(5.dp)); Text(if (printingAddress.isNotBlank()) "Mencetak..." else "PRINT")
-                    }
-                    OutlinedButton(onClick = {
-                        pngBusyId = receiptItem.optString("id"); pngMessage = ""
-                        scope.launch {
-                            try {
-                                val uri = withContext(Dispatchers.IO) {
-                                    val bitmap = renderReceiptPng(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
-                                    try { saveReceiptPng(context, bitmap) } finally { bitmap.recycle() }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                val address = selectedPrinterAddress
+                                if (address.isNullOrBlank() || !BluetoothReceiptPrinter.isConnected(address)) {
+                                    printerError = "Pilih dan hubungkan printer melalui Pengaturan terlebih dahulu."
+                                } else {
+                                    printingAddress = address
+                                    val receipt = formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
+                                    scope.launch {
+                                        try {
+                                            BluetoothReceiptPrinter.print(context, address, receipt)
+                                            printerError = "Struk berhasil dicetak."
+                                        } catch (e: Exception) {
+                                            printerError = e.message ?: "Gagal mencetak struk."
+                                        } finally {
+                                            printingAddress = ""
+                                        }
+                                    }
                                 }
-                                shareReceiptPng(context, uri); pngMessage = "Gambar struk siap dibagikan."
-                            } catch (e: Exception) { pngMessage = e.message ?: "Gagal membuat gambar untuk dibagikan." }
-                            finally { pngBusyId = "" }
+                            },
+                            modifier = Modifier.weight(1f).height(54.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            enabled = printingAddress.isBlank() && pngBusyId.isBlank()
+                        ) {
+                            Icon(Icons.Default.Print, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (printingAddress.isNotBlank()) "MENCETAK..." else "PRINT", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
-                    }, modifier = Modifier.weight(1f), enabled = pngBusyId.isBlank() && printingAddress.isBlank()) {
-                        Icon(Icons.Default.Share, contentDescription = null); Spacer(Modifier.width(5.dp)); Text(if (pngBusyId.isNotBlank()) "Menyiapkan..." else "BAGIKAN")
-                    }
+                        OutlinedButton(
+                            onClick = {
+                                pngBusyId = receiptItem.optString("id")
+                                pngMessage = ""
+                                scope.launch {
+                                    try {
+                                        val uri = withContext(Dispatchers.IO) {
+                                            val bitmap = renderReceiptPng(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
+                                            try { saveReceiptPng(context, bitmap) } finally { bitmap.recycle() }
+                                        }
+                                        shareReceiptPng(context, uri)
+                                        pngMessage = "Gambar struk siap dibagikan."
+                                    } catch (e: Exception) {
+                                        pngMessage = e.message ?: "Gagal membuat gambar untuk dibagikan."
+                                    } finally {
+                                        pngBusyId = ""
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f).height(54.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            enabled = pngBusyId.isBlank() && printingAddress.isBlank()
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (pngBusyId.isNotBlank()) "MENYIAPKAN..." else "BAGIKAN", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
