@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -23,7 +23,7 @@ internal data class PulsaProductItem(
     val product: JSONObject
 )
 
-/** Daftar produk seluler dengan lazy rendering dan key stabil per produk. */
+/** Daftar produk seluler dengan key unik agar SKU katalog ganda tidak menjatuhkan Compose. */
 @Composable
 internal fun PulsaProductList(
     items: List<PulsaProductItem>,
@@ -35,7 +35,9 @@ internal fun PulsaProductList(
         contentPadding = PaddingValues(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        items(items, key = { it.key }) { item ->
+        // Provider catalog can contain repeated IDs/codes. Include the row index
+        // so duplicate source keys cannot trigger a LazyColumn duplicate-key crash.
+        itemsIndexed(items, key = { index, item -> "${index}:${item.key}" }) { _, item ->
             PulsaProductCard(
                 title = item.title,
                 price = item.price,
