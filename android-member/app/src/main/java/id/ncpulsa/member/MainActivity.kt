@@ -1922,7 +1922,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         ) {
         if (omniReviewVisible) {
             OmniReviewScreen(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp)
+                    .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 product = currentProduct,
                 paymentCode = destination,
                 inquiry = inquiry,
@@ -4156,7 +4157,10 @@ private fun OmniReviewScreen(
     val insufficientBalance = inquiry != null && ready && total > balance
     val shortage = (total - balance).coerceAtLeast(0L)
 
-    Column(modifier.fillMaxSize().background(Page)) {
+    Column(
+        modifier.fillMaxWidth().heightIn(max = 560.dp)
+            .background(Page, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+    ) {
         Surface(color = Blue, shadowElevation = 3.dp) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack, enabled = !busy) {
@@ -4168,7 +4172,7 @@ private fun OmniReviewScreen(
                 }
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (inquiry == null) {
                 if (busy) PostpaidStatusCard("MEMERIKSA KODE", "Mohon tunggu, kode pembayaran sedang diverifikasi.", "warning")
                 else PostpaidStatusCard("KODE BELUM TERVERIFIKASI", error.ifBlank { "Kode pembayaran belum dapat diverifikasi." }, "error")
@@ -4231,32 +4235,34 @@ private fun OmniReviewScreen(
             }
         }
         Surface(color = Color.White, shadowElevation = 8.dp) {
-            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 9.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when {
                     inquiry == null && busy -> Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(50.dp)) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White) }
                     inquiry == null || failed -> Button(onClick = onRetry, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("COBA VERIFIKASI LAGI") }
-                    ready && insufficientBalance -> {
-                        Button(
-                            onClick = onDeposit,
-                            enabled = !busy,
-                            modifier = Modifier.fillMaxWidth().height(50.dp)
-                        ) {
-                            Text("ISI SALDO SEKARANG", fontWeight = FontWeight.Bold)
-                        }
-                        OutlinedButton(
-                            onClick = onBack,
-                            enabled = !busy,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("KEMBALI") }
-                    }
-                    ready -> {
-                        Button(onClick = onPay, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) {
-                            if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White)
-                            else Text("BAYAR SEKARANG", fontWeight = FontWeight.Bold)
-                        }
-                        OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("BATAL / KEMBALI") }
-                    }
-                    else -> Button(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("KEMBALI") }
+                    ready && insufficientBalance -> NcTransactionActionRow(
+                        secondaryText = "BATAL",
+                        primaryText = "ISI SALDO",
+                        onSecondary = onBack,
+                        onPrimary = onDeposit,
+                        enabled = !busy,
+                        busy = busy
+                    )
+                    ready -> NcTransactionActionRow(
+                        secondaryText = "BATAL",
+                        primaryText = "BAYAR",
+                        onSecondary = onBack,
+                        onPrimary = onPay,
+                        enabled = !busy,
+                        busy = busy
+                    )
+                    else -> NcTransactionActionRow(
+                        secondaryText = "KEMBALI",
+                        primaryText = "COBA LAGI",
+                        onSecondary = onBack,
+                        onPrimary = onRetry,
+                        enabled = !busy,
+                        busy = busy
+                    )
                 }
             }
         }
@@ -4329,21 +4335,7 @@ private fun PostpaidFlowScreen(
         (error.contains("cukup", true) || error.contains("kurang", true) || error.contains("insufficient", true))
     val insufficientBalance = reviewMode && validPaymentAmount && (total > balance || serverInsufficientBalance)
     val shortage = (total - balance).coerceAtLeast(0L)
-    var sheetDragOffset by remember(reviewMode) { mutableStateOf(0f) }
-    val reviewDragHandle = if (reviewMode) Modifier.pointerInput(busy) {
-        detectVerticalDragGestures(
-            onVerticalDrag = { change, dragAmount ->
-                if (!busy && dragAmount > 0f) {
-                    change.consume()
-                    sheetDragOffset = (sheetDragOffset + dragAmount).coerceAtMost(420f)
-                }
-            },
-            onDragEnd = {
-                if (!busy && sheetDragOffset > 130f) onBack() else sheetDragOffset = 0f
-            },
-            onDragCancel = { sheetDragOffset = 0f }
-        )
-    } else Modifier
+    val reviewDragHandle = Modifier
 
     if (reviewMode && busy && inquiry == null) {
         Box(modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
@@ -4363,11 +4355,13 @@ private fun PostpaidFlowScreen(
             enter = if (reviewMode) slideInVertically(initialOffsetY = { it }) + fadeIn() else fadeIn()
         ) {
         Column(
-            if (reviewMode) Modifier.fillMaxWidth().fillMaxHeight(0.92f).offset { IntOffset(0, sheetDragOffset.roundToInt()) }.background(Page, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            if (reviewMode) Modifier.fillMaxWidth().heightIn(max = 560.dp)
+                .background(Page, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
             else modifier.fillMaxSize().background(Page)
         ) {
         if (reviewMode) {
-            Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp).then(reviewDragHandle), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
                 Surface(Modifier.size(width = 42.dp, height = 5.dp), shape = RoundedCornerShape(50), color = Color(0xFFCBD5E1)) {}
             }
         }
@@ -4387,7 +4381,7 @@ private fun PostpaidFlowScreen(
         }
 
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (!reviewMode) {
@@ -4526,7 +4520,7 @@ private fun PostpaidFlowScreen(
         }
 
         if (!isDirectPostpaidService || reviewMode) Surface(color = Color.White, shadowElevation = 8.dp) {
-            Column(Modifier.fillMaxWidth().padding(start = if (reviewMode) 18.dp else 16.dp, end = if (reviewMode) 18.dp else 16.dp, top = if (reviewMode) 9.dp else 13.dp, bottom = if (reviewMode) 8.dp else 13.dp).then(if (reviewMode) Modifier.padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()) else Modifier), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = if (reviewMode) 18.dp else 16.dp, end = if (reviewMode) 18.dp else 16.dp, top = if (reviewMode) 9.dp else 13.dp, bottom = if (reviewMode) 8.dp else 13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when {
                     !reviewMode -> Button(
                         onClick = onCheck,
