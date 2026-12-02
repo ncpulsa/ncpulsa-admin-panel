@@ -4335,7 +4335,7 @@ private fun PostpaidFlowScreen(
         (error.contains("cukup", true) || error.contains("kurang", true) || error.contains("insufficient", true))
     val insufficientBalance = reviewMode && validPaymentAmount && (total > balance || serverInsufficientBalance)
     val shortage = (total - balance).coerceAtLeast(0L)
-    val reviewDragHandle = Modifier
+    // Review panel deliberately uses the same bounded, scrollable geometry as prepaid.
 
     if (reviewMode && busy && inquiry == null) {
         Box(modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
