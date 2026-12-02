@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
@@ -239,9 +240,14 @@ fun OmniPascabayarScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().imePadding(),
             factory = { viewContext ->
                 WebView(viewContext).apply {
+                    // Keep the embedded Telkomsel form above the Android keyboard.
+                    // The Activity uses edge-to-edge; imePadding resizes this viewport
+                    // when a customer focuses the phone/customer-number input.
+                    isFocusable = true
+                    isFocusableInTouchMode = true
                     bridge.attachWebView(this)
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
