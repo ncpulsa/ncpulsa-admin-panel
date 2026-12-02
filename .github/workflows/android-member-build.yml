@@ -1,5 +1,6 @@
 name: Android Member Build
 # Build debug and signed release APKs from the current member source.
+# v0.5.95 includes the pinned, scrollable postpaid/Omni review footer layout.
 
 on:
   workflow_dispatch:
