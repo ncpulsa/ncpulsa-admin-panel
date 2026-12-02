@@ -1,5 +1,17 @@
 # Changelog NcPulsa Android
 
+## [0.5.62] - 2026-12-03
+
+### UI transaksi tahap 4 - Konfirmasi Prabayar
+- Menyamakan jarak tombol BATAL dan BELI/ISI SALDO menjadi 10 dp.
+- Menyamakan tinggi kedua tombol menjadi 54 dp dan radius sudut 12 dp.
+- Menyamakan ukuran teks tombol menjadi 14 sp agar konsisten dengan footer Pascabayar.
+- Warna utama NcPulsa dan isi ringkasan pembelian dipertahankan.
+- Validasi harga, saldo, cashback, callback pembelian, dan jalur transaksi tidak diubah.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.61] - 2026-12-03
 
 ### UI transaksi tahap 3 - Pascabayar
