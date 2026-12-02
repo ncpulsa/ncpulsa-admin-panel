@@ -1,5 +1,18 @@
 # Changelog NcPulsa Android
 
+## [0.5.64] - 2026-12-03
+
+### UI transaksi tahap 6 - Tombol utama kategori
+- Menambahkan NcPrimaryActionButton.kt sebagai komponen tombol utama full-width untuk halaman kategori.
+- Tombol CEK TAGIHAN Token PLN dan tombol lanjut/pilih produk memakai komponen yang sama.
+- Ukuran tombol diseragamkan menjadi tinggi 54 dp, radius 12 dp, dan teks 14 sp.
+- Status loading serta validasi nomor dan pemuatan katalog tetap dipertahankan.
+- Warna NcPulsa #17A2B8 dan warna disabled tetap digunakan.
+- Tidak mengubah callback, endpoint, provider, atau proses transaksi.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.63] - 2026-12-03
 
 ### UI transaksi tahap 5 - Komponen aksi bersama
