@@ -1,3 +1,8 @@
+## 0.5.87
+- Batasi tinggi daftar produk Pulsa agar LazyColumn aman saat ditampilkan di dalam layout yang dapat menggulir.
+- Pertahankan key unik per baris produk untuk mencegah crash akibat ID/SKU duplikat.
+- Tidak mengubah API, jalur transaksi, saldo, maupun database.
+
 # Changelog NcPulsa Android
 
 ## [0.5.86] - 2026-12-03
