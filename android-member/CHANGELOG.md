@@ -1,5 +1,18 @@
 # Changelog NcPulsa Android
 
+## [0.5.84] - 2026-12-03
+
+### UI transaksi tahap 26 - Alur E-Wallet
+- Mengubah tombol E-Wallet menjadi pemilih provider, bukan langsung menampilkan gabungan nominal seluruh dompet.
+- Daftar provider menampilkan jumlah produk tersedia; setelah provider dipilih, hanya nominal provider tersebut yang ditampilkan.
+- Nomor HP harus berisi 10-13 digit sebelum tombol pemilih provider aktif.
+- Penyaringan produk dompet tetap memakai klasifikasi provider yang ada; operator seluler seperti AXIS tidak dimasukkan sebagai provider e-wallet.
+- Tidak mengubah payload transaksi, API, provider, saldo, maupun proses pembayaran.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
+
 ## [0.5.83] - 2026-12-03
 
 ### UI transaksi tahap 25 - Petunjuk input ID Game
