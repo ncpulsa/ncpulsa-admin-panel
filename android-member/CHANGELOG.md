@@ -1,5 +1,17 @@
 # Changelog NcPulsa Android
 
+## [0.5.75] - 2026-12-03
+
+### UI transaksi tahap 17 - Konsistensi kontrol nomor tujuan
+- Menyamakan jarak tombol Get Kontak, Favorit, dan Tambah menjadi 10dp pada alur kategori yang menggunakan kontrol tersebut.
+- Menyamakan radius tombol kontrol menjadi 12dp.
+- Tombol Ubah Nomor dan Ubah User ID kini memiliki tinggi 54dp dan radius 12dp.
+- Callback kontak, favorit, tambah favorit, dan edit tujuan tetap menggunakan alur yang sudah ada.
+- Tidak mengubah validasi nomor, deteksi operator, katalog, API, provider, atau proses transaksi.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.74] - 2026-12-03
 
 ### UI transaksi tahap 16 - Preview dan aksi cetak struk
