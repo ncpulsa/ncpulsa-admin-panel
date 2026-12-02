@@ -4171,17 +4171,7 @@ private fun OmniReviewScreen(
         Modifier.fillMaxWidth().heightIn(max = 560.dp)
             .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
     ) {
-        Surface(color = Blue, shadowElevation = 3.dp) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack, enabled = !busy) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("Review Pembayaran Omni", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text("Periksa detail sebelum saldo dipotong", color = Color.White.copy(alpha = .82f), fontSize = 11.sp)
-                }
-            }
-        }
+        // Review popup intentionally has no page header; the sheet drag handle is sufficient.
         Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (inquiry == null) {
                 if (busy) PostpaidStatusCard("MEMERIKSA KODE", "Mohon tunggu, kode pembayaran sedang diverifikasi.", "warning")
@@ -4355,22 +4345,19 @@ private fun PostpaidFlowScreen(
                 .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
             else modifier.fillMaxSize().background(Page)
         ) {
-        if (reviewMode) {
-            Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
-                Surface(Modifier.size(width = 42.dp, height = 5.dp), shape = RoundedCornerShape(50), color = Color(0xFFCBD5E1)) {}
-            }
-        }
-        Surface(color = Blue, shadowElevation = 3.dp) {
-            Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack, enabled = !busy) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text(if (reviewMode) product.optString("name", "Pascabayar") else "Masukkan ID pelanggan untuk melihat tagihan", color = Color.White.copy(alpha = .82f), fontSize = 11.sp)
+        if (!reviewMode) {
+            Surface(color = Blue, shadowElevation = 3.dp) {
+                Row(
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBack, enabled = !busy) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("Masukkan ID pelanggan untuk melihat tagihan", color = Color.White.copy(alpha = .82f), fontSize = 11.sp)
+                    }
                 }
             }
         }
