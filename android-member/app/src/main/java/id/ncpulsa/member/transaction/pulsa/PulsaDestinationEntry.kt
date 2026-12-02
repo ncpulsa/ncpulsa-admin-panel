@@ -31,7 +31,6 @@ internal fun PulsaDestinationEntry(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Masukkan nomor tujuan", color = Color(0xFF17A2B8), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        PulsaOperatorStatus(operatorName = operatorName)
         OutlinedTextField(
             value = destination,
             onValueChange = { onDestinationChange(it.filter(Char::isDigit).take(13)) },
@@ -42,10 +41,11 @@ internal fun PulsaDestinationEntry(
             leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
             shape = RoundedCornerShape(12.dp)
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PulsaOperatorStatus(operatorName = operatorName)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
                 onClick = onContact, modifier = Modifier.weight(1f).height(54.dp),
-                shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                 border = BorderStroke(1.dp, Color(0xFFD4D9E2))
             ) {
                 Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
