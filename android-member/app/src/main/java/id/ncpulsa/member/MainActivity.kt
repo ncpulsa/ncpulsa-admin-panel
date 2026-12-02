@@ -3104,34 +3104,16 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
         }
         visibleItems.forEach { item ->
             val status = item.optString("status", "pending").lowercase()
-            val statusColor = when (status) { "success" -> Color(0xFF16803C); "failed" -> Color(0xFFB42318); else -> Color(0xFFB7791F) }
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(item.optString("product_name", "Transaksi"), color = Navy, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Text(status.uppercase(), color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Text("ID transaksi: " + item.optString("provider_ref", "-"), color = Color(0xFF1D4ED8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Tujuan: " + item.optString("destination", "-"), color = Color.DarkGray, fontSize = 13.sp)
-                    Text("Nominal: " + rupiah(item.optLong("selling_price", 0L)), color = Navy, fontWeight = FontWeight.SemiBold)
-                    if (item.optString("serial_number").isNotBlank()) Text("SN: " + item.optString("serial_number"), color = Color.Gray, fontSize = 12.sp)
-                    Text(item.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { selectedDetailItem = item; selectedDetailItemId = item.optString("id") },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Default.ReceiptLong, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Lihat detail transaksi")
-                        }
-                    }
-                }
-            }
+            NcTransactionHistoryCard(
+                productName = item.optString("product_name", "Transaksi"),
+                status = status,
+                reference = item.optString("provider_ref").ifBlank { item.optString("id", "-") },
+                destination = item.optString("destination").ifBlank { "-" },
+                amount = rupiah(item.optLong("selling_price", 0L)),
+                serialNumber = item.optString("serial_number"),
+                createdAt = item.optString("created_at").ifBlank { "-" },
+                onDetails = { selectedDetailItem = item; selectedDetailItemId = item.optString("id") }
+            )
         }
         }
         }
