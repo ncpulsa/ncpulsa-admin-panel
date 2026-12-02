@@ -40,20 +40,12 @@ internal fun PulsaProductPicker(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                "Pilih operator",
-                color = Color(0xFF172B4D),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                if (operatorDetected) "Nomor $destination terdeteksi. Pilih operator untuk melihat produknya."
-                else "Masukkan nomor tujuan yang valid untuk mendeteksi operator.",
-                color = Color(0xFF64748B),
-                fontSize = 11.sp
-            )
-        }
+        Text(
+            "Pilih operator",
+            color = Color(0xFF172B4D),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold
+        )
 
         if (productsLoading) {
             Surface(
