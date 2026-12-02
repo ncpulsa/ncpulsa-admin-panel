@@ -13,8 +13,8 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 35
-        versionCode = 118
-        versionName = "0.5.95"
+        versionCode = 119
+        versionName = "0.5.96"
     }
 
     signingConfigs {
@@ -81,4 +81,4 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 
-// v0.5.95: postpaid and Omni review detail area scrolls while footer actions stay pinned.
+// v0.5.96: enforce a visible minimum review-sheet height for postpaid and Omni; keep detail content scrollable above pinned actions.
