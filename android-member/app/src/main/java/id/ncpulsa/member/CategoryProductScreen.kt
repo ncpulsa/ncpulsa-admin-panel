@@ -747,7 +747,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (walletCategory) {
                         Text(
-                            "Masukkan nomor HP, lalu tekan tombol Pilih Produk untuk melihat daftar nominal.",
+                            "Masukkan nomor HP, lalu pilih provider e-wallet untuk melihat nominal yang tersedia.",
                             color = Color(0xFF64748B), fontSize = 12.sp
                         )
                     }
@@ -756,7 +756,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             Button(
                                 onClick = {
                                     if (
-                                        walletCategory || tvProductCategory ||
+                                        tvProductCategory ||
                                         (categoryKey.contains("pascabayar") &&
                                             categoryKey != "pascabayar lainnya" &&
                                             categoryKey != "omni pascabayar")
@@ -781,17 +781,16 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                         categoryKey == "pln pascabayar" -> "Pilih Produk PLN"
                                         gameCategory -> "Pilih Game"
                                         categoryKey == "voucher" -> "Pilih Provider Voucher"
+                                        walletCategory -> "Pilih Provider E-Wallet"
                                         else -> "Pilih Produk"
                                     },
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
-                                if (!walletCategory) {
-                                    Spacer(Modifier.width(8.dp))
-                                    Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                                }
+                                Spacer(Modifier.width(8.dp))
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                             }
-                            DropdownMenu(expanded = productMenuExpanded && !walletCategory && !tvProductCategory, onDismissRequest = { productMenuExpanded = false }) {
+                            DropdownMenu(expanded = productMenuExpanded && !tvProductCategory, onDismissRequest = { productMenuExpanded = false }) {
                                 if (productGroups.isEmpty()) {
                                     DropdownMenuItem(
                                         text = { Text(if (categoryKey == "pascabayar lainnya") "Layanan belum tersedia di katalog" else "Produk belum tersedia di katalog") },
@@ -799,14 +798,13 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                         onClick = {}
                                     )
                                 } else {
-                                    if (categoryKey != "pascabayar lainnya") {
+                                    if (categoryKey != "pascabayar lainnya" && !walletCategory) {
                                         DropdownMenuItem(
-                                            text = { Text(if (walletCategory) "Lihat semua nominal" else "Semua produk") },
+                                            text = { Text("Semua produk") },
                                             onClick = { selectedProductGroup = "__ALL__"; productMenuExpanded = false }
                                         )
                                     }
-                                    if (!walletCategory) {
-                                        productGroups.forEach { groupName ->
+                                    productGroups.forEach { groupName ->
                                             DropdownMenuItem(
                                                 text = {
                                                     val providerProductCount = categoryProducts.count { groupName(it) == groupName }
@@ -835,7 +833,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                                 }
                                             )
                                         }
-                                    }
                                 }
                             }
                         }
