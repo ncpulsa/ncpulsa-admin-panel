@@ -58,7 +58,7 @@ internal fun NcCatalogProductCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
             horizontalArrangement = Arrangement.spacedBy(11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -78,12 +78,13 @@ internal fun NcCatalogProductCard(
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     title,
                     color = Color(0xFF1E293B),
                     fontSize = 14.sp,
+                    lineHeight = 19.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2
                 )
@@ -96,15 +97,38 @@ internal fun NcCatalogProductCard(
                         maxLines = 2
                     )
                 }
-                Text(
-                    price,
-                    color = Color(0xFF087EAA),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(statusLabel, color = statusColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        price,
+                        color = Color(0xFF087EAA),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                    Surface(
+                        color = when (availabilityStatus) {
+                            "gangguan", "stok_habis" -> Color(0xFFFEECEB)
+                            "normal" -> Color(0xFFE8F7EE)
+                            else -> Color(0xFFFFF4DF)
+                        },
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            statusLabel,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            color = statusColor,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
                 if (availabilityStatus != "normal" && availabilityMessage.isNotBlank()) {
-                    Text(availabilityMessage, color = Color(0xFF64748B), fontSize = 10.sp, maxLines = 2)
+                    Text(availabilityMessage, color = Color(0xFF64748B), fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2)
                 }
             }
             Icon(
