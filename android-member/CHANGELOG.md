@@ -1,5 +1,21 @@
 # Changelog NcPulsa Android
 
+## [0.5.59] - 2026-12-03
+
+### UI transaksi tahap 1
+- Memindahkan tombol CEK TAGIHAN Token PLN ke bawah kolom nomor pelanggan.
+- Tombol menggunakan lebar penuh dan tinggi 54 dp agar konsisten serta mudah disentuh pada berbagai ukuran layar.
+- Warna dan identitas NcPulsa tetap dipertahankan.
+- Perubahan hanya pada tata letak; endpoint inquiry dan alur transaksi tidak diubah.
+
+### Tahap berikutnya
+- Memindahkan detail hasil inquiry PLN ke bottom sheet.
+- Menyatukan komponen popup konfirmasi prabayar dan pascabayar.
+- Menyeragamkan komponen tombol, kartu produk, jarak, dan ukuran lintas kategori.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.58] - 2026-12-03
 
 ### Penyempurnaan UI transaksi SERPAY-style
