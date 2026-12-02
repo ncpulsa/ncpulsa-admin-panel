@@ -1788,7 +1788,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             if (destination.filter(Char::isDigit) == checkedNumber) {
                                 if (checked.optString("status") == "success" && checked.optString("customer_name").isNotBlank()) {
                                     plnInquiry = checked
-                                    plnDetailsVisible = true
+                                    plnDetailsVisible = false
                                 } else {
                                     purchaseError = checked.optString("error").ifBlank { "Data pelanggan PLN tidak ditemukan." }
                                 }
