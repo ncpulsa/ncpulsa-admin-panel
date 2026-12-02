@@ -80,3 +80,5 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
+// v0.5.95: postpaid and Omni review detail area scrolls while footer actions stay pinned.
