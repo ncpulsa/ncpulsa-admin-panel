@@ -655,36 +655,47 @@ private fun AuthScreen(
     val googleSignInLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            try {
-                val account = GoogleSignIn.getSignedInAccountFromIntent(result.data)
-                    .getResult(ApiException::class.java)
-                val idToken = account.idToken
-                if (idToken.isNullOrBlank()) {
-                    googleError = "Token Google tidak tersedia. Periksa konfigurasi OAuth Firebase."
-                } else {
-                    googleError = ""
-                    FirebaseAuth.getInstance().signInWithCredential(
-                        GoogleAuthProvider.getCredential(idToken, null)
-                    ).addOnCompleteListener { authTask ->
-                        if (authTask.isSuccessful) {
-                            FirebaseAuth.getInstance().currentUser?.getIdToken(true)
-                                ?.addOnSuccessListener { tokenResult ->
-                                    val firebaseToken = tokenResult.token
-                                    if (!firebaseToken.isNullOrBlank()) onGoogleLogin(firebaseToken)
-                                    else googleError = "Token autentikasi Firebase kosong."
-                                }
-                                ?.addOnFailureListener { googleError = "Gagal mengambil token Firebase. Coba lagi." }
-                        } else {
-                            googleError = authTask.exception?.localizedMessage ?: "Verifikasi Google gagal."
-                        }
+        // Always surface the activity result. Previously RESULT_CANCELED (including
+        // OAuth configuration errors) was silently ignored, making account selection
+        // appear to do nothing.
+        try {
+            val account = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+                .getResult(ApiException::class.java)
+            val idToken = account.idToken
+            if (idToken.isNullOrBlank()) {
+                googleError = "Google berhasil dipilih, tetapi ID token kosong. Periksa OAuth Web Client ID Firebase."
+            } else {
+                googleError = ""
+                FirebaseAuth.getInstance().signInWithCredential(
+                    GoogleAuthProvider.getCredential(idToken, null)
+                ).addOnCompleteListener { authTask ->
+                    if (authTask.isSuccessful) {
+                        FirebaseAuth.getInstance().currentUser?.getIdToken(true)
+                            ?.addOnSuccessListener { tokenResult ->
+                                val firebaseToken = tokenResult.token
+                                if (!firebaseToken.isNullOrBlank()) onGoogleLogin(firebaseToken)
+                                else googleError = "Token autentikasi Firebase kosong."
+                            }
+                            ?.addOnFailureListener { taskError ->
+                                googleError = "Gagal mengambil token Firebase: ${taskError.localizedMessage ?: "coba lagi"}"
+                            }
+                    } else {
+                        googleError = "Verifikasi Firebase gagal: ${authTask.exception?.localizedMessage ?: "coba lagi"}"
                     }
                 }
-            } catch (e: ApiException) {
-                if (e.statusCode != 12501) googleError = "Login Google gagal (kode ${e.statusCode})."
-            } catch (_: Exception) {
-                googleError = "Tidak dapat memproses akun Google. Coba lagi."
             }
+        } catch (e: ApiException) {
+            googleError = when (e.statusCode) {
+                12501 -> "Proses Google Sign-In dibatalkan atau tidak selesai. Silakan coba lagi."
+                10 -> "Konfigurasi OAuth salah (DEVELOPER_ERROR). Periksa SHA-1/SHA-256 dan OAuth Client ID Firebase untuk APK yang terpasang."
+                7 -> "Tidak dapat terhubung ke layanan Google. Periksa internet lalu coba lagi."
+                else -> "Login Google gagal. Kode: ${e.statusCode} (${e.statusMessage ?: "tanpa keterangan"})."
+            }
+        } catch (e: Exception) {
+            googleError = "Tidak dapat memproses akun Google: ${e.localizedMessage ?: "coba lagi"}"
+        }
+        if (result.resultCode != Activity.RESULT_OK && googleError.isBlank()) {
+            googleError = "Google Sign-In tidak selesai (resultCode ${result.resultCode}). Coba pilih akun lagi."
         }
     }
     var registerMode by remember { mutableStateOf(false) }
