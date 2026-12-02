@@ -779,6 +779,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                     when {
                                         categoryKey == "pascabayar lainnya" -> "Pilih Layanan"
                                         categoryKey == "pln pascabayar" -> "Pilih Produk PLN"
+                                        gameCategory -> "Pilih Game"
+                                        categoryKey == "voucher" -> "Pilih Provider Voucher"
                                         else -> "Pilih Produk"
                                     },
                                     fontSize = 15.sp,
@@ -806,7 +808,22 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                     if (!walletCategory) {
                                         productGroups.forEach { groupName ->
                                             DropdownMenuItem(
-                                                text = { Text(groupName) },
+                                                text = {
+                                                    val providerProductCount = categoryProducts.count { groupName(it) == groupName }
+                                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        Text(
+                                                            groupName,
+                                                            color = Color(0xFF172B4D),
+                                                            fontSize = 14.sp,
+                                                            fontWeight = FontWeight.SemiBold
+                                                        )
+                                                        Text(
+                                                            "$providerProductCount produk tersedia",
+                                                            color = Color(0xFF64748B),
+                                                            fontSize = 11.sp
+                                                        )
+                                                    }
+                                                },
                                                 onClick = {
                                                     val serviceProducts = categoryProducts.filter { groupName(it) == groupName }
                                                     if (categoryKey == "pascabayar lainnya" && serviceProducts.size == 1) {
