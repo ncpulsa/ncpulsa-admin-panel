@@ -68,10 +68,12 @@ internal fun PrepaidConfirmationSheet(
                 .background(Color.Black.copy(alpha = 0.34f))
                 .clickable(enabled = !busy) { onLater() }
         ) {
-            // Keep the scrim behind the complete system navigation area, while
-            // placing the sheet itself above that area so its actions stay reachable.
+            // Keep the scrim behind the complete system navigation area. Apply one
+            // combined system inset to the sheet container: navigation bars on
+            // every edge (including landscape) and IME when it is larger.
+            // The 18dp footer padding below is measured from this safe boundary.
             Box(
-                Modifier.fillMaxSize().navigationBarsPadding(),
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
                 contentAlignment = Alignment.BottomCenter
             ) {
                 BoxWithConstraints(
