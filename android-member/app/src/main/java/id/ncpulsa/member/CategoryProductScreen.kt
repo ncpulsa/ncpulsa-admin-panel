@@ -517,11 +517,11 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
                     shape = RoundedCornerShape(12.dp)
                 )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (phoneNumberCategory || categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln") || categoryKey.contains("pascabayar")) {
                         OutlinedButton(
                             onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
-                            shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                             border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                         ) {
                             Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
@@ -530,7 +530,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                     OutlinedButton(
                         onClick = args.onFavorite, modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                         border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                     ) {
                         Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
@@ -538,7 +538,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                     OutlinedButton(
                         onClick = args.onAddFavorite, modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                         border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                     ) {
                         Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
@@ -601,15 +601,23 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     if (mobileCategory) {
                         PulsaOperatorStatus(operatorName = detectedOperator?.name)
                     }
-                    OutlinedButton(onClick = args.onEditDestination, modifier = Modifier.fillMaxWidth()) {
-                        Text("Ubah Nomor")
+                    OutlinedButton(
+                        onClick = args.onEditDestination,
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Ubah Nomor", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             } else if (gameCategory) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("User ID: ${args.destination}", color = Color(0xFF263238), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    OutlinedButton(onClick = args.onEditDestination, modifier = Modifier.fillMaxWidth()) {
-                        Text("Ubah User ID")
+                    OutlinedButton(
+                        onClick = args.onEditDestination,
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Ubah User ID", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             } else if (categoryKey == "pln pascabayar") {
@@ -689,11 +697,11 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         shape = RoundedCornerShape(12.dp)
                     )
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln")) {
                         OutlinedButton(
                             onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
-                            shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                             border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                         ) {
                             Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
@@ -702,7 +710,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                     OutlinedButton(
                         onClick = args.onFavorite, modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                         border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                     ) {
                         Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
@@ -710,7 +718,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                     OutlinedButton(
                         onClick = args.onAddFavorite, modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(11.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
                         border = BorderStroke(1.dp, Color(0xFFD4D9E2))
                     ) {
                         Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(19.dp), tint = Color(0xFF17A2B8))
