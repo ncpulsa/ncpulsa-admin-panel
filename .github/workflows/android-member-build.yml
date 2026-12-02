@@ -72,7 +72,7 @@ jobs:
           mkdir -p app/keystore
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > app/keystore/ncpulsa-release.jks
           test -s app/keystore/ncpulsa-release.jks
-          echo "RELEASE_STORE_FILE=app/keystore/ncpulsa-release.jks" >> "$GITHUB_ENV"
+          echo "RELEASE_STORE_FILE=keystore/ncpulsa-release.jks" >> "$GITHUB_ENV"
       - name: Build signed release APK
         working-directory: android-member
         env:
