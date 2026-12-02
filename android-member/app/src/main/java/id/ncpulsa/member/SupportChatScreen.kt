@@ -85,7 +85,9 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
     }
     BackHandler(enabled = selectedTicket != null) { selectedTicket = null }
 
-    Column(modifier.fillMaxSize().background(Color(0xFFF4F7FB))) {
+    // Keep the whole chat viewport above the Android IME/keyboard.
+    // MainActivity also uses windowSoftInputMode="adjustResize".
+    Column(modifier.fillMaxSize().background(Color(0xFFF4F7FB)).imePadding()) {
         Row(
             Modifier.fillMaxWidth().background(Color(0xFF17A2B8)).statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
