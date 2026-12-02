@@ -2873,11 +2873,33 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             },
                             kind = detailStatusKind
                         )
-                        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(detailItem.optString("product_name", "Transaksi"), color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                    Text(detailStatusLabel, color = when (detailStatus) { "success" -> Color(0xFF16803C); "failed" -> Color(0xFFB42318); else -> Color(0xFFB7791F) }, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(
+                                    detailItem.optString("product_name", "Transaksi"),
+                                    color = Navy,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Surface(
+                                    color = when (detailStatus) {
+                                        "success" -> Color(0xFFE5F7EB)
+                                        "failed" -> Color(0xFFFDECEC)
+                                        else -> Color(0xFFFFF4DF)
+                                    },
+                                    shape = RoundedCornerShape(20.dp)
+                                ) {
+                                    Text(
+                                        detailStatusLabel,
+                                        color = when (detailStatus) {
+                                            "success" -> Color(0xFF16803C)
+                                            "failed" -> Color(0xFFB42318)
+                                            else -> Color(0xFF9A6500)
+                                        },
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                                    )
                                 }
                                 HorizontalDivider(color = Page)
                                 BillInfoRow("ID transaksi", transactionId)
@@ -2899,7 +2921,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                                 clipboard.setText(AnnotatedString(copyText))
                                 Toast.makeText(context, "Detail transaksi berhasil disalin", Toast.LENGTH_SHORT).show()
                             },
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            modifier = Modifier.fillMaxWidth().height(54.dp),
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Icon(Icons.Default.ContentCopy, contentDescription = null)
@@ -2909,7 +2931,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         if (detailStatus == "success") {
                             Button(
                                 onClick = { receiptPreviewItemId = selectedDetailItemId; printerError = ""; pngMessage = "" },
-                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                                modifier = Modifier.fillMaxWidth().height(54.dp),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
                                 Icon(Icons.Default.ReceiptLong, contentDescription = null)
