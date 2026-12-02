@@ -2982,34 +2982,41 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                                 BillInfoRow("Serial Number (SN)", detailSn)
                             }
                         }
-                        OutlinedButton(
-                            onClick = {
-                                val detailCreatedAt = detailItem.optString("created_at").ifBlank { "-" }
-                                val copyText = "KOMPLAIN TRANSAKSI NCPULSA\n\n" +
-                                    "ID Transaksi: $transactionId\n" +
-                                    "Nomor Tujuan: $detailDestination\n" +
-                                    "Tanggal/Jam: $detailCreatedAt\n" +
-                                    "Serial Number (SN): $detailSn\n\n" +
-                                    "Status: ${detailStatus.uppercase()}"
-                                clipboard.setText(AnnotatedString(copyText))
-                                Toast.makeText(context, "Detail transaksi berhasil disalin", Toast.LENGTH_SHORT).show()
-                            },
-                            modifier = Modifier.fillMaxWidth().height(54.dp),
-                            shape = RoundedCornerShape(12.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Salin Detail untuk Komplain", fontWeight = FontWeight.Bold)
-                        }
-                        if (detailStatus == "success") {
-                            Button(
-                                onClick = { receiptPreviewItemId = selectedDetailItemId; printerError = ""; pngMessage = "" },
-                                modifier = Modifier.fillMaxWidth().height(54.dp),
+                            OutlinedButton(
+                                onClick = {
+                                    val detailCreatedAt = detailItem.optString("created_at").ifBlank { "-" }
+                                    val copyText = "KOMPLAIN TRANSAKSI NCPULSA\\n\\n" +
+                                        "ID Transaksi: $transactionId\\n" +
+                                        "Nomor Tujuan: $detailDestination\\n" +
+                                        "Tanggal/Jam: $detailCreatedAt\\n" +
+                                        "Serial Number (SN): $detailSn\\n\\n" +
+                                        "Status: ${detailStatus.uppercase()}"
+                                    clipboard.setText(AnnotatedString(copyText))
+                                    Toast.makeText(context, "Detail transaksi berhasil disalin", Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.weight(1f).height(50.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Icon(Icons.Default.ReceiptLong, contentDescription = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Cetak Struk", fontWeight = FontWeight.Bold)
+                                Icon(Icons.Default.ContentCopy, contentDescription = null)
+                                Spacer(Modifier.width(5.dp))
+                                Text("SALIN", fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                            if (detailStatus == "success") {
+                                Button(
+                                    onClick = { receiptPreviewItemId = selectedDetailItemId; printerError = ""; pngMessage = "" },
+                                    modifier = Modifier.weight(1f).height(50.dp),
+                                    contentPadding = PaddingValues(horizontal = 4.dp),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Icon(Icons.Default.ReceiptLong, contentDescription = null)
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("PRINT", fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
                             }
                         }
                     }
