@@ -112,7 +112,7 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Use `BoxWithConstraints` and `WindowInsets.statusBars` for adaptive bounds. Use `.heightIn(max = sheetMaxHeight)` without a minimum height.
 - Let the detail area wrap content; make it scroll only when it exceeds available space. The latest implementation pattern uses `.weight(1f, fill = false)` for the detail area.
 - Keep the BATAL/BELI footer fixed at the bottom and outside the scroll area. Buttons remain side-by-side with equal weights, 60dp height, 18dp horizontal spacing, and 18dp bottom content padding.
-- Apply `navigationBarsPadding()` once on the outer sheet/dialog container so buttons stay above Android system navigation. Do not duplicate navigation insets inside.
+- Apply one combined `WindowInsets.navigationBars.union(WindowInsets.ime)` through `windowInsetsPadding()` on the outer sheet/dialog content container. This follows bottom/side system navigation and the IME without adding the insets twice. Do not apply another inset to the footer or scrim. Keep 18dp footer bottom content padding from the resulting safe boundary.
 - Do not change purchase actions, business rules, or provider/transaction routing as part of layout changes.
 - Validate 320–360dp widths, at least 1.2x font scale, and gesture/3-button navigation modes on emulators/devices when available. Never claim universal device testing without performing it.
 
