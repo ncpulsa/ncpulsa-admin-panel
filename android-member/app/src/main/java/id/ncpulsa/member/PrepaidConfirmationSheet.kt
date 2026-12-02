@@ -131,14 +131,14 @@ internal fun PrepaidConfirmationSheet(
             ) {
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedButton(
                         onClick = onLater,
                         enabled = !busy,
                         modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(11.dp),
+                        shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF17A2B8))
                     ) {
@@ -146,7 +146,8 @@ internal fun PrepaidConfirmationSheet(
                             "BATAL",
                             modifier = Modifier.fillMaxWidth(),
                             color = Color(0xFF17A2B8),
-                            fontSize = 16.sp,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             textAlign = TextAlign.Center
                         )
@@ -168,8 +169,8 @@ internal fun PrepaidConfirmationSheet(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             textAlign = TextAlign.Center
                         )
