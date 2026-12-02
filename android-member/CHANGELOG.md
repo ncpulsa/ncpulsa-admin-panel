@@ -1,5 +1,17 @@
 # Changelog NcPulsa Android
 
+## [0.5.67] - 2026-12-03
+
+### UI transaksi tahap 9 - Konsistensi daftar dan footer
+- Daftar produk Pulsa/paket seluler kini mengisi area panel pemilihan yang tersedia, bukan dibatasi tinggi tetap.
+- Daftar Pulsa dan katalog kategori lain memakai perilaku gulir dan ruang panel yang lebih konsisten pada layar berbeda.
+- Footer review Pascabayar diselaraskan dengan Prabayar: padding 20 dp horizontal, 14 dp atas, 12 dp bawah, dan jarak 10 dp.
+- Tombol aksi dan tombol alternatif pada footer Pascabayar diseragamkan menjadi tinggi 54 dp.
+- Tidak mengubah API, provider, validasi nominal, saldo, atau callback transaksi.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.66] - 2026-12-03
 
 ### UI transaksi tahap 8 - Panel adaptif
