@@ -2840,6 +2840,17 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             val detailItem = selectedDetailItem ?: items.firstOrNull { it.optString("id") == selectedDetailItemId }
             if (detailItem != null) {
                 val detailStatus = detailItem.optString("status", "pending").lowercase()
+                val detailStatusLabel = when (detailStatus) {
+                    "success" -> "BERHASIL"
+                    "failed" -> "GAGAL"
+                    else -> "SEDANG DIPROSES"
+                }
+                val detailStatusKind = when (detailStatus) {
+                    "success" -> "success"
+                    "failed" -> "error"
+                    else -> "warning"
+                }
+                val detailProviderMessage = detailItem.optString("provider_message").trim()
                 val transactionId = detailItem.optString("provider_ref").ifBlank { detailItem.optString("id", "-") }
                 val detailDestination = detailItem.optString("destination").ifBlank { "-" }
                 val detailSn = detailItem.optString("serial_number").ifBlank { "Belum tersedia" }
@@ -2853,11 +2864,20 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         }
                     }
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                        NcTransactionStatusCard(
+                            title = "TRANSAKSI $detailStatusLabel",
+                            message = when (detailStatus) {
+                                "success" -> "Pesanan telah dikonfirmasi berhasil oleh penyedia layanan."
+                                "failed" -> detailProviderMessage.ifBlank { "Pesanan gagal diproses. Periksa informasi transaksi dan pengembalian saldo pada Riwayat." }
+                                else -> detailProviderMessage.ifBlank { "Pesanan masih menunggu konfirmasi penyedia layanan. Jangan membuat pesanan yang sama lagi." }
+                            },
+                            kind = detailStatusKind
+                        )
                         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(detailItem.optString("product_name", "Transaksi"), color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                    Text(detailStatus.uppercase(), color = when (detailStatus) { "success" -> Color(0xFF16803C); "failed" -> Color(0xFFB42318); else -> Color(0xFFB7791F) }, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(detailStatusLabel, color = when (detailStatus) { "success" -> Color(0xFF16803C); "failed" -> Color(0xFFB42318); else -> Color(0xFFB7791F) }, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                                 HorizontalDivider(color = Page)
                                 BillInfoRow("ID transaksi", transactionId)
@@ -3096,20 +3116,18 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                     Text("Nominal: " + rupiah(item.optLong("selling_price", 0L)), color = Navy, fontWeight = FontWeight.SemiBold)
                     if (item.optString("serial_number").isNotBlank()) Text("SN: " + item.optString("serial_number"), color = Color.Gray, fontSize = 12.sp)
                     Text(item.optString("created_at"), color = Color.Gray, fontSize = 11.sp)
-                    if (status == "success") {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { selectedDetailItem = item; selectedDetailItemId = item.optString("id") },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            OutlinedButton(
-                                onClick = { selectedDetailItem = item; selectedDetailItemId = item.optString("id") },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(Icons.Default.ReceiptLong, contentDescription = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Detail transaksi")
-                            }
+                            Icon(Icons.Default.ReceiptLong, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Lihat detail transaksi")
                         }
                     }
                 }
