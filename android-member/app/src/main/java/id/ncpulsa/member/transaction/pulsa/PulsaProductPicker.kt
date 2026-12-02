@@ -79,7 +79,7 @@ internal fun PulsaProductPicker(
                 color = Color(0xFFFFF7ED)
             ) {
                 Text(
-                    "Produk untuk operator ini belum tersedia.",
+                    "Produk untuk nomor ini belum tersedia.",
                     modifier = Modifier.padding(14.dp),
                     color = Color(0xFF9A3412),
                     fontSize = 12.sp
