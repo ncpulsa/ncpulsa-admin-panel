@@ -1,5 +1,18 @@
 # Changelog NcPulsa Android
 
+## [0.5.65] - 2026-12-03
+
+### UI transaksi tahap 7 - Kartu katalog bersama
+- Menambahkan NcCatalogProductCard.kt sebagai komponen kartu produk lintas kategori.
+- Katalog Pulsa/paket seluler dan kategori lainnya kini memakai susunan kartu yang sama.
+- Menyamakan ikon produk, padding, radius, ukuran teks, posisi harga, dan informasi status.
+- Keterangan produk dan pesan gangguan tetap ditampilkan jika tersedia.
+- Produk yang tidak dapat dibeli tetap nonaktif; callback pemilihan produk tidak diubah.
+- Tidak mengubah urutan katalog, harga, endpoint, provider, atau proses transaksi.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.64] - 2026-12-03
 
 ### UI transaksi tahap 6 - Tombol utama kategori
