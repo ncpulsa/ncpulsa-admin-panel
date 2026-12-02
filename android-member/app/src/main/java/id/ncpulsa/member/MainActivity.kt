@@ -4499,16 +4499,7 @@ private fun PostpaidFlowScreen(
 
 @Composable
 private fun PostpaidStatusCard(title: String, message: String, kind: String) {
-    val bg = when (kind) { "success" -> Color(0xFFE5F7EB); "error" -> Color(0xFFFDECEC); else -> Color(0xFFFFF4DF) }
-    val fg = when (kind) { "success" -> Color(0xFF16803C); "error" -> Color(0xFFC62828); else -> Color(0xFF9A5B0A) }
-    val ico = when (kind) { "success" -> Icons.Default.CheckCircle; "error" -> Icons.Default.Error; else -> Icons.Default.Warning }
-    Card(colors = CardDefaults.cardColors(containerColor = bg), shape = RoundedCornerShape(14.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(ico, contentDescription = null, tint = fg, modifier = Modifier.size(34.dp))
-            Text(title, color = fg, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, fontSize = 14.sp)
-            Text(message, color = fg, textAlign = TextAlign.Center, fontSize = 12.sp)
-        }
-    }
+    NcTransactionStatusCard(title = title, message = message, kind = kind)
 }
 
 @Composable
