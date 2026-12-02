@@ -1,5 +1,17 @@
 # Changelog NcPulsa Android
 
+## [0.5.83] - 2026-12-03
+
+### UI transaksi tahap 25 - Petunjuk input ID Game
+- Memperjelas judul dan label kolom menjadi User ID / Player ID.
+- Petunjuk input menjelaskan agar pengguna mengikuti format tujuan dari game/provider apabila game meminta Zone ID.
+- Tetap memakai satu kolom tujuan karena kontrak aplikasi/API saat ini mengirim satu nilai destination; tidak menambahkan separator atau format gabungan yang belum didukung.
+- Tidak mengubah payload transaksi, API, provider, saldo, validasi server, maupun proses pembayaran.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
+
 ## [0.5.82] - 2026-12-03
 
 ### UI transaksi tahap 24 - Pemilihan provider dan game
