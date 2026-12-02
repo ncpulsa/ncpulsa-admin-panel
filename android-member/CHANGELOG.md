@@ -1,5 +1,16 @@
 # Changelog NcPulsa Android
 
+## [0.5.57] - 2026-12-03
+
+### Penyegaran UI katalog Prabayar dan Pascabayar
+- Menyamakan aksen warna pemilih produk dengan warna utama NcPulsa (#17A2B8), tanpa mengganti identitas visual aplikasi.
+- Pemilih produk dibuka dalam keadaan penuh agar daftar produk lebih mudah dijelajahi, dan tetap dapat ditarik untuk ditutup.
+- Memperluas area daftar produk agar lebih banyak pilihan terlihat pada layar ponsel.
+- Mempertahankan alur input nomor, deteksi operator, pemilihan produk, cek tagihan, konfirmasi, dan transaksi yang sudah ada.
+
+### Catatan pengujian
+- Build APK dan pengujian pada perangkat fisik belum diverifikasi.
+
 ## [0.5.56] - 2026-12-02
 
 ### Penyesuaian popup konfirmasi pembelian
