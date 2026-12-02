@@ -1,5 +1,18 @@
 # Changelog NcPulsa Android
 
+## [0.5.79] - 2026-12-03
+
+### UI transaksi tahap 21 - Kartu status transaksi
+- Menyeragamkan kartu status Berhasil, Gagal, dan Peringatan pada komponen bersama Prabayar/Pascabayar.
+- Ikon diberi bidang lingkaran lembut agar status lebih cepat dikenali.
+- Menambahkan garis tepi halus dan merapikan jarak, ukuran teks, serta tinggi baris pesan.
+- Pemetaan status, pesan provider, data transaksi, callback, refund, dan proses pembayaran tidak diubah.
+- Tidak ada perubahan API, provider, saldo, atau settlement.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
+
 ## [0.5.78] - 2026-12-03
 
 ### UI transaksi tahap 20 - Ringkasan konfirmasi pembayaran
