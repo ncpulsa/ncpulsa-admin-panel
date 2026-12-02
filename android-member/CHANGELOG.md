@@ -1,5 +1,17 @@
 # Changelog NcPulsa Android
 
+## [0.5.69] - 2026-12-03
+
+### UI transaksi tahap 11 - Status transaksi bersama
+- Menambahkan NcTransactionStatusCard.kt sebagai komponen status bersama untuk transaksi.
+- Kartu status Prabayar untuk harga tidak valid dan saldo tidak cukup kini memakai tampilan yang sama dengan status Pascabayar.
+- Kartu status Pascabayar menggunakan komponen bersama tanpa mengubah pemetaan status inquiry.
+- Ikon, warna status sukses/gagal/peringatan, radius, padding, dan tipografi dipusatkan agar konsisten.
+- Hanya presentasi UI yang diubah; validasi harga/saldo, callback, endpoint, provider, proses debit/refund, dan navigasi Riwayat tetap dipertahankan.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.68] - 2026-12-03
 
 ### UI transaksi tahap 10 - Rincian Pascabayar
