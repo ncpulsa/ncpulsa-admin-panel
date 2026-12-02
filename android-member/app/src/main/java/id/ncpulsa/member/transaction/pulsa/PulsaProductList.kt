@@ -2,7 +2,6 @@ package id.ncpulsa.member.transaction.pulsa
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,10 +27,11 @@ internal data class PulsaProductItem(
 @Composable
 internal fun PulsaProductList(
     items: List<PulsaProductItem>,
-    onSelectProduct: (JSONObject) -> Unit
+    onSelectProduct: (JSONObject) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     LazyColumn(
-        modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
+        modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(vertical = 2.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
