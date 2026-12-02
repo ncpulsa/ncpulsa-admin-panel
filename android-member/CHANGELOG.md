@@ -1,5 +1,18 @@
 # Changelog NcPulsa Android
 
+## [0.5.78] - 2026-12-03
+
+### UI transaksi tahap 20 - Ringkasan konfirmasi pembayaran
+- Baris ringkasan konfirmasi Prabayar diselaraskan dengan hierarki label dan nominal pada Pascabayar.
+- Total Bayar diberi latar teal lembut, label tegas, dan nominal lebih menonjol.
+- Nilai nomor tujuan, produk, dan saldo dibuat lebih rapi dengan label sekunder dan nilai tebal.
+- Tombol BATAL/BELI, validasi harga, validasi saldo, cashback, dan callback pembelian tidak diubah.
+- Tampilan total Pascabayar yang sudah menggunakan panel penekanan tetap dipertahankan.
+- Tidak ada perubahan API, provider, perhitungan nominal, atau pemotongan saldo.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.77] - 2026-12-03
 
 ### UI transaksi tahap 19 - Panel pemilihan produk
