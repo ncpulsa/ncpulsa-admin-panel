@@ -2,6 +2,7 @@ package id.ncpulsa.member.transaction.pulsa
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -31,7 +32,8 @@ internal fun PulsaProductList(
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
-        modifier = modifier.fillMaxWidth(),
+        // Bound the nested lazy list so it is safe inside the screen's scrolling column.
+        modifier = modifier.fillMaxWidth().heightIn(max = 520.dp),
         contentPadding = PaddingValues(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
