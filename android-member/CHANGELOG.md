@@ -6,6 +6,7 @@
 - Menambahkan NcCatalogProductCard.kt sebagai komponen kartu produk lintas kategori.
 - Katalog Pulsa/paket seluler dan kategori lainnya kini memakai susunan kartu yang sama.
 - Menyamakan ikon produk, padding, radius, ukuran teks, posisi harga, dan informasi status.
+- Menyamakan jarak vertikal antarkartu katalog menjadi 8 dp pada Pulsa dan kategori lainnya.
 - Keterangan produk dan pesan gangguan tetap ditampilkan jika tersedia.
 - Produk yang tidak dapat dibeli tetap nonaktif; callback pemilihan produk tidak diubah.
 - Tidak mengubah urutan katalog, harga, endpoint, provider, atau proses transaksi.
