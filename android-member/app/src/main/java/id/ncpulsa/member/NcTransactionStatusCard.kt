@@ -1,6 +1,10 @@
 package id.ncpulsa.member
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -20,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -48,16 +53,35 @@ internal fun NcTransactionStatusCard(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = background),
-        shape = RoundedCornerShape(14.dp)
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, foreground.copy(alpha = 0.14f))
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Icon(icon, contentDescription = null, tint = foreground, modifier = Modifier.size(34.dp))
-            Text(title, color = foreground, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, fontSize = 14.sp)
-            Text(message, color = foreground, textAlign = TextAlign.Center, fontSize = 12.sp)
+            Box(
+                modifier = Modifier.size(48.dp).background(foreground.copy(alpha = 0.10f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = foreground, modifier = Modifier.size(27.dp))
+            }
+            Text(
+                title,
+                color = foreground,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                fontSize = 13.sp,
+                lineHeight = 18.sp
+            )
+            Text(
+                message,
+                color = foreground,
+                textAlign = TextAlign.Center,
+                fontSize = 12.sp,
+                lineHeight = 18.sp
+            )
         }
     }
 }
