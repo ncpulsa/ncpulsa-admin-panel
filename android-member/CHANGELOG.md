@@ -1,5 +1,18 @@
 # Changelog NcPulsa Android
 
+## [0.5.74] - 2026-12-03
+
+### UI transaksi tahap 16 - Preview dan aksi cetak struk
+- Menyeragamkan tombol PRINT dan BAGIKAN menjadi tinggi 54dp, jarak 10dp, dan radius 12dp.
+- Merapikan label tombol serta penanganan status proses cetak dan pembuatan gambar.
+- Status printer Bluetooth sekarang memakai panel indikator yang lebih jelas.
+- Alur cetak Bluetooth, simpan/bagikan PNG, pengaturan printer, dan pilihan kertas 58/80mm tetap dipertahankan.
+- Template khusus Token PLN Prabayar dan PLN Pascabayar dari tahap sebelumnya tetap digunakan tanpa perubahan.
+- Tidak mengubah API, provider, atau proses transaksi.
+
+### Catatan pengujian
+- Build APK dan uji printer fisik belum diverifikasi.
+
 ## [0.5.73] - 2026-12-03
 
 ### UI transaksi tahap 15 - Preview dan struk PLN
