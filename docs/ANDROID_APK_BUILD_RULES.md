@@ -139,3 +139,13 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Separate dialog windows/bottom sheets must manage their own insets exactly once; keep action footers above the system navigation area.
 - Prevent headers, app navigation, and BATAL/BELI actions from being obscured. Test gesture and 3-button navigation when emulator/device access is available.
 - Preserve NcPulsa brand teal `#17A2B8`; do not replace it with another brand's color.
+
+
+## Google sign-in and keyboard-safe authentication
+
+- Keep username/password login and registration available; Google sign-in is an additional option on both modes.
+- Authenticate Google through Firebase Authentication, send only the Firebase ID token to the NcPulsa API, and have the API validate it with Firebase Identity Toolkit before issuing a NcPulsa member session.
+- Link an existing member only by an exact Firebase-verified email. Never trust client-supplied email/UID or silently create duplicate accounts.
+- Configure the Firebase Google provider, Android SHA-1/SHA-256 fingerprints, and OAuth Web Client ID in Firebase Console. Set the server-side `FIREBASE_WEB_API_KEY` Worker variable; do not commit tokens or private credentials.
+- Auth forms must scroll and apply IME/keyboard insets so focused inputs and submit actions remain reachable while typing. Prefer top alignment on compact screens instead of vertically centering a tall form behind the keyboard.
+- Validate compact widths and enlarged font scales; CI compilation does not prove physical-device keyboard behavior.
