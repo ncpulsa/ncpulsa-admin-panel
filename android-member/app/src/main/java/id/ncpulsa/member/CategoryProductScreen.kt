@@ -545,31 +545,16 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                     }
                 }
-                Button(
+                NcPrimaryActionButton(
+                    text = when {
+                        categoryKey == "pln pascabayar" -> "PILIH PRODUK PLN"
+                        categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar" -> "PILIH PRODUK"
+                        tvProductCategory -> "PILIH PRODUK TV"
+                        else -> "Lanjutkan"
+                    },
                     onClick = args.onContinue,
-                    enabled = (
-                        if (gameCategory) args.destination.isNotBlank()
-                        else if (walletCategory || categoryKey in setOf("voucher", "aktivasi voucher", "aktivasi perdana"))
-                            args.destination.filter(Char::isDigit).length in 10..13
-                        else if (tvProductCategory || (categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar"))
-                            args.destination.trim().length >= 5
-                        else args.destination.filter(Char::isDigit).length >= 8
-                    ) && !args.productsLoading,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
-                ) {
-                    Text(
-                        when {
-                            categoryKey == "pln pascabayar" -> "PILIH PRODUK PLN"
-                            categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar" -> "PILIH PRODUK"
-                            tvProductCategory -> "PILIH PRODUK TV"
-                            else -> "Lanjutkan"
-                        },
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                    enabled = ( if (gameCategory) args.destination.isNotBlank() else if (walletCategory || categoryKey in setOf("voucher", "aktivasi voucher", "aktivasi perdana")) args.destination.filter(Char::isDigit).length in 10..13 else if (tvProductCategory || (categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar")) args.destination.trim().length >= 5 else args.destination.filter(Char::isDigit).length >= 8 )
+                )
                 if (categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar") {
                     Text(
                         "Masukkan ID pelanggan satu kali. Setelah itu pilih produk/layanan yang sesuai, lalu cek tagihan.",
@@ -686,23 +671,12 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             },
                             shape = RoundedCornerShape(12.dp)
                         )
-                        Button(
+                        NcPrimaryActionButton(
+                            text = "CEK TAGIHAN",
                             onClick = args.onCheckPln,
                             enabled = args.destination.filter(Char::isDigit).length in 10..13 && !args.plnChecking,
-                            modifier = Modifier.fillMaxWidth().height(54.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF17A2B8),
-                                contentColor = Color.White,
-                                disabledContainerColor = Color(0xFFE2E8F0),
-                                disabledContentColor = Color(0xFF94A3B8)
-                            ),
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp)
-                        ) {
-                            if (args.plnChecking) CircularProgressIndicator(
-                                Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White
-                            ) else Text("CEK TAGIHAN", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        }
+                            loading = args.plnChecking
+                        )
                     }
                 } else if (!phoneTargetCategory && !tvTargetCategory) {
                     OutlinedTextField(
