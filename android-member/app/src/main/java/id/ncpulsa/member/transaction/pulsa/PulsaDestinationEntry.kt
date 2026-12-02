@@ -41,7 +41,6 @@ internal fun PulsaDestinationEntry(
             leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = Color(0xFF17A2B8)) },
             shape = RoundedCornerShape(12.dp)
         )
-        PulsaOperatorStatus(operatorName = operatorName)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
                 onClick = onContact, modifier = Modifier.weight(1f).height(54.dp),
