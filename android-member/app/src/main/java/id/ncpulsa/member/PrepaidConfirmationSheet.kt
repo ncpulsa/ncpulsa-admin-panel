@@ -55,7 +55,7 @@ internal fun PrepaidConfirmationSheet(
     val insufficientBalance = !invalidPrice && (balance < price || serverInsufficientBalance)
     val shortage = (price - balance).coerceAtLeast(0L)
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = { if (!busy) onLater() },
