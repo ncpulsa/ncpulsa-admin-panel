@@ -1,5 +1,18 @@
 # Changelog NcPulsa Android
 
+## [0.5.70] - 2026-12-03
+
+### UI transaksi tahap 12 - Detail semua status Riwayat
+- Tombol detail transaksi kini tersedia untuk transaksi Pending, Berhasil, dan Gagal; sebelumnya hanya transaksi sukses yang dapat dibuka.
+- Detail menampilkan kartu status dengan label yang mudah dipahami, warna dan ikon konsisten.
+- Status pending menampilkan pesan aman agar member menunggu konfirmasi dan tidak mengirim pesanan duplikat.
+- Status gagal menampilkan pesan provider bila tersedia, tanpa mengubah proses refund.
+- Tombol cetak struk tetap hanya tersedia untuk transaksi Berhasil.
+- Tidak mengubah endpoint, pemrosesan transaksi, debit/refund saldo, maupun data Riwayat.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.69] - 2026-12-03
 
 ### UI transaksi tahap 11 - Status transaksi bersama
