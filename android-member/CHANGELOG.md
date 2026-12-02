@@ -1,5 +1,17 @@
 # Changelog NcPulsa Android
 
+## [0.5.56] - 2026-12-02
+
+### Penyesuaian popup konfirmasi pembelian
+- Menyamakan perilaku pembukaan panel dengan pola SERPAY: panel langsung terbuka dalam keadaan penuh, bukan berhenti di posisi setengah.
+- Tetap menggunakan panel bawah yang dapat digeser dengan drag handle.
+- Tombol **BATAL** dan **BELI** tetap berada di dalam panel dan bergerak bersama panel.
+- Mempertahankan desain dan alur pembelian NcPulsa.
+
+### Catatan pengujian
+- Build dan uji perangkat fisik menunggu hasil verifikasi.
+
+
 Semua perubahan aplikasi Android Member dicatat di sini berdasarkan versi rilis.
 
 ## [0.5.55] - 2026-12-02
