@@ -131,3 +131,13 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Dialog/bottom sheet yang memakai window terpisah harus mengelola inset-nya sendiri tepat satu kali; footer aksi harus berada di atas navigation bar dengan jarak aman yang ditentukan.
 - Jangan biarkan header, tombol navigasi aplikasi, atau tombol BATAL/BELI tertutup system bars. Uji gesture navigation dan 3-button navigation pada perangkat/emulator bila tersedia.
 - Pertahankan warna brand NcPulsa `#17A2B8`; jangan mengganti warna tema aplikasi demi meniru warna brand lain.
+
+
+## Google sign-in and keyboard-safe authentication
+
+- Keep username/password login and registration available; Google sign-in is an additional option on both modes.
+- Authenticate Google through Firebase Authentication, send only the Firebase ID token to the NcPulsa API, and have the API validate it with Firebase Identity Toolkit before issuing a NcPulsa member session.
+- Only link an existing member by an exact, Firebase-verified email address. Never trust client-supplied email/UID or silently create a duplicate account.
+- The Firebase Google provider, Android package SHA-1/SHA-256 fingerprints, and OAuth Web Client ID must be configured in Firebase Console. Keep API keys and tokens out of source control and chat; set the server-side `FIREBASE_WEB_API_KEY` Worker variable.
+- Auth forms must use a scrollable layout with IME/keyboard insets so every focused input and submit action remains reachable while typing. Prefer top-aligned content on compact screens; do not vertically center a tall form behind the keyboard.
+- Validate compact width and enlarged font scale; CI compilation is not proof of physical-device keyboard behavior.

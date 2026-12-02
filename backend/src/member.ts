@@ -117,6 +117,76 @@ routes.post('/auth/login', async c => {
   return c.json({ token, member: safeMember(row as Member) });
 });
 
+routes.post('/auth/google', async c => {
+  const apiKey = String(c.env.FIREBASE_WEB_API_KEY || '').trim();
+  if (!apiKey) return c.json({ error: 'Login Google belum dikonfigurasi di server NcPulsa.' }, 503);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const idToken = String(body.id_token || '').trim();
+  if (!idToken || idToken.length > 10000) return c.json({ error: 'Token Google/Firebase tidak valid.' }, 400);
+
+  // Ask Firebase Identity Toolkit to validate the signed Firebase ID token.
+  // Never trust email/name/UID values supplied separately by the Android client.
+  let identity: any;
+  try {
+    const response = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(apiKey), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken })
+    });
+    const payload = await response.json().catch(() => ({})) as any;
+    if (!response.ok) return c.json({ error: 'Sesi Google tidak valid atau sudah kedaluwarsa. Silakan coba lagi.' }, 401);
+    identity = payload.users?.[0];
+  } catch {
+    return c.json({ error: 'Layanan verifikasi Google sedang tidak tersedia. Coba lagi.' }, 503);
+  }
+
+  const email = String(identity?.email || '').trim().toLowerCase();
+  const firebaseUid = String(identity?.localId || '').trim();
+  const emailVerified = identity?.emailVerified === true;
+  const googleProvider = Array.isArray(identity?.providerUserInfo) &&
+    identity.providerUserInfo.some((provider: any) => provider?.providerId === 'google.com');
+  if (!firebaseUid || !email || !emailVerified || !googleProvider) {
+    return c.json({ error: 'Gunakan akun Google dengan email terverifikasi.' }, 403);
+  }
+
+  let member = await c.env.DB.prepare(
+    'SELECT id,username,name,phone,email,level,status FROM users WHERE email=? COLLATE NOCASE'
+  ).bind(email).first<Member>();
+  if (!member) {
+    const id = crypto.randomUUID();
+    const walletId = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const baseUsername = ('g_' + firebaseUid.replace(/[^A-Za-z0-9_.-]/g, '')).slice(0, 40);
+    const displayName = String(identity.displayName || email.split('@')[0]).trim().slice(0, 100) || email.split('@')[0];
+    const phone = String(identity.phoneNumber || '').trim() || null;
+    try {
+      await c.env.DB.batch([
+        c.env.DB.prepare('INSERT INTO users(id,username,email,phone,name,password_hash,level,status,created_at,updated_at) VALUES(?,?,?,?,?,NULL,"user","active",?,?)')
+          .bind(id, baseUsername, email, phone, displayName, now, now),
+        c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,0,?)').bind(walletId, id, now)
+      ]);
+    } catch {
+      // A concurrent Google sign-up or existing unique username may have won.
+      member = await c.env.DB.prepare(
+        'SELECT id,username,name,phone,email,level,status FROM users WHERE email=? COLLATE NOCASE'
+      ).bind(email).first<Member>();
+      if (!member) return c.json({ error: 'Akun Google belum dapat dibuat. Hubungi admin NcPulsa.' }, 409);
+    }
+    if (!member) {
+      member = { id, username: baseUsername, name: displayName, phone, email, level: 'user', status: 'active' };
+    }
+  }
+
+  if (member.status !== 'active') return c.json({ error: 'Akun NcPulsa tidak aktif. Hubungi admin.' }, 403);
+  const token = await createSession(c.env, member.id, 'member');
+  try {
+    await notifyMember(c.env, member.id, 'Login berhasil', 'Anda berhasil masuk ke akun NcPulsa dengan Google.', { event: 'login', provider: 'google' });
+  } catch (error) {
+    console.error('MEMBER_GOOGLE_LOGIN_NOTIFICATION_ERROR', error instanceof Error ? error.message : String(error));
+  }
+  return c.json({ token, member: safeMember(member) });
+});
+
 routes.post('/auth/refresh', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Sesi member tidak valid atau kedaluwarsa.' }, 401);

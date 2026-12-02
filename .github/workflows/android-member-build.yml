@@ -65,6 +65,14 @@ jobs:
       - name: Build debug APK
         working-directory: android-member
         run: gradle clean assembleDebug --no-build-cache --stacktrace
+      - name: Print debug signing fingerprints (Firebase)
+        working-directory: android-member
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle :app:signingReport --console plain | tee /tmp/ncpulsa-signing-report.txt
+          echo "::notice::Copy the SHA1 and SHA-256 values from the Variant: debug section above into Firebase Console."
+          grep -A8 -m1 "Variant: debug" /tmp/ncpulsa-signing-report.txt
       - name: Verify APK package and version
         working-directory: android-member
         env:
