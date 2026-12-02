@@ -896,7 +896,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 } else if (mobileCategory) {
                     PulsaProductList(
                         items = pulsaProductItems,
-                        onSelectProduct = args.onSelectProduct
+                        onSelectProduct = args.onSelectProduct,
+                        modifier = Modifier.weight(1f)
                     )
                 } else {
                     LazyColumn(
