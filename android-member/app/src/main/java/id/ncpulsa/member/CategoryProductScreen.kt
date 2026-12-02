@@ -847,43 +847,58 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.86f)
+                    .fillMaxHeight(0.88f)
                     .navigationBarsPadding()
                     .padding(horizontal = 18.dp)
                     .padding(bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    color = Color(0xFFF5FAFB),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, Color(0xFFE2ECEE))
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            if (categoryKey == "pascabayar lainnya") "Pilih kategori layanan"
-                            else if (mobileCategory || walletCategory || categoryKey == "token pln") "Pilih nominal"
-                            else "Pilih produk",
-                            color = Color(0xFF172B4D),
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            listOfNotNull(
-                                args.destination.takeIf { it.isNotBlank() },
-                                detectedOperator?.name,
-                                "${visibleProducts.size} produk tersedia"
-                            ).joinToString(" • "),
-                            color = Color(0xFF64748B),
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                    IconButton(onClick = { selectedProductGroup = "" }) {
-                        Icon(Icons.Default.Close, contentDescription = "Tutup pilihan produk", tint = Color(0xFF64748B))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                if (categoryKey == "pascabayar lainnya") "Pilih kategori layanan"
+                                else if (mobileCategory || walletCategory || categoryKey == "token pln") "Pilih nominal"
+                                else "Pilih produk",
+                                color = Color(0xFF172B4D),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                listOfNotNull(
+                                    args.destination.takeIf { it.isNotBlank() },
+                                    detectedOperator?.name
+                                ).joinToString(" • ").ifBlank { "Pilih produk yang ingin dibeli" },
+                                color = Color(0xFF64748B),
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                visibleProducts.size.toString(),
+                                color = Color(0xFF087EAA),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text("produk", color = Color(0xFF64748B), fontSize = 10.sp)
+                        }
+                        IconButton(onClick = { selectedProductGroup = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "Tutup pilihan produk", tint = Color(0xFF64748B))
+                        }
                     }
                 }
                 if (args.productsLoading) {
@@ -911,7 +926,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     LazyColumn(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         contentPadding = PaddingValues(bottom = 16.dp, top = 2.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         itemsIndexed(
                             items = productCards,
