@@ -4172,7 +4172,7 @@ private fun OmniReviewScreen(
                 }
             }
         }
-        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (inquiry == null) {
                 if (busy) PostpaidStatusCard("MEMERIKSA KODE", "Mohon tunggu, kode pembayaran sedang diverifikasi.", "warning")
                 else PostpaidStatusCard("KODE BELUM TERVERIFIKASI", error.ifBlank { "Kode pembayaran belum dapat diverifikasi." }, "error")
@@ -4382,7 +4382,7 @@ private fun PostpaidFlowScreen(
         }
 
         Column(
-            Modifier.weight(1f, fill = !reviewMode).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (!reviewMode) {
