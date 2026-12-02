@@ -4336,6 +4336,7 @@ private fun PostpaidFlowScreen(
     val insufficientBalance = reviewMode && validPaymentAmount && (total > balance || serverInsufficientBalance)
     val shortage = (total - balance).coerceAtLeast(0L)
     // Review panel deliberately uses the same bounded, scrollable geometry as prepaid.
+    // Keep the navigation inset at the panel boundary so every footer action remains tappable.
 
     if (reviewMode && busy && inquiry == null) {
         Box(modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
