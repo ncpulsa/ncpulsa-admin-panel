@@ -680,28 +680,64 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 if (categoryKey == "token pln") {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedTextField(
-                            value = args.destination,
-                            onValueChange = { args.onDestinationChange(it.filter(Char::isDigit).take(13)) },
-                            modifier = Modifier.fillMaxWidth().height(62.dp),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            label = { Text("Nomor Pengisian *", maxLines = 1, softWrap = false) },
-                            trailingIcon = {
-                                IconButton(onClick = args.onScanQr) {
-                                    Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR PLN", tint = Color(0xFF17A2B8))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = args.destination,
+                                onValueChange = { args.onDestinationChange(it.filter(Char::isDigit).take(13)) },
+                                modifier = Modifier.weight(1f).height(62.dp),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                label = { Text("Nomor Meter *", maxLines = 1, softWrap = false) },
+                                trailingIcon = {
+                                    IconButton(onClick = args.onScanQr) {
+                                        Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR PLN", tint = Color(0xFF17A2B8))
+                                    }
+                                },
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            Button(
+                                onClick = args.onCheckPln,
+                                enabled = args.destination.filter(Char::isDigit).length in 10..13 && !args.plnChecking,
+                                modifier = Modifier.height(54.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 18.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
+                            ) {
+                                if (args.plnChecking) {
+                                    CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                                } else {
+                                    Text("CEK", fontWeight = FontWeight.SemiBold)
                                 }
-                            },
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        NcPrimaryActionButton(
-                            text = "CEK TAGIHAN",
-                            onClick = args.onCheckPln,
-                            enabled = args.destination.filter(Char::isDigit).length in 10..13 && !args.plnChecking,
-                            loading = args.plnChecking
-                        )
+                            }
+                        }
+                        args.plnInquiry?.optString("customer_name")?.takeIf { it.isNotBlank() }?.let { customerName ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Color(0xFFEAF8F0),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16803C), modifier = Modifier.size(18.dp))
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("NAMA PELANGGAN", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(customerName, color = Color(0xFF172B4D), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                        if (args.purchaseError.isNotBlank()) {
+                            Text(args.purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
+                        }
                     }
                 } else if (!phoneTargetCategory && !tvTargetCategory) {
                     OutlinedTextField(
@@ -986,82 +1022,5 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 }
             }
         }
-    if (args.plnDetailsVisible && args.plnInquiry != null) {
-        ModalBottomSheet(
-            onDismissRequest = args.onDismissPlnDetails,
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = Color.White,
-            dragHandle = {
-                Surface(
-                    modifier = Modifier.padding(top = 10.dp, bottom = 8.dp).size(width = 38.dp, height = 4.dp),
-                    shape = RoundedCornerShape(50),
-                    color = Color(0xFFCBD5E1)
-                ) {}
-            }
-        ) {
-            val inquiry = args.plnInquiry
-            val customerName = inquiry.optString("customer_name").ifBlank { "-" }
-            val customerNumber = args.destination.filter(Char::isDigit)
-            val tariff = inquiry.optString("segment_power").ifBlank { "-" }
-            val billAmount = listOf("bill_amount", "amount", "tagihan", "nominal")
-                .firstNotNullOfOrNull { key ->
-                    inquiry.optString(key).takeIf { it.isNotBlank() && it != "null" && it != "0" }
-                }
-            val adminFee = listOf("admin_fee", "fee", "biaya_admin")
-                .firstNotNullOfOrNull { key ->
-                    inquiry.optString(key).takeIf { it.isNotBlank() && it != "null" }
-                }
-            Column(
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding()
-                    .padding(horizontal = 20.dp).padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text("Detail pelanggan PLN", color = Color(0xFF172B4D), fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFFF1FAFB)
-                ) {
-                    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16803C), modifier = Modifier.size(18.dp))
-                            Text("Nomor pelanggan terverifikasi", color = Color(0xFF16803C), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        Text(customerName, color = Color(0xFF172B4D), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        HorizontalDivider(color = Color(0xFFDCE8EA))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("ID pelanggan", color = Color(0xFF64748B), fontSize = 12.sp)
-                            Text(customerNumber, color = Color(0xFF263238), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Tarif / daya", color = Color(0xFF64748B), fontSize = 12.sp)
-                            Text(tariff, color = Color(0xFF263238), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        if (billAmount != null) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Tagihan", color = Color(0xFF64748B), fontSize = 12.sp)
-                                Text(billAmount, color = Color(0xFF263238), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        if (adminFee != null) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Biaya admin", color = Color(0xFF64748B), fontSize = 12.sp)
-                                Text(adminFee, color = Color(0xFF263238), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-                }
-                Button(
-                    onClick = args.onDismissPlnDetails,
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
-                ) {
-                    Text("TUTUP", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-    }
 
-    }
 }
