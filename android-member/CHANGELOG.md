@@ -1,5 +1,18 @@
 # Changelog NcPulsa Android
 
+## [0.5.73] - 2026-12-03
+
+### UI transaksi tahap 15 - Preview dan struk PLN
+- Mempertahankan template khusus struk Token PLN prabayar dan PLN Pascabayar.
+- Deteksi jenis pascabayar kini menerima nilai product_type postpaid, pascabayar, pasca-bayar, dan post paid.
+- Preview struk menampilkan penanda jenis: Token PLN, PLN Pascabayar, Prabayar, atau Pascabayar.
+- Format data IDPEL, nama pelanggan, tarif/daya, nominal/tagihan, referensi PLN, periode, denda, biaya admin, dan token tetap digunakan sesuai jenis transaksi.
+- Tombol cetak tetap tersedia untuk transaksi berhasil, termasuk Token PLN dan PLN Pascabayar; transaksi gagal/pending tidak diberi tombol cetak.
+- Tidak mengubah API, jalur provider, atau proses transaksi.
+
+### Catatan pengujian
+- Build APK dan uji printer fisik belum diverifikasi.
+
 ## [0.5.72] - 2026-12-03
 
 ### UI transaksi tahap 14 - Detail transaksi
