@@ -1,5 +1,17 @@
 # Changelog NcPulsa Android
 
+## [0.5.86] - 2026-12-03
+
+### Perbaikan pengecekan nama Token PLN
+- Mengubah tombol dari "CEK TAGIHAN" menjadi "CEK" dan memindahkannya ke sisi kanan kolom nomor meter.
+- Nama pelanggan hasil pengecekan ditampilkan langsung di bawah kolom nomor meter, tanpa pop-up.
+- Menampilkan pesan kegagalan tepat di bawah kolom nomor meter.
+- Tidak mengubah API inquiry, validasi pembelian token, payload, saldo, atau jalur transaksi.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
+
 ## [0.5.85] - 2026-12-03
 
 ### Perbaikan crash deteksi operator dan daftar produk seluler
