@@ -1,5 +1,18 @@
 # Changelog NcPulsa Android
 
+## [0.5.60] - 2026-12-03
+
+### UI transaksi tahap 2
+- Hasil inquiry Token PLN kini ditampilkan dalam bottom sheet, bukan lagi menempel di halaman input.
+- Popup menampilkan status verifikasi, nama pelanggan, ID pelanggan, serta tarif/daya.
+- Rincian nominal tagihan dan biaya admin ditampilkan hanya jika field tersedia dari respons API.
+- Menambahkan tombol TUTUP dengan lebar penuh; panel dapat ditutup melalui tombol atau gestur tarik.
+- Tombol CEK TAGIHAN tetap berada di bawah kolom nomor pelanggan.
+- Endpoint inquiry dan jalur transaksi tidak diubah.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
 ## [0.5.59] - 2026-12-03
 
 ### UI transaksi tahap 1
