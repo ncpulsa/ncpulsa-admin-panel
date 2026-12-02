@@ -948,10 +948,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                listOfNotNull(
-                                    args.destination.takeIf { it.isNotBlank() },
-                                    detectedOperator?.name
-                                ).joinToString(" • ").ifBlank { "Pilih produk yang ingin dibeli" },
+                                args.destination.ifBlank { "Pilih produk yang ingin dibeli" },
                                 color = Color(0xFF64748B),
                                 fontSize = 11.sp,
                                 maxLines = 1,
