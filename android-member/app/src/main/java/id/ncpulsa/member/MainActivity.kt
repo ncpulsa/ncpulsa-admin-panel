@@ -2989,11 +2989,11 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             OutlinedButton(
                                 onClick = {
                                     val detailCreatedAt = detailItem.optString("created_at").ifBlank { "-" }
-                                    val copyText = "KOMPLAIN TRANSAKSI NCPULSA\\n\\n" +
-                                        "ID Transaksi: $transactionId\\n" +
-                                        "Nomor Tujuan: $detailDestination\\n" +
-                                        "Tanggal/Jam: $detailCreatedAt\\n" +
-                                        "Serial Number (SN): $detailSn\\n\\n" +
+                                    val copyText = "KOMPLAIN TRANSAKSI NCPULSA\n\n" +
+                                        "ID Transaksi: $transactionId\n" +
+                                        "Nomor Tujuan: $detailDestination\n" +
+                                        "Tanggal/Jam: $detailCreatedAt\n" +
+                                        "Serial Number (SN): $detailSn\n\n" +
                                         "Status: ${detailStatus.uppercase()}"
                                     clipboard.setText(AnnotatedString(copyText))
                                     Toast.makeText(context, "Detail transaksi berhasil disalin", Toast.LENGTH_SHORT).show()
