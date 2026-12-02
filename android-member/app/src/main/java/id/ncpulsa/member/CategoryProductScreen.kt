@@ -769,7 +769,11 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                     }
                                 },
                                 enabled = !args.productsLoading && !categoryPreparing &&
-                                    (!phoneNumberCategory || args.destination.filter(Char::isDigit).length >= 8) &&
+                                    (!phoneNumberCategory || if (walletCategory) {
+                                        args.destination.filter(Char::isDigit).length in 10..13
+                                    } else {
+                                        args.destination.filter(Char::isDigit).length >= 8
+                                    }) &&
                                     (categoryKey != "token pln" || args.destination.filter(Char::isDigit).length >= 8),
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                                 shape = RoundedCornerShape(12.dp),
