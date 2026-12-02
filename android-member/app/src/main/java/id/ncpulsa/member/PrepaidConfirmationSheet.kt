@@ -70,24 +70,24 @@ internal fun PrepaidConfirmationSheet(
         Column(
             Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.90f)
+                .heightIn(max = 560.dp)
                 .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
         ) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .weight(1f)
+                    .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 20.dp, end = 20.dp, top = 4.dp),
+                    .padding(start = 18.dp, end = 18.dp, top = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 Text(
                     "Detail Pembelian",
                     color = Color(0xFF263238),
-                    fontSize = 20.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(10.dp))
                 PrepaidSummaryRow("No. Pengisian", destination)
                 HorizontalDivider(color = Color(0xFFE5E7EB))
                 PrepaidSummaryRow("Produk", productLabel)
@@ -122,7 +122,7 @@ internal fun PrepaidConfirmationSheet(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp)
+                    .padding(start = 18.dp, end = 18.dp, top = 9.dp, bottom = 8.dp)
             ) {
                 NcTransactionActionRow(
                     secondaryText = "BATAL",
@@ -146,7 +146,7 @@ internal fun PrepaidConfirmationSheet(
 private fun PrepaidSummaryRow(label: String, value: String, highlight: Boolean = false) {
     val rowContent: @Composable () -> Unit = {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = if (highlight) 12.dp else 0.dp, vertical = 11.dp),
+            Modifier.fillMaxWidth().padding(horizontal = if (highlight) 10.dp else 0.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
