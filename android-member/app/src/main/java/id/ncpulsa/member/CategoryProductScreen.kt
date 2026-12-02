@@ -704,51 +704,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             ) else Text("CEK TAGIHAN", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
-                    if (args.plnInquiry != null) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16803C), modifier = Modifier.size(16.dp))
-                                Text("Nomor pelanggan terverifikasi", color = Color(0xFF16803C), fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                            }
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Text(
-                                    "Nama Pelanggan",
-                                    color = Color(0xFF475569),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    args.plnInquiry.optString("customer_name").ifBlank { "-" },
-                                    modifier = Modifier.fillMaxWidth().basicMarquee(
-                                        iterations = Int.MAX_VALUE,
-                                        initialDelayMillis = 1000,
-                                        velocity = 24.dp
-                                    ),
-                                    color = Color(0xFF16803C),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Start,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                Text(
-                                    "Tarif / daya: " + args.plnInquiry.optString("segment_power").ifBlank { "-" },
-                                    color = Color(0xFF263238),
-                                    fontSize = 12.sp,
-                                    textAlign = TextAlign.Start
-                                )
-                            }
-                        }
-                    }
                 } else if (!phoneTargetCategory && !tvTargetCategory) {
                     OutlinedTextField(
                         value = args.destination,
@@ -1057,5 +1012,82 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 }
             }
         }
+    if (args.plnDetailsVisible && args.plnInquiry != null) {
+        ModalBottomSheet(
+            onDismissRequest = args.onDismissPlnDetails,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Color.White,
+            dragHandle = {
+                Surface(
+                    modifier = Modifier.padding(top = 10.dp, bottom = 8.dp).size(width = 38.dp, height = 4.dp),
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFFCBD5E1)
+                ) {}
+            }
+        ) {
+            val inquiry = args.plnInquiry
+            val customerName = inquiry.optString("customer_name").ifBlank { "-" }
+            val customerNumber = args.destination.filter(Char::isDigit)
+            val tariff = inquiry.optString("segment_power").ifBlank { "-" }
+            val billAmount = listOf("bill_amount", "amount", "tagihan", "nominal")
+                .firstNotNullOfOrNull { key ->
+                    inquiry.optString(key).takeIf { it.isNotBlank() && it != "null" && it != "0" }
+                }
+            val adminFee = listOf("admin_fee", "fee", "biaya_admin")
+                .firstNotNullOfOrNull { key ->
+                    inquiry.optString(key).takeIf { it.isNotBlank() && it != "null" }
+                }
+            Column(
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding()
+                    .padding(horizontal = 20.dp).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("Detail pelanggan PLN", color = Color(0xFF172B4D), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFF1FAFB)
+                ) {
+                    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16803C), modifier = Modifier.size(18.dp))
+                            Text("Nomor pelanggan terverifikasi", color = Color(0xFF16803C), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Text(customerName, color = Color(0xFF172B4D), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        HorizontalDivider(color = Color(0xFFDCE8EA))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("ID pelanggan", color = Color(0xFF64748B), fontSize = 12.sp)
+                            Text(customerNumber, color = Color(0xFF263238), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Tarif / daya", color = Color(0xFF64748B), fontSize = 12.sp)
+                            Text(tariff, color = Color(0xFF263238), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (billAmount != null) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Tagihan", color = Color(0xFF64748B), fontSize = 12.sp)
+                                Text(billAmount, color = Color(0xFF263238), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        if (adminFee != null) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Biaya admin", color = Color(0xFF64748B), fontSize = 12.sp)
+                                Text(adminFee, color = Color(0xFF263238), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+                Button(
+                    onClick = args.onDismissPlnDetails,
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
+                ) {
+                    Text("TUTUP", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+
     }
 }
