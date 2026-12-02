@@ -68,13 +68,14 @@ internal fun PrepaidConfirmationSheet(
         Column(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = 760.dp)
+                .fillMaxHeight(0.90f)
                 .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
         ) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false)
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
                     .padding(start = 20.dp, end = 20.dp, top = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
