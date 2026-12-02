@@ -1,5 +1,18 @@
 # Changelog NcPulsa Android
 
+## [0.5.80] - 2026-12-03
+
+### UI transaksi tahap 22 - Input nomor dan deteksi operator
+- Memindahkan status operator ke bawah kolom nomor agar pengguna mengisi nomor terlebih dahulu sebelum membaca hasil deteksi.
+- Mengubah status operator menjadi label ringkas dengan latar hijau saat dikenali dan amber saat belum dikenali.
+- Menyamakan jarak tombol kontak/favorit/tambah menjadi 10dp dan radius menjadi 12dp.
+- Pembatasan input nomor, deteksi prefix, filter produk operator, callback kontak/favorit, dan pemilihan katalog tidak diubah.
+- Tidak ada perubahan API, provider, saldo, atau proses transaksi.
+
+### Catatan pengujian
+- Build APK dan uji perangkat belum diverifikasi.
+
+
 ## [0.5.79] - 2026-12-03
 
 ### UI transaksi tahap 21 - Kartu status transaksi
