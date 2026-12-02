@@ -44,6 +44,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.animation.AnimatedVisibility
@@ -63,6 +64,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Outline
@@ -80,6 +82,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -100,6 +103,7 @@ import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
 import java.security.MessageDigest
+import kotlin.math.roundToInt
 
 private val Navy = Color(0xFF17A2B8)
 private val Blue = Color(0xFF17A2B8)
@@ -4223,6 +4227,21 @@ private fun PostpaidFlowScreen(
         (error.contains("cukup", true) || error.contains("kurang", true) || error.contains("insufficient", true))
     val insufficientBalance = reviewMode && validPaymentAmount && (total > balance || serverInsufficientBalance)
     val shortage = (total - balance).coerceAtLeast(0L)
+    var sheetDragOffset by remember(reviewMode) { mutableStateOf(0f) }
+    val reviewDragHandle = if (reviewMode) Modifier.pointerInput(busy) {
+        detectVerticalDragGestures(
+            onVerticalDrag = { change, dragAmount ->
+                if (!busy && dragAmount > 0f) {
+                    change.consume()
+                    sheetDragOffset = (sheetDragOffset + dragAmount).coerceAtMost(420f)
+                }
+            },
+            onDragEnd = {
+                if (!busy && sheetDragOffset > 130f) onBack() else sheetDragOffset = 0f
+            },
+            onDragCancel = { sheetDragOffset = 0f }
+        )
+    } else Modifier
 
     if (reviewMode && busy && inquiry == null) {
         Box(modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
@@ -4242,11 +4261,11 @@ private fun PostpaidFlowScreen(
             enter = if (reviewMode) slideInVertically(initialOffsetY = { it }) + fadeIn() else fadeIn()
         ) {
         Column(
-            if (reviewMode) Modifier.fillMaxWidth().heightIn(max = 760.dp).background(Page, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            if (reviewMode) Modifier.fillMaxWidth().heightIn(max = 760.dp).offset { IntOffset(0, sheetDragOffset.roundToInt()) }.background(Page, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
             else modifier.fillMaxSize().background(Page)
         ) {
         if (reviewMode) {
-            Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp).then(reviewDragHandle), contentAlignment = Alignment.Center) {
                 Surface(Modifier.size(width = 42.dp, height = 5.dp), shape = RoundedCornerShape(50), color = Color(0xFFCBD5E1)) {}
             }
         }
