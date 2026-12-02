@@ -4125,6 +4125,7 @@ private fun InfoScreen(title: String, description: String, modifier: Modifier = 
 
 
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun OmniReviewScreen(
     modifier: Modifier = Modifier,
@@ -4157,9 +4158,18 @@ private fun OmniReviewScreen(
     val insufficientBalance = inquiry != null && ready && total > balance
     val shortage = (total - balance).coerceAtLeast(0L)
 
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = { if (!busy) onBack() },
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        containerColor = Page,
+        scrimColor = Color.Black.copy(alpha = 0.34f),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0xFFD4DADD)) }
+    ) {
     Column(
-        modifier.fillMaxWidth().heightIn(min = 260.dp, max = 560.dp)
-            .background(Page, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+        Modifier.fillMaxWidth().heightIn(max = 560.dp)
+            .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
     ) {
         Surface(color = Blue, shadowElevation = 3.dp) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -4267,8 +4277,9 @@ private fun OmniReviewScreen(
             }
         }
     }
+    }
 }
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PostpaidFlowScreen(
     modifier: Modifier = Modifier,
@@ -4338,26 +4349,10 @@ private fun PostpaidFlowScreen(
     // Review panel deliberately uses the same bounded, scrollable geometry as prepaid.
     // Keep the navigation inset at the panel boundary so every footer action remains tappable.
 
-    if (reviewMode && busy && inquiry == null) {
-        Box(modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(28.dp)) {
-                CircularProgressIndicator(color = Blue, strokeWidth = 3.dp)
-                Text("Sedang Memeriksa Tagihan", color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Mohon tunggu. Kami sedang menghubungi penyedia layanan untuk mendapatkan data tagihan.", color = Color(0xFF64748B), fontSize = 12.sp, textAlign = TextAlign.Center)
-            }
-        }
-        return
-    }
-
-    Box(modifier.fillMaxSize().background(if (reviewMode) Color(0x660D1B2A) else Page)) {
-        AnimatedVisibility(
-            visible = true,
-            modifier = if (reviewMode) Modifier.align(Alignment.BottomCenter) else Modifier.fillMaxSize(),
-            enter = if (reviewMode) slideInVertically(initialOffsetY = { it }) + fadeIn() else fadeIn()
-        ) {
+    val postpaidContent: @Composable () -> Unit = {
         Column(
-            if (reviewMode) Modifier.fillMaxWidth().heightIn(min = 260.dp, max = 560.dp)
-                .background(Page, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+            if (reviewMode) Modifier.fillMaxWidth().heightIn(max = 560.dp).background(Page)
+                .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
             else modifier.fillMaxSize().background(Page)
         ) {
         if (reviewMode) {
@@ -4381,7 +4376,7 @@ private fun PostpaidFlowScreen(
         }
 
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (!reviewMode) {
@@ -4589,7 +4584,19 @@ private fun PostpaidFlowScreen(
             }
         }
     }
-        }
+    }
+    if (reviewMode) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { if (!busy) onEditNumber() },
+            sheetState = sheetState,
+            shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+            containerColor = Page,
+            scrimColor = Color.Black.copy(alpha = 0.34f),
+            dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0xFFD4DADD)) }
+        ) { postpaidContent() }
+    } else {
+        postpaidContent()
     }
 }
 
