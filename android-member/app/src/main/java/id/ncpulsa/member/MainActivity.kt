@@ -3249,6 +3249,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 }
             }
         } else {
+        // Reuse the filtered history list while unrelated UI state recomposes.
         val visibleItems = remember(items, selectedHistoryTab, historySearch) {
             val q = historySearch.trim().lowercase()
             items.filter { item ->
