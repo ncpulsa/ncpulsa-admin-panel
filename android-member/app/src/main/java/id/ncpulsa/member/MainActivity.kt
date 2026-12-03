@@ -522,6 +522,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                                         slideOutHorizontally(animationSpec = tween(240)) { -it }
                                 }
                             },
+                            // v0.5.99: responsive horizontal navigation transition
                             label = "member-root-page-transition"
                         ) { page ->
                         when (page) {
