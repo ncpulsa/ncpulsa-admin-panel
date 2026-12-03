@@ -1,0 +1,44 @@
+name: NcPulsa APK Artifact Cleanup
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/android-terms-conditions-v0.6.3
+    paths:
+      - ".github/workflows/ncpulsa-apk-artifact-cleanup.yml"
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Delete obsolete NcPulsa APK artifacts and preserve stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Collecting all NcPulsa APK artifact IDs..."
+          mapfile -t artifact_ids < <(
+            gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --paginate \
+              --jq '.artifacts[]
+                | select(.name | startswith("ncpulsa-member-"))
+                | select(.name != "ncpulsa-member-release-v0.6.2-code125")
+                | .id'
+          )
+          echo "Found ${#artifact_ids[@]} obsolete APK artifacts."
+          if [ "${#artifact_ids[@]}" -eq 0 ]; then
+            echo "No obsolete NcPulsa APK artifacts found."
+            exit 0
+          fi
+          printf '%s\n' "${artifact_ids[@]}" |
+            xargs -r -P 12 -I ARTIFACT_ID bash -c '
+              gh api --silent --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/ARTIFACT_ID"
+              echo "Deleted artifact ARTIFACT_ID"
+            '
+          echo "Cleanup finished. Preserved ncpulsa-member-release-v0.6.2-code125."
