@@ -116,7 +116,7 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Do not change purchase actions, business rules, or provider/transaction routing as part of layout changes.
 - Validate 320–360dp widths, at least 1.2x font scale, and gesture/3-button navigation modes on emulators/devices when available. Never claim universal device testing without performing it.
 
-**Historical source note:** inline Pulsa/Paket Data products and the earlier compact adaptive confirmation sheet were merged to `main` in Gradle version `0.5.50 (73)`. The current PR branch updates the purchase-sheet actions and system bars in Gradle `0.5.51 (74)`. Do not update the approved APK baseline until the user explicitly approves a verified APK.
+**Historical source note (not a current version source):** inline Pulsa/Paket Data products and the earlier compact adaptive confirmation sheet were merged to `main` in Gradle version `0.5.50 (73)`. A previous PR updated purchase-sheet actions and system bars in Gradle `0.5.51 (74)`. These historical values must not be used to select the next build version. Check `docs/ANDROID_VERSION_CATALOG.md`, latest `main`, open PRs, and Gradle before every build. Do not update the approved APK baseline until the user explicitly approves a verified APK.
 
 
 ## 13. Pulsa and Data Package product selection (inline)
@@ -129,7 +129,7 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Preserve existing product ordering and transaction rules; do not modify provider/API/backend routing for this UI-only behavior.
 - Test valid and invalid numbers, operator changes, loading, empty product results, and compact screens. Ensure the product list does not obscure the destination input or navigation actions.
 
-**Current PR source implementation:** Gradle `0.5.51 (74)` on `fix/android-system-bars-teal-v0.5.51`; verify the actual `main` SHA/version after merge.
+**Historical implementation note:** this behavior was recorded on branch `fix/android-system-bars-teal-v0.5.51` at Gradle `0.5.51 (74)`. It is not evidence of the current `main` version; verify current source and catalog before building.
 
 ## 14. Android system bars: status and navigation areas
 - Both Android system-bar background strips (status bar and navigation bar) must use NcPulsa teal `#17A2B8`, including Android 15+ edge-to-edge enforcement.
@@ -149,3 +149,18 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Configure the Firebase Google provider, Android SHA-1/SHA-256 fingerprints, and OAuth Web Client ID in Firebase Console. Set the server-side `FIREBASE_WEB_API_KEY` Worker variable; do not commit tokens or private credentials.
 - Auth forms must scroll and apply IME/keyboard insets so focused inputs and submit actions remain reachable while typing. Prefer top alignment on compact screens instead of vertically centering a tall form behind the keyboard.
 - Validate compact widths and enlarged font scales; CI compilation does not prove physical-device keyboard behavior.
+
+
+## 15. Version catalog and anti-mixup controls (mandatory)
+
+- Maintain `docs/ANDROID_VERSION_CATALOG.md` as the human-readable ledger of Android version history, candidate builds, workflow runs, artifacts, and approvals.
+- The catalog does not override Gradle. `android-member/app/build.gradle.kts` remains the only source of the version that a particular source branch will build.
+- Before every Android build, compare the working branch's Gradle version against the catalog, `android-member/BASELINE.json`, latest `main`, open Android PRs/branches, and the highest versionCode already built/shared. Never select a version using only the current branch value.
+- Every versionCode is globally unique and monotonic. Never reuse a code, including for a rebuild after source changes. A new source SHA requires a new workflow run and artifact; if the build is intended to be distributed as a new app update, it also requires a new versionCode.
+- Keep candidate/build statuses explicit: `planned`, `building`, `CI passed`, `artifact verified`, `device tested`, `user confirmed`, `merged to main`, `approved baseline`, or `failed/withdrawn`. Do not promote a status without evidence.
+- For each candidate and release, record versionName, versionCode, applicationId, branch/PR, exact source SHA, workflow run ID/URL, artifact ID/name, checksum and size when available, signing/metadata verification, and physical-device test status.
+- A version reported by the user as installed/current may be recorded as `user-reported/currently used`; it is not automatically the current `main` version or the approved APK baseline.
+- If Gradle on `main`, the active PR, the user's installed APK, and `BASELINE.json` disagree, stop and document the discrepancy before creating another APK. Never downgrade Gradle or reuse a versionCode to make the numbers appear consistent.
+- Documentation-only changes do not require changing the app's versionName or versionCode.
+- Never update `android-member/BASELINE.json` without explicit user approval of a successfully built and verified APK.
+- Follow the discrepancy and version history recorded in `docs/ANDROID_VERSION_CATALOG.md` (initial reconciliation recorded 2026-12-03).
