@@ -14,6 +14,7 @@ on:
       - "main"
       - "feature/ncpulsa-android-member"
       - "feature/member-live-chat-customer-service"
+      - "feature/android-terms-conditions-v0.6.3"
       - "feat/v0.5.33-pln-click-forgot-password-logout"
     paths:
       - "android-member/**"
