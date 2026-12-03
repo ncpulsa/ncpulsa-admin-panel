@@ -63,6 +63,7 @@ import androidx.compose.material3.*
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
@@ -302,6 +303,8 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
     var startupSplashVisible by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(if (openSupportChat) 6 else 0) }
+    // Keep saveable page state (especially Home scroll position) across root-tab changes.
+    val pageStateHolder = rememberSaveableStateHolder()
     var rootPageBack by remember { mutableStateOf(false) }
     var isCategoryScreen by remember { mutableStateOf(false) }
     var isReceiptPreview by remember { mutableStateOf(false) }
@@ -526,6 +529,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                             // v0.5.99: responsive horizontal navigation transition
                             label = "member-root-page-transition"
                         ) { page ->
+                        pageStateHolder.SaveableStateProvider(page) {
                         when (page) {
                     0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { rootPageBack = false; selectedTab = 5 }, onOpenHistory = { rootPageBack = false; selectedTab = 1 }, onRefresh = {
                         scope.launch {
@@ -561,6 +565,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         onLiveChat = { rootPageBack = false; selectedTab = 6 },
                         onBack = { rootPageBack = true; selectedTab = 0 }
                     )
+                        }
                         }
                         }
                     }
