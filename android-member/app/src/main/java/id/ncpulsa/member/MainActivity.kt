@@ -515,11 +515,11 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                             targetState = selectedTab,
                             transitionSpec = {
                                 if (rootPageBack) {
-                                    slideInHorizontally(animationSpec = tween(280)) { -it } togetherWith
-                                        slideOutHorizontally(animationSpec = tween(280)) { it }
+                                    slideInHorizontally(animationSpec = tween(240)) { -it } togetherWith
+                                        slideOutHorizontally(animationSpec = tween(240)) { it }
                                 } else {
-                                    slideInHorizontally(animationSpec = tween(280)) { it } togetherWith
-                                        slideOutHorizontally(animationSpec = tween(280)) { -it }
+                                    slideInHorizontally(animationSpec = tween(240)) { it } togetherWith
+                                        slideOutHorizontally(animationSpec = tween(240)) { -it }
                                 }
                             },
                             label = "member-root-page-transition"
@@ -1211,11 +1211,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             val fromDepth = initialState.substringBefore('|').toIntOrNull() ?: 0
             val toDepth = targetState.substringBefore('|').toIntOrNull() ?: 0
             if (toDepth < fromDepth) {
-                slideInHorizontally(animationSpec = tween(280)) { -it } togetherWith
-                    slideOutHorizontally(animationSpec = tween(280)) { it }
+                slideInHorizontally(animationSpec = tween(240)) { -it } togetherWith
+                    slideOutHorizontally(animationSpec = tween(240)) { it }
             } else {
-                slideInHorizontally(animationSpec = tween(280)) { it } togetherWith
-                    slideOutHorizontally(animationSpec = tween(280)) { -it }
+                slideInHorizontally(animationSpec = tween(240)) { it } togetherWith
+                    slideOutHorizontally(animationSpec = tween(240)) { -it }
             }
         },
         label = "member-home-page-transition"
@@ -3249,13 +3249,15 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                 }
             }
         } else {
-        val visibleItems = items.filter { item ->
-            val postpaid = isPostpaidCatalogProduct(item)
-            val inTab = if (selectedHistoryTab == 1) postpaid else !postpaid
+        val visibleItems = remember(items, selectedHistoryTab, historySearch) {
             val q = historySearch.trim().lowercase()
-            inTab && (q.isBlank() || listOf(item.optString("product_name"), item.optString("destination"),
-                item.optString("provider_ref"), item.optString("id"), item.optString("customer_name"),
-                item.optString("created_at"), item.optString("status")).any { it.lowercase().contains(q) })
+            items.filter { item ->
+                val postpaid = isPostpaidCatalogProduct(item)
+                val inTab = if (selectedHistoryTab == 1) postpaid else !postpaid
+                inTab && (q.isBlank() || listOf(item.optString("product_name"), item.optString("destination"),
+                    item.optString("provider_ref"), item.optString("id"), item.optString("customer_name"),
+                    item.optString("created_at"), item.optString("status")).any { it.lowercase().contains(q) })
+            }
         }
         if (loading) CircularProgressIndicator()
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 13.sp)
