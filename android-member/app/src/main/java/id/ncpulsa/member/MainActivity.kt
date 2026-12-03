@@ -4233,13 +4233,14 @@ private fun OmniReviewScreen(
     ) {
     Column(
         Modifier.fillMaxWidth().heightIn(max = 560.dp)
-            .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
+            .padding(horizontal = 16.dp)
+            .navigationBarsPadding()
     ) {
         // Review popup intentionally has no page header; the sheet drag handle is sufficient.
         Column(
             Modifier.fillMaxWidth().weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 18.dp, end = 18.dp, top = 2.dp),
+                .padding(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 64.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             if (inquiry == null) {
@@ -4304,7 +4305,7 @@ private fun OmniReviewScreen(
             }
         }
         Surface(color = Color.White, shadowElevation = 8.dp) {
-            Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 9.dp, bottom = 8.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = 0.dp, end = 0.dp, top = 9.dp, bottom = 8.dp)) {
                 when {
                     inquiry == null && busy -> Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(50.dp)) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White) }
                     inquiry == null || failed -> Button(onClick = onRetry, enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("COBA VERIFIKASI LAGI") }
@@ -4411,7 +4412,8 @@ private fun PostpaidFlowScreen(
     val postpaidContent: @Composable () -> Unit = {
         Column(
             if (reviewMode) Modifier.fillMaxWidth().heightIn(max = 560.dp).background(Page)
-                .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
+                .padding(horizontal = 16.dp)
+                .navigationBarsPadding()
             else modifier.fillMaxSize().background(Page)
         ) {
         if (!reviewMode) {
@@ -4434,7 +4436,7 @@ private fun PostpaidFlowScreen(
         Column(
             (if (reviewMode) Modifier.fillMaxWidth().weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 18.dp, end = 18.dp, top = 2.dp)
+                .padding(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 64.dp)
             else Modifier.weight(1f, fill = false).fillMaxWidth()
                 .verticalScroll(rememberScrollState()).padding(16.dp)),
             verticalArrangement = if (reviewMode) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(14.dp)
@@ -4575,7 +4577,7 @@ private fun PostpaidFlowScreen(
         }
 
         if (!isDirectPostpaidService || reviewMode) Surface(color = Color.White, shadowElevation = 8.dp) {
-            Column(Modifier.fillMaxWidth().padding(start = if (reviewMode) 18.dp else 16.dp, end = if (reviewMode) 18.dp else 16.dp, top = if (reviewMode) 9.dp else 13.dp, bottom = if (reviewMode) 8.dp else 13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = if (reviewMode) 0.dp else 16.dp, end = if (reviewMode) 0.dp else 16.dp, top = if (reviewMode) 9.dp else 13.dp, bottom = if (reviewMode) 8.dp else 13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when {
                     !reviewMode -> Button(
                         onClick = onCheck,
