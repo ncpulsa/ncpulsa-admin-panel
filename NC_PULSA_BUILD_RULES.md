@@ -176,3 +176,13 @@ Dokumen ini harus dibaca bersama `docs/ANDROID_APK_BUILD_RULES.md` dan `docs/AND
 - Jangan mengubah WebView Omni, JavaScript bridge, listener clipboard, deteksi/penangkapan kode pembayaran, navigasi Telkomsel, maupun alur pembayaran Omni tanpa izin eksplisit baru dari pengguna.
 - Jangan mengubah backend, API, D1, provider, transaksi, saldo, atau deployment produksi sebagai efek samping pekerjaan Android tanpa izin terpisah.
 - CI sukses tidak sama dengan uji fungsi di HP. Catat hasil uji perangkat secara terpisah dan jangan mengklaim fitur teruji jika belum dilakukan.
+
+
+## 15. Versi acuan wajib NcPulsa (keputusan pengguna 2026-12-03)
+
+- **Satu-satunya acuan operasional aplikasi untuk pekerjaan selanjutnya adalah NcPulsa Android `0.6.2 (125)`.** Jangan gunakan versi lebih lama sebagai baseline kerja, pembanding fitur aktif, atau sumber untuk membuat APK baru.
+- Versi `0.5.x`, `0.6.0 (123)`, dan `0.6.1 (124)` hanya arsip riwayat. Versi tersebut tidak boleh dipilih kembali atau dipakai sebagai titik awal pengembangan.
+- Pertahankan seluruh fungsi yang sudah berjalan pada `0.6.2 (125)`. Semua perubahan berikutnya harus bersifat tambahan/perbaikan terarah dan tidak boleh menghilangkan perilaku yang sudah ada.
+- Build aplikasi berikutnya harus memakai versionCode minimal `126` dan versionName yang lebih baru dari `0.6.2`. Jangan membuat APK update dengan versionCode `125` atau lebih rendah.
+- Catatan teknis: pada rekonsiliasi 2026-12-03, `0.6.2 (125)` berada pada PR #163, sedangkan `main` yang diperiksa masih `0.6.0 (123)`. Sebelum build berikutnya, pastikan source 0.6.2 telah menjadi dasar branch kerja (melalui penyelesaian/merge PR yang disetujui pengguna atau sinkronisasi source yang setara). Jangan diam-diam kembali ke main lama dan jangan merge PR tanpa persetujuan pengguna.
+- Katalog boleh menyimpan versi lama untuk audit sejarah, tetapi hanya `0.6.2 (125)` yang menjadi acuan operasional. Jangan meminta pengguna memilih lagi antara versi-versi lama.
