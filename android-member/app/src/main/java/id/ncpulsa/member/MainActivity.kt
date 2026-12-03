@@ -36,7 +36,11 @@ import androidx.core.view.WindowCompat
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -297,6 +301,11 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
     var startupSplashVisible by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(if (openSupportChat) 6 else 0) }
+    var rootPageBack by remember { mutableStateOf(false) }
+    BackHandler(enabled = selectedTab != 0 && !isReceiptPreview) {
+        rootPageBack = true
+        selectedTab = 0
+    }
     var isCategoryScreen by remember { mutableStateOf(false) }
     var isReceiptPreview by remember { mutableStateOf(false) }
     var homeNavigationRequest by remember { mutableIntStateOf(0) }
@@ -469,18 +478,19 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                                         }
                                     }
                                     NavEntry(Icons.Default.Home, "Home", 0) {
+                                        rootPageBack = false
                                         if (selectedTab == 0) homeNavigationRequest++
                                         selectedTab = 0
                                     }
-                                    NavEntry(Icons.Default.History, "Riwayat", 1) { selectedTab = 1 }
+                                    NavEntry(Icons.Default.History, "Riwayat", 1) { rootPageBack = false; selectedTab = 1 }
                                     Spacer(Modifier.weight(1f))
-                                    NavEntry(Icons.Default.Chat, "Hubungi", 7) { selectedTab = 7 }
-                                    NavEntry(Icons.Default.Person, "Profile", 4) { selectedTab = 4 }
+                                    NavEntry(Icons.Default.Chat, "Hubungi", 7) { rootPageBack = false; selectedTab = 7 }
+                                    NavEntry(Icons.Default.Person, "Profile", 4) { rootPageBack = false; selectedTab = 4 }
                                 }
                             }
                             Box(Modifier.align(Alignment.TopCenter).offset(y = (-26).dp).size(72.dp), contentAlignment = Alignment.Center) {
                                 Surface(
-                                    onClick = { selectedTab = 2 },
+                                    onClick = { rootPageBack = false; selectedTab = 2 },
                                     shape = RoundedCornerShape(50),
                                     color = Blue,
                                     shadowElevation = 10.dp,
@@ -501,8 +511,21 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
             ) { padding ->
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        when (selectedTab) {
-                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { selectedTab = 5 }, onOpenHistory = { selectedTab = 1 }, onRefresh = {
+                        AnimatedContent(
+                            targetState = selectedTab,
+                            transitionSpec = {
+                                if (rootPageBack) {
+                                    slideInHorizontally(animationSpec = tween(280)) { -it } togetherWith
+                                        slideOutHorizontally(animationSpec = tween(280)) { it }
+                                } else {
+                                    slideInHorizontally(animationSpec = tween(280)) { it } togetherWith
+                                        slideOutHorizontally(animationSpec = tween(280)) { -it }
+                                }
+                            },
+                            label = "member-root-page-transition"
+                        ) { page ->
+                        when (page) {
+                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { rootPageBack = false; selectedTab = 5 }, onOpenHistory = { rootPageBack = false; selectedTab = 1 }, onRefresh = {
                         scope.launch {
                             loading = true
                             try {
@@ -516,8 +539,8 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                             finally { loading = false }
                         }
                     })
-                    1 -> TransactionsScreen(token!!, shopName, Modifier.padding(padding), onReceiptPreviewChange = { isReceiptPreview = it }, onBack = { selectedTab = 0 })
-                    2 -> ReferralScreen(token = token!!, modifier = Modifier.padding(padding), onBack = { selectedTab = 0 })
+                    1 -> TransactionsScreen(token!!, shopName, Modifier.padding(padding), onReceiptPreviewChange = { isReceiptPreview = it }, onBack = { rootPageBack = true; selectedTab = 0 })
+                    2 -> ReferralScreen(token = token!!, modifier = Modifier.padding(padding), onBack = { rootPageBack = true; selectedTab = 0 })
                     4 -> ProfileScreen(token!!, memberUsername, shopName, Modifier.padding(padding), onShopNameChange = { newName ->
                         shopName = newName
                         prefs.edit().putString("shop_name_" + memberUsername.lowercase(), newName).apply()
@@ -526,16 +549,17 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         token = null
                         selectedTab = 0
                     })
-                    5 -> WalletHistoryScreen(token!!, balance, Modifier.padding(padding), onBack = { selectedTab = 0 })
-                    6 -> SupportChatScreen(token!!, Modifier.padding(padding), onBack = { selectedTab = 0 }, initialTicketId = supportTicketId)
+                    5 -> WalletHistoryScreen(token!!, balance, Modifier.padding(padding), onBack = { rootPageBack = true; selectedTab = 0 })
+                    6 -> SupportChatScreen(token!!, Modifier.padding(padding), onBack = { rootPageBack = true; selectedTab = 0 }, initialTicketId = supportTicketId)
                     7 -> ContactSupportScreen(
                         modifier = Modifier.padding(padding),
                         onWhatsApp = {
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
                         },
-                        onLiveChat = { selectedTab = 6 },
-                        onBack = { selectedTab = 0 }
+                        onLiveChat = { rootPageBack = false; selectedTab = 6 },
+                        onBack = { rootPageBack = true; selectedTab = 0 }
                     )
+                        }
                         }
                     }
                 }
@@ -933,6 +957,16 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     SideEffect {
         onCategoryScreenChange(selectedCategory != null || favoritePage.isNotBlank())
     }
+    val homePageDepth = when {
+        favoritePage.isNotBlank() -> 1
+        selectedCategory == null -> 0
+        selectedWalletBrand.isNotBlank() || selectedGameBrand.isNotBlank() || selectedVoucherBrand.isNotBlank() -> 2
+        else -> 1
+    }
+    val homePageKey = listOf(
+        homePageDepth.toString(), selectedCategory.orEmpty(), favoritePage,
+        selectedWalletBrand, selectedGameBrand, selectedVoucherBrand
+    ).joinToString("|")
     BackHandler(enabled = (selectedCategory != null || favoritePage.isNotBlank()) && selectedProduct == null) {
         if (favoritePage.isNotBlank()) favoritePage = ""
         else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isNotBlank()) selectedWalletBrand = ""
@@ -1169,6 +1203,21 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             notifications = (0 until (noticeRows?.length() ?: 0)).mapNotNull { noticeRows?.optJSONObject(it) }
         } catch (_: Exception) {}
     }
+    AnimatedContent(
+        targetState = homePageKey,
+        transitionSpec = {
+            val fromDepth = initialState.substringBefore('|').toIntOrNull() ?: 0
+            val toDepth = targetState.substringBefore('|').toIntOrNull() ?: 0
+            if (toDepth < fromDepth) {
+                slideInHorizontally(animationSpec = tween(280)) { -it } togetherWith
+                    slideOutHorizontally(animationSpec = tween(280)) { it }
+            } else {
+                slideInHorizontally(animationSpec = tween(280)) { it } togetherWith
+                    slideOutHorizontally(animationSpec = tween(280)) { -it }
+            }
+        },
+        label = "member-home-page-transition"
+    ) { _ ->
     Column(
         modifier.fillMaxSize().drawBehind {
             if (selectedCategory == null && favoritePage.isBlank()) {
@@ -2137,6 +2186,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
         )
         }
+    }
     }
     if (currentProduct != null && !isPostpaidCatalogProduct(currentProduct)) {
         val mobilePurchase = selectedCategory == "Pulsa" || selectedCategory == "Paket Data" || selectedCategory == "Paket Telepon" || selectedCategory == "Paket SMS & Telepon" || selectedCategory == "E-Wallet" || selectedCategory == "Voucher" || selectedCategory == "Aktivasi Voucher" || selectedCategory == "Aktivasi Perdana"
