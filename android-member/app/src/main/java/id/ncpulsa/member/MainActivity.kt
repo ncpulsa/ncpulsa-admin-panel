@@ -1204,6 +1204,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             notifications = (0 until (noticeRows?.length() ?: 0)).mapNotNull { noticeRows?.optJSONObject(it) }
         } catch (_: Exception) {}
     }
+    val currentProduct = selectedProduct
     AnimatedContent(
         targetState = homePageKey,
         transitionSpec = {
@@ -1951,7 +1952,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         }
     }
 
-    val currentProduct = selectedProduct
+    }
     if (currentProduct != null && isPostpaidCatalogProduct(currentProduct)) {
         Dialog(
             onDismissRequest = {
@@ -2268,7 +2269,6 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 }
             }
         )
-    }
     }
     if (showNotifications) {
         AlertDialog(
