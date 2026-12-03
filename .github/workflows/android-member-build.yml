@@ -32,16 +32,16 @@ jobs:
         uses: actions/checkout@v4
       - name: Clean obsolete NcPulsa APK artifacts (preserve v0.6.2 release)
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           KEEP="ncpulsa-member-release-v0.6.2-code125"
-          gh api "repos/\${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --paginate --jq ".artifacts[] | select(.name | startswith(\\"ncpulsa-member-\\")) | select(.name != \\"\${KEEP}\\") | .id" |
+          gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --paginate --jq ".artifacts[] | select(.name | startswith(\\"ncpulsa-member-\\")) | select(.name != \\"${KEEP}\\") | .id" |
           while read -r artifact_id; do
             [ -n "$artifact_id" ] || continue
             echo "Deleting obsolete NcPulsa artifact $artifact_id"
-            gh api --method DELETE "repos/\${GITHUB_REPOSITORY}/actions/artifacts/$artifact_id"
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/$artifact_id"
           done
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -73,7 +73,7 @@ jobs:
       - name: Restore permanent release keystore
         working-directory: android-member
         env:
-          RELEASE_KEYSTORE_BASE64: \${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
         shell: bash
         run: |
           set -euo pipefail
@@ -85,9 +85,9 @@ jobs:
       - name: Build signed release APK
         working-directory: android-member
         env:
-          RELEASE_KEYSTORE_PASSWORD: \${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: \${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: \${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           test -n "$RELEASE_KEYSTORE_PASSWORD"
           test -n "$RELEASE_KEY_ALIAS"
@@ -96,8 +96,8 @@ jobs:
       - name: Verify release APK signature and package
         working-directory: android-member
         env:
-          EXPECTED_VERSION_CODE: \${{ steps.app_version.outputs.version_code }}
-          EXPECTED_VERSION_NAME: \${{ steps.app_version.outputs.version_name }}
+          EXPECTED_VERSION_CODE: ${{ steps.app_version.outputs.version_code }}
+          EXPECTED_VERSION_NAME: ${{ steps.app_version.outputs.version_name }}
           EXPECTED_RELEASE_SHA1: d9d20236da3a5fa2f62fc2ae245ab52c66a45a45
           EXPECTED_RELEASE_SHA256: 6650a490289cf7ef157c6a6247b2a713b31c24a8082ea24bbf3ce9ac1a7486da
         shell: bash
@@ -119,7 +119,7 @@ jobs:
       - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: ncpulsa-member-release-v\${{ steps.app_version.outputs.version_name }}-code\${{ steps.app_version.outputs.version_code }}
+          name: ncpulsa-member-release-v${{ steps.app_version.outputs.version_name }}-code${{ steps.app_version.outputs.version_code }}
           path: android-member/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
