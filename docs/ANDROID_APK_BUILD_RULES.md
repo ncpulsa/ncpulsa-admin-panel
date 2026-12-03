@@ -164,3 +164,13 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Documentation-only changes do not require changing the app's versionName or versionCode.
 - Never update `android-member/BASELINE.json` without explicit user approval of a successfully built and verified APK.
 - Follow the discrepancy and version history recorded in `docs/ANDROID_VERSION_CATALOG.md` (initial reconciliation recorded 2026-12-03).
+
+
+## 16. Mandatory operational baseline: 0.6.2 (125)
+
+- The user has designated **NcPulsa Android 0.6.2 (125)** as the sole operational functional baseline on 2026-12-03.
+- Do not use older versions (including 0.5.x, 0.6.0/123, or 0.6.1/124) as the starting point for future app work or as alternative functional baselines. Keep them only as historical records.
+- Preserve the features and behavior the user confirms working in 0.6.2. Every subsequent change must be narrowly scoped and must not regress existing behavior.
+- The next distributed Android update must use versionCode **126 or higher** and a versionName newer than 0.6.2. Never rebuild/distribute an update using 125 or a lower code.
+- At the 2026-12-03 reconciliation, 0.6.2/125 is on open PR #163 while `main` was observed at 0.6.0/123. Before the next APK build, make the exact 0.6.2 source the base of development by completing the approved PR/source synchronization. Do not silently start from the older main tree, and do not merge PR #163 without explicit user approval.
+- `docs/ANDROID_VERSION_CATALOG.md` retains old entries for audit traceability only. The only operational baseline is 0.6.2 (125); do not ask the user to choose among older versions again.
