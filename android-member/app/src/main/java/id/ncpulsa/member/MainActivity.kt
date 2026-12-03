@@ -44,6 +44,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.Canvas
@@ -67,8 +68,10 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -305,6 +308,13 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
     var selectedTab by remember { mutableIntStateOf(if (openSupportChat) 6 else 0) }
     // Keep saveable page state (especially Home scroll position) across root-tab changes.
     val pageStateHolder = rememberSaveableStateHolder()
+    // Keep HomeScreen composed while other root pages are open. This preserves
+    // its in-memory UI state and avoids restarting one-shot data loads on return.
+    val homeTranslationFraction by animateFloatAsState(
+        targetValue = if (selectedTab == 0) 0f else -1f,
+        animationSpec = tween(240),
+        label = "member-home-tab-translation"
+    )
     var rootPageBack by remember { mutableStateOf(false) }
     var isCategoryScreen by remember { mutableStateOf(false) }
     var isReceiptPreview by remember { mutableStateOf(false) }
@@ -514,7 +524,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 }
             ) { padding ->
                 Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                         AnimatedContent(
                             targetState = selectedTab,
                             transitionSpec = {
@@ -531,20 +541,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         ) { page ->
                         pageStateHolder.SaveableStateProvider(page) {
                         when (page) {
-                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { rootPageBack = false; selectedTab = 5 }, onOpenHistory = { rootPageBack = false; selectedTab = 1 }, onRefresh = {
-                        scope.launch {
-                            loading = true
-                            try {
-                                val data = NcPulsaApi.dashboard(token!!)
-                                memberName = data.optJSONObject("member")?.optString("name").orEmpty()
-                                memberUsername = data.optJSONObject("member")?.optString("username").orEmpty()
-                                shopName = prefs.getString("shop_name_" + memberUsername.lowercase(), "NC PULSA") ?: "NC PULSA"
-                                balance = data.optLong("balance", 0L)
-                                error = ""
-                            } catch (e: Exception) { error = e.message ?: "Gagal memuat saldo." }
-                            finally { loading = false }
-                        }
-                    })
+                    0 -> Unit
                     1 -> TransactionsScreen(token!!, shopName, Modifier.padding(padding), onReceiptPreviewChange = { isReceiptPreview = it }, onBack = { rootPageBack = true; selectedTab = 0 })
                     2 -> ReferralScreen(token = token!!, modifier = Modifier.padding(padding), onBack = { rootPageBack = true; selectedTab = 0 })
                     4 -> ProfileScreen(token!!, memberUsername, shopName, Modifier.padding(padding), onShopNameChange = { newName ->
@@ -568,6 +565,37 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         }
                         }
                         }
+                        // Home stays alive behind other root pages. Its horizontal
+                        // translation matches the existing 240 ms slide transition.
+                        HomeScreen(
+                            token = token!!,
+                            name = memberName,
+                            balance = balance,
+                            loading = loading,
+                            error = error,
+                            modifier = Modifier.fillMaxSize()
+                                .graphicsLayer { translationX = homeTranslationFraction * size.width }
+                                .padding(padding),
+                            isActive = selectedTab == 0,
+                            homeNavigationRequest = homeNavigationRequest,
+                            onCategoryScreenChange = { isCategoryScreen = it },
+                            onDeposit = { rootPageBack = false; selectedTab = 5 },
+                            onOpenHistory = { rootPageBack = false; selectedTab = 1 },
+                            onRefresh = {
+                                scope.launch {
+                                    loading = true
+                                    try {
+                                        val data = NcPulsaApi.dashboard(token!!)
+                                        memberName = data.optJSONObject("member")?.optString("name").orEmpty()
+                                        memberUsername = data.optJSONObject("member")?.optString("username").orEmpty()
+                                        shopName = prefs.getString("shop_name_" + memberUsername.lowercase(), "NC PULSA") ?: "NC PULSA"
+                                        balance = data.optLong("balance", 0L)
+                                        error = ""
+                                    } catch (e: Exception) { error = e.message ?: "Gagal memuat saldo." }
+                                    finally { loading = false }
+                                }
+                            }
+                        )
                     }
                 }
             }
@@ -866,7 +894,7 @@ private fun AuthScreen(
 }
 
 @Composable
-private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, homeNavigationRequest: Int, onCategoryScreenChange: (Boolean) -> Unit, onDeposit: () -> Unit, onOpenHistory: () -> Unit, onRefresh: () -> Unit) {
+private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, isActive: Boolean = true, homeNavigationRequest: Int, onCategoryScreenChange: (Boolean) -> Unit, onDeposit: () -> Unit, onOpenHistory: () -> Unit, onRefresh: () -> Unit) {
     val context = LocalContext.current
     val homeScrollState = rememberScrollState()
     val isHomeScrolled by remember { derivedStateOf { homeScrollState.value > 56 } }
@@ -1062,8 +1090,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     }
     // Refresh the member catalogue periodically so provider-health labels stay current.
     // This only reads NcPulsa's cached API data; the APK never calls Digiflazz directly.
-    LaunchedEffect(token, selectedCategory) {
-        if (token.isNullOrBlank() || selectedCategory == "Omni Pascabayar") return@LaunchedEffect
+    LaunchedEffect(token, selectedCategory, isActive) {
+        if (!isActive || token.isNullOrBlank() || selectedCategory == "Omni Pascabayar") return@LaunchedEffect
         while (true) {
             delay(5L * 60L * 1000L)
             productRefresh += 1
@@ -1073,7 +1101,8 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     // Keep catalog loading lazy, but make every category entry check a cheap,
     // member-scoped version before deciding whether the full list must be downloaded.
     // Cached rows are only for display; the server still validates every transaction.
-    LaunchedEffect(token, productRefresh, selectedCategory == "Omni Pascabayar") {
+    LaunchedEffect(token, productRefresh, selectedCategory == "Omni Pascabayar", isActive) {
+        if (!isActive) return@LaunchedEffect
         val categoryForCatalog = selectedCategory
         // Warm the member catalog as soon as HomeScreen opens. Menu navigation
         // does not restart this job, so a tap can use the already prepared list.
