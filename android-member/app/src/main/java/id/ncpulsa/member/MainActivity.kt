@@ -302,12 +302,12 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
     var error by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(if (openSupportChat) 6 else 0) }
     var rootPageBack by remember { mutableStateOf(false) }
+    var isCategoryScreen by remember { mutableStateOf(false) }
+    var isReceiptPreview by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTab != 0 && !isReceiptPreview) {
         rootPageBack = true
         selectedTab = 0
     }
-    var isCategoryScreen by remember { mutableStateOf(false) }
-    var isReceiptPreview by remember { mutableStateOf(false) }
     var homeNavigationRequest by remember { mutableIntStateOf(0) }
     var showContactDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
