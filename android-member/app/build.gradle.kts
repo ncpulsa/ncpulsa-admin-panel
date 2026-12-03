@@ -13,8 +13,8 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 35
-        versionCode = 121
-        versionName = "0.5.98"
+        versionCode = 122
+        versionName = "0.5.99"
     }
 
     signingConfigs {
@@ -81,4 +81,4 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 
-// v0.5.98: add consistent 280ms horizontal page transitions; preserve modal/sheet animations.
+// v0.5.99: tune page transitions to 240ms and reduce repeated history filtering work.
