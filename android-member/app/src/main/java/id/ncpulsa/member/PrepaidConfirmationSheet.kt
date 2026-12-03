@@ -71,14 +71,15 @@ internal fun PrepaidConfirmationSheet(
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = 560.dp)
-                .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
+                .padding(horizontal = 16.dp)
+                .navigationBarsPadding()
         ) {
             Column(
                 Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 18.dp, end = 18.dp, top = 2.dp),
+                    .padding(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 64.dp),
                 verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 Text(
@@ -122,7 +123,7 @@ internal fun PrepaidConfirmationSheet(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 18.dp, end = 18.dp, top = 9.dp, bottom = 8.dp)
+                    .padding(start = 0.dp, end = 0.dp, top = 9.dp, bottom = 8.dp)
             ) {
                 NcTransactionActionRow(
                     secondaryText = "BATAL",
