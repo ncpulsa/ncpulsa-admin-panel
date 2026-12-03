@@ -585,6 +585,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                             Button(
                                 onClick = {
                                     showContactDialog = false
+                                    rootPageBack = false
                                     selectedTab = 6
                                 },
                                 modifier = Modifier.fillMaxWidth()
