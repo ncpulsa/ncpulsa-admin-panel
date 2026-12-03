@@ -36,8 +36,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          KEEP="ncpulsa-member-release-v0.6.2-code125"
-          gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --paginate --jq ".artifacts[] | select(.name | startswith(\\"ncpulsa-member-\\")) | select(.name != \\"${KEEP}\\") | .id" |
+          gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --paginate --jq '.artifacts[] | select(.name | startswith("ncpulsa-member-")) | select(.name != "ncpulsa-member-release-v0.6.2-code125") | .id' |
           while read -r artifact_id; do
             [ -n "$artifact_id" ] || continue
             echo "Deleting obsolete NcPulsa artifact $artifact_id"
