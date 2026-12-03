@@ -109,7 +109,6 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Jangan mengubah provider, API, saldo, settlement, atau jalur transaksi saat mengubah layout UI.
 - Validasi lebar 320–360dp, font scale minimal 1.2x, serta navigasi gesture dan 3 tombol jika emulator/perangkat tersedia. Jangan mengklaim semua HP telah diuji tanpa pengujian nyata.
 
-**Versi sumber implementasi:** perubahan popup pada PR berjalan di Gradle `0.5.51 (74)`.
 
 ## 12. Standar alur produk Pulsa dan Paket Data (inline)
 
@@ -121,9 +120,9 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Pertahankan urutan produk dan aturan transaksi yang sudah ada; jangan mengubah provider/API/backend untuk perubahan UI ini.
 - Uji nomor valid, nomor tidak valid, perubahan operator, loading, daftar kosong, serta ukuran layar ringkas. Pastikan daftar produk tidak menutupi input nomor atau tombol navigasi.
 
-**Versi sumber implementasi saat ini:** Gradle `0.5.50 (73)`, sudah digabung ke `main`.
 
 ## 13. Area status bar dan navigation bar Android (wajib)
+
 - Latar kedua area sistem Android (status bar dan navigation bar) wajib memakai Teal NcPulsa `#17A2B8`, termasuk Android 15+ yang memaksa edge-to-edge.
 - Ikon jam, Wi-Fi, sinyal, baterai, dan tombol navigasi sistem harus memakai mode ikon terang di atas latar teal. Glyph sistem digambar Android; aplikasi hanya memilih mode terang/gelap, bukan tint warna bebas.
 - Gunakan edge-to-edge secara konsisten: gambar latar teal di belakang system bars, lalu letakkan seluruh konten aplikasi di dalam safe area dengan inset status bar dan navigation bar.
@@ -141,3 +140,39 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - The Firebase Google provider, Android package SHA-1/SHA-256 fingerprints, and OAuth Web Client ID must be configured in Firebase Console. Keep API keys and tokens out of source control and chat; set the server-side `FIREBASE_WEB_API_KEY` Worker variable.
 - Auth forms must use a scrollable layout with IME/keyboard insets so every focused input and submit action remains reachable while typing. Prefer top-aligned content on compact screens; do not vertically center a tall form behind the keyboard.
 - Validate compact width and enlarged font scale; CI compilation is not proof of physical-device keyboard behavior.
+
+
+## 14. Pencegahan salah versi dan salah build (wajib)
+
+Dokumen ini harus dibaca bersama `docs/ANDROID_APK_BUILD_RULES.md` dan `docs/ANDROID_VERSION_CATALOG.md`. Jika ada perbedaan informasi, gunakan urutan sumber kebenaran berikut sesuai tujuannya:
+1. `android-member/app/build.gradle.kts` = versi yang benar-benar akan dibangun dari source/branch tersebut.
+2. `docs/ANDROID_VERSION_CATALOG.md` = riwayat versi, status build, artifact, dan versi berikutnya yang sudah dicatat.
+3. `android-member/BASELINE.json` = metadata APK baseline yang secara eksplisit disetujui pengguna; bukan penentu source terbaru.
+4. Informasi versi dari chat/perangkat pengguna = bukti versi yang sedang dipakai pengguna, tetapi harus dicocokkan dengan source dan artifact sebelum disebut sebagai versi main atau baseline resmi.
+
+### Pemeriksaan wajib sebelum menyentuh versi
+- Baca katalog versi dan periksa `main` terbaru, Gradle, baseline, semua PR Android yang masih terbuka, serta workflow/artifact terbaru.
+- Catat versi tertinggi yang pernah dibangun, dibagikan, atau disetujui. Gunakan versionCode baru yang lebih tinggi dari nilai tertinggi tersebut, bukan hanya lebih tinggi dari angka di branch saat ini.
+- Periksa apakah PR lain sudah memakai atau memesan versionCode yang sama. VersionCode yang sudah dipakai pada branch/PR/build yang masih aktif tidak boleh dipakai ulang.
+- Jika versi pada `main`, PR, katalog, baseline, dan perangkat pengguna berbeda, hentikan perubahan versi dan dokumentasikan perbedaannya terlebih dahulu. Jangan menebak, menurunkan, atau menyamakan angka secara otomatis.
+- Untuk pekerjaan dokumentasi saja, jangan menaikkan versionName/versionCode aplikasi.
+
+### Aturan kenaikan versi
+- `versionCode` harus selalu naik satu arah dan tidak pernah digunakan ulang, termasuk setelah build gagal jika artifact/build tersebut pernah dibagikan atau dipakai untuk pengujian pengguna.
+- Rekomendasi normal: naikkan `versionCode` satu angka dari nilai tertinggi yang tercatat; `versionName` mengikuti pola rilis yang konsisten (patch/minor sesuai ruang lingkup perubahan).
+- Sebelum commit, pastikan hanya ada satu deklarasi valid untuk `versionName` dan `versionCode` di Gradle.
+- Jangan menentukan versi berdasarkan nama branch, nama file APK lama, nomor PR, atau asumsi dari percakapan.
+
+### Pemeriksaan akhir untuk mencegah APK tertukar
+- Catat dan cocokkan versi Gradle, metadata APK hasil `aapt dump badging`, source SHA, workflow run, artifact ID/nama, ukuran, serta checksum bila tersedia.
+- Artifact harus berasal dari source SHA yang sama dengan commit/PR yang dilaporkan. Jangan mengambil artifact dari run lain meskipun nama versinya sama.
+- Bedakan dengan jelas APK debug, release, release bertanda tangan, PR build, dan APK dari main. Jangan menyebut PR build sebagai rilis main.
+- Jangan mengirim APK jika versi, source SHA, signature, atau asal artifact tidak dapat diverifikasi.
+- Setelah pengguna mengonfirmasi APK tertentu berfungsi dan menyetujuinya sebagai patokan, catat statusnya di katalog. Perbarui `BASELINE.json` hanya setelah persetujuan eksplisit tersebut dan verifikasi artifact.
+- Setiap laporan build wajib menyebut: branch/PR, source SHA, versionName, versionCode, tipe APK, status CI, status verifikasi metadata/signature, artifact ID/nama, dan apakah sudah diuji di perangkat nyata.
+
+### Perlindungan fitur yang sudah berfungsi
+- Sebelum perubahan, catat layar/alur yang menjadi ruang lingkup dan fitur penting yang harus tetap utuh.
+- Jangan mengubah WebView Omni, JavaScript bridge, listener clipboard, deteksi/penangkapan kode pembayaran, navigasi Telkomsel, maupun alur pembayaran Omni tanpa izin eksplisit baru dari pengguna.
+- Jangan mengubah backend, API, D1, provider, transaksi, saldo, atau deployment produksi sebagai efek samping pekerjaan Android tanpa izin terpisah.
+- CI sukses tidak sama dengan uji fungsi di HP. Catat hasil uji perangkat secara terpisah dan jangan mengklaim fitur teruji jika belum dilakukan.
