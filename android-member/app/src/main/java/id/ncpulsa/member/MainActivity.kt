@@ -2682,6 +2682,15 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
     var showPrinterSettings by remember { mutableStateOf(false) }
     var receiptPreviewItemId by remember { mutableStateOf("") }
     LaunchedEffect(receiptPreviewItemId) { onReceiptPreviewChange(receiptPreviewItemId.isNotBlank()) }
+    BackHandler(enabled = receiptPreviewItemId.isNotBlank()) {
+        receiptPreviewItemId = ""
+        printerError = ""
+        pngMessage = ""
+    }
+    BackHandler(enabled = selectedDetailItemId.isNotBlank() && receiptPreviewItemId.isBlank()) {
+        selectedDetailItemId = ""
+        selectedDetailItem = null
+    }
     var pairedPrinters by remember { mutableStateOf(emptyList<PairedPrinter>()) }
     var selectedPrinterAddress by remember { mutableStateOf<String?>(null) }
     var printerSettingsMessage by remember { mutableStateOf("") }
