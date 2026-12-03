@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
@@ -1974,7 +1975,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         ) {
         if (omniReviewVisible) {
             OmniReviewScreen(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.9f)
                     .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
                 product = currentProduct,
                 paymentCode = destination,
@@ -4232,7 +4233,7 @@ private fun OmniReviewScreen(
         dragHandle = { BottomSheetDefaults.DragHandle(color = Color(0xFFD4DADD)) }
     ) {
     Column(
-        Modifier.fillMaxWidth().heightIn(max = 560.dp)
+        Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.9f)
             .padding(horizontal = 16.dp)
             .navigationBarsPadding()
     ) {
@@ -4411,7 +4412,7 @@ private fun PostpaidFlowScreen(
 
     val postpaidContent: @Composable () -> Unit = {
         Column(
-            if (reviewMode) Modifier.fillMaxWidth().heightIn(max = 560.dp).background(Page)
+            if (reviewMode) Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.9f).background(Page)
                 .padding(horizontal = 16.dp)
                 .navigationBarsPadding()
             else modifier.fillMaxSize().background(Page)
