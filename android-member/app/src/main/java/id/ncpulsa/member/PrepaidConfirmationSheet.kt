@@ -57,6 +57,7 @@ internal fun PrepaidConfirmationSheet(
     val insufficientBalance = !invalidPrice && (balance < price || serverInsufficientBalance)
     val shortage = (price - balance).coerceAtLeast(0L)
 
+    val maxPopupHeight = LocalConfiguration.current.screenHeightDp.dp * 0.9f
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -70,7 +71,7 @@ internal fun PrepaidConfirmationSheet(
         Column(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = 560.dp)
+                .heightIn(max = maxPopupHeight)
                 .padding(horizontal = 16.dp)
                 .navigationBarsPadding()
         ) {
