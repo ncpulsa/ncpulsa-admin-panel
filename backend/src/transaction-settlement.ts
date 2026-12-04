@@ -34,7 +34,7 @@ export async function settleTransaction(
       .bind(transactionId, now, transactionId, status, transactionId, now, transactionId),
     db.prepare('INSERT OR IGNORE INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,user_id,selling_price,"credit","transaction_refund",?,"Refund transaksi provider gagal",? FROM transactions WHERE id=? AND status="failed" AND updated_at=? AND NOT EXISTS(SELECT 1 FROM wallet_ledger WHERE reference_type="transaction_refund" AND reference_id=?) AND changes()=1')
       .bind(crypto.randomUUID(), transactionId, now, transactionId, now, transactionId),
-    db.prepare('INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at) SELECT ?,u.upline_id,t.id,CAST(t.profit*COALESCE(rl.commission_rate,0)/100 AS INTEGER),"approved",? FROM transactions t JOIN users u ON u.id=t.user_id LEFT JOIN reseller_levels rl ON rl.name=(SELECT level FROM users WHERE id=u.upline_id) WHERE t.id=? AND t.status="success" AND u.upline_id IS NOT NULL')
+    db.prepare('INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at) SELECT ?,u.upline_id,t.id,10,"approved",? FROM transactions t JOIN users u ON u.id=t.user_id WHERE t.id=? AND t.status="success" AND t.selling_price>=5000 AND u.upline_id IS NOT NULL')
       .bind(crypto.randomUUID(), now, transactionId)
   ]);
   const changed = Number(result[0]?.meta?.changes || 0) === 1;
