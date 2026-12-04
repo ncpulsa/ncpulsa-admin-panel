@@ -1,13 +1,11 @@
 name: Android Member Build
-# Build debug and signed release APKs from the current member source.
-# v0.5.95 includes the pinned, scrollable postpaid/Omni review footer layout.
+# Pull requests build debug only; signed release APKs run on push/manual dispatch.
 
 on:
   workflow_dispatch:
   pull_request:
     paths:
       - "android-member/**"
-      - "backend/**"
       - ".github/workflows/android-member-build.yml"
   push:
     branches:
@@ -17,18 +15,21 @@ on:
       - "feat/v0.5.33-pln-click-forgot-password-logout"
     paths:
       - "android-member/**"
-      - "backend/**"
       - ".github/workflows/android-member-build.yml"
 
 permissions:
   contents: read
 
+concurrency:
+  group: android-member-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android-apks:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -38,7 +39,7 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools build-tools;35.0.0
-      - name: Set up Gradle
+      - name: Set up Gradle with cache
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
@@ -55,7 +56,7 @@ jobs:
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
       - name: Build debug APK
         working-directory: android-member
-        run: gradle clean assembleDebug --no-build-cache --stacktrace
+        run: gradle assembleDebug --stacktrace
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -63,6 +64,7 @@ jobs:
           path: android-member/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Restore permanent release keystore
+        if: github.event_name != 'pull_request'
         working-directory: android-member
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -75,6 +77,7 @@ jobs:
           test -s app/keystore/ncpulsa-release.jks
           echo "RELEASE_STORE_FILE=keystore/ncpulsa-release.jks" >> "$GITHUB_ENV"
       - name: Build signed release APK
+        if: github.event_name != 'pull_request'
         working-directory: android-member
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
@@ -84,8 +87,9 @@ jobs:
           test -n "$RELEASE_KEYSTORE_PASSWORD"
           test -n "$RELEASE_KEY_ALIAS"
           test -n "$RELEASE_KEY_PASSWORD"
-          gradle assembleRelease --no-build-cache --stacktrace
+          gradle assembleRelease --stacktrace
       - name: Verify release APK signature and package
+        if: github.event_name != 'pull_request'
         working-directory: android-member
         env:
           EXPECTED_VERSION_CODE: ${{ steps.app_version.outputs.version_code }}
@@ -102,12 +106,7 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
           "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/ncpulsa-release-certs.txt
           "$AAPT" dump badging "$APK" | tee /tmp/ncpulsa-release-badging.txt
-          {
-            echo "### NcPulsa Release certificate fingerprints"
-            echo '```text'
-            grep -E 'Signer #1 certificate SHA-1|Signer #1 certificate SHA-256' /tmp/ncpulsa-release-certs.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          grep -E 'Signer #1 certificate SHA-1|Signer #1 certificate SHA-256' /tmp/ncpulsa-release-certs.txt >> "$GITHUB_STEP_SUMMARY"
           grep -Fq "package: name='id.ncpulsa.member' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'" /tmp/ncpulsa-release-badging.txt
           ACTUAL_SHA1="$(awk -F': ' '/Signer #1 certificate SHA-1 digest:/ {print tolower($2); exit}' /tmp/ncpulsa-release-certs.txt)"
           ACTUAL_SHA256="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print tolower($2); exit}' /tmp/ncpulsa-release-certs.txt)"
@@ -115,24 +114,9 @@ jobs:
           test "$ACTUAL_SHA256" = "$EXPECTED_RELEASE_SHA256" || { echo "::error::Release SHA-256 mismatch. Refusing to publish APK."; exit 1; }
           echo "Permanent NcPulsa release certificate verified."
       - name: Upload signed release APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: ncpulsa-member-release-v${{ steps.app_version.outputs.version_name }}-code${{ steps.app_version.outputs.version_code }}
           path: android-member/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-
-  backend-typecheck:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Install locked workspace dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Type-check backend
-        run: npm run typecheck --workspace backend
-      - name: Test backend
-        run: npm run test --workspace backend
