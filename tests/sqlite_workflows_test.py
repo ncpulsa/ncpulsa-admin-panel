@@ -72,11 +72,20 @@ class WorkflowTests(unittest.TestCase):
         now='2026-11-22T00:05:00.000Z'
         self.db.execute("INSERT INTO price_history(id,product_id,old_price,new_price,source,created_at,price_kind) VALUES('h1','p1',9000,9500,'provider_cost_sync',?,'cost')",(now,))
         self.assertEqual(self.db.execute("SELECT price_kind FROM price_history WHERE id='h1'").fetchone()[0],'cost')
-    def test_callback_commission_is_unique(self):
+    def test_fixed_referral_commission_requires_minimum_and_success(self):
         now='2026-11-22T00:03:00.000Z'
         self.db.execute("INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at) VALUES('tx1','u1','p1','ref1','0812',9000,10000,1000,'success',?,?)",(now,now))
-        self.db.execute("INSERT INTO commissions(id,user_id,transaction_id,amount,status,created_at) VALUES('c1','u2','tx1',100,'approved',?)",(now,))
-        self.db.execute("INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at) VALUES('c2','u2','tx1',100,'approved',?)",(now,))
+        self.db.execute("INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at) VALUES('tx2','u1','p1','ref2','0812',4000,4000,0,'success',?,?)",(now,now))
+        self.db.execute("INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at) VALUES('tx3','u1','p1','ref3','0812',9000,10000,1000,'failed',?,?)",(now,now))
+        commission_sql = """INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at)
+            SELECT ?,u.upline_id,t.id,10,'approved',? FROM transactions t JOIN users u ON u.id=t.user_id
+            WHERE t.id=? AND t.status='success' AND t.selling_price>=5000 AND u.upline_id IS NOT NULL"""
+        self.db.execute(commission_sql,('c1',now,'tx1'))
+        self.db.execute(commission_sql,('c2',now,'tx2'))
+        self.db.execute(commission_sql,('c3',now,'tx3'))
+        self.db.execute(commission_sql,('c4',now,'tx1'))
+        self.assertEqual(self.db.execute("SELECT amount FROM commissions WHERE transaction_id='tx1'").fetchone()[0],10)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM commissions WHERE transaction_id IN ('tx2','tx3')").fetchone()[0],0)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM commissions WHERE transaction_id='tx1'").fetchone()[0],1)
 
     def test_postpaid_inquiry_snapshot_is_unique_and_keeps_bill_amounts(self):
