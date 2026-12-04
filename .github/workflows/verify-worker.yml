@@ -13,9 +13,11 @@ on:
   pull_request:
     paths:
       - "backend/**"
+      - "frontend/**"
       - "database/**"
       - "package.json"
       - "package-lock.json"
+      - ".github/workflows/verify-worker.yml"
 
 permissions:
   contents: read
@@ -33,10 +35,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22.12.0
-      - name: Upgrade npm to 11.6.0
-        run: npm install --global npm@11.6.0
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
       - name: Frontend build
         run: npm run build -w frontend
       - name: Backend typecheck
