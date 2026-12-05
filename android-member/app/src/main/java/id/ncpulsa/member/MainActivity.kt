@@ -2519,12 +2519,13 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         centered("PRABAYAR")
         out.appendLine()
         field("IDPEL", receiptValue(transaction, "customer_no", "destination"))
-        // Digiflazz/provider SN may contain the customer name, tariff, power and kWh
-        // after the token, separated by '/'. Keep that original SN intact for display.
+        // Server SN format: TOKEN/NAMA/TARIF/DAYA/KWH.
+        // Show only the token under TOKEN/SN; map the remaining parts to their own fields.
         val serialNumber = receiptValue(transaction, "serial_number", "token", "pln_token")
-        val serialParts = serialNumber.split('/')
+        val serialParts = serialNumber.split('/').map { it.trim() }
+        val tokenOnly = serialParts.firstOrNull().orEmpty().ifBlank { "-" }
         val snCustomerName = serialParts.getOrNull(1).orEmpty()
-        val snTariffPower = serialParts.drop(2).take(2).filter { it.isNotBlank() }.joinToString(" / ")
+        val snTariffPower = serialParts.drop(2).take(2).filter { it.isNotBlank() }.joinToString("/")
         val snKwh = serialParts.lastOrNull()?.takeIf { it.contains("kwh", true) }.orEmpty()
         field("NAMA", receiptValue(transaction, "customer_name", "name").takeUnless { it == "-" } ?: snCustomerName.ifBlank { "-" })
         field("TRF/DAYA", receiptValue(transaction, "segment_power", "tariff", "power", "daya").takeUnless { it == "-" } ?: snTariffPower.ifBlank { "-" })
@@ -2545,30 +2546,16 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         out.appendLine()
         centered("-- TOKEN --")
         out.appendLine()
-        // Preserve the complete server SN. Wrap only at '/' separators where possible;
-        // never strip the customer name, tariff/power, or kWh suffix from the SN.
-        val snLines = mutableListOf<String>()
-        var currentSnLine = ""
-        serialNumber.split('/').forEach { segment ->
-            if (segment.length > width) {
-                if (currentSnLine.isNotBlank()) {
-                    snLines.add("$currentSnLine/")
-                    currentSnLine = ""
-                }
-                segment.chunked(width).forEachIndexed { index, chunk ->
-                    if (index < segment.chunked(width).lastIndex) snLines.add(chunk) else currentSnLine = chunk
-                }
-            } else {
-                val candidate = if (currentSnLine.isBlank()) segment else "$currentSnLine/$segment"
-                if (candidate.length <= width) currentSnLine = candidate
-                else {
-                    if (currentSnLine.isNotBlank()) snLines.add("$currentSnLine/")
-                    currentSnLine = segment
-                }
-            }
+        // Only the numeric token belongs in the TOKEN/SN section.
+        val tokenDigits = tokenOnly.filter { it.isDigit() }
+        val tokenLines = if (tokenDigits.length >= 16 && tokenOnly.all { it.isDigit() || it == '-' || it.isWhitespace() }) {
+            val groups = tokenDigits.chunked(4)
+            listOf(groups.take(3).joinToString("-"), groups.drop(3).joinToString("-")).filter { it.isNotBlank() }
+        } else {
+            val safeToken = tokenOnly
+            if (safeToken.length <= width) listOf(safeToken) else safeToken.chunked(width)
         }
-        if (currentSnLine.isNotBlank()) snLines.add(currentSnLine)
-        snLines.ifEmpty { listOf("-") }.forEach { centered(it) }
+        tokenLines.ifEmpty { listOf("-") }.forEach { centered(it) }
         out.appendLine()
         centered("Info Hubungi Call Center 123")
         centered("Atau Hubungi PLN Terdekat")
