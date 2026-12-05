@@ -2501,6 +2501,8 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         lines.drop(1).forEach { out.appendLine(" ".repeat(prefix.length) + it) }
     }
     fun money(value: Long?): String = formatPlnMoney(value)
+    fun receiptRupiah(value: Long): String =
+        "Rp " + NumberFormat.getNumberInstance(Locale("id", "ID")).format(value.coerceAtLeast(0L))
     val productName = transaction.optString("product_name", "")
     val productType = transaction.optString("product_type", "").lowercase()
     val isPostpaidType = productType in setOf("postpaid", "pascabayar", "pasca-bayar", "post paid")
@@ -2529,20 +2531,16 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         val snKwh = serialParts.lastOrNull()?.takeIf { it.contains("kwh", true) }.orEmpty()
         field("NAMA", receiptValue(transaction, "customer_name", "name").takeUnless { it == "-" } ?: snCustomerName.ifBlank { "-" })
         field("TRF/DAYA", receiptValue(transaction, "segment_power", "tariff", "power", "daya").takeUnless { it == "-" } ?: snTariffPower.ifBlank { "-" })
-        val nominal = receiptMoney(transaction, "nominal", "token_amount", "product_nominal", "amount") ?: parsePlnNominal(productName)
-        val adminBank = receiptMoney(transaction, "bank_admin", "admin_bank")
-        val subtotal = receiptMoney(transaction, "subtotal", "sub_total") ?: nominal?.plus(adminBank ?: 0L)
-        val totalBayar = finalPrice
-        val jasa = receiptMoney(transaction, "outlet_fee", "service_fee") ?: subtotal?.let { (price - it).coerceAtLeast(0L) }
-        field("NOMINAL", money(nominal))
-        field("RP TOKEN", money(nominal))
+        // Use the actual PLN token denomination, not a selling price that may include a markup.
+        val nominal = parsePlnNominal(productName)
+            ?: receiptMoney(transaction, "nominal", "token_amount", "product_nominal", "amount")
+            ?: price.coerceAtLeast(0L)
+        val totalBayar = nominal + adminFee.coerceAtLeast(0L)
+        field("NOMINAL", receiptRupiah(nominal))
         field("JML KWH", receiptValue(transaction, "kwh", "kwh_amount", "quantity_kwh").takeUnless { it == "-" } ?: snKwh.ifBlank { "-" })
-        field("ADM BANK", money(adminBank))
-        field("SUB TOTAL", money(subtotal))
+        if (adminFee > 0L) field("ADMIN PPOB", receiptRupiah(adminFee))
         out.appendLine("-".repeat(width))
-        field("JASA OUTLET", money(jasa))
-        if (adminFee > 0L) field("ADMIN PPOB", rupiah(adminFee))
-        field("TOTAL BAYAR", money(totalBayar))
+        field("TOTAL BAYAR", receiptRupiah(totalBayar))
         out.appendLine()
         centered("-- TOKEN --")
         out.appendLine()
@@ -2617,7 +2615,7 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
     val tokenHeading = lines.indexOf("-- TOKEN --")
     val tokenLineIndices = if (tokenHeading >= 0) (tokenHeading + 2)..(tokenHeading + 3) else IntRange.EMPTY
     val normalHeight = 29f
-    val tokenHeight = 55f
+    val tokenHeight = 68f
     val contentHeight = lines.indices.sumOf { if (it in tokenLineIndices) tokenHeight.toDouble() else normalHeight.toDouble() }.toFloat()
     val height = (padding * 2 + contentHeight).toInt().coerceAtLeast(200)
     return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
@@ -2626,7 +2624,7 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
         var y = padding
         lines.forEachIndexed { index, line ->
             val isTokenLine = index in tokenLineIndices && line.isNotBlank()
-            paint.textSize = if (isTokenLine) 40f else 20f
+            paint.textSize = if (isTokenLine) 52f else 20f
             paint.typeface = Typeface.create(Typeface.MONOSPACE, if (isTokenLine) Typeface.BOLD else Typeface.NORMAL)
             val x = if (isTokenLine) (width - paint.measureText(line)) / 2f else padding
             y += if (isTokenLine) 38f else 24f
@@ -2823,6 +2821,27 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             }
             val adminFeeOptions = listOf(0, 1000, 1600, 1800, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6500, 7500, 10000, 12500, 15000)
             val receiptPreviewText = formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
+            val receiptPreviewRichText = androidx.compose.ui.text.buildAnnotatedString {
+                append(receiptPreviewText)
+                val previewLines = receiptPreviewText.split('\n')
+                val tokenHeadingIndex = previewLines.indexOf("-- TOKEN --")
+                if (tokenHeadingIndex >= 0) {
+                    var characterOffset = 0
+                    previewLines.forEachIndexed { lineIndex, line ->
+                        if (lineIndex in (tokenHeadingIndex + 2)..(tokenHeadingIndex + 3) && line.isNotBlank()) {
+                            addStyle(
+                                androidx.compose.ui.text.SpanStyle(
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                characterOffset,
+                                characterOffset + line.length
+                            )
+                        }
+                        characterOffset += line.length + 1
+                    }
+                }
+            }
             val receiptLineCount = receiptPreviewText.lineSequence().count().coerceAtLeast(1)
             val receiptLineHeightDp = if (paperColumns >= 48) 14 else 16
             val receiptPaperMinHeight = (receiptLineCount * receiptLineHeightDp + 44).dp
@@ -2859,7 +2878,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             color = Color.White, shape = TornReceiptShape(), shadowElevation = 8.dp
                         ) {
                             Text(
-                                receiptPreviewText,
+                                receiptPreviewRichText,
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp),
                                 color = Color(0xFF303030), fontFamily = FontFamily.Monospace,
                                 fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
