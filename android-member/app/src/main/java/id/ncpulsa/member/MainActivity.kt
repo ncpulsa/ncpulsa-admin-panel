@@ -2833,7 +2833,6 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             addStyle(
                                 androidx.compose.ui.text.SpanStyle(
                                     fontSize = 16.sp,
-                                    lineHeight = 19.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 ),
                                 characterOffset,
