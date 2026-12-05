@@ -2617,7 +2617,7 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
     val tokenHeading = lines.indexOf("-- TOKEN --")
     val tokenLineIndices = if (tokenHeading >= 0) (tokenHeading + 2)..(tokenHeading + 3) else IntRange.EMPTY
     val normalHeight = 29f
-    val tokenHeight = 47f
+    val tokenHeight = 55f
     val contentHeight = lines.indices.sumOf { if (it in tokenLineIndices) tokenHeight.toDouble() else normalHeight.toDouble() }.toFloat()
     val height = (padding * 2 + contentHeight).toInt().coerceAtLeast(200)
     return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
@@ -2626,7 +2626,7 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
         var y = padding
         lines.forEachIndexed { index, line ->
             val isTokenLine = index in tokenLineIndices && line.isNotBlank()
-            paint.textSize = if (isTokenLine) 34f else 20f
+            paint.textSize = if (isTokenLine) 40f else 20f
             paint.typeface = Typeface.create(Typeface.MONOSPACE, if (isTokenLine) Typeface.BOLD else Typeface.NORMAL)
             val x = if (isTokenLine) (width - paint.measureText(line)) / 2f else padding
             y += if (isTokenLine) 38f else 24f
