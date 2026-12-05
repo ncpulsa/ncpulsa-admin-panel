@@ -2519,8 +2519,15 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         centered("PRABAYAR")
         out.appendLine()
         field("IDPEL", receiptValue(transaction, "customer_no", "destination"))
-        field("NAMA", receiptValue(transaction, "customer_name", "name"))
-        field("TRF/DAYA", receiptValue(transaction, "segment_power", "tariff", "power", "daya"))
+        // Digiflazz/provider SN may contain the customer name, tariff, power and kWh
+        // after the token, separated by '/'. Keep that original SN intact for display.
+        val serialNumber = receiptValue(transaction, "serial_number", "token", "pln_token")
+        val serialParts = serialNumber.split('/')
+        val snCustomerName = serialParts.getOrNull(1).orEmpty()
+        val snTariffPower = serialParts.drop(2).take(2).filter { it.isNotBlank() }.joinToString(" / ")
+        val snKwh = serialParts.lastOrNull()?.takeIf { it.contains("kwh", true) }.orEmpty()
+        field("NAMA", receiptValue(transaction, "customer_name", "name").takeUnless { it == "-" } ?: snCustomerName.ifBlank { "-" })
+        field("TRF/DAYA", receiptValue(transaction, "segment_power", "tariff", "power", "daya").takeUnless { it == "-" } ?: snTariffPower.ifBlank { "-" })
         val nominal = receiptMoney(transaction, "nominal", "token_amount", "product_nominal", "amount") ?: parsePlnNominal(productName)
         val adminBank = receiptMoney(transaction, "bank_admin", "admin_bank")
         val subtotal = receiptMoney(transaction, "subtotal", "sub_total") ?: nominal?.plus(adminBank ?: 0L)
@@ -2528,7 +2535,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         val jasa = receiptMoney(transaction, "outlet_fee", "service_fee") ?: subtotal?.let { (price - it).coerceAtLeast(0L) }
         field("NOMINAL", money(nominal))
         field("RP TOKEN", money(nominal))
-        field("JML KWH", receiptValue(transaction, "kwh", "kwh_amount", "quantity_kwh"))
+        field("JML KWH", receiptValue(transaction, "kwh", "kwh_amount", "quantity_kwh").takeUnless { it == "-" } ?: snKwh.ifBlank { "-" })
         field("ADM BANK", money(adminBank))
         field("SUB TOTAL", money(subtotal))
         out.appendLine("-".repeat(width))
@@ -2538,13 +2545,30 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         out.appendLine()
         centered("-- TOKEN --")
         out.appendLine()
-        val token = receiptValue(transaction, "serial_number", "token", "pln_token")
-        val tokenDigits = token.filter { it.isDigit() }
-        val tokenParts = if (tokenDigits.length >= 16 && token.all { it.isDigit() || it == '-' || it.isWhitespace() }) {
-            val groups = tokenDigits.chunked(4)
-            listOf(groups.take(2).joinToString("-"), groups.drop(2).joinToString("-"))
-        } else token.chunked(16)
-        tokenParts.forEach { centered(it) }
+        // Preserve the complete server SN. Wrap only at '/' separators where possible;
+        // never strip the customer name, tariff/power, or kWh suffix from the SN.
+        val snLines = mutableListOf<String>()
+        var currentSnLine = ""
+        serialNumber.split('/').forEach { segment ->
+            if (segment.length > width) {
+                if (currentSnLine.isNotBlank()) {
+                    snLines.add("$currentSnLine/")
+                    currentSnLine = ""
+                }
+                segment.chunked(width).forEachIndexed { index, chunk ->
+                    if (index < segment.chunked(width).lastIndex) snLines.add(chunk) else currentSnLine = chunk
+                }
+            } else {
+                val candidate = if (currentSnLine.isBlank()) segment else "$currentSnLine/$segment"
+                if (candidate.length <= width) currentSnLine = candidate
+                else {
+                    if (currentSnLine.isNotBlank()) snLines.add("$currentSnLine/")
+                    currentSnLine = segment
+                }
+            }
+        }
+        if (currentSnLine.isNotBlank()) snLines.add(currentSnLine)
+        snLines.ifEmpty { listOf("-") }.forEach { centered(it) }
         out.appendLine()
         centered("Info Hubungi Call Center 123")
         centered("Atau Hubungi PLN Terdekat")
@@ -2841,31 +2865,20 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         .padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(13.dp)
                 ) {
-                    Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                    Text("Preview Struk :", color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().widthIn(max = 340.dp).heightIn(min = receiptPaperMinHeight),
+                            color = Color.White, shape = TornReceiptShape(), shadowElevation = 8.dp
                         ) {
-                            Text(receiptKindLabel, color = Blue, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                             Text(
-                                receiptItem.optString("product_name", "Transaksi"),
-                                color = Navy,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
+                                receiptPreviewText,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp),
+                                color = Color(0xFF303030), fontFamily = FontFamily.Monospace,
+                                fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
+                                lineHeight = if (paperColumns >= 48) 14.sp else 16.sp
                             )
                         }
-                    }
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).widthIn(max = 480.dp).heightIn(min = receiptPaperMinHeight),
-                        color = Color(0xFFFFFEFC), shape = TornReceiptShape(), shadowElevation = 12.dp
-                    ) {
-                        Text(
-                            receiptPreviewText,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 22.dp),
-                            color = Color(0xFF303030), fontFamily = FontFamily.Monospace,
-                            fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
-                            lineHeight = if (paperColumns >= 48) 14.sp else 16.sp
-                        )
                     }
                     Surface(
                         color = Color(0xFFE4F7F9), shape = RoundedCornerShape(16.dp),
