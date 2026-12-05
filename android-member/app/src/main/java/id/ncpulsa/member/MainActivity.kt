@@ -2832,8 +2832,17 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         if (lineIndex in (tokenHeadingIndex + 2)..(tokenHeadingIndex + 3) && line.isNotBlank()) {
                             addStyle(
                                 androidx.compose.ui.text.SpanStyle(
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.ExtraBold
+                                    // Match ESC/POS double-width/double-height token emphasis.
+                                    fontSize = if (paperColumns >= 48) 19.sp else 22.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-1.5).sp
+                                ),
+                                characterOffset,
+                                characterOffset + line.length
+                            )
+                            addStyle(
+                                androidx.compose.ui.text.ParagraphStyle(
+                                    lineHeight = if (paperColumns >= 48) 22.sp else 25.sp
                                 ),
                                 characterOffset,
                                 characterOffset + line.length
@@ -2875,12 +2884,12 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                     Text("Preview Struk :", color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                         Surface(
-                            modifier = Modifier.fillMaxWidth(0.78f).widthIn(max = 360.dp).heightIn(min = receiptPaperMinHeight),
+                            modifier = Modifier.fillMaxWidth(0.98f).widthIn(max = 360.dp).heightIn(min = receiptPaperMinHeight),
                             color = Color.White, shape = TornReceiptShape(), shadowElevation = 8.dp
                         ) {
                             Text(
                                 receiptPreviewRichText,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 24.dp),
                                 color = Color(0xFF303030), fontFamily = FontFamily.Monospace,
                                 fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
                                 lineHeight = if (paperColumns >= 48) 14.sp else 16.sp
