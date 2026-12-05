@@ -2868,7 +2868,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                     Text("Preview Struk :", color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                         Surface(
-                            modifier = Modifier.fillMaxWidth().widthIn(max = 340.dp).heightIn(min = receiptPaperMinHeight),
+                            modifier = Modifier.fillMaxWidth(0.78f).widthIn(max = 360.dp).heightIn(min = receiptPaperMinHeight),
                             color = Color.White, shape = TornReceiptShape(), shadowElevation = 8.dp
                         ) {
                             Text(
