@@ -2547,15 +2547,19 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         // Only the numeric token belongs in the TOKEN/SN section.
         val tokenDigits = tokenOnly.filter { it.isDigit() }
         val tokenLines = if (tokenDigits.length >= 16 && tokenOnly.all { it.isDigit() || it == '-' || it.isWhitespace() }) {
-            val groups = tokenDigits.chunked(4)
-            // Double-width printer text fits 2 groups on 24/32-column paper,
-            // and 3 groups on 48-column paper. Preview uses these exact same lines.
-            val groupsPerLine = if (width <= 32) 2 else 3
-            groups.chunked(groupsPerLine).map { it.joinToString("-") }
+            // Always use exactly two balanced lines at most. Keep 4-digit separators
+            // while avoiding extra wrapping on narrow thermal paper.
+            val halfSize = (tokenDigits.length + 1) / 2
+            listOf(tokenDigits.take(halfSize), tokenDigits.drop(halfSize))
+                .filter { it.isNotBlank() }
+                .map { half -> half.chunked(4).joinToString("-") }
         } else {
-            val safeToken = tokenOnly
-            val maxChars = if (width <= 32) 12 else 24
-            safeToken.chunked(maxChars)
+            val safeToken = tokenOnly.filterNot(Char::isWhitespace)
+            if (safeToken.length <= 2) listOf(safeToken)
+            else {
+                val splitAt = (safeToken.length + 1) / 2
+                listOf(safeToken.take(splitAt), safeToken.drop(splitAt)).filter { it.isNotBlank() }
+            }
         }
         tokenLines.filter { it.isNotBlank() }.ifEmpty { listOf("-") }.forEach { centered(it) }
         out.appendLine()
