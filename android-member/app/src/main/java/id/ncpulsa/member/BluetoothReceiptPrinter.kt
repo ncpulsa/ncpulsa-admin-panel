@@ -84,7 +84,7 @@ object BluetoothReceiptPrinter {
         // sama seperti yang terlihat pada preview aplikasi.
         val cp437 = Charset.forName("CP437")
         val lines = receipt.trimEnd().split('\n')
-        val tokenHeading = lines.indexOf("-- TOKEN --")
+        val tokenHeading = lines.indexOfFirst { it.trim() == "-- TOKEN --" }
         val tokenLineIndices = if (tokenHeading >= 0) {
             val tokenStart = tokenHeading + 2
             val tokenEnd = (tokenStart until lines.size).firstOrNull { lines[it].isBlank() } ?: lines.size
