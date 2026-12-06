@@ -2616,7 +2616,7 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
     }
     val lines = receipt.trimEnd().split("\n")
-    val tokenHeading = lines.indexOf("-- TOKEN --")
+    val tokenHeading = lines.indexOfFirst { it.trim() == "-- TOKEN --" }
     val tokenLineIndices = if (tokenHeading >= 0) {
         val tokenStart = tokenHeading + 2
         val tokenEnd = (tokenStart until lines.size).firstOrNull { lines[it].isBlank() } ?: lines.size
@@ -2633,7 +2633,7 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
         lines.forEachIndexed { index, line ->
             val isTokenLine = index in tokenLineIndices && line.isNotBlank()
             paint.textSize = if (isTokenLine) 52f else 20f
-            paint.typeface = Typeface.create(Typeface.MONOSPACE, if (isTokenLine) Typeface.BLACK else Typeface.NORMAL)
+            paint.typeface = Typeface.create(Typeface.MONOSPACE, if (isTokenLine) Typeface.BOLD else Typeface.NORMAL)
             val drawLine = if (isTokenLine) line.trim() else line
             val x = if (isTokenLine) (width - paint.measureText(drawLine)) / 2f else padding
             y += if (isTokenLine) 55f else 24f
@@ -2831,7 +2831,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             val adminFeeOptions = listOf(0, 1000, 1600, 1800, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6500, 7500, 10000, 12500, 15000)
             val receiptPreviewText = formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
             val receiptPreviewLines = receiptPreviewText.split('\n')
-            val tokenHeadingIndex = receiptPreviewLines.indexOf("-- TOKEN --")
+            val tokenHeadingIndex = receiptPreviewLines.indexOfFirst { it.trim() == "-- TOKEN --" }
             val tokenPreviewStart = if (tokenHeadingIndex >= 0) tokenHeadingIndex + 2 else -1
             val tokenPreviewEnd = if (tokenPreviewStart >= 0) {
                 (tokenPreviewStart until receiptPreviewLines.size).firstOrNull { receiptPreviewLines[it].isBlank() }
