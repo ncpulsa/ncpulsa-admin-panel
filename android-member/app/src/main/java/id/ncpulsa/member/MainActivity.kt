@@ -2548,12 +2548,16 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         val tokenDigits = tokenOnly.filter { it.isDigit() }
         val tokenLines = if (tokenDigits.length >= 16 && tokenOnly.all { it.isDigit() || it == '-' || it.isWhitespace() }) {
             val groups = tokenDigits.chunked(4)
-            listOf(groups.take(3).joinToString("-"), groups.drop(3).joinToString("-")).filter { it.isNotBlank() }
+            // Double-width printer text fits 2 groups on 24/32-column paper,
+            // and 3 groups on 48-column paper. Preview uses these exact same lines.
+            val groupsPerLine = if (width <= 32) 2 else 3
+            groups.chunked(groupsPerLine).map { it.joinToString("-") }
         } else {
             val safeToken = tokenOnly
-            if (safeToken.length <= width) listOf(safeToken) else safeToken.chunked(width)
+            val maxChars = if (width <= 32) 12 else 24
+            safeToken.chunked(maxChars)
         }
-        tokenLines.ifEmpty { listOf("-") }.forEach { centered(it) }
+        tokenLines.filter { it.isNotBlank() }.ifEmpty { listOf("-") }.forEach { centered(it) }
         out.appendLine()
         centered("Info Hubungi Call Center 123")
         centered("Atau Hubungi PLN Terdekat")
@@ -2613,9 +2617,13 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
     }
     val lines = receipt.trimEnd().split("\n")
     val tokenHeading = lines.indexOf("-- TOKEN --")
-    val tokenLineIndices = if (tokenHeading >= 0) (tokenHeading + 2)..(tokenHeading + 3) else IntRange.EMPTY
+    val tokenLineIndices = if (tokenHeading >= 0) {
+        val tokenStart = tokenHeading + 2
+        val tokenEnd = (tokenStart until lines.size).firstOrNull { lines[it].isBlank() } ?: lines.size
+        tokenStart until tokenEnd
+    } else IntRange.EMPTY
     val normalHeight = 29f
-    val tokenHeight = 62f
+    val tokenHeight = 78f
     val contentHeight = lines.indices.sumOf { if (it in tokenLineIndices) tokenHeight.toDouble() else normalHeight.toDouble() }.toFloat()
     val height = (padding * 2 + contentHeight).toInt().coerceAtLeast(200)
     return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
@@ -2624,13 +2632,13 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
         var y = padding
         lines.forEachIndexed { index, line ->
             val isTokenLine = index in tokenLineIndices && line.isNotBlank()
-            paint.textSize = if (isTokenLine) 44f else 20f
-            paint.typeface = Typeface.create(Typeface.MONOSPACE, if (isTokenLine) Typeface.BOLD else Typeface.NORMAL)
+            paint.textSize = if (isTokenLine) 52f else 20f
+            paint.typeface = Typeface.create(Typeface.MONOSPACE, if (isTokenLine) Typeface.BLACK else Typeface.NORMAL)
             val drawLine = if (isTokenLine) line.trim() else line
             val x = if (isTokenLine) (width - paint.measureText(drawLine)) / 2f else padding
-            y += if (isTokenLine) 38f else 24f
+            y += if (isTokenLine) 55f else 24f
             canvas.drawText(drawLine, x.coerceAtLeast(padding), y, paint)
-            y += if (isTokenLine) 9f else 5f
+            y += if (isTokenLine) 15f else 5f
         }
     }
 }
@@ -2822,39 +2830,29 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             }
             val adminFeeOptions = listOf(0, 1000, 1600, 1800, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6500, 7500, 10000, 12500, 15000)
             val receiptPreviewText = formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
-            val receiptPreviewRichText = androidx.compose.ui.text.buildAnnotatedString {
-                append(receiptPreviewText)
-                val previewLines = receiptPreviewText.split('\n')
-                val tokenHeadingIndex = previewLines.indexOf("-- TOKEN --")
-                if (tokenHeadingIndex >= 0) {
-                    var characterOffset = 0
-                    previewLines.forEachIndexed { lineIndex, line ->
-                        if (lineIndex in (tokenHeadingIndex + 2)..(tokenHeadingIndex + 3) && line.isNotBlank()) {
-                            addStyle(
-                                androidx.compose.ui.text.SpanStyle(
-                                    // Match ESC/POS double-width/double-height token emphasis.
-                                    fontSize = if (paperColumns >= 48) 19.sp else 22.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = (-1.5).sp
-                                ),
-                                characterOffset,
-                                characterOffset + line.length
-                            )
-                            addStyle(
-                                androidx.compose.ui.text.ParagraphStyle(
-                                    lineHeight = if (paperColumns >= 48) 22.sp else 25.sp
-                                ),
-                                characterOffset,
-                                characterOffset + line.length
-                            )
-                        }
-                        characterOffset += line.length + 1
-                    }
-                }
-            }
+            val receiptPreviewLines = receiptPreviewText.split('\n')
+            val tokenHeadingIndex = receiptPreviewLines.indexOf("-- TOKEN --")
+            val tokenPreviewStart = if (tokenHeadingIndex >= 0) tokenHeadingIndex + 2 else -1
+            val tokenPreviewEnd = if (tokenPreviewStart >= 0) {
+                (tokenPreviewStart until receiptPreviewLines.size).firstOrNull { receiptPreviewLines[it].isBlank() }
+                    ?: receiptPreviewLines.size
+            } else -1
+            val previewBeforeToken = if (tokenPreviewStart >= 0) {
+                receiptPreviewLines.take(tokenPreviewStart).joinToString("\n")
+            } else receiptPreviewText
+            val previewTokenLines = if (tokenPreviewStart >= 0 && tokenPreviewEnd > tokenPreviewStart) {
+                receiptPreviewLines.subList(tokenPreviewStart, tokenPreviewEnd).filter { it.isNotBlank() }
+            } else emptyList()
+            val previewAfterToken = if (tokenPreviewStart >= 0) {
+                receiptPreviewLines.drop(tokenPreviewEnd).joinToString("\n")
+            } else ""
             val receiptLineCount = receiptPreviewText.lineSequence().count().coerceAtLeast(1)
             val receiptLineHeightDp = if (paperColumns >= 48) 14 else 16
-            val receiptPaperMinHeight = (receiptLineCount * receiptLineHeightDp + 44).dp
+            val tokenPreviewLineHeightDp = if (paperColumns >= 48) 36 else 39
+            val receiptPaperMinHeight = (
+                receiptLineCount * receiptLineHeightDp +
+                    previewTokenLines.size * (tokenPreviewLineHeightDp - receiptLineHeightDp) + 44
+            ).dp
             Column(modifier.fillMaxSize().background(Page).statusBarsPadding()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -2887,13 +2885,50 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             modifier = Modifier.fillMaxWidth(0.98f).widthIn(max = 360.dp).heightIn(min = receiptPaperMinHeight),
                             color = Color.White, shape = TornReceiptShape(), shadowElevation = 8.dp
                         ) {
-                            Text(
-                                receiptPreviewRichText,
+                            Column(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 24.dp),
-                                color = Color(0xFF303030), fontFamily = FontFamily.Monospace,
-                                fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
-                                lineHeight = if (paperColumns >= 48) 14.sp else 16.sp
-                            )
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    previewBeforeToken,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = Color(0xFF303030),
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
+                                    lineHeight = if (paperColumns >= 48) 14.sp else 16.sp
+                                )
+                                if (previewTokenLines.isNotEmpty()) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        previewTokenLines.forEach { tokenLine ->
+                                            Text(
+                                                tokenLine.trim(),
+                                                modifier = Modifier.fillMaxWidth(),
+                                                color = Color.Black,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = if (paperColumns >= 48) 29.sp else 31.sp,
+                                                fontWeight = FontWeight.Black,
+                                                letterSpacing = (-1.2).sp,
+                                                lineHeight = if (paperColumns >= 48) 35.sp else 38.sp,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        previewAfterToken,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        color = Color(0xFF303030),
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
+                                        lineHeight = if (paperColumns >= 48) 14.sp else 16.sp
+                                    )
+                                }
+                            }
                         }
                     }
                     Surface(
