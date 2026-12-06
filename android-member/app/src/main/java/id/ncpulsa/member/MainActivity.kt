@@ -763,6 +763,8 @@ private fun AuthScreen(
         }
     }
     var registerMode by remember { mutableStateOf(false) }
+    var termsAccepted by remember { mutableStateOf(false) }
+    var showAuthTerms by remember { mutableStateOf(false) }
     var forgotMode by remember { mutableStateOf(false) }
     var resetStep by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
@@ -776,6 +778,11 @@ private fun AuthScreen(
     var recoveryBusy by remember { mutableStateOf(false) }
     var recoveryMessage by remember { mutableStateOf("") }
     val recoveryScope = rememberCoroutineScope()
+
+    if (showAuthTerms) {
+        TermsConditionsScreen(onBack = { showAuthTerms = false })
+        return
+    }
 
     Column(
         Modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 20.dp),
@@ -839,13 +846,18 @@ private fun AuthScreen(
                         OutlinedTextField(phone, { phone = it }, label = { Text("Nomor HP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         OutlinedTextField(email, { email = it }, label = { Text("Email (opsional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         OutlinedTextField(referralCode, { referralCode = it.filter(Char::isDigit).take(6) }, label = { Text("Kode referral", maxLines = 1, softWrap = false) }, supportingText = { Text("Masukkan 6 angka kode dari pengundang") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        Row(Modifier.fillMaxWidth().clickable { termsAccepted = !termsAccepted }, verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = termsAccepted, onCheckedChange = { termsAccepted = it })
+                            Text("Saya menyetujui", color = Navy, fontSize = 12.sp)
+                            TextButton(onClick = { showAuthTerms = true }) { Text("Syarat dan Ketentuan", fontSize = 12.sp) }
+                        }
                     }
                     OutlinedTextField(username, { username = it }, label = { Text(if (registerMode) "Username" else "Username / HP / Email", maxLines = 1, softWrap = false) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
                     if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
                     Button(
                         onClick = { if (registerMode) onRegister(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim()) else onLogin(username.trim(), password) },
-                        enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank())),
+                        enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank() && termsAccepted)),
                         modifier = Modifier.fillMaxWidth().height(50.dp)
                     ) {
                         if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
@@ -882,7 +894,7 @@ private fun AuthScreen(
                         if (googleError.isNotBlank()) Text(googleError, color = Color(0xFFB42318), fontSize = 11.sp)
                     }
                     if (!registerMode) TextButton(onClick = { forgotMode = true; email = ""; recoveryMessage = "" }) { Text("Lupa password?") }
-                    TextButton(onClick = { registerMode = !registerMode }) {
+                    TextButton(onClick = { registerMode = !registerMode; termsAccepted = false }) {
                         Text(if (registerMode) "Sudah punya akun? Masuk" else "Belum punya akun? Daftar")
                     }
                 }
