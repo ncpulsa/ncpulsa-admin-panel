@@ -93,9 +93,10 @@ object BluetoothReceiptPrinter {
         lines.forEachIndexed { index, line ->
             val isTokenLine = index in tokenLineIndices && line.isNotBlank()
             if (isTokenLine) {
-                // ESC/POS: bold + double width/height; center token independently of normal text.
+                // ESC/POS: bold + double height. Keep normal width so both
+                // balanced token lines fit even on narrow 24-column printers.
                 output.write(byteArrayOf(0x1B, 0x61, 0x01))
-                output.write(byteArrayOf(0x1B, 0x21, 0x38))
+                output.write(byteArrayOf(0x1B, 0x21, 0x18))
                 output.write(byteArrayOf(0x1B, 0x45, 0x01))
                 output.write(line.trim().toByteArray(cp437))
             } else {
