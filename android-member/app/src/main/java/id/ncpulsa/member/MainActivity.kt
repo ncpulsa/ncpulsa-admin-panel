@@ -2886,7 +2886,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                     Text("Preview Struk :", color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                         Surface(
-                            modifier = Modifier.fillMaxWidth(0.98f).widthIn(max = 360.dp).heightIn(min = receiptPaperMinHeight),
+                            modifier = Modifier.fillMaxWidth(0.76f).widthIn(max = 360.dp).heightIn(min = receiptPaperMinHeight),
                             color = Color.White, shape = TornReceiptShape(), shadowElevation = 8.dp
                         ) {
                             Column(
@@ -2895,7 +2895,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                             ) {
                                 Text(
                                     previewBeforeToken,
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.width(IntrinsicSize.Max),
                                     color = Color(0xFF303030),
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
@@ -2925,7 +2925,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                                     }
                                     Text(
                                         previewAfterToken,
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier.width(IntrinsicSize.Max),
                                         color = Color(0xFF303030),
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
