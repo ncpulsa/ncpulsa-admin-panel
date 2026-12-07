@@ -209,3 +209,10 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Preserve hyphens (`-`) as separators between four-digit groups. For a 20-digit token, print three groups (12 digits) on line one and two groups (8 digits) on line two, for example `1234-5678-9012` then `3456-7890`. Do not remove or alter digits or the hyphens within groups. Center both lines, use large bold text, and keep each line within the supported paper width.
 - Preserve all 20 digits and their order. The receipt preview and thermal printer output must use the same line split.
 - Other token lengths must wrap automatically into no more than two lines without dropping digits. Verify on preview and a physical printer before claiming printer-test success.
+
+
+## 21. Receipt preview paper proportions
+- In the Android receipt preview, render the paper narrower and taller-looking rather than stretching it across the screen.
+- Cap the visual preview width at 340 dp and center it horizontally; let height continue to follow receipt content length.
+- This is a preview-only presentation change and must not alter physical printer paper width, Bluetooth print sizing, receipt content, or PLN token wrapping.
+- Check the centered preview on both compact and larger phone screens for clipping and readability.
