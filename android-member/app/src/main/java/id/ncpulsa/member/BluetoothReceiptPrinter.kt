@@ -1,6 +1,7 @@
 package id.ncpulsa.member
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
@@ -15,6 +16,8 @@ import java.util.UUID
 
 data class PairedPrinter(val name: String, val address: String)
 
+// Permission is checked by requireConnectPermission() before each Bluetooth operation.
+@SuppressLint("MissingPermission")
 object BluetoothReceiptPrinter {
     @Volatile private var activeSocket: BluetoothSocket? = null
     @Volatile private var activeAddress: String? = null
