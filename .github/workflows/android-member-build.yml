@@ -62,6 +62,7 @@ jobs:
           name: ncpulsa-member-debug-v${{ steps.app_version.outputs.version_name }}-code${{ steps.app_version.outputs.version_code }}
           path: android-member/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 3
       - name: Restore permanent release keystore
         if: github.event_name != 'pull_request'
         working-directory: android-member
@@ -124,6 +125,7 @@ jobs:
           name: ncpulsa-member-release-v${{ steps.app_version.outputs.version_name }}-code${{ steps.app_version.outputs.version_code }}
           path: android-member/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+          retention-days: 3
 
   backend-typecheck:
     runs-on: ubuntu-latest
