@@ -124,3 +124,27 @@ It creates the `Kasir` role and seven permission codes. The role is granted only
 The following remain unassigned to Kasir: `cashiers.manage`, `cashier.reports.all`, and `cashier.audit.read`.
 
 The migration is committed only to this development branch. It has not been run against local, staging, preview, or production D1. The existing global route-prefix permission middleware still needs a dedicated cashier-route branch before any cashier API route is registered; do not expose endpoints until that mapping and ownership checks are implemented and tested.
+
+## Progress update — explicit cashier authorization helper
+
+Added `backend/src/cashier-security.ts` on this branch.
+
+- `requireCashierPermission(code)` checks the exact cashier permission after the existing authentication middleware.
+- It does not infer cashier access from the legacy `transactions.manage` route-prefix permission.
+- `authenticatedCashierId(admin)` provides the authenticated staff ID for self-service ownership filters.
+- Self-service routes must never accept a cashier owner ID from request JSON or query parameters.
+- No route has been registered and no live endpoint behavior has changed.
+
+### Integration gate still required
+
+Before registering routes, each handler must use explicit query scoping:
+- list: `WHERE cashier_admin_id = ?` with the ID from the authenticated session;
+- detail/recheck: match both sale ID and authenticated cashier ID;
+- admin-wide reports: a separate endpoint with `cashier.reports.all`, never reuse the self-service query;
+- no cashier-provided ID may override the session identity.
+
+The current global middleware in `index.ts` still needs a careful route exception/authorization design. Do not add `/api/cashier/*` to the global allow/skip list. Do not rely on CORS or Origin as authentication.
+
+### Verification status
+
+The helper is source-reviewed against `Admin` in `backend/src/types.ts`. A TypeScript build and automated tests have not yet been run. No Worker deployment, D1 migration, or production write has occurred.
