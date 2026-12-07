@@ -30,6 +30,11 @@ function paymentState(httpStatus: number, raw: string) {
   if (httpStatus >= 200 && httpStatus < 300) return parseDigiflazzPayment(httpStatus, raw);
   return { status: 'unknown' as const, serialNumber: null, message: 'HTTP provider ' + httpStatus, data: null };
 }
+function inquiryStatusForSale(status: string): 'paid' | 'failed' | 'pending' | 'unknown' {
+  if (status === 'success') return 'paid';
+  if (status === 'failed' || status === 'pending') return status;
+  return 'unknown';
+}
 async function productionReady(db: D1Database, env: Env) {
   const setting = await db.prepare("SELECT production_enabled FROM provider_runtime_settings WHERE provider='digiflazz'")
     .first<{ production_enabled: number }>();
@@ -215,7 +220,7 @@ app.post('/postpaid/inquiries/:id/pay', requireCashierPermission('cashier.sell')
     const settled = await settleCashierSale(c.env.DB,saleId,parsed.status,parsed.serialNumber,
       parsed.message || 'Respons pembayaran pascabayar diterima.',new Date().toISOString());
     await c.env.DB.prepare('UPDATE cashier_postpaid_inquiries SET status=?,updated_at=? WHERE sale_id=?')
-      .bind(settled.status === 'success' ? 'paid' : settled.status,new Date().toISOString(),saleId).run();
+      .bind(inquiryStatusForSale(settled.status),new Date().toISOString(),saleId).run();
     return c.json({ok:true,sale_id:saleId,status:settled.status,serial_number:parsed.serialNumber,
       message:parsed.status==='success'?'Pembayaran tagihan berhasil.':
         parsed.status==='failed' && settled.refunded?'Pembayaran gagal. Saldo member dikembalikan.':
