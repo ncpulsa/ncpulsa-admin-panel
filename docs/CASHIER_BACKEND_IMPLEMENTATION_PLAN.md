@@ -227,3 +227,22 @@ Important runtime boundary:
 - The current desktop Origin-header workaround is not approved as a final native-client security model. Do not treat it as proof that the Windows app is trusted.
 
 Verification still required: run TypeScript typecheck, Vitest, and isolated local/staging integration tests. No provider order, wallet debit, production write, or deployment has been performed.
+
+
+## Progress update — isolated POS persistence schema
+
+Added additive migration `0024_cashier_pos_storage.sql` on this feature branch. It defines three new tables without altering the existing member transaction or wallet tables:
+
+- `cashier_quotes`: immutable server-calculated price/cost snapshot, cashier owner, product, destination, payment method, optional member, expiry and one-time consumption state.
+- `cashier_sales`: cashier-owned POS record, quote uniqueness, payment details, cash received/change, profit snapshot, provider reference/status and per-cashier idempotency key.
+- `cashier_member_authorizations`: member/quote/amount-bound approval state with only a token hash stored, expiry and one-time consumption markers.
+
+Safety properties intended by this schema:
+- Cashier identity is a foreign key to the authenticated admin account.
+- A quote can back at most one sale; a cashier idempotency key cannot create duplicate sales.
+- Cashier sale records are separate from `transactions` and `wallet_ledger`; no existing member purchase or Digiflazz callback path is modified.
+- Raw member authorization tokens are not stored in D1.
+
+Not implemented yet: quote issuance API, member-side approval/QR flow, atomic wallet debit + ledger posting, provider submission/recheck adapter, sale history and receipt endpoints. The new migration has not been applied or tested against D1. A sale must not be enabled until those operations are implemented with atomic/idempotent semantics and tested in isolated staging.
+
+No D1 migration was executed and no Worker was deployed.
