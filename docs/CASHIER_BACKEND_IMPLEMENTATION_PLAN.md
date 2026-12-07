@@ -148,3 +148,13 @@ The current global middleware in `index.ts` still needs a careful route exceptio
 ### Verification status
 
 The helper is source-reviewed against `Admin` in `backend/src/types.ts`. A TypeScript build and automated tests have not yet been run. No Worker deployment, D1 migration, or production write has occurred.
+
+
+## Progress update — isolated cashier catalog foundation
+
+- Added `backend/src/cashier-catalog.ts` as a separate Hono sub-router.
+- It requires the existing admin session and the exact `cashier.catalog.read` permission.
+- It exposes only active products and categories, applies the current server-side price-rule precedence, and returns no provider credentials or internal configuration.
+- It is intentionally **not imported or mounted** in `backend/src/index.ts`. The current global legacy permission gate must be adjusted safely in a later reviewed integration step before mounting, otherwise the new cashier role could be rejected by the legacy permission mapping.
+- Added `backend/src/cashier-security.test.ts` covering exact permission allow/deny, unauthenticated denial, Super Admin policy, and authenticated owner identity.
+- Neither the test suite nor TypeScript typecheck has been executed in this environment. No Worker deploy, D1 migration, live transaction, APK, or production panel change was performed.
