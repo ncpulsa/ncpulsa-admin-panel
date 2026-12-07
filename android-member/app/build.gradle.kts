@@ -13,8 +13,8 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 35
-        versionCode = 150
-        versionName = "0.6.27"
+        versionCode = 151
+        versionName = "0.6.28"
     }
 
     signingConfigs {
@@ -81,4 +81,4 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 
-// v0.6.27: remove portrait-mode copy and keep NcPulsa footer above system navigation.
+// v0.6.28: explicitly clear ZXing's built-in scanner status instruction after initialization.

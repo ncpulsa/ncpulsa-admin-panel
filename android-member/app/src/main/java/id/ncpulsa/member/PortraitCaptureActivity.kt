@@ -51,6 +51,15 @@ class PortraitCaptureActivity : CaptureActivity(), DecoratedBarcodeView.TorchLis
         return scannerView
     }
 
+    override fun onResume() {
+        super.onResume()
+        // ZXing initializes its built-in status label after initializeContent().
+        // Clear it here so the default portrait/barcode instruction cannot reappear.
+        if (::scannerView.isInitialized) {
+            scannerView.setStatusText("")
+        }
+    }
+
     override fun onTorchOn() {
         torchEnabled = true
         flashButton.setImageResource(R.drawable.ic_scanner_flash_on)
