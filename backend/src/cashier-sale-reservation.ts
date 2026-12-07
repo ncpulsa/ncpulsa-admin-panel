@@ -57,9 +57,10 @@ export async function reserveCashierSale(db: D1Database, x: CashierReservationIn
           WHERE id=1 AND EXISTS(SELECT 1 FROM cashier_quotes q
             WHERE q.id=? AND q.cashier_admin_id=? AND q.status='open'
               AND q.payment_method='cash' AND q.member_id IS NULL AND q.expires_at>?
+              AND EXISTS(SELECT 1 FROM cashier_shifts sh WHERE sh.id=? AND sh.cashier_admin_id=q.cashier_admin_id AND sh.status='open')
               AND NOT EXISTS(SELECT 1 FROM cashier_sales s
                 WHERE s.cashier_admin_id=q.cashier_admin_id AND s.idempotency_key=?))`)
-          .bind(x.quoteId,x.cashierId,x.now,x.idempotencyKey),
+          .bind(x.quoteId,x.cashierId,x.now,shiftId,x.idempotencyKey),
         db.prepare(`UPDATE cashier_quotes SET status='consumed',consumed_at=?
           WHERE id=? AND cashier_admin_id=? AND status='open'
             AND payment_method='cash' AND member_id IS NULL AND expires_at>? AND changes()=1`)
@@ -85,11 +86,12 @@ export async function reserveCashierSale(db: D1Database, x: CashierReservationIn
             JOIN wallets w ON w.user_id=q.member_id
             WHERE q.id=? AND q.cashier_admin_id=? AND q.status='open'
               AND q.payment_method='member_wallet' AND q.member_id IS NOT NULL AND q.expires_at>?
+              AND EXISTS(SELECT 1 FROM cashier_shifts sh WHERE sh.id=? AND sh.cashier_admin_id=q.cashier_admin_id AND sh.status='open')
               AND a.id=? AND a.status='approved' AND a.amount=q.selling_price AND a.expires_at>?
               AND w.balance>=q.selling_price
               AND NOT EXISTS(SELECT 1 FROM cashier_sales s
                 WHERE s.cashier_admin_id=q.cashier_admin_id AND s.idempotency_key=?))`)
-          .bind(x.quoteId,x.cashierId,x.now,x.authorizationId,x.now,x.idempotencyKey),
+          .bind(x.quoteId,x.cashierId,x.now,shiftId,x.authorizationId,x.now,x.idempotencyKey),
         db.prepare(`UPDATE wallets SET balance=balance-(SELECT selling_price FROM cashier_quotes WHERE id=?),updated_at=?
           WHERE user_id=(SELECT member_id FROM cashier_quotes WHERE id=? AND cashier_admin_id=? AND status='open')
             AND balance>=(SELECT selling_price FROM cashier_quotes WHERE id=?)
