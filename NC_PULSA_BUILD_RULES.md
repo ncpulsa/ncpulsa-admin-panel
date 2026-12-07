@@ -191,3 +191,13 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Animasi navigasi utama harus ringan pada perangkat kelas menengah/rendah; jangan menambahkan efek/layout mahal yang membuat sentuhan tertunda.
 - Uji masuk kategori, daftar produk, pindah Profil lalu kembali ke Beranda, dan pastikan daftar produk tetap tampil tanpa unduhan ulang yang tidak diperlukan.
 - CI/build bukan pengganti pengujian pada perangkat. Catat perangkat yang benar-benar diuji dan jangan menyatakan performa semua perangkat terjamin.
+
+
+## 16. Lebar cetak nomor token PLN pada printer thermal
+
+- Nomor token PLN harus dicetak dengan mode **bold, double-height, dan double-width** agar memanfaatkan lebar kertas, bukan hanya diperbesar ke arah tinggi.
+- Perataan token harus menggunakan perintah center printer dan mengabaikan spasi indentasi dari format teks normal.
+- Untuk profil 58 mm (32 kolom), batasi satu baris token maksimal 16 karakter cetak; untuk profil 80 mm (48 kolom), maksimal 24 karakter cetak saat double-width aktif.
+- Token yang lebih panjang dibagi pada batas kelompok digit menjadi maksimal dua baris. Semua digit dan urutannya wajib dipertahankan.
+- Setelah setiap baris token, reset mode ukuran, bold, dan alignment agar bagian struk lain tetap normal.
+- Uji printer thermal fisik pada profil 58 mm dan 80 mm jika perangkat tersedia; jangan klaim hasil fisik telah teruji sebelum benar-benar dicetak.
