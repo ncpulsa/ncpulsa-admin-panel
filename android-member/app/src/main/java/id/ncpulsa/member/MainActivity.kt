@@ -2940,7 +2940,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                                             modifier = Modifier.fillMaxWidth(),
                                             color = Color.Black,
                                             fontFamily = FontFamily.Monospace,
-                                            fontSize = if (paperColumns >= 48) 26.sp else 28.sp,
+                                            fontSize = if (paperColumns >= 48) 26.sp else 23.sp,
                                             fontWeight = FontWeight.Black,
                                             letterSpacing = (-1.2).sp,
                                             lineHeight = if (paperColumns >= 48) 31.sp else 34.sp,
