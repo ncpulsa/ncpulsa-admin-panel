@@ -116,6 +116,15 @@ app.post('/quotes/:id/authorization', requireCashierPermission('cashier.sell'), 
     return c.json({ error: 'Penawaran sudah kedaluwarsa atau tidak aktif.' }, 409);
   }
 
+  const priorApproval = await c.env.DB.prepare(`
+    SELECT id FROM cashier_member_authorizations
+    WHERE quote_id=? AND status='approved' AND expires_at>?
+    LIMIT 1
+  `).bind(quoteId, now.toISOString()).first<{ id: string }>();
+  if (priorApproval) {
+    return c.json({ error: 'Member sudah menyetujui penawaran ini. Lanjutkan proses kasir, jangan buat QR baru.' }, 409);
+  }
+
   // Revoke any previous unapproved challenge for this exact quote.
   await c.env.DB.prepare(`
     UPDATE cashier_member_authorizations SET status='revoked'
