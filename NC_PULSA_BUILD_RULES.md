@@ -208,3 +208,10 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Pertahankan tanda hubung (`-`) sebagai pemisah kelompok empat digit. Untuk token 20 digit, tampilkan tiga kelompok (12 digit) pada baris pertama dan dua kelompok (8 digit) pada baris kedua, misalnya `1234-5678-9012` lalu `3456-7890`. Jangan menghilangkan atau mengubah digit maupun tanda hubung di dalam kelompok. Kedua baris rata tengah, tebal, dan menggunakan ukuran besar yang tetap muat pada lebar kertas.
 - Pastikan seluruh 20 digit tetap utuh dan urut; jangan memotong, mengubah, atau menukar digit. Preview harus memakai pembagian baris yang sama dengan hasil printer.
 - Token dengan panjang lain tetap dibungkus otomatis maksimal dua baris tanpa kehilangan digit. Uji preview dan printer fisik sebelum menyatakan hasil cetak lolos.
+
+
+## 18. Proporsi kertas pada preview struk APK
+- Kertas preview struk di aplikasi harus ditampilkan lebih ramping dan memanjang, tidak melebar memenuhi seluruh layar.
+- Batasi lebar visual kertas preview maksimal 340 dp dan posisikan tepat di tengah layar; tinggi tetap mengikuti jumlah baris isi struk.
+- Perubahan proporsi preview tidak boleh mengubah lebar kertas fisik, ukuran cetak Bluetooth, isi struk, atau pemenggalan token.
+- Periksa preview pada layar ponsel kecil dan besar agar kertas tetap proporsional, terpusat, dan semua isi terbaca.
