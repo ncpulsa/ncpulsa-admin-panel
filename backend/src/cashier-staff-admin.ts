@@ -3,7 +3,7 @@ import type { Env, Admin } from './types';
 import { auth, hashPassword, audit } from './security';
 import { requireCashierPermission } from './cashier-security';
 
-// Development-only router. It is intentionally not mounted in index.ts.
+// Admin-only cashier staff, sales, reporting and audit APIs.
 const app = new Hono<{ Bindings: Env; Variables: { admin: Admin } }>();
 app.use('*', auth);
 
