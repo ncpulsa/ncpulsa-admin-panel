@@ -215,3 +215,17 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Batasi lebar visual kertas preview maksimal 340 dp dan posisikan tepat di tengah layar; tinggi tetap mengikuti jumlah baris isi struk.
 - Perubahan proporsi preview tidak boleh mengubah lebar kertas fisik, ukuran cetak Bluetooth, isi struk, atau pemenggalan token.
 - Periksa preview pada layar ponsel kecil dan besar agar kertas tetap proporsional, terpusat, dan semua isi terbaca.
+
+
+## 19. Printer Bluetooth tersimpan dan koneksi ulang otomatis
+- Simpan alamat printer Bluetooth terakhir yang dipilih dan profil lebar kertas pada penyimpanan lokal aplikasi; jangan meminta pengguna memilih ulang setiap kali membuka preview atau mencetak.
+- Saat preview struk dibuka, sambungkan ulang secara otomatis ke alamat printer tersimpan jika Bluetooth aktif dan izin tersedia.
+- Sebelum setiap perintah cetak, periksa koneksi dan lakukan reconnect otomatis bila socket terputus. Tampilkan pesan yang jelas bila Bluetooth mati, izin belum diberikan, atau printer tidak tersedia.
+- Tombol Putuskan harus menghapus pilihan printer tersimpan hanya jika pengguna memang memilih Putuskan. Memilih printer baru harus mengganti alamat yang tersimpan.
+- Perubahan koneksi ulang tidak boleh mengubah format/ukuran cetak fisik yang sudah tervalidasi. Uji dengan menutup preview, membuka kembali, mematikan/menyalakan Bluetooth, dan mencetak ulang.
+
+## 20. Proporsi preview struk yang ramping
+- Lebar maksimum visual kertas preview adalah 300 dp, selalu rata tengah, dengan padding horizontal dan vertikal yang proporsional.
+- Ukuran tipografi isi dan token harus menyesuaikan agar tidak terlihat melebar/terlalu gemuk; seluruh isi tetap terbaca dan token tidak terpotong.
+- Aturan ini hanya berlaku pada preview APK. Jangan mengubah format teks, perintah ESC/POS, ukuran huruf printer, lebar fisik, maupun pembagian token saat mencetak.
+- Uji pada layar ponsel kecil dan besar; catat bahwa uji visual perangkat belum dilakukan bila tidak ada perangkat.
