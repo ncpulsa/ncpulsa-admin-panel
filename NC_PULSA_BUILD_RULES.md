@@ -158,7 +158,7 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 
 ## 12. Gerbang kepatuhan sebelum APK boleh dibagikan
 
-- Workflow wajib gagal (fail closed) jika dokumen kebijakan wajib hilang, versi Gradle tidak ditemukan/duplikat/tidak valid, package salah, versi tidak lebih tinggi dari baseline atau versi rilis GitHub sebelumnya, PR sumber tidak ditemukan, PR bukan menuju `main`, atau pemeriksaan PR belum seluruhnya selesai dengan status sukses.
+- Workflow wajib gagal (fail closed) jika dokumen kebijakan wajib hilang, versi Gradle tidak ditemukan/duplikat/tidak valid, package salah, versi tidak lebih tinggi dari baseline atau versi rilis GitHub sebelumnya, PR sumber tidak ditemukan, PR bukan menuju `main`, atau seluruh pemeriksaan wajib (CI sumber atau pengulangan setara di builder) belum selesai dengan status sukses.
 - Workflow wajib mencatat source ref, SHA penuh, PR terkait, versi Gradle, versi Gradle yang benar-benar digunakan, hasil test/lint/build, metadata APK, identitas sertifikat penandatangan, ukuran APK, dan SHA-256.
 - Jalankan pemeriksaan otomatis yang tersedia: unit test, lint, build release, aapt metadata verification, apksigner verification, serta pemeriksaan diff agar file sensitif/di luar lingkup tidak berubah tanpa persetujuan.
 - Jangan menganggap pembacaan/penampilan dokumen kebijakan sebagai bukti kepatuhan. Setiap aturan yang dapat diperiksa mesin harus memiliki langkah pemeriksaan yang menggagalkan workflow bila gagal.
@@ -166,3 +166,5 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Jangan menimpa GitHub Release/tag lama. Jika tag versi sudah ada, workflow harus berhenti; rilis baru memerlukan versionCode baru.
 - Upload artifact hanya setelah semua gerbang wajib lulus. Jangan menyerahkan APK dari run gagal, parsial, atau SHA yang berbeda.
 - Baseline yang disetujui pengguna tetap terpisah dari batas versi tertinggi yang pernah dirilis. Catatan baseline tidak boleh diubah otomatis oleh workflow.
+
+- Jika Actions pada akun pemilik source tidak dapat berjalan karena kuota/limit, builder pada akun `ncpulsa` wajib menjalankan ulang seluruh pemeriksaan yang didefinisikan workflow sumber pada SHA yang sama: Android build dan verifikasi sertifikat, backend typecheck/test, dependency security audit, serta Android baseline guard. Kegagalan/ketidaktersediaan CI sumber tidak boleh dianggap lulus dan tidak boleh menjadi alasan melewati pemeriksaan.
