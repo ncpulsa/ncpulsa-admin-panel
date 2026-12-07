@@ -141,3 +141,28 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - The Firebase Google provider, Android package SHA-1/SHA-256 fingerprints, and OAuth Web Client ID must be configured in Firebase Console. Keep API keys and tokens out of source control and chat; set the server-side `FIREBASE_WEB_API_KEY` Worker variable.
 - Auth forms must use a scrollable layout with IME/keyboard insets so every focused input and submit action remains reachable while typing. Prefer top-aligned content on compact screens; do not vertically center a tall form behind the keyboard.
 - Validate compact width and enlarged font scale; CI compilation is not proof of physical-device keyboard behavior.
+
+
+## 11. Standar wajib hasil cetak token PLN (SN)
+
+- Pada struk PLN prabayar, nomor token/SN harus tampil jelas, berukuran besar, tebal (bold), dan memiliki kontras yang mudah dibaca pada kertas thermal.
+- Token/SN ditampilkan dalam satu baris jika seluruh digit masih muat pada lebar cetak yang tersedia.
+- Jika tidak muat, token boleh membungkus otomatis ke baris kedua; jumlah baris maksimum **dua baris**. Dilarang membuat token menjadi tiga baris atau lebih.
+- Pemenggalan hanya boleh dilakukan pada batas kelompok digit yang aman agar digit tidak hilang, berubah, tertukar, atau terpotong. Jangan menambahkan spasi/pemisah yang mengubah nilai token asli.
+- Pertahankan seluruh digit dan urutan token persis seperti data transaksi. Jangan memotong, membulatkan, mengganti, atau menghilangkan digit.
+- Ukuran huruf harus dioptimalkan untuk keterbacaan tanpa melampaui lebar kertas. Jika token pendek, jangan dipaksa turun baris.
+- Aturan ini berlaku pada preview struk dan hasil cetak/print thermal. Keduanya harus konsisten.
+- Informasi transaksi lain, nomor pelanggan, nama pelanggan, nominal, tanggal, status, dan footer tidak boleh tertimpa atau hilang akibat pembesaran token.
+- Uji token pendek, token panjang, dan printer dengan lebar kertas yang didukung. Simpan bukti hasil preview/cetak; jangan menyatakan lolos uji printer fisik jika perangkat tidak benar-benar diuji.
+- Perubahan format struk tidak boleh mengubah nilai token yang berasal dari provider atau logika transaksi.
+
+## 12. Gerbang kepatuhan sebelum APK boleh dibagikan
+
+- Workflow wajib gagal (fail closed) jika dokumen kebijakan wajib hilang, versi Gradle tidak ditemukan/duplikat/tidak valid, package salah, versi tidak lebih tinggi dari baseline atau versi rilis GitHub sebelumnya, PR sumber tidak ditemukan, PR bukan menuju `main`, atau pemeriksaan PR belum seluruhnya selesai dengan status sukses.
+- Workflow wajib mencatat source ref, SHA penuh, PR terkait, versi Gradle, versi Gradle wrapper, hasil test/lint/build, metadata APK, identitas sertifikat penandatangan, ukuran APK, dan SHA-256.
+- Jalankan pemeriksaan otomatis yang tersedia: unit test, lint, build release, aapt metadata verification, apksigner verification, serta pemeriksaan diff agar file sensitif/di luar lingkup tidak berubah tanpa persetujuan.
+- Jangan menganggap pembacaan/penampilan dokumen kebijakan sebagai bukti kepatuhan. Setiap aturan yang dapat diperiksa mesin harus memiliki langkah pemeriksaan yang menggagalkan workflow bila gagal.
+- Uji visual/perangkat yang tidak dapat dibuktikan oleh CI harus dicatat sebagai belum diuji, bukan dianggap lulus. Checklist manual harus ditinjau sebelum persetujuan rilis.
+- Jangan menimpa GitHub Release/tag lama. Jika tag versi sudah ada, workflow harus berhenti; rilis baru memerlukan versionCode baru.
+- Upload artifact hanya setelah semua gerbang wajib lulus. Jangan menyerahkan APK dari run gagal, parsial, atau SHA yang berbeda.
+- Baseline yang disetujui pengguna tetap terpisah dari batas versi tertinggi yang pernah dirilis. Catatan baseline tidak boleh diubah otomatis oleh workflow.
