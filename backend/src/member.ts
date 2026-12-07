@@ -762,7 +762,7 @@ routes.post('/transactions', async c => {
   if (reserved.length !== 4 || reserved.some(r => Number(r?.meta?.changes || 0) !== 1)) {
     const duplicate = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,created_at FROM transactions WHERE user_id=? AND idempotency_key=?')
       .bind(member.id, idempotencyKey).first<any>();
-    if (duplicate) return c.json({ ok: true, duplicate: true, transaction: duplicate });
+    if (duplicate) return c.json({ ok: true, duplicate: true, transaction: memberSafeTransaction(duplicate) });
     return c.json({ error: 'Saldo tidak mencukupi atau wallet tidak tersedia.' }, 409);
   }
 
@@ -988,7 +988,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
   if (inquiry.paid_transaction_id) {
     const old = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=? AND user_id=?')
       .bind(inquiry.paid_transaction_id, member.id).first<any>();
-    return c.json({ ok: true, duplicate: true, transaction: old });
+    return c.json({ ok: true, duplicate: true, transaction: memberSafeTransaction(old) });
   }
   if (inquiry.status !== 'success' || !inquiry.expires_at || Date.parse(inquiry.expires_at) <= Date.now())
     return c.json({ error: 'Tagihan belum valid atau sudah kedaluwarsa. Silakan lakukan inquiry ulang.' }, 409);
@@ -1023,13 +1023,13 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
   } catch {
     const duplicate = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,created_at FROM transactions WHERE idempotency_key=?')
       .bind(idempotencyKey).first<any>();
-    if (duplicate) return c.json({ ok: true, duplicate: true, transaction: duplicate });
+    if (duplicate) return c.json({ ok: true, duplicate: true, transaction: memberSafeTransaction(duplicate) });
     return c.json({ error: 'Pembayaran tidak dapat dibuat. Coba periksa saldo atau status tagihan.' }, 409);
   }
   if (reserved.length !== 5 || reserved.some(r => Number(r?.meta?.changes || 0) !== 1)) {
     const duplicate = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,created_at FROM transactions WHERE idempotency_key=?')
       .bind(idempotencyKey).first<any>();
-    if (duplicate) return c.json({ ok: true, duplicate: true, transaction: duplicate });
+    if (duplicate) return c.json({ ok: true, duplicate: true, transaction: memberSafeTransaction(duplicate) });
     return c.json({ error: 'Saldo tidak cukup atau tagihan sudah digunakan/kedaluwarsa.' }, 409);
   }
 
@@ -1054,7 +1054,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
   const saved = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
     .bind(txId).first<any>();
   return c.json({
-    ok: true, transaction: saved,
+    ok: true, transaction: memberSafeTransaction(saved),
     message: saved?.status === 'success' ? 'Pembayaran tagihan berhasil.' :
       saved?.status === 'failed' ? 'Pembayaran gagal; saldo dikembalikan.' :
       'Pembayaran menunggu konfirmasi. Jangan mengirim pembayaran ulang dengan tagihan baru.'
@@ -1067,7 +1067,7 @@ routes.post('/postpaid/transactions/:id/check', async c => {
   const tx = await c.env.DB.prepare("SELECT t.*,p.provider_sku,pi.inquiry_ref FROM transactions t JOIN products p ON p.id=t.product_id LEFT JOIN postpaid_inquiries pi ON pi.paid_transaction_id=t.id WHERE t.id=? AND t.user_id=? AND t.provider_mode=? AND lower(p.product_type)='postpaid'")
     .bind(c.req.param('id'), member.id, 'production').first<any>();
   if (!tx) return c.json({ error: 'Transaksi pascabayar tidak ditemukan.' }, 404);
-  if (tx.status !== 'pending') return c.json({ ok: true, transaction: tx });
+  if (tx.status !== 'pending') return c.json({ ok: true, transaction: memberSafeTransaction(tx) });
   const age = Date.now() - Date.parse(tx.created_at);
   if (!Number.isFinite(age) || age > 90 * 86400000) return c.json({ error: 'Cek status lebih dari 90 hari dibatalkan.' }, 410);
   const previous = await c.env.DB.prepare('SELECT created_at FROM provider_request_logs WHERE provider IN (?,?) AND request_ref=? ORDER BY created_at DESC LIMIT 1')
@@ -1090,7 +1090,7 @@ routes.post('/postpaid/transactions/:id/check', async c => {
   }
   const latest = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
     .bind(tx.id).first<any>();
-  return c.json({ ok: true, transaction: latest });
+  return c.json({ ok: true, transaction: memberSafeTransaction(latest) });
 });
 
 
