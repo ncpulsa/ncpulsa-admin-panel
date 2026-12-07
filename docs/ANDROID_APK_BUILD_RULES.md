@@ -149,3 +149,26 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Configure the Firebase Google provider, Android SHA-1/SHA-256 fingerprints, and OAuth Web Client ID in Firebase Console. Set the server-side `FIREBASE_WEB_API_KEY` Worker variable; do not commit tokens or private credentials.
 - Auth forms must scroll and apply IME/keyboard insets so focused inputs and submit actions remain reachable while typing. Prefer top alignment on compact screens instead of vertically centering a tall form behind the keyboard.
 - Validate compact widths and enlarged font scales; CI compilation does not prove physical-device keyboard behavior.
+
+
+## 15. PLN token/SN thermal receipt rendering
+
+- Print the PLN prepaid token/SN in a large, bold, high-contrast typeface that is readable on thermal paper.
+- Keep the token on one line whenever it fits the available printable width.
+- If it does not fit, wrap automatically to a maximum of two lines. Never allow three or more lines.
+- Wrap only at safe digit-group boundaries; preserve every digit and the exact original token value and order. Never truncate, omit, reorder, or mutate token digits.
+- Short tokens must not be forced onto a second line. Choose the largest practical bold size that fits the printable width while respecting the two-line maximum.
+- Preview and physical print layout must follow the same rules. Other receipt fields must remain visible and must not overlap the enlarged token.
+- Test short and long token samples and supported paper widths. Record actual printer/device tests; do not claim physical printer validation when only preview or CI was checked.
+- Receipt presentation changes must not alter provider data, transaction state, or token value.
+
+## 16. Machine-enforced release gates and manual evidence
+
+- The release workflow must fail closed if mandatory policy files are missing, Gradle version declarations are missing/duplicated/invalid, package metadata differs, version is not above the approved baseline and prior GitHub releases, source PR is absent/not targeting main, or any required PR check is pending/failed.
+- Require the source PR to be open and target main for a PR-source release. All check runs for its exact head SHA must be completed successfully before building.
+- Run available unit tests and lint before the signed release build. Verify APK package, versionName, versionCode, signature, certificate identity, file size, and SHA-256.
+- Artifact names must include Gradle-derived version and exact source SHA. Never overwrite an existing release tag; stop if the tag already exists.
+- A policy document being printed in logs is not policy enforcement. Every machine-verifiable rule must have an executable gate that fails the workflow when violated.
+- Device-only visual checks (compact width, enlarged font, gesture/3-button navigation, keyboard, thermal printer output) must be recorded separately as tested or not tested. CI must not mark them passed without evidence.
+- Upload artifacts only after all automated gates pass. Never provide an APK from a failed, partial, stale, or mismatched run.
+- Keep approved baseline metadata separate from the release version history. The workflow must not update the approved baseline automatically.
