@@ -1,3 +1,16 @@
+# NcPulsa Android Member Changelog
+
+## [0.6.24] - 2026-12-07
+
+### Diperbaiki
+- Mengganti pemindai barcode PLN dari Google Code Scanner/ML Kit ke ZXing Embedded yang berjalan langsung di aplikasi.
+- Mendukung QR Code dan berbagai format barcode linear, termasuk Code 128, agar barcode panjang pada kartu PLN dapat dibaca.
+- Hasil scan otomatis mengisi kolom nomor meter/ID pelanggan PLN setelah validasi 10–13 digit.
+- Tidak mengubah format maupun proses cetak struk.
+
+### Catatan pengujian
+- Build dan pengujian scan pada kartu PLN fisik masih menunggu verifikasi.
+
 ## 0.5.88
 - Menghilangkan judul dan keterangan deteksi operator dari tampilan pemilihan produk seluler; proses deteksi dan penyaringan provider tetap berjalan.
 - Menghilangkan nama operator dari subjudul daftar produk agar tampilan lebih ringkas.
