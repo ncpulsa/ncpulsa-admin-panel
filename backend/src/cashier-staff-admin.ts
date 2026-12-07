@@ -116,7 +116,12 @@ app.get('/reports', requireCashierPermission('cashier.reports.all'), async (c) =
   if (from) { where.push('date(s.created_at)>=date(?)'); args.push(from); }
   if (to) { where.push('date(s.created_at)<=date(?)'); args.push(to); }
   const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
-  const [totals,byCashier,daily] = await Promise.all([
+  const shiftWhere: string[] = [];
+  const shiftArgs: unknown[] = [];
+  if (from) { shiftWhere.push('date(sh.opened_at)>=date(?)'); shiftArgs.push(from); }
+  if (to) { shiftWhere.push('date(sh.opened_at)<=date(?)'); shiftArgs.push(to); }
+  const shiftClause = shiftWhere.length ? ' WHERE ' + shiftWhere.join(' AND ') : '';
+  const [totals,byCashier,daily,shiftSummary] = await Promise.all([
     c.env.DB.prepare(`
       SELECT COUNT(*) AS total,
         SUM(CASE WHEN s.status='success' THEN 1 ELSE 0 END) AS success,
@@ -148,10 +153,18 @@ app.get('/reports', requireCashierPermission('cashier.reports.all'), async (c) =
         COALESCE(SUM(CASE WHEN s.status='success' THEN s.profit ELSE 0 END),0) AS profit
       FROM cashier_sales s${clause}
       GROUP BY date(s.created_at) ORDER BY day DESC LIMIT 90
-    `).bind(...args).all<any>()
+    `).bind(...args).all<any>(),
+    c.env.DB.prepare(`
+      SELECT COUNT(*) AS total_shifts,
+        SUM(CASE WHEN sh.status='open' THEN 1 ELSE 0 END) AS open_shifts,
+        SUM(CASE WHEN sh.status='closed' THEN 1 ELSE 0 END) AS closed_shifts,
+        SUM(CASE WHEN sh.status='closed' AND sh.cash_difference<>0 THEN 1 ELSE 0 END) AS shifts_with_difference,
+        COALESCE(SUM(CASE WHEN sh.status='closed' THEN sh.cash_difference ELSE 0 END),0) AS net_cash_difference
+      FROM cashier_shifts sh${shiftClause}
+    `).bind(...shiftArgs).first<any>()
   ]);
   c.header('Cache-Control','no-store');
-  return c.json({totals:totals||{},by_cashier:byCashier.results||[],daily:daily.results||[]});
+  return c.json({totals:totals||{},by_cashier:byCashier.results||[],daily:daily.results||[],shift_summary:shiftSummary||{}});
 });
 
 app.get('/activity', requireCashierPermission('cashier.audit.read'), async (c) => {
