@@ -341,3 +341,26 @@ Important remaining work before this primitive can be used:
 5. Wire the Windows app and member QR approval UI only after backend tests pass.
 
 Verification: five pure input-validation cases were added, but no tests or TypeScript typecheck have been run. This primitive is not imported by the active router. No D1 migration was applied, no wallet was debited, no provider request was sent, and no Worker was deployed.
+
+
+## Progress update — prepaid cashier commit and status recheck routes
+
+The cashier POS router now contains:
+- `POST /api/cashier/sales/commit`: checks production gate, relay and encrypted Digiflazz credentials before reserving payment; validates cashier-owned quote and prepaid product; reserves a separate cashier sale; marks it queued once; submits the original provider SKU/destination/reference; records the provider response; and applies cashier-specific settlement.
+- Duplicate idempotency requests return the existing sale and do not submit a second provider order.
+- A timeout/uncertain relay response is stored as `unknown`; it does not refund a member wallet or generate a new provider reference.
+- Confirmed provider failure refunds member-wallet sales through a separate D1 batch and `cashier_sale_refund` ledger reference. Cash failures explicitly tell the operator to return the physical cash; no artificial wallet credit is created.
+- `POST /api/cashier/sales/:id/recheck`: cashier-owner scoped, limited to queued/pending/unknown prepaid sales, uses the same provider reference, applies the 60-second status-check gate, and refuses checks beyond the provider's 90-day safety window. It does not create a new sale/order.
+
+Added `backend/src/cashier-sale-settlement-db.ts` to keep POS sale settlement isolated from member `transactions`. Terminal status transitions and member-wallet refunds are performed in one D1 batch; refund ledger reference type is `cashier_sale_refund`. The code requires an existing wallet row before transitioning a wallet-paid failed sale.
+
+Local SQL behavior check: the reservation and refund statement sequences were reproduced against SQLite with fixture tables. The successful wallet reservation produced one debit ledger row and reduced the balance once; confirmed failure restored the balance once and produced one refund ledger row. This is a focused SQLite simulation, not a Cloudflare D1 integration test.
+
+Still outstanding before production use:
+1. Run the real backend Vitest suite and TypeScript typecheck.
+2. Add Cloudflare D1/Miniflare integration tests for concurrent requests, rollback, duplicate keys, authorization replay/expiry, refund uniqueness, and failure after reservation but before provider dispatch.
+3. Implement a safe recovery path for a sale left in `created` if the Worker stops between durable reservation and queue transition. Do not blindly retry a sale in `queued` or `unknown`.
+4. Add member APK QR scan/preview/approve UI and Windows cashier QR/payment/recheck UI.
+5. Apply additive migrations only after test and review approval.
+
+No migration was applied, no Worker was deployed, and no production wallet or provider transaction was touched. The new commit/recheck routes are code on the feature branch only and have not been verified by a TypeScript build or Cloudflare D1 runtime.
