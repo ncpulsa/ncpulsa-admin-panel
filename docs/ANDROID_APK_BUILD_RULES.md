@@ -239,3 +239,12 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Check token fit and text readability on both profiles. Do not claim real-device or physical-printer validation without evidence.
 
 - Scale the 58 mm preview token font to fit the narrower paper container without clipping; this is preview-only and must not change physical printer token font commands.
+
+
+## 25. PLN token input scanner (offline, non-Google)
+- The Token PLN Scan action must use the on-device ZXing scanner, not Google ML Kit, Google Code Scanner, or a Google Play services barcode-scanning API.
+- Support common linear barcode formats (including Code 128) and standard QR Code in the same scanner. Do not assume every PLN card uses Code 128 without physical sample verification.
+- Normalize the scanned payload to digits only, validate the supported PLN customer-number length, and populate the existing destination input. Clear stale inquiry details when a new number is scanned.
+- Keep camera permission limited to the scan feature; do not request location permission. Canceling a scan must leave the current input unchanged.
+- Remove scanner-only Google ML Kit/Code Scanner dependencies and ML Kit manifest metadata. Firebase Authentication, Firebase Messaging, and Google Sign-In are separate existing features and must remain unchanged.
+- Test Code 128, QR Code, invalid payload, cancellation, and permission denial. CI compilation is not proof that a physical PLN card barcode is readable; do not claim device validation without an actual scan.
