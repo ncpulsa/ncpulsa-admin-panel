@@ -394,3 +394,30 @@ Recovery rules:
 - If preflight fails, the row stays `created`; no new order is submitted. If the provider result becomes uncertain after the queue transition, the sale becomes `unknown` and must be rechecked, not resumed.
 
 Added a pure recovery-state predicate and unit cases proving only `created` is eligible. These tests have been added but not executed. The new endpoint has not been typechecked or integration-tested against D1. No migration, Worker deployment, or production transaction was performed.
+
+
+## Progress update — server-authoritative cashier shifts (development only)
+
+Added migration draft `database/migrations/0025_cashier_shifts.sql` and mounted `backend/src/cashier-shifts.ts` under the isolated cashier namespace.
+
+Endpoints:
+- `GET /api/cashier/shifts/current`
+- `POST /api/cashier/shifts/open`
+- `POST /api/cashier/shifts/:id/close`
+- `GET /api/cashier/shifts/history`
+
+Safety rules implemented:
+- The owner is derived from the authenticated admin session; request bodies cannot choose a cashier ID.
+- A partial unique index permits only one open shift per cashier.
+- Cash values must be non-negative safe integers.
+- Close is idempotent: a repeated request returns the original closed record and cannot overwrite the cash count.
+- Shift close is blocked while the shift has any `created`, `queued`, `pending`, or `unknown` sale.
+- The close update itself contains the unresolved-sale guard, so a concurrent sale reservation cannot slip in between a preliminary check and close.
+- Cash expected is opening cash plus successful cash-sale selling prices only. Member-wallet sales and non-terminal/failed sales do not increase physical cash.
+- POS reservation now requires a current active shift and writes the server-selected shift ID into the sale row. The active-shift condition is rechecked in the same D1 batch gate that allocates the provider reference.
+
+Regression tests were added to `tests/sqlite_workflows_test.py` for one-open-shift uniqueness, cash reconciliation, close idempotency, and unresolved-sale close rejection. These tests are authored but have not been run against the full repository fixture or Cloudflare D1.
+
+The Windows client now contains shift API methods and controls for opening, closing, viewing current status, and showing recent shift history. The UI and API code have not yet been compiled or integration-tested together.
+
+Migration 0025 remains un-applied. No production D1, Worker, Digiflazz setting, or member transaction was changed.
