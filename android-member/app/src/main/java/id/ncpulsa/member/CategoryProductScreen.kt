@@ -378,9 +378,10 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         initialValue = null,
         categoryProducts
     ) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val computedGroups = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             categoryProducts.map(::groupName).distinct().sorted()
         }
+        value = computedGroups
     }
     val productGroups = productGroupsState.orEmpty()
     // Never expose the product list until the user explicitly chooses a group.
@@ -389,7 +390,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         initialValue = null,
         categoryProducts, selectedProductGroup, mobileCategory, walletCategory, categoryKey
     ) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val computedVisibleProducts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             // E-Wallet follows the same explicit product-selection flow as Aktivasi Voucher:
             // enter the destination number, tap "Pilih Produk", then show the selected
             // provider's available denominations. The provider filter is applied upstream.
@@ -399,6 +400,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 else -> categoryProducts.filter { groupName(it) == selectedProductGroup }
             }
         }
+        value = computedVisibleProducts
     }
     val visibleProducts = visibleProductsState.orEmpty()
 
@@ -408,7 +410,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         initialValue = null,
         visibleProducts, args.category
     ) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val computedProductCards = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             visibleProducts.map { product ->
                 val rawName = product.optString("name", "Produk")
                 val brand = product.optString("brand")
