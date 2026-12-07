@@ -48,6 +48,12 @@ app.post('/quotes', requireCashierPermission('cashier.sell'), async (c) => {
   `).bind(productId).first<any>();
 
   if (!product) return c.json({ error: 'Produk tidak ditemukan atau sedang tidak aktif.' }, 404);
+  // This quote endpoint is deliberately prepaid-only. Postpaid requires a separate
+  // inquiry snapshot and one-time payment lifecycle; it must never fall through
+  // the prepaid sale reservation/provider adapter.
+  if (String(product.product_type || '').toLowerCase() !== 'prepaid') {
+    return c.json({ error: 'Produk pascabayar belum tersedia di alur kasir ini. Gunakan alur inquiry dan pembayaran pascabayar khusus.' }, 409);
+  }
   const amount = Number(product.selling_price);
   const cost = Number(product.cost_price);
   if (!Number.isSafeInteger(amount) || amount <= 0 || !Number.isSafeInteger(cost) || cost < 0) {
