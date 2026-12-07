@@ -183,3 +183,12 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - During registration, show an explicit consent checkbox and a direct link to read the terms without discarding entered form data.
 - Disable the Daftar action until consent is checked. Reset consent when switching between Daftar and Login; existing login must not require renewed consent.
 - Verify the Profile menu, terms page, registration link, and registration submit guard in source before release. Device-level usability remains unverified until actually tested.
+
+
+## 18. Catalog loading and Home navigation performance
+
+- Any `produceState` pipeline that prepares product groups, visible products, or product cards must assign its computed result to `value`. A completed computation must never leave a loading sentinel (`null`) behind.
+- Loading indicators must end on success, empty results, and handled failures. Show a useful error or empty state instead of an indefinite spinner.
+- Keep HomeScreen composed while the member navigates to Profile, History, Referral, or support pages so catalog and scroll state are not discarded on every tab switch.
+- Keep heavy catalog filtering/sorting/formatting on a background dispatcher. Keep root navigation transitions short and avoid unnecessary full-screen recomposition.
+- Validate that products appear in Pulsa, Data, PLN, and postpaid flows and that returning from Profile preserves the already-loaded catalog. Device-level performance still requires real-device testing.
