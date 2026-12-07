@@ -116,6 +116,10 @@ app.post('/shifts/:id/close', requireCashierPermission('cashier.shift.manage'), 
       cash_difference=? - (${expectedExpression}),
       status='closed',closed_at=?,updated_at=?
     WHERE id=? AND cashier_admin_id=? AND status='open'
+      AND NOT EXISTS(
+        SELECT 1 FROM cashier_sales s
+        WHERE s.shift_id=cashier_shifts.id AND s.status IN ('created','queued','pending','unknown')
+      )
   `).bind(closingCash, closingCash, now, now, shiftId, ownerId).run();
 
   const row = await c.env.DB.prepare(`
@@ -132,6 +136,12 @@ app.post('/shifts/:id/close', requireCashierPermission('cashier.shift.manage'), 
       cash_difference: Number(row.cash_difference)
     });
   } else if (row.status !== 'closed') {
+    const unresolved = await c.env.DB.prepare(
+      "SELECT COUNT(*) AS total FROM cashier_sales WHERE shift_id=? AND status IN ('created','queued','pending','unknown')"
+    ).bind(shiftId).first<{total:number}>();
+    if (Number(unresolved?.total || 0) > 0) {
+      return c.json({ error: 'Shift belum dapat ditutup karena masih ada transaksi belum final. Periksa status transaksi sampai sukses atau gagal.', unresolved_sales: Number(unresolved?.total || 0) }, 409);
+    }
     return c.json({ error: 'Shift tidak dapat ditutup. Muat ulang status dan coba lagi.' }, 409);
   }
 
