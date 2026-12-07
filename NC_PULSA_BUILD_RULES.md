@@ -229,3 +229,10 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Ukuran tipografi isi dan token harus menyesuaikan agar tidak terlihat melebar/terlalu gemuk; seluruh isi tetap terbaca dan token tidak terpotong.
 - Aturan ini hanya berlaku pada preview APK. Jangan mengubah format teks, perintah ESC/POS, ukuran huruf printer, lebar fisik, maupun pembagian token saat mencetak.
 - Uji pada layar ponsel kecil dan besar; catat bahwa uji visual perangkat belum dilakukan bila tidak ada perangkat.
+
+
+## 21. Preview mengikuti lebar profil kertas
+- Perbaiki urutan modifier Compose: batas `widthIn` harus diterapkan sebelum `fillMaxWidth` agar batas lebar benar-benar dihormati.
+- Preview 58 mm (32 kolom) gunakan lebar visual maksimum sekitar 220 dp; preview 80 mm (48 kolom) gunakan maksimum sekitar 280 dp. Selalu posisikan kertas di tengah dan biarkan tinggi mengikuti isi.
+- Aturan ini hanya mengubah tampilan preview. Jangan mengubah format teks, token, ESC/POS, lebar fisik, atau hasil cetak.
+- Periksa bahwa token tetap muat dan semua teks dapat dibaca pada kedua profil. Pengujian perangkat/printer fisik wajib dicatat terpisah dan tidak boleh diklaim bila belum dilakukan.
