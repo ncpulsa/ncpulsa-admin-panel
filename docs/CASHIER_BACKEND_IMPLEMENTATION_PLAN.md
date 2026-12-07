@@ -272,3 +272,31 @@ Added the first member-side approval flow on the feature branch:
 The QR token is bound to the intended member in D1 and cannot be approved from another member account. It is not a password and does not debit the wallet. The member app must display the preview and ask for a clear confirmation before calling approve.
 
 Still not implemented: atomic quote consumption + wallet debit + wallet ledger + cashier sale insert, idempotent sale commit, provider submission/recheck, and receipt output. No migration has been applied, no D1 operation has been run, no typecheck/tests were run, and no Worker deployment occurred. The Windows app and Android member app have not yet been wired to these endpoints.
+
+## Progress update — transaction, wallet, and provider lifecycle audit (read-only)
+
+A deeper read-only audit of the existing member purchase and settlement code establishes the following constraints for the cashier implementation:
+
+1. **Member prepaid purchase is not a reusable cashier endpoint.** It requires a member session, checks the production provider gate, creates a row in the existing `transactions` table, debits the member wallet, posts a `wallet_ledger` debit, allocates a provider reference from `transaction_sequences`, and then submits Digiflazz. Calling it from a cashier flow would incorrectly model a cash sale as a normal member purchase and could debit the member again.
+2. **Wallet debit is a multi-statement D1 batch.** The existing member path uses a conditional `UPDATE wallets ... balance>=amount`, then dependent statements guarded by SQLite `changes()=1` to allocate a reference, insert the transaction and ledger row. The cashier equivalent must bind the approved authorization to the same quote/member/amount inside this atomic reservation; a separate pre-check followed by a debit is not sufficient.
+3. **Refunds are currently coupled to `transactions`.** `settleTransaction()` only updates pending rows in `transactions`, records status history and notifications, and credits a wallet refund once using a `transaction_refund` ledger reference. It does not settle `cashier_sales`. A cashier implementation must not call it with a cashier sale ID or create a fake member transaction just to reuse it.
+4. **Provider timeouts are uncertain, not failures.** The existing prepaid path retains the debit and pending transaction on pending/unknown/network timeout. It relies on the same provider reference for later status checks. The cashier flow must preserve this rule: never release member funds or create a second provider order solely because a request timed out.
+5. **Postpaid is a separate workflow.** Existing postpaid handling requires a successful, unexpired inquiry and then a one-time payment reservation using the inquiry reference. A generic prepaid sale endpoint must reject postpaid products; cashier postpaid requires its own inquiry snapshot, confirmation, one-time payment and reconciliation path.
+
+### Required cashier sale lifecycle before implementation
+
+- Validate the quote belongs to the authenticated cashier, remains open and unexpired, and still matches the selected payment method.
+- Validate an idempotency key and atomically reserve exactly one sale against the quote.
+- For cash: validate received cash and calculate change on the server; do not create a wallet debit.
+- For member wallet: in one D1 batch, conditionally consume the exact approved authorization, debit the bound member wallet only if sufficient, insert one debit ledger row tied to the cashier sale, consume the quote and insert the sale reservation. Every dependent statement must be guarded by the preceding statement's change count. If any required statement does not change exactly one row, return a conflict and do not call the provider.
+- Allocate a provider reference from the existing global `transaction_sequences` in that same reservation batch, so provider references remain in the same namespace as existing transactions. Persist it before making the network request.
+- Submit prepaid to Digiflazz only after the reservation is durably stored. Store terminal/pending/unknown provider results against the cashier sale. Reconciliation must use the original provider reference and must never resubmit a new order for an uncertain result.
+- On confirmed failure, mark the cashier sale failed and issue a single idempotent wallet refund only for `member_wallet` payments. A cash sale has no wallet to refund; its receipt/status must make the failure and required cash return explicit for the cashier.
+- Keep cashier sale status and ledger references distinct from member `transactions`, while recording enough audit data for admin reporting.
+
+### Scope and verification gates
+
+- Implement and test **prepaid cashier sales first**. Do not enable postpaid, PLN inquiry/payment, or other multi-step products through this endpoint; design their separate flows after the prepaid lifecycle is proven.
+- Before coding the reservation batch, inspect the exact migration/schema constraints and test D1 `batch()`/SQLite `changes()` ordering in an isolated local database.
+- Add unit tests for payment validation and integration tests for duplicate requests, insufficient wallet balance, expired/replayed authorization, concurrent attempts, provider timeout, confirmed failure/refund, and duplicate settlement.
+- No sale-commit endpoint has been implemented in this audit. No wallet has been debited, no provider request has been sent, no D1 migration has been applied, and no Worker has been deployed.
