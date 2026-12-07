@@ -1036,10 +1036,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     fun scanPlnQrCode() {
         val options = ScanOptions()
             .setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
-            .setPrompt("Arahkan kamera ke barcode panjang atau QR pada kartu PLN")
+            .setCaptureActivity(PortraitCaptureActivity::class.java)
+            .setPrompt("MODE POTRET • Posisikan barcode panjang di dalam bingkai")
             .setBeepEnabled(false)
             .setBarcodeImageEnabled(false)
-            .setOrientationLocked(false)
+            .setOrientationLocked(true)
         plnBarcodeScanner.launch(options)
     }
     val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
