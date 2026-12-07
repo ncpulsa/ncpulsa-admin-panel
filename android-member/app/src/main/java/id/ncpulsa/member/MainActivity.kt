@@ -2506,11 +2506,28 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         out.appendLine()
         val token = receiptValue(transaction, "serial_number", "token", "pln_token")
         val tokenDigits = token.filter { it.isDigit() }
-        val tokenParts = if (tokenDigits.length >= 16 && token.all { it.isDigit() || it == '-' || it.isWhitespace() }) {
+        val formattedToken = if (tokenDigits.isNotEmpty()) {
+            tokenDigits.chunked(4).joinToString("-")
+        } else {
+            token.trim()
+        }
+        // 58 mm: up to 16 characters at the large token size; 80 mm can fit a full 20-digit token.
+        // Longer tokens are split at 4-digit group boundaries and never exceed two lines.
+        val maxSingleLineChars = if (columns >= 48) 26 else 16
+        val tokenParts = if (formattedToken.length <= maxSingleLineChars) {
+            listOf(formattedToken)
+        } else if (tokenDigits.isNotEmpty()) {
             val groups = tokenDigits.chunked(4)
-            listOf(groups.take(2).joinToString("-"), groups.drop(2).joinToString("-"))
-        } else token.chunked(16)
-        tokenParts.forEach { centered(it) }
+            val splitIndex = ((groups.size + 1) / 2).coerceIn(1, groups.lastIndex)
+            listOf(
+                groups.take(splitIndex).joinToString("-"),
+                groups.drop(splitIndex).joinToString("-")
+            )
+        } else {
+            val splitIndex = (formattedToken.length + 1) / 2
+            listOf(formattedToken.substring(0, splitIndex), formattedToken.substring(splitIndex))
+        }
+        tokenParts.take(2).filter { it.isNotBlank() }.forEach { centered(it) }
         out.appendLine()
         centered("Info Hubungi Call Center 123")
         centered("Atau Hubungi PLN Terdekat")
@@ -2570,9 +2587,12 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
     }
     val lines = receipt.trimEnd().split("\n")
     val tokenHeading = lines.indexOf("-- TOKEN --")
-    val tokenLineIndices = if (tokenHeading >= 0) (tokenHeading + 2)..(tokenHeading + 3) else IntRange.EMPTY
+    val tokenLineStart = if (tokenHeading >= 0) tokenHeading + 2 else lines.size
+    val tokenLineIndices = (tokenLineStart until lines.size)
+        .takeWhile { lines[it].isNotBlank() }
+        .toSet()
     val normalHeight = 29f
-    val tokenHeight = 47f
+    val tokenHeight = 58f
     val contentHeight = lines.indices.sumOf { if (it in tokenLineIndices) tokenHeight.toDouble() else normalHeight.toDouble() }.toFloat()
     val height = (padding * 2 + contentHeight).toInt().coerceAtLeast(200)
     return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
@@ -2581,12 +2601,20 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
         var y = padding
         lines.forEachIndexed { index, line ->
             val isTokenLine = index in tokenLineIndices && line.isNotBlank()
-            paint.textSize = if (isTokenLine) 34f else 20f
             paint.typeface = Typeface.create(Typeface.MONOSPACE, if (isTokenLine) Typeface.BOLD else Typeface.NORMAL)
+            if (isTokenLine) {
+                // Enlarge the token and only reduce it when an unusually long line must fit the paper width.
+                paint.textSize = 40f
+                while (paint.measureText(line) > width - (padding * 2) && paint.textSize > 24f) {
+                    paint.textSize -= 1f
+                }
+            } else {
+                paint.textSize = 20f
+            }
             val x = if (isTokenLine) (width - paint.measureText(line)) / 2f else padding
-            y += if (isTokenLine) 38f else 24f
+            y += if (isTokenLine) 43f else 24f
             canvas.drawText(line, x.coerceAtLeast(padding), y, paint)
-            y += if (isTokenLine) 9f else 5f
+            y += if (isTokenLine) 15f else 5f
         }
     }
 }
