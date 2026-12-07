@@ -180,6 +180,9 @@ private data class ProductCardPresentation(
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
+// Compose Lint currently misidentifies produceState assignments made after withContext;
+// each producer assigns its State.value exactly once after background computation.
+@Suppress("ProduceStateDoesNotAssignValue")
 @Composable
 internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     // Keep keystrokes local to this screen. Updating MainActivity's destination on
