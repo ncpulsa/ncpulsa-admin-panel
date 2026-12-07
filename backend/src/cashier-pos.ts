@@ -317,6 +317,100 @@ app.post('/sales/commit', requireCashierPermission('cashier.sell'), async (c) =>
 });
 
 
+// Recover only a durable 'created' reservation. In this state the provider
+// dispatch has not started: the normal flow must first change created -> queued
+// and only then call Digiflazz. queued/pending/unknown are deliberately excluded
+// because their provider outcome may be ambiguous.
+app.post('/sales/:id/resume', requireCashierPermission('cashier.sell'), async (c) => {
+  const ownerId = authenticatedCashierId(c.get('admin'));
+  const saleId = c.req.param('id');
+  const sale = await c.env.DB.prepare(`
+    SELECT s.id,s.status,s.provider_ref,s.destination,s.payment_method,s.created_at,
+      p.provider_sku,p.product_type,p.status AS product_status,p.provider_active
+    FROM cashier_sales s JOIN products p ON p.id=s.product_id
+    WHERE s.id=? AND s.cashier_admin_id=?
+  `).bind(saleId, ownerId).first<any>();
+
+  if (!sale) return c.json({ error: 'Transaksi kasir tidak ditemukan.' }, 404);
+  if (sale.status !== 'created') {
+    return c.json({
+      error: 'Pemulihan hanya diizinkan untuk reservasi berstatus created. Status queued/pending/unknown wajib menggunakan cek status, bukan mengirim order baru.',
+      status: sale.status
+    }, 409);
+  }
+  if (!sale.provider_ref || !sale.destination || !sale.provider_sku ||
+      String(sale.product_type || '').toLowerCase() !== 'prepaid' ||
+      sale.product_status !== 'active' || Number(sale.provider_active) !== 1) {
+    return c.json({ error: 'Data produk atau referensi provider tidak lagi memenuhi syarat. Reservasi tidak dikirim.' }, 409);
+  }
+
+  const runtime = await c.env.DB.prepare(
+    "SELECT production_enabled FROM provider_runtime_settings WHERE provider='digiflazz'"
+  ).first<{ production_enabled: number }>();
+  if (Number(runtime?.production_enabled || 0) !== 1) {
+    return c.json({ error: 'Akses Digiflazz Production sedang nonaktif. Reservasi tetap tersimpan dan belum dikirim.' }, 409);
+  }
+  if (!String(c.env.NCPULSA_RELAY_URL || '').trim() || !String(c.env.NCPULSA_RELAY_SECRET || '')) {
+    return c.json({ error: 'Relay Digiflazz belum dikonfigurasi. Reservasi tetap tersimpan dan belum dikirim.' }, 503);
+  }
+  const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.configured) {
+    return c.json({ error: 'Kredensial Digiflazz belum lengkap. Reservasi tetap tersimpan dan belum dikirim.' }, 503);
+  }
+
+  // Compare-and-set is the single gate. Concurrent resume calls cannot both
+  // dispatch; only the request changing created -> queued may contact provider.
+  const queued = await c.env.DB.prepare(
+    "UPDATE cashier_sales SET status='queued',updated_at=? WHERE id=? AND cashier_admin_id=? AND status='created'"
+  ).bind(new Date().toISOString(), saleId, ownerId).run();
+  if (Number(queued.meta?.changes || 0) !== 1) {
+    const latest = await c.env.DB.prepare('SELECT status FROM cashier_sales WHERE id=? AND cashier_admin_id=?')
+      .bind(saleId, ownerId).first<{status:string}>();
+    return c.json({ error: 'Reservasi sudah berubah status. Tidak ada order baru yang dikirim dari permintaan ini.', status: latest?.status || 'unknown' }, 409);
+  }
+
+  const started = Date.now();
+  const logRef = 'cashier-sale:' + String(sale.provider_ref);
+  try {
+    const outcome = await requestDigiflazzPrepaid(
+      credentials, String(sale.provider_sku), String(sale.destination),
+      String(sale.provider_ref), c.env
+    );
+    await logDigiflazzRequest(c.env.DB, logRef, outcome.httpStatus, outcome.raw, Date.now() - started);
+    const parsed = outcome.parsed;
+    const settled = await settleCashierSale(
+      c.env.DB, saleId, parsed.status, parsed.serialNumber,
+      parsed.message || 'Respons Digiflazz diterima setelah pemulihan reservasi.', new Date().toISOString()
+    );
+    c.header('Cache-Control', 'no-store');
+    return c.json({
+      ok: true, sale_id: saleId, provider_ref: sale.provider_ref,
+      status: settled.status, refunded: settled.refunded,
+      serial_number: parsed.serialNumber,
+      message: parsed.status === 'failed' && sale.payment_method === 'cash'
+        ? 'Transaksi gagal dari provider. Uang tunai harus dikembalikan kepada pembeli.'
+        : parsed.status === 'failed' && settled.refunded
+          ? 'Transaksi gagal. Saldo member telah dikembalikan.'
+          : parsed.message || 'Status provider belum dapat dipastikan.'
+    }, parsed.status === 'pending' || parsed.status === 'unknown' ? 202 : 200);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Respons provider tidak dapat dipastikan.';
+    await logDigiflazzRequest(c.env.DB, logRef, 0, 'CASHIER_PROVIDER_ERROR: ' + message.slice(0, 1000), Date.now() - started).catch(() => undefined);
+    await settleCashierSale(
+      c.env.DB, saleId, 'unknown', null,
+      'Status provider belum dapat dipastikan setelah pemulihan. Gunakan cek status dengan referensi yang sama.',
+      new Date().toISOString()
+    ).catch(() => undefined);
+    c.header('Cache-Control', 'no-store');
+    return c.json({
+      ok: true, sale_id: saleId, provider_ref: sale.provider_ref,
+      status: 'unknown', refunded: false,
+      message: 'Status provider belum dapat dipastikan. Jangan kirim order baru; cek status memakai referensi yang sama.'
+    }, 202);
+  }
+});
+
+
 app.post('/sales/:id/recheck', requireCashierPermission('cashier.history.self'), async (c) => {
   const ownerId = authenticatedCashierId(c.get('admin'));
   const saleId = c.req.param('id');
