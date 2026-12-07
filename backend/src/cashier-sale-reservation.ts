@@ -66,16 +66,16 @@ export async function reserveCashierSale(db: D1Database, x: CashierReservationIn
             AND payment_method='cash' AND member_id IS NULL AND expires_at>? AND changes()=1`)
           .bind(x.now,x.quoteId,x.cashierId,x.now),
         db.prepare(`INSERT INTO cashier_sales(
-          id,cashier_admin_id,quote_id,product_id,destination,payment_method,member_id,
+          id,cashier_admin_id,shift_id,quote_id,product_id,destination,payment_method,member_id,
           selling_price,cost_price,profit,cash_received,change_amount,status,provider_ref,
           idempotency_key,created_at,updated_at)
-          SELECT ?,q.cashier_admin_id,q.id,q.product_id,q.destination,q.payment_method,NULL,
+          SELECT ?,q.cashier_admin_id,?,q.id,q.product_id,q.destination,q.payment_method,NULL,
             q.selling_price,q.cost_price,q.selling_price-q.cost_price,?,?-q.selling_price,
             'created',(SELECT CAST(next_value-1 AS TEXT) FROM transaction_sequences WHERE id=1),
             ?,?,? FROM cashier_quotes q
           WHERE q.id=? AND q.cashier_admin_id=? AND q.status='consumed'
             AND q.consumed_at=? AND changes()=1`)
-          .bind(x.saleId,x.cashReceived,x.cashReceived,x.idempotencyKey,x.now,x.now,x.quoteId,x.cashierId,x.now)
+          .bind(x.saleId,shiftId,x.cashReceived,x.cashReceived,x.idempotencyKey,x.now,x.now,x.quoteId,x.cashierId,x.now)
       ]);
     } else {
       results = await db.batch([
@@ -108,16 +108,16 @@ export async function reserveCashierSale(db: D1Database, x: CashierReservationIn
             AND payment_method='member_wallet' AND expires_at>? AND changes()=1`)
           .bind(x.now,x.quoteId,x.cashierId,x.now),
         db.prepare(`INSERT INTO cashier_sales(
-          id,cashier_admin_id,quote_id,product_id,destination,payment_method,member_id,
+          id,cashier_admin_id,shift_id,quote_id,product_id,destination,payment_method,member_id,
           selling_price,cost_price,profit,cash_received,change_amount,status,provider_ref,
           idempotency_key,created_at,updated_at)
-          SELECT ?,q.cashier_admin_id,q.id,q.product_id,q.destination,q.payment_method,q.member_id,
+          SELECT ?,q.cashier_admin_id,?,q.id,q.product_id,q.destination,q.payment_method,q.member_id,
             q.selling_price,q.cost_price,q.selling_price-q.cost_price,NULL,0,'created',
             (SELECT CAST(next_value-1 AS TEXT) FROM transaction_sequences WHERE id=1),
             ?,?,? FROM cashier_quotes q
           WHERE q.id=? AND q.cashier_admin_id=? AND q.status='consumed'
             AND q.consumed_at=? AND changes()=1`)
-          .bind(x.saleId,x.idempotencyKey,x.now,x.now,x.quoteId,x.cashierId,x.now),
+          .bind(x.saleId,shiftId,x.idempotencyKey,x.now,x.now,x.quoteId,x.cashierId,x.now),
         db.prepare(`INSERT INTO wallet_ledger(
           id,user_id,amount,direction,reference_type,reference_id,description,created_at)
           SELECT ?,s.member_id,-s.selling_price,'debit','cashier_sale_purchase',s.id,
