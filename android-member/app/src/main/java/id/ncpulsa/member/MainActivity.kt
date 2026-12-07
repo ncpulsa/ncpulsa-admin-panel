@@ -307,7 +307,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
     var isReceiptPreview by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTab != 0 && !isReceiptPreview) {
         rootPageBack = true
-        selectedTab = 0
+        selectedTab = if (selectedTab == 8) 4 else 0
     }
     var homeNavigationRequest by remember { mutableIntStateOf(0) }
     var showContactDialog by remember { mutableStateOf(false) }
@@ -448,7 +448,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 topBar = {},
                 bottomBar = {
                     // Navigasi bawah bergaya gradasi NcPulsa. Semua aksi tetap memakai route lama.
-                    if (!isReceiptPreview && selectedTab != 6 && !(selectedTab == 0 && isCategoryScreen)) {
+                    if (!isReceiptPreview && selectedTab != 6 && selectedTab != 8 && !(selectedTab == 0 && isCategoryScreen)) {
                         Box(Modifier.fillMaxWidth().height(70.dp)) {
                             Surface(
                                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(70.dp),
@@ -546,11 +546,18 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                     4 -> ProfileScreen(token!!, memberUsername, shopName, Modifier.padding(padding), onShopNameChange = { newName ->
                         shopName = newName
                         prefs.edit().putString("shop_name_" + memberUsername.lowercase(), newName).apply()
+                    }, onOpenTerms = {
+                        rootPageBack = false
+                        selectedTab = 8
                     }, onLogout = {
                         sessionPrefs.edit().remove("session_token").apply()
                         token = null
                         selectedTab = 0
                     })
+                    8 -> TermsScreen(
+                        modifier = Modifier.padding(padding),
+                        onBack = { rootPageBack = true; selectedTab = 4 }
+                    )
                     5 -> WalletHistoryScreen(token!!, balance, Modifier.padding(padding), onBack = { rootPageBack = true; selectedTab = 0 })
                     6 -> SupportChatScreen(token!!, Modifier.padding(padding), onBack = { rootPageBack = true; selectedTab = 0 }, initialTicketId = supportTicketId)
                     7 -> ContactSupportScreen(
@@ -3717,7 +3724,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
 }
 
 @Composable
-private fun ProfileScreen(token: String, memberUsername: String, shopName: String, modifier: Modifier = Modifier, onShopNameChange: (String) -> Unit, onLogout: () -> Unit) {
+private fun ProfileScreen(token: String, memberUsername: String, shopName: String, modifier: Modifier = Modifier, onShopNameChange: (String) -> Unit, onOpenTerms: () -> Unit, onLogout: () -> Unit) {
     var profile by remember { mutableStateOf<JSONObject?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -3941,15 +3948,19 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                     Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
                 }
                 HorizontalDivider(color = Color(0xFFF0F3F8))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenTerms).padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(11.dp)) {
                         Icon(Icons.Default.Info, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp))
                     }
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Informasi aplikasi", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("NcPulsa · Layanan transaksi digital", color = Color(0xFF64748B), fontSize = 11.sp)
+                        Text("Syarat & Ketentuan", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Baca aturan penggunaan layanan NcPulsa", color = Color(0xFF64748B), fontSize = 11.sp)
                     }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Blue)
                 }
             }
         }
@@ -4023,6 +4034,50 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
             shape = RoundedCornerShape(22.dp),
             containerColor = Color.White
         )
+    }
+}
+
+@Composable
+private fun TermsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
+    val expanded = remember { mutableStateListOf(false, false, false, false, false, false, false, false) }
+    val sections = listOf(
+        "Ketentuan Umum" to "Gunakan NcPulsa dengan data yang benar dan sesuai aturan.",
+        "Akun dan Keamanan" to "Jaga password, PIN, dan OTP. Jangan berikan kepada orang lain.",
+        "Saldo dan Deposit" to "Deposit masuk setelah pembayaran diverifikasi. Saldo digunakan untuk transaksi NcPulsa.",
+        "Transaksi" to "Periksa nomor tujuan dan produk sebelum konfirmasi. Transaksi diproses oleh penyedia layanan.",
+        "Transaksi Gagal" to "Pengembalian saldo dilakukan setelah transaksi dinyatakan gagal.",
+        "Komplain" to "Sertakan nomor referensi transaksi saat menghubungi bantuan.",
+        "Larangan" to "Dilarang melakukan penipuan, manipulasi saldo, atau penyalahgunaan layanan.",
+        "Perubahan Ketentuan" to "Ketentuan dapat diperbarui melalui saluran resmi NcPulsa."
+    )
+    Column(modifier.fillMaxSize().background(Page)) {
+        Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke profil", tint = Color.White) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Syarat & Ketentuan", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Ketentuan penggunaan layanan NcPulsa", color = Color.White.copy(alpha = 0.84f), fontSize = 11.sp)
+                }
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Mohon baca ketentuan berikut sebelum menggunakan layanan NcPulsa.", color = Color(0xFF64748B), fontSize = 12.sp, lineHeight = 18.sp)
+            sections.forEachIndexed { index, section ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().clickable { expanded[index] = !expanded[index] }) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(section.first, color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text(if (expanded[index]) "−" else "+", color = Blue, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (expanded[index]) {
+                            Spacer(Modifier.height(9.dp))
+                            Text(section.second, color = Color(0xFF64748B), fontSize = 12.sp, lineHeight = 18.sp)
+                        }
+                    }
+                }
+            }
+            Text("NcPulsa • Terima kasih telah menggunakan layanan kami.", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        }
     }
 }
 
