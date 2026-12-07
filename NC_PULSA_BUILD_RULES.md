@@ -205,6 +205,6 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 
 ## 17. Pembagian otomatis token PLN 20 digit
 - Token PLN yang berisi tepat 20 digit wajib dicetak otomatis menjadi dua baris: **12 digit pertama pada baris pertama dan 8 digit terakhir pada baris kedua**.
-- Cetak digit mentah tanpa tanda hubung atau spasi tambahan di antara digit. Kedua baris rata tengah, tebal, dan menggunakan ukuran besar yang tetap muat pada lebar kertas.
+- Pertahankan tanda hubung (`-`) sebagai pemisah kelompok empat digit. Untuk token 20 digit, tampilkan tiga kelompok (12 digit) pada baris pertama dan dua kelompok (8 digit) pada baris kedua, misalnya `1234-5678-9012` lalu `3456-7890`. Jangan menghilangkan atau mengubah digit maupun tanda hubung di dalam kelompok. Kedua baris rata tengah, tebal, dan menggunakan ukuran besar yang tetap muat pada lebar kertas.
 - Pastikan seluruh 20 digit tetap utuh dan urut; jangan memotong, mengubah, atau menukar digit. Preview harus memakai pembagian baris yang sama dengan hasil printer.
 - Token dengan panjang lain tetap dibungkus otomatis maksimal dua baris tanpa kehilangan digit. Uji preview dan printer fisik sebelum menyatakan hasil cetak lolos.
