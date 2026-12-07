@@ -512,22 +512,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
             ) { padding ->
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        AnimatedContent(
-                            targetState = selectedTab,
-                            transitionSpec = {
-                                if (rootPageBack) {
-                                    slideInHorizontally(animationSpec = tween(240)) { -it } togetherWith
-                                        slideOutHorizontally(animationSpec = tween(240)) { it }
-                                } else {
-                                    slideInHorizontally(animationSpec = tween(240)) { it } togetherWith
-                                        slideOutHorizontally(animationSpec = tween(240)) { -it }
-                                }
-                            },
-                            // v0.5.99: responsive horizontal navigation transition
-                            label = "member-root-page-transition"
-                        ) { page ->
-                        when (page) {
-                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { rootPageBack = false; selectedTab = 5 }, onOpenHistory = { rootPageBack = false; selectedTab = 1 }, onRefresh = {
+                        HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding).then(if (selectedTab == 0) Modifier else Modifier.size(0.dp)), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { rootPageBack = false; selectedTab = 5 }, onOpenHistory = { rootPageBack = false; selectedTab = 1 }, onRefresh = {
                         scope.launch {
                             loading = true
                             try {
@@ -541,6 +526,22 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                             finally { loading = false }
                         }
                     })
+                        if (selectedTab != 0) {
+                        AnimatedContent(
+                            targetState = selectedTab,
+                            transitionSpec = {
+                                if (rootPageBack) {
+                                    slideInHorizontally(animationSpec = tween(140)) { -it } togetherWith
+                                        slideOutHorizontally(animationSpec = tween(140)) { it }
+                                } else {
+                                    slideInHorizontally(animationSpec = tween(140)) { it } togetherWith
+                                        slideOutHorizontally(animationSpec = tween(140)) { -it }
+                                }
+                            },
+                            // v0.5.99: responsive horizontal navigation transition
+                            label = "member-root-page-transition"
+                        ) { page ->
+                        when (page) {
                     1 -> TransactionsScreen(token!!, shopName, Modifier.padding(padding), onReceiptPreviewChange = { isReceiptPreview = it }, onBack = { rootPageBack = true; selectedTab = 0 })
                     2 -> ReferralScreen(token = token!!, modifier = Modifier.padding(padding), onBack = { rootPageBack = true; selectedTab = 0 })
                     4 -> ProfileScreen(token!!, memberUsername, shopName, Modifier.padding(padding), onShopNameChange = { newName ->
@@ -568,6 +569,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         onLiveChat = { rootPageBack = false; selectedTab = 6 },
                         onBack = { rootPageBack = true; selectedTab = 0 }
                     )
+                        }
                         }
                         }
                     }
@@ -1232,11 +1234,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             val fromDepth = initialState.substringBefore('|').toIntOrNull() ?: 0
             val toDepth = targetState.substringBefore('|').toIntOrNull() ?: 0
             if (toDepth < fromDepth) {
-                slideInHorizontally(animationSpec = tween(240)) { -it } togetherWith
-                    slideOutHorizontally(animationSpec = tween(240)) { it }
+                slideInHorizontally(animationSpec = tween(140)) { -it } togetherWith
+                    slideOutHorizontally(animationSpec = tween(140)) { it }
             } else {
-                slideInHorizontally(animationSpec = tween(240)) { it } togetherWith
-                    slideOutHorizontally(animationSpec = tween(240)) { -it }
+                slideInHorizontally(animationSpec = tween(140)) { it } togetherWith
+                    slideOutHorizontally(animationSpec = tween(140)) { -it }
             }
         },
         label = "member-home-page-transition"
