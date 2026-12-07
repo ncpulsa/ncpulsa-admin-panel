@@ -55,5 +55,5 @@ jobs:
           name: ncpulsa-npm-audit-report
           path: npm-audit-report.json
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 3
 
