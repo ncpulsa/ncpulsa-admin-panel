@@ -1081,6 +1081,85 @@ routes.post('/postpaid/transactions/:id/check', async c => {
 });
 
 
+
+async function cashierAuthorizationTokenHash(token: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
+  return Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function getCashierAuthorization(c: any, member: Member, tokenValue: unknown) {
+  const token = String(tokenValue ?? '').trim();
+  if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) return { error: 'QR persetujuan tidak valid.' };
+  const tokenHash = await cashierAuthorizationTokenHash(token);
+  const row = await c.env.DB.prepare(`
+    SELECT a.id,a.member_id,a.quote_id,a.amount,a.status,a.expires_at,
+      q.cashier_admin_id,q.product_id,q.destination,q.selling_price,q.payment_method,
+      q.status AS quote_status,q.expires_at AS quote_expires_at,p.name AS product_name,p.product_type,
+      a.approved_at
+    FROM cashier_member_authorizations a
+    JOIN cashier_quotes q ON q.id=a.quote_id
+    JOIN products p ON p.id=q.product_id
+    WHERE a.token_hash=? AND a.member_id=?
+  `).bind(tokenHash, member.id).first<any>();
+  if (!row) return { error: 'QR tidak ditemukan atau bukan untuk akun Anda.' };
+  if (row.status !== 'pending') return { error: 'QR sudah dipakai, dibatalkan, atau tidak lagi aktif.' };
+  const now = Date.now();
+  if (Date.parse(row.expires_at) <= now || Date.parse(row.quote_expires_at) <= now || row.quote_status !== 'open') {
+    await c.env.DB.prepare("UPDATE cashier_member_authorizations SET status='expired' WHERE id=? AND status='pending'").bind(row.id).run();
+    return { error: 'QR atau penawaran sudah kedaluwarsa.' };
+  }
+  return { row };
+}
+
+// Preview requires the member's own authenticated app session. No approval occurs here.
+routes.post('/cashier/authorizations/preview', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const result = await getCashierAuthorization(c, member, body.token);
+  if ('error' in result) return c.json({ error: result.error }, 400);
+  const row = result.row;
+  c.header('Cache-Control', 'no-store');
+  return c.json({
+    authorization: {
+      status: 'pending',
+      product_name: row.product_name,
+      product_type: row.product_type,
+      destination: row.destination,
+      amount: Number(row.amount),
+      expires_at: row.expires_at,
+      cashier_name: 'Kasir NcPulsa'
+    }
+  });
+});
+
+// Explicit member confirmation. The conditional update makes approval one-time.
+routes.post('/cashier/authorizations/approve', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const result = await getCashierAuthorization(c, member, body.token);
+  if ('error' in result) return c.json({ error: result.error }, 400);
+  const row = result.row;
+  const now = new Date().toISOString();
+  const updated = await c.env.DB.prepare(`
+    UPDATE cashier_member_authorizations
+    SET status='approved',approved_at=?
+    WHERE id=? AND member_id=? AND status='pending' AND expires_at>?
+      AND EXISTS (
+        SELECT 1 FROM cashier_quotes q
+        WHERE q.id=cashier_member_authorizations.quote_id
+          AND q.status='open' AND q.expires_at>?
+          AND q.member_id=?
+      )
+  `).bind(now, row.id, member.id, now, now, member.id).run();
+  if (Number(updated.meta.changes || 0) !== 1) {
+    return c.json({ error: 'Persetujuan tidak berhasil. QR mungkin sudah digunakan atau kedaluwarsa.' }, 409);
+  }
+  c.header('Cache-Control', 'no-store');
+  return c.json({ ok: true, authorization: { id: row.id, status: 'approved', approved_at: now } });
+});
+
 /** Member customer service chat. Every query is scoped to the authenticated member. */
 routes.get('/support/tickets', async c => {
   const member = await memberAuth(c);
