@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidCashierReservationInput, type CashierReservationInput } from './cashier-sale-reservation';
+import { isCashierSaleSafeToResume, isValidCashierReservationInput, type CashierReservationInput } from './cashier-sale-reservation';
 
 const base: CashierReservationInput = {
   saleId: 'sale-1',
@@ -44,4 +44,18 @@ describe('cashier sale reservation input', () => {
     expect(isValidCashierReservationInput({ ...base, now: 'not-a-date' })).toBe(false);
     expect(isValidCashierReservationInput({ ...base, cashierId: '' })).toBe(false);
   });
+});
+
+
+describe('cashier sale recovery gate', () => {
+  it('allows recovery only before the provider queue transition', () => {
+    expect(isCashierSaleSafeToResume('created')).toBe(true);
+  });
+
+  it.each(['queued', 'pending', 'unknown', 'success', 'failed', 'cancelled', 'other'])(
+    'does not re-dispatch a sale in %s state',
+    (status) => {
+      expect(isCashierSaleSafeToResume(status)).toBe(false);
+    }
+  );
 });
