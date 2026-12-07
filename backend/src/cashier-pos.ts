@@ -85,6 +85,81 @@ app.post('/quotes', requireCashierPermission('cashier.sell'), async (c) => {
   }, 201);
 });
 
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)));
+  return Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function randomOpaqueToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+
+// Cashier creates a short-lived QR challenge. The raw token is returned once;
+// only its SHA-256 hash is persisted.
+app.post('/quotes/:id/authorization', requireCashierPermission('cashier.sell'), async (c) => {
+  const ownerId = authenticatedCashierId(c.get('admin'));
+  const quoteId = c.req.param('id');
+  const quote = await c.env.DB.prepare(`
+    SELECT id,cashier_admin_id,product_id,destination,selling_price,payment_method,member_id,status,expires_at
+    FROM cashier_quotes WHERE id=? AND cashier_admin_id=?
+  `).bind(quoteId, ownerId).first<any>();
+  if (!quote) return c.json({ error: 'Penawaran tidak ditemukan.' }, 404);
+  if (quote.payment_method !== 'member_wallet' || !quote.member_id) {
+    return c.json({ error: 'Penawaran ini tidak menggunakan Saldo Member.' }, 409);
+  }
+  const now = new Date();
+  if (quote.status !== 'open' || Date.parse(quote.expires_at) <= now.getTime()) {
+    return c.json({ error: 'Penawaran sudah kedaluwarsa atau tidak aktif.' }, 409);
+  }
+
+  // Revoke any previous unapproved challenge for this exact quote.
+  await c.env.DB.prepare(`
+    UPDATE cashier_member_authorizations SET status='revoked'
+    WHERE quote_id=? AND status='pending'
+  `).bind(quoteId).run();
+
+  const token = randomOpaqueToken();
+  const tokenHash = await sha256Hex(token);
+  const id = crypto.randomUUID();
+  const expiresAt = new Date(Math.min(now.getTime() + 2 * 60 * 1000, Date.parse(quote.expires_at))).toISOString();
+  await c.env.DB.prepare(`
+    INSERT INTO cashier_member_authorizations
+      (id,token_hash,member_id,quote_id,amount,status,expires_at,created_at)
+    VALUES (?,?,?,?,?,'pending',?,?)
+  `).bind(id, tokenHash, quote.member_id, quote.id, quote.selling_price, expiresAt, now.toISOString()).run();
+
+  c.header('Cache-Control', 'no-store');
+  return c.json({
+    authorization: {
+      id, token, expires_at: expiresAt,
+      // Client renders this opaque token as a QR code; it is not a payment confirmation.
+      instruction: 'Minta member memindai QR, memeriksa rincian, lalu menyetujui dari aplikasi NcPulsa.'
+    }
+  }, 201);
+});
+
+app.get('/quotes/:id/authorization', requireCashierPermission('cashier.sell'), async (c) => {
+  const ownerId = authenticatedCashierId(c.get('admin'));
+  const row = await c.env.DB.prepare(`
+    SELECT a.id,a.status,a.expires_at,a.approved_at,a.consumed_at
+    FROM cashier_member_authorizations a
+    JOIN cashier_quotes q ON q.id=a.quote_id
+    WHERE a.quote_id=? AND q.cashier_admin_id=?
+    ORDER BY a.created_at DESC LIMIT 1
+  `).bind(c.req.param('id'), ownerId).first<any>();
+  if (!row) return c.json({ error: 'Persetujuan belum dibuat.' }, 404);
+  if (row.status === 'pending' && Date.parse(row.expires_at) <= Date.now()) {
+    await c.env.DB.prepare("UPDATE cashier_member_authorizations SET status='expired' WHERE id=? AND status='pending'").bind(row.id).run();
+    row.status = 'expired';
+  }
+  c.header('Cache-Control', 'no-store');
+  return c.json({ authorization: row });
+});
+
 app.get('/history', requireCashierPermission('cashier.history.self'), async (c) => {
   const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || 30)));
   const offset = Math.max(0, Number(c.req.query('offset') || 0));
