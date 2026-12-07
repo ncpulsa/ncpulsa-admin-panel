@@ -100,9 +100,8 @@ import com.google.firebase.auth.GoogleAuthProvider
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.barcode.common.Barcode
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.NumberFormat
@@ -1022,29 +1021,26 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var notificationsLoading by remember { mutableStateOf(false) }
     var showNotifications by remember { mutableStateOf(false) }
     val purchaseScope = rememberCoroutineScope()
-    val plnQrScannerOptions = remember {
-        GmsBarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-            .build()
+    val plnBarcodeScanner = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val raw = result.contents.orEmpty()
+        val digits = raw.filter(Char::isDigit)
+        if (result.contents != null && digits.length in 10..13) {
+            destination = digits
+            plnInquiry = null
+            plnDetailsVisible = false
+            purchaseError = ""
+        } else if (result.contents != null) {
+            Toast.makeText(context, "Barcode/QR tidak berisi nomor meter atau ID pelanggan PLN yang valid.", Toast.LENGTH_LONG).show()
+        }
     }
     fun scanPlnQrCode() {
-        GmsBarcodeScanning.getClient(context, plnQrScannerOptions).startScan()
-            .addOnSuccessListener { barcode ->
-                val raw = barcode.rawValue.orEmpty()
-                val digits = raw.filter(Char::isDigit)
-                if (digits.length in 10..13) {
-                    destination = digits
-                    plnInquiry = null
-                    plnDetailsVisible = false
-                    purchaseError = ""
-                } else {
-                    Toast.makeText(context, "QR tidak berisi nomor meter/ID pelanggan PLN yang valid.", Toast.LENGTH_LONG).show()
-                }
-            }
-            .addOnCanceledListener { }
-            .addOnFailureListener { error ->
-                Toast.makeText(context, error.message ?: "Pemindai QR gagal dibuka. Coba lagi.", Toast.LENGTH_LONG).show()
-            }
+        val options = ScanOptions()
+            .setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
+            .setPrompt("Arahkan kamera ke barcode panjang atau QR pada kartu PLN")
+            .setBeepEnabled(false)
+            .setBarcodeImageEnabled(false)
+            .setOrientationLocked(false)
+        plnBarcodeScanner.launch(options)
     }
     val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
