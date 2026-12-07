@@ -512,7 +512,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
             ) { padding ->
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding).then(if (selectedTab == 0) Modifier else Modifier.size(0.dp)), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { rootPageBack = false; selectedTab = 5 }, onOpenHistory = { rootPageBack = false; selectedTab = 1 }, onRefresh = {
+                        HomeScreen(token!!, memberName, balance, loading, error, Modifier.then(if (selectedTab == 0) Modifier else Modifier.size(0.dp)).padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { rootPageBack = false; selectedTab = 5 }, onOpenHistory = { rootPageBack = false; selectedTab = 1 }, onRefresh = {
                         scope.launch {
                             loading = true
                             try {
@@ -1234,11 +1234,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             val fromDepth = initialState.substringBefore('|').toIntOrNull() ?: 0
             val toDepth = targetState.substringBefore('|').toIntOrNull() ?: 0
             if (toDepth < fromDepth) {
-                slideInHorizontally(animationSpec = tween(140)) { -it } togetherWith
-                    slideOutHorizontally(animationSpec = tween(140)) { it }
+                slideInHorizontally(animationSpec = tween(240)) { -it } togetherWith
+                    slideOutHorizontally(animationSpec = tween(240)) { it }
             } else {
-                slideInHorizontally(animationSpec = tween(140)) { it } togetherWith
-                    slideOutHorizontally(animationSpec = tween(140)) { -it }
+                slideInHorizontally(animationSpec = tween(240)) { it } togetherWith
+                    slideOutHorizontally(animationSpec = tween(240)) { -it }
             }
         },
         label = "member-home-page-transition"
