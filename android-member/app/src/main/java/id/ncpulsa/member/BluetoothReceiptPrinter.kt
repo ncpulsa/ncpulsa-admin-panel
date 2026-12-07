@@ -87,9 +87,29 @@ object BluetoothReceiptPrinter {
         // sama seperti yang terlihat pada preview aplikasi.
         val cp437 = Charset.forName("CP437")
         val lines = receipt.trimEnd().split('\n')
-        lines.forEach { line ->
-            output.write(line.toByteArray(cp437))
+        val tokenHeading = lines.indexOfFirst { it.trim() == "-- TOKEN --" }
+        val tokenLineIndices = if (tokenHeading >= 0) {
+            val tokenStart = tokenHeading + 2
+            val tokenEnd = (tokenStart until lines.size).firstOrNull { lines[it].isBlank() } ?: lines.size
+            tokenStart until tokenEnd
+        } else IntRange.EMPTY
+        lines.forEachIndexed { index, line ->
+            val isTokenLine = index in tokenLineIndices && line.isNotBlank()
+            if (isTokenLine) {
+                // Bold + double height, normal width to avoid clipping on narrow printers.
+                output.write(byteArrayOf(0x1B, 0x61, 0x01))
+                output.write(byteArrayOf(0x1B, 0x21, 0x18))
+                output.write(byteArrayOf(0x1B, 0x45, 0x01))
+                output.write(line.trim().toByteArray(cp437))
+            } else {
+                output.write(line.toByteArray(cp437))
+            }
             output.write(byteArrayOf(0x0A))
+            if (isTokenLine) {
+                output.write(byteArrayOf(0x1B, 0x21, 0x00))
+                output.write(byteArrayOf(0x1B, 0x45, 0x00))
+                output.write(byteArrayOf(0x1B, 0x61, 0x00))
+            }
         }
         // Sisakan feed untuk ruang sobek/cutter; ini tidak mengubah isi struk.
         output.write(byteArrayOf(0x0A, 0x0A, 0x0A))
