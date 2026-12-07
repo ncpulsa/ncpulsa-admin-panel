@@ -13,8 +13,8 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 35
-        versionCode = 144
-        versionName = "0.6.21"
+        versionCode = 145
+        versionName = "0.6.22"
     }
 
     signingConfigs {
@@ -81,4 +81,4 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 
-// v0.6.21: compact receipt preview and automatic reconnection to the saved Bluetooth printer.
+// v0.6.22: paper-width-aware narrow receipt preview; physical print output unchanged.
