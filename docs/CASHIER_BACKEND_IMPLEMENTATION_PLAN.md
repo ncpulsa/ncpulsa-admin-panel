@@ -364,3 +364,6 @@ Still outstanding before production use:
 5. Apply additive migrations only after test and review approval.
 
 No migration was applied, no Worker was deployed, and no production wallet or provider transaction was touched. The new commit/recheck routes are code on the feature branch only and have not been verified by a TypeScript build or Cloudflare D1 runtime.
+
+
+Follow-up hardening: the commit route now checks the cashier-scoped idempotency key before rejecting a consumed quote. A legitimate retry therefore receives the already-recorded sale, while reuse of the same key for a different quote returns conflict. This early-return path never contacts Digiflazz.
