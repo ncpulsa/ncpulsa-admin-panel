@@ -2893,7 +2893,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         }
                     }
                     Surface(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).widthIn(max = 480.dp).heightIn(min = receiptPaperMinHeight),
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 340.dp).align(Alignment.CenterHorizontally).heightIn(min = receiptPaperMinHeight),
                         color = Color(0xFFFFFEFC), shape = TornReceiptShape(), shadowElevation = 12.dp
                     ) {
                         Column(
