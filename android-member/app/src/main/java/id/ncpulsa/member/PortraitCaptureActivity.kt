@@ -1,6 +1,5 @@
 package id.ncpulsa.member
 
-import android.os.Bundle
 import android.widget.ImageButton
 import com.journeyapps.barcodescanner.CaptureActivity
 import com.journeyapps.barcodescanner.DecoratedBarcodeView
