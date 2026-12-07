@@ -164,11 +164,13 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 
 ## 16. Machine-enforced release gates and manual evidence
 
-- The release workflow must fail closed if mandatory policy files are missing, Gradle version declarations are missing/duplicated/invalid, package metadata differs, version is not above the approved baseline and prior GitHub releases, source PR is absent/not targeting main, or any required PR check is pending/failed.
-- Require the source PR to be open and target main for a PR-source release. All check runs for its exact head SHA must be completed successfully before building.
+- The release workflow must fail closed if mandatory policy files are missing, Gradle version declarations are missing/duplicated/invalid, package metadata differs, version is not above the approved baseline and prior GitHub releases, source PR is absent/not targeting main, or any required check (source CI or equivalent builder-side rerun) is pending/failed.
+- Require the source PR to be open and target main for a PR-source release. All required checks must pass for the exact source SHA. If source-account Actions cannot run because of quota/limits, the ncpulsa builder must execute equivalent checks itself: Android build/signature verification, backend typecheck/tests, dependency security audit, and Android baseline guard. No check may be skipped or assumed successful.
 - Run available unit tests and lint before the signed release build. Verify APK package, versionName, versionCode, signature, certificate identity, file size, and SHA-256.
 - Artifact names must include Gradle-derived version and exact source SHA. Never overwrite an existing release tag; stop if the tag already exists.
 - A policy document being printed in logs is not policy enforcement. Every machine-verifiable rule must have an executable gate that fails the workflow when violated.
 - Device-only visual checks (compact width, enlarged font, gesture/3-button navigation, keyboard, thermal printer output) must be recorded separately as tested or not tested. CI must not mark them passed without evidence.
 - Upload artifacts only after all automated gates pass. Never provide an APK from a failed, partial, stale, or mismatched run.
 - Keep approved baseline metadata separate from the release version history. The workflow must not update the approved baseline automatically.
+
+- The current source workflows define the required baseline: Android Member Build (including backend typecheck and tests), Android Baseline Guard, and Dependency Security Audit. When source-account Actions are unavailable, the release builder must reproduce these checks on the exact PR head SHA before creating the signed APK.
