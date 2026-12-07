@@ -216,3 +216,17 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Cap the visual preview width at 340 dp and center it horizontally; let height continue to follow receipt content length.
 - This is a preview-only presentation change and must not alter physical printer paper width, Bluetooth print sizing, receipt content, or PLN token wrapping.
 - Check the centered preview on both compact and larger phone screens for clipping and readability.
+
+
+## 22. Persisted Bluetooth printer and automatic reconnection
+- Persist the last selected Bluetooth printer address and paper profile locally. Do not require printer selection again on every preview or print attempt.
+- When the receipt preview opens, reconnect automatically to the saved printer when Bluetooth and permissions are available.
+- Before every print operation, verify the connection and reconnect automatically if the socket has been lost. Show a clear actionable message when Bluetooth is disabled, permission is missing, or the printer is unavailable.
+- The explicit Disconnect action may clear the saved printer only when the user chooses it. Selecting another printer replaces the saved address.
+- Reconnection logic must not change the already-approved physical ESC/POS receipt formatting or sizing. Test preview close/reopen, Bluetooth off/on, and repeat printing; record device evidence honestly.
+
+## 23. Narrow receipt preview presentation
+- Cap the visual receipt preview width at 300 dp and center it horizontally with balanced internal padding.
+- Adjust preview typography and spacing so the paper does not look bloated while keeping every field and token readable and unclipped.
+- This is preview-only. Do not change physical paper width, Bluetooth print formatting, ESC/POS commands, token wrapping, or token digit order.
+- Verify compact and larger phone screens; mark device visual testing as not performed when no device evidence exists.
