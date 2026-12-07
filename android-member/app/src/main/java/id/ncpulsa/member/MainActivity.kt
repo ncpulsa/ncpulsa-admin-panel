@@ -2529,25 +2529,31 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         centered("-- TOKEN --")
         out.appendLine()
         val tokenDigits = token.filter { it.isDigit() }
-        // Token PLN 20 digit: auto-wrap exactly 12 digits on line 1 and 8 on line 2.
-        // Print raw digits (without hyphens) so the requested 12+8 layout is exact.
-        // Other token lengths also wrap automatically into at most two lines without losing digits.
+        // Preserve the PLN token's hyphen separators. For a 20-digit token,
+        // format five groups of four digits and split after the third group (12+8).
+        // The line break replaces only the separator at the wrap boundary.
+        val tokenGroups = tokenDigits.chunked(4)
         val tokenParts = when {
-            tokenDigits.length == 20 -> listOf(tokenDigits.take(12), tokenDigits.drop(12))
-            tokenDigits.length in 1..12 -> listOf(tokenDigits)
-            tokenDigits.length in 13..24 -> listOf(tokenDigits.take(12), tokenDigits.drop(12))
+            tokenDigits.length == 20 -> listOf(
+                tokenGroups.take(3).joinToString("-"),
+                tokenGroups.drop(3).joinToString("-")
+            )
+            tokenDigits.length in 1..12 -> listOf(tokenGroups.joinToString("-"))
+            tokenDigits.length in 13..24 -> {
+                val splitAt = minOf(3, tokenGroups.size)
+                listOf(
+                    tokenGroups.take(splitAt).joinToString("-"),
+                    tokenGroups.drop(splitAt).joinToString("-")
+                )
+            }
             tokenDigits.length > 24 -> {
-                val splitIndex = (tokenDigits.length + 1) / 2
-                listOf(tokenDigits.take(splitIndex), tokenDigits.drop(splitIndex))
+                val splitAt = (tokenGroups.size + 1) / 2
+                listOf(
+                    tokenGroups.take(splitAt).joinToString("-"),
+                    tokenGroups.drop(splitAt).joinToString("-")
+                )
             }
-            else -> {
-                val value = token.trim()
-                if (value.length <= 12) listOf(value)
-                else {
-                    val splitIndex = (value.length + 1) / 2
-                    listOf(value.take(splitIndex), value.drop(splitIndex))
-                }
-            }
+            else -> listOf(token.trim())
         }
         tokenParts.take(2).filter { it.isNotBlank() }.forEach { centered(it) }
         out.appendLine()
