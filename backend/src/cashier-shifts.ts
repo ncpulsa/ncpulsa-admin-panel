@@ -152,8 +152,10 @@ app.post('/shifts/:id/close', requireCashierPermission('cashier.shift.manage'), 
 
 app.get('/shifts/history', requireCashierPermission('cashier.shift.manage'), async (c) => {
   const ownerId = authenticatedCashierId(c.get('admin'));
-  const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || 30)));
-  const offset = Math.max(0, Number(c.req.query('offset') || 0));
+  const requestedLimit = Number(c.req.query('limit') || 30);
+  const requestedOffset = Number(c.req.query('offset') || 0);
+  const limit = Number.isSafeInteger(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 30;
+  const offset = Number.isSafeInteger(requestedOffset) ? Math.max(0, requestedOffset) : 0;
   const rows = await c.env.DB.prepare(`
     SELECT id,cashier_admin_id,opening_cash,closing_cash,expected_cash,cash_difference,
       status,opened_at,closed_at
