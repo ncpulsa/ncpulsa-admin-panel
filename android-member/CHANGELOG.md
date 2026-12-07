@@ -1,3 +1,14 @@
+## [0.6.27] - 2026-12-07
+
+### Perbaikan tampilan scanner Token PLN
+- Menghapus seluruh teks mode potret dan petunjuk teks tambahan dari layar scanner; orientasi kamera tetap potret.
+- Memindahkan branding NcPulsa ke area footer yang dinaikkan mengikuti inset navigation bar Android agar tidak tertutup tiga tombol navigasi.
+- Mempertahankan tombol kembali, tombol lampu flash, dan dukungan barcode linear panjang serta QR Code.
+- Tidak mengubah alur transaksi maupun proses cetak struk.
+
+### Catatan pengujian
+- Menunggu build Release dan verifikasi tampilan pada perangkat dengan navigasi tiga tombol.
+
 ## [0.6.26] - 2026-12-07
 
 ### Peningkatan scanner Token PLN

@@ -1,6 +1,9 @@
 package id.ncpulsa.member
 
+import android.view.View
 import android.widget.ImageButton
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.journeyapps.barcodescanner.CaptureActivity
 import com.journeyapps.barcodescanner.DecoratedBarcodeView
 
@@ -17,6 +20,21 @@ class PortraitCaptureActivity : CaptureActivity(), DecoratedBarcodeView.TorchLis
         setContentView(R.layout.ncpulsa_pln_scanner)
         scannerView = findViewById(R.id.zxing_barcode_scanner)
         flashButton = findViewById(R.id.scanner_flash)
+
+        // Keep the NcPulsa footer above Android's three-button or gesture navigation bar.
+        val overlay = findViewById<View>(R.id.scanner_overlay)
+        val baseBottomPadding = overlay.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(overlay) { view, insets ->
+            val navigationBarBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            view.setPadding(
+                view.paddingLeft,
+                view.paddingTop,
+                view.paddingRight,
+                baseBottomPadding + navigationBarBottom
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(overlay)
 
         scannerView.setTorchListener(this)
         findViewById<ImageButton>(R.id.scanner_back).setOnClickListener {

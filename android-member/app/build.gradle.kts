@@ -13,8 +13,8 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 35
-        versionCode = 149
-        versionName = "0.6.26"
+        versionCode = 150
+        versionName = "0.6.27"
     }
 
     signingConfigs {
@@ -81,4 +81,4 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 
-// v0.6.26: add custom portrait PLN scanner controls and NcPulsa footer branding.
+// v0.6.27: remove portrait-mode copy and keep NcPulsa footer above system navigation.
