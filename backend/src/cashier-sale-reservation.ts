@@ -9,7 +9,7 @@ export type CashierReservationResult =
   | { ok: true; duplicate: boolean; saleId: string; providerRef: string }
   | { ok: false; reason: 'invalid_input' | 'quote_unavailable' | 'payment_not_authorized' | 'insufficient_balance' | 'reservation_conflict' };
 
-function validInput(x: CashierReservationInput): boolean {
+export function isValidCashierReservationInput(x: CashierReservationInput): boolean {
   if (!x.saleId || !x.cashierId || !x.quoteId ||
       !/^[A-Za-z0-9_-]{8,80}$/.test(x.idempotencyKey) || !Number.isFinite(Date.parse(x.now))) return false;
   return x.paymentMethod === 'cash'
@@ -24,7 +24,7 @@ function validInput(x: CashierReservationInput): boolean {
  * unless this function returns ok=true.
  */
 export async function reserveCashierSale(db: D1Database, x: CashierReservationInput): Promise<CashierReservationResult> {
-  if (!validInput(x)) return { ok: false, reason: 'invalid_input' };
+  if (!isValidCashierReservationInput(x)) return { ok: false, reason: 'invalid_input' };
   const findDuplicate = () => db.prepare(
     'SELECT id,provider_ref FROM cashier_sales WHERE cashier_admin_id=? AND idempotency_key=?'
   ).bind(x.cashierId, x.idempotencyKey).first<{id:string;provider_ref:string|null}>();
