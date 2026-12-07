@@ -206,6 +206,6 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 
 ## 20. Automatic 20-digit PLN token line split
 - A 20-digit PLN token must automatically print as exactly 12 digits on line one and the remaining 8 digits on line two.
-- Print raw digits without inserted hyphens or spaces. Center both lines, use bold large text, and keep each line within the supported paper width.
+- Preserve hyphens (`-`) as separators between four-digit groups. For a 20-digit token, print three groups (12 digits) on line one and two groups (8 digits) on line two, for example `1234-5678-9012` then `3456-7890`. Do not remove or alter digits or the hyphens within groups. Center both lines, use large bold text, and keep each line within the supported paper width.
 - Preserve all 20 digits and their order. The receipt preview and thermal printer output must use the same line split.
 - Other token lengths must wrap automatically into no more than two lines without dropping digits. Verify on preview and a physical printer before claiming printer-test success.
