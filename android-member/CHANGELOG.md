@@ -1,3 +1,16 @@
+## [0.6.26] - 2026-12-07
+
+### Peningkatan scanner Token PLN
+- Menambahkan tombol kembali pada layar pemindai PLN.
+- Menambahkan tombol lampu flash yang dapat dinyalakan dan dimatikan, dengan status ikon dan deskripsi aksesibilitas yang mengikuti kondisi lampu.
+- Menambahkan identitas NcPulsa dan petunjuk posisi barcode di bagian bawah layar.
+- Mempertahankan scanner ZXing dalam mode potret serta dukungan barcode linear panjang dan QR Code.
+- Kamera, izin, siklus hidup scanner, dan proses decoding tetap dikelola oleh ZXing CaptureActivity.
+- Tidak mengubah alur transaksi maupun proses cetak struk.
+
+### Catatan pengujian
+- Menunggu build Release dan pemeriksaan UI; uji scan kartu PLN fisik tetap perlu dilakukan pada perangkat.
+
 # NcPulsa Android Member Changelog
 
 ## [0.6.25] - 2026-12-07
