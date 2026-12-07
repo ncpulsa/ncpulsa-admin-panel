@@ -2503,27 +2503,29 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         centered("STRUK PEMBELIAN LISTRIK")
         centered("PRABAYAR")
         out.appendLine()
+        // Provider SN may contain TOKEN/NAMA/TARIF/DAYA/KWH; print each value in its own field.
+        val serialNumber = receiptValue(transaction, "serial_number", "token", "pln_token")
+        val serialParts = serialNumber.split('/').map { it.trim() }
+        val token = serialParts.firstOrNull().orEmpty().ifBlank { serialNumber }
+        val snCustomerName = serialParts.getOrNull(1).orEmpty()
+        val snTariffPower = serialParts.drop(2).take(2).filter { it.isNotBlank() }.joinToString("/")
+        val snKwh = serialParts.lastOrNull()?.takeIf { it.contains("kwh", true) }.orEmpty()
+        fun receiptRupiah(value: Long): String =
+            "Rp " + java.text.NumberFormat.getNumberInstance(Locale("id", "ID")).format(value.coerceAtLeast(0L))
         field("IDPEL", receiptValue(transaction, "customer_no", "destination"))
-        field("NAMA", receiptValue(transaction, "customer_name", "name"))
-        field("TRF/DAYA", receiptValue(transaction, "segment_power", "tariff", "power", "daya"))
-        val nominal = receiptMoney(transaction, "nominal", "token_amount", "product_nominal", "amount") ?: parsePlnNominal(productName)
-        val adminBank = receiptMoney(transaction, "bank_admin", "admin_bank")
-        val subtotal = receiptMoney(transaction, "subtotal", "sub_total") ?: nominal?.plus(adminBank ?: 0L)
-        val totalBayar = finalPrice
-        val jasa = receiptMoney(transaction, "outlet_fee", "service_fee") ?: subtotal?.let { (price - it).coerceAtLeast(0L) }
-        field("NOMINAL", money(nominal))
-        field("RP TOKEN", money(nominal))
-        field("JML KWH", receiptValue(transaction, "kwh", "kwh_amount", "quantity_kwh"))
-        field("ADM BANK", money(adminBank))
-        field("SUB TOTAL", money(subtotal))
+        field("NAMA", receiptValue(transaction, "customer_name", "name").takeUnless { it == "-" } ?: snCustomerName.ifBlank { "-" })
+        field("TRF/DAYA", receiptValue(transaction, "segment_power", "tariff", "power", "daya").takeUnless { it == "-" } ?: snTariffPower.ifBlank { "-" })
+        val nominal = parsePlnNominal(productName)
+            ?: receiptMoney(transaction, "nominal", "token_amount", "product_nominal", "amount")
+            ?: price.coerceAtLeast(0L)
+        field("NOMINAL", receiptRupiah(nominal))
+        field("JML KWH", receiptValue(transaction, "kwh", "kwh_amount", "quantity_kwh").takeUnless { it == "-" } ?: snKwh.ifBlank { "-" })
+        if (adminFee > 0L) field("ADMIN PPOB", receiptRupiah(adminFee))
         out.appendLine("-".repeat(width))
-        field("JASA OUTLET", money(jasa))
-        if (adminFee > 0L) field("ADMIN PPOB", rupiah(adminFee))
-        field("TOTAL BAYAR", money(totalBayar))
+        field("TOTAL BAYAR", receiptRupiah(nominal + adminFee.coerceAtLeast(0L)))
         out.appendLine()
         centered("-- TOKEN --")
         out.appendLine()
-        val token = receiptValue(transaction, "serial_number", "token", "pln_token")
         val tokenDigits = token.filter { it.isDigit() }
         val formattedToken = if (tokenDigits.isNotEmpty()) {
             tokenDigits.chunked(4).joinToString("-")
