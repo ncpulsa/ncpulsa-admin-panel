@@ -192,3 +192,13 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Keep HomeScreen composed while the member navigates to Profile, History, Referral, or support pages so catalog and scroll state are not discarded on every tab switch.
 - Keep heavy catalog filtering/sorting/formatting on a background dispatcher. Keep root navigation transitions short and avoid unnecessary full-screen recomposition.
 - Validate that products appear in Pulsa, Data, PLN, and postpaid flows and that returning from Profile preserves the already-loaded catalog. Device-level performance still requires real-device testing.
+
+
+## 19. PLN token thermal print width
+
+- Print the PLN token in **bold, double-height, and double-width** mode so it uses the available paper width, not merely a taller normal-width font.
+- Center the token using the printer alignment command and remove normal-receipt indentation before printing token digits.
+- For 58 mm (32-column) paper, limit each double-width token line to 16 printable characters; for 80 mm (48-column) paper, limit it to 24 characters.
+- Wrap longer tokens only at digit-group boundaries, to no more than two lines, preserving every digit and its order.
+- Reset printer size, bold, and alignment after each token line so all other receipt content keeps its normal formatting.
+- Test physical 58 mm and 80 mm printers when available. Do not claim physical validation without an actual print test.
