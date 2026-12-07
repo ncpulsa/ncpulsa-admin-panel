@@ -2827,9 +2827,24 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             }
             val adminFeeOptions = listOf(0, 1000, 1600, 1800, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6500, 7500, 10000, 12500, 15000)
             val receiptPreviewText = formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
-            val receiptLineCount = receiptPreviewText.lineSequence().count().coerceAtLeast(1)
+            val receiptLines = receiptPreviewText.lines()
+            val tokenMarkerIndex = receiptLines.indexOfFirst { it.trim() == "-- TOKEN --" }
+            val tokenStartIndex = if (tokenMarkerIndex >= 0) tokenMarkerIndex + 2 else -1
+            val tokenEndIndex = if (tokenStartIndex >= 0) {
+                (tokenStartIndex until receiptLines.size).firstOrNull { receiptLines[it].isBlank() } ?: receiptLines.size
+            } else -1
+            val previewTokenLines = if (tokenStartIndex >= 0 && tokenEndIndex > tokenStartIndex) {
+                receiptLines.subList(tokenStartIndex, tokenEndIndex).filter { it.isNotBlank() }
+            } else emptyList()
+            val previewBeforeToken = if (previewTokenLines.isNotEmpty()) receiptLines.take(tokenMarkerIndex + 1).joinToString("\n") else receiptPreviewText
+            val previewAfterToken = if (previewTokenLines.isNotEmpty()) receiptLines.drop(tokenEndIndex).joinToString("\n").trimStart() else ""
+            val receiptLineCount = receiptLines.size.coerceAtLeast(1)
             val receiptLineHeightDp = if (paperColumns >= 48) 14 else 16
-            val receiptPaperMinHeight = (receiptLineCount * receiptLineHeightDp + 44).dp
+            val tokenPreviewLineHeightDp = if (paperColumns >= 48) 35 else 38
+            val receiptPaperMinHeight = (
+                receiptLineCount * receiptLineHeightDp +
+                    previewTokenLines.size * (tokenPreviewLineHeightDp - receiptLineHeightDp) + 44
+                ).dp
             Column(modifier.fillMaxSize().background(Page).statusBarsPadding()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -2874,13 +2889,49 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).widthIn(max = 480.dp).heightIn(min = receiptPaperMinHeight),
                         color = Color(0xFFFFFEFC), shape = TornReceiptShape(), shadowElevation = 12.dp
                     ) {
-                        Text(
-                            receiptPreviewText,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 22.dp),
-                            color = Color(0xFF303030), fontFamily = FontFamily.Monospace,
-                            fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
-                            lineHeight = if (paperColumns >= 48) 14.sp else 16.sp
-                        )
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                previewBeforeToken,
+                                modifier = Modifier.width(IntrinsicSize.Max),
+                                color = Color(0xFF303030), fontFamily = FontFamily.Monospace,
+                                fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
+                                lineHeight = if (paperColumns >= 48) 14.sp else 16.sp
+                            )
+                            if (previewTokenLines.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    previewTokenLines.forEach { tokenLine ->
+                                        Text(
+                                            tokenLine.trim(),
+                                            modifier = Modifier.fillMaxWidth(),
+                                            color = Color.Black,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = if (paperColumns >= 48) 29.sp else 31.sp,
+                                            fontWeight = FontWeight.Black,
+                                            letterSpacing = (-1.2).sp,
+                                            lineHeight = if (paperColumns >= 48) 35.sp else 38.sp,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                                Text(
+                                    previewAfterToken,
+                                    modifier = Modifier.width(IntrinsicSize.Max),
+                                    color = Color(0xFF303030),
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
+                                    lineHeight = if (paperColumns >= 48) 14.sp else 16.sp
+                                )
+                            }
+                        }
                     }
                     Surface(
                         color = Color(0xFFE4F7F9), shape = RoundedCornerShape(16.dp),
