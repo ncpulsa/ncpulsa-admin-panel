@@ -315,3 +315,29 @@ The pure decision layer now makes the required outcomes explicit:
 This is decision logic only, not the D1 settlement implementation. The eventual handler must still use a conditional status transition and insert the refund ledger row atomically so duplicate callbacks/rechecks cannot credit twice.
 
 Added six unit cases for pending, unknown, confirmed failure for both payment methods, duplicate terminal settlement, and success. Tests/typecheck have not been run in this environment. No D1 migration, Worker deployment, provider request, wallet debit, or production write has occurred.
+
+
+## Progress update — guarded cashier sale reservation primitive
+
+Added `backend/src/cashier-sale-reservation.ts` and its input-validation tests.
+
+The new server-side reservation primitive is isolated and is **not yet mounted to an HTTP route**. It currently:
+- validates cashier/quote IDs, timestamp, idempotency key and mutually exclusive cash/member-wallet input shapes;
+- checks that the quote belongs to the authenticated cashier, is open, unexpired and uses the requested payment method;
+- rejects cash underpayment before allocating a provider reference;
+- allocates a provider reference from the existing shared `transaction_sequences` namespace;
+- for cash, consumes the quote and inserts a separate `cashier_sales` row with server-calculated change;
+- for member wallet, requires the exact approved authorization to match the quote/member/amount, checks sufficient wallet balance, debits the wallet, consumes the authorization and quote, inserts the cashier sale, and posts a distinct `cashier_sale_purchase` wallet-ledger entry;
+- gates each dependent D1 batch statement with `changes()=1`, and returns a conflict rather than authorizing provider submission if the reservation chain does not complete;
+- returns the existing sale for an already-used cashier idempotency key rather than creating a second reservation.
+
+The ledger schema was checked: `wallet_ledger` permits distinct reference types and enforces `UNIQUE(reference_type, reference_id)`. The shared provider sequence schema is also confirmed to use a single row with `id=1`.
+
+Important remaining work before this primitive can be used:
+1. Add an HTTP sale-commit handler that calls it only after validating quote ownership and the full request.
+2. Add local D1 integration tests for `batch()`/SQLite `changes()` behavior, concurrent duplicate requests, insufficient balance, expired/replayed authorization and rollback/error cases.
+3. After a successful durable reservation only, call the existing Digiflazz prepaid adapter with the allocated reference; never call it on a failed reservation or retry an uncertain request with a new reference.
+4. Implement a separate cashier-sale settlement/refund function; do not reuse `settleTransaction()`.
+5. Wire the Windows app and member QR approval UI only after backend tests pass.
+
+Verification: five pure input-validation cases were added, but no tests or TypeScript typecheck have been run. This primitive is not imported by the active router. No D1 migration was applied, no wallet was debited, no provider request was sent, and no Worker was deployed.
