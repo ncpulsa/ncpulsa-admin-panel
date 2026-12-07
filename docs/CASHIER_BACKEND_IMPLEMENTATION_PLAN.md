@@ -300,3 +300,18 @@ A deeper read-only audit of the existing member purchase and settlement code est
 - Before coding the reservation batch, inspect the exact migration/schema constraints and test D1 `batch()`/SQLite `changes()` ordering in an isolated local database.
 - Add unit tests for payment validation and integration tests for duplicate requests, insufficient wallet balance, expired/replayed authorization, concurrent attempts, provider timeout, confirmed failure/refund, and duplicate settlement.
 - No sale-commit endpoint has been implemented in this audit. No wallet has been debited, no provider request has been sent, no D1 migration has been applied, and no Worker has been deployed.
+
+
+## Progress update — isolated cashier settlement decision rules
+
+Added `backend/src/cashier-settlement.ts` and `backend/src/cashier-settlement.test.ts` on the feature branch.
+
+The pure decision layer now makes the required outcomes explicit:
+- Provider `pending` or `unknown`: do not refund member wallet and do not imply that a new provider order may be sent.
+- Confirmed provider `failed`: request a one-time wallet refund for `member_wallet`, or explicitly require cash return for `cash`.
+- Confirmed `success`: mark terminal without refund.
+- Already terminal sale: do not settle or refund again.
+
+This is decision logic only, not the D1 settlement implementation. The eventual handler must still use a conditional status transition and insert the refund ledger row atomically so duplicate callbacks/rechecks cannot credit twice.
+
+Added six unit cases for pending, unknown, confirmed failure for both payment methods, duplicate terminal settlement, and success. Tests/typecheck have not been run in this environment. No D1 migration, Worker deployment, provider request, wallet debit, or production write has occurred.
