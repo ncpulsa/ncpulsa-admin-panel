@@ -120,7 +120,8 @@ export async function reserveCashierSale(db: D1Database, x: CashierReservationIn
     }
     if (results.some(r => Number(r.meta?.changes || 0) !== 1)) {
       const duplicate = await findDuplicate();
-      if (duplicate?.provider_ref) return {ok:true,duplicate:true,saleId:duplicate.id,providerRef:duplicate.provider_ref};
+      if (duplicate?.provider_ref && duplicate.quote_id === x.quoteId) return {ok:true,duplicate:true,saleId:duplicate.id,providerRef:duplicate.provider_ref};
+      if (duplicate) return {ok:false,reason:'reservation_conflict'};
       if (x.paymentMethod === 'member_wallet') {
         const auth = await db.prepare('SELECT status,expires_at FROM cashier_member_authorizations WHERE id=? AND quote_id=?')
           .bind(x.authorizationId,x.quoteId).first<{status:string;expires_at:string}>();
@@ -139,7 +140,7 @@ export async function reserveCashierSale(db: D1Database, x: CashierReservationIn
     return {ok:true,duplicate:false,saleId:x.saleId,providerRef:sale.provider_ref};
   } catch {
     const duplicate = await findDuplicate();
-    if (duplicate?.provider_ref) return {ok:true,duplicate:true,saleId:duplicate.id,providerRef:duplicate.provider_ref};
+    if (duplicate?.provider_ref && duplicate.quote_id === x.quoteId) return {ok:true,duplicate:true,saleId:duplicate.id,providerRef:duplicate.provider_ref};
     return {ok:false,reason:'reservation_conflict'};
   }
 }
