@@ -141,3 +141,91 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - The Firebase Google provider, Android package SHA-1/SHA-256 fingerprints, and OAuth Web Client ID must be configured in Firebase Console. Keep API keys and tokens out of source control and chat; set the server-side `FIREBASE_WEB_API_KEY` Worker variable.
 - Auth forms must use a scrollable layout with IME/keyboard insets so every focused input and submit action remains reachable while typing. Prefer top-aligned content on compact screens; do not vertically center a tall form behind the keyboard.
 - Validate compact width and enlarged font scale; CI compilation is not proof of physical-device keyboard behavior.
+
+
+## 11. Standar wajib hasil cetak token PLN (SN)
+
+- Pada struk PLN prabayar, nomor token/SN harus tampil jelas, berukuran besar, tebal (bold), dan memiliki kontras yang mudah dibaca pada kertas thermal.
+- Token/SN ditampilkan dalam satu baris jika seluruh digit masih muat pada lebar cetak yang tersedia.
+- Jika tidak muat, token boleh membungkus otomatis ke baris kedua; jumlah baris maksimum **dua baris**. Dilarang membuat token menjadi tiga baris atau lebih.
+- Pemenggalan hanya boleh dilakukan pada batas kelompok digit yang aman agar digit tidak hilang, berubah, tertukar, atau terpotong. Jangan menambahkan spasi/pemisah yang mengubah nilai token asli.
+- Pertahankan seluruh digit dan urutan token persis seperti data transaksi. Jangan memotong, membulatkan, mengganti, atau menghilangkan digit.
+- Ukuran huruf harus dioptimalkan untuk keterbacaan tanpa melampaui lebar kertas. Jika token pendek, jangan dipaksa turun baris.
+- Aturan ini berlaku pada preview struk dan hasil cetak/print thermal. Keduanya harus konsisten.
+- Informasi transaksi lain, nomor pelanggan, nama pelanggan, nominal, tanggal, status, dan footer tidak boleh tertimpa atau hilang akibat pembesaran token.
+- Uji token pendek, token panjang, dan printer dengan lebar kertas yang didukung. Simpan bukti hasil preview/cetak; jangan menyatakan lolos uji printer fisik jika perangkat tidak benar-benar diuji.
+- Perubahan format struk tidak boleh mengubah nilai token yang berasal dari provider atau logika transaksi.
+
+## 12. Gerbang kepatuhan sebelum APK boleh dibagikan
+
+- Workflow wajib gagal (fail closed) jika dokumen kebijakan wajib hilang, versi Gradle tidak ditemukan/duplikat/tidak valid, package salah, versi tidak lebih tinggi dari baseline atau versi rilis GitHub sebelumnya, PR sumber tidak ditemukan, PR bukan menuju `main`, atau seluruh pemeriksaan wajib (CI sumber atau pengulangan setara di builder) belum selesai dengan status sukses.
+- Workflow wajib mencatat source ref, SHA penuh, PR terkait, versi Gradle, versi Gradle yang benar-benar digunakan, hasil test/lint/build, metadata APK, identitas sertifikat penandatangan, ukuran APK, dan SHA-256.
+- Jalankan pemeriksaan otomatis yang tersedia: unit test, lint, build release, aapt metadata verification, apksigner verification, serta pemeriksaan diff agar file sensitif/di luar lingkup tidak berubah tanpa persetujuan.
+- Jangan menganggap pembacaan/penampilan dokumen kebijakan sebagai bukti kepatuhan. Setiap aturan yang dapat diperiksa mesin harus memiliki langkah pemeriksaan yang menggagalkan workflow bila gagal.
+- Uji visual/perangkat yang tidak dapat dibuktikan oleh CI harus dicatat sebagai belum diuji, bukan dianggap lulus. Checklist manual harus ditinjau sebelum persetujuan rilis.
+- Jangan menimpa GitHub Release/tag lama. Jika tag versi sudah ada, workflow harus berhenti; rilis baru memerlukan versionCode baru.
+- Upload artifact hanya setelah semua gerbang wajib lulus. Jangan menyerahkan APK dari run gagal, parsial, atau SHA yang berbeda.
+- Baseline yang disetujui pengguna tetap terpisah dari batas versi tertinggi yang pernah dirilis. Catatan baseline tidak boleh diubah otomatis oleh workflow.
+
+- Jika Actions pada akun pemilik source tidak dapat berjalan karena kuota/limit, builder pada akun `ncpulsa` wajib menjalankan ulang seluruh pemeriksaan yang didefinisikan workflow sumber pada SHA yang sama: Android build dan verifikasi sertifikat, backend typecheck/test, dependency security audit, serta Android baseline guard. Kegagalan/ketidaktersediaan CI sumber tidak boleh dianggap lulus dan tidak boleh menjadi alasan melewati pemeriksaan.
+
+
+## 14. Standar wajib Syarat dan Ketentuan member
+
+- Menu **Syarat dan Ketentuan** harus tersedia sebagai halaman tersendiri yang dapat dibuka dari Profil/Akun.
+- Halaman harus berisi delapan bagian ketentuan yang dapat dibuka/tutup dan seluruh halaman dapat digulir; tombol kembali dan tombol Back Android harus kembali ke Profil.
+- Pada mode pendaftaran, checkbox persetujuan wajib ditampilkan. Tombol Daftar tidak boleh aktif sebelum checkbox dicentang.
+- Tautan/aksi untuk membaca isi ketentuan harus tersedia langsung dari halaman pendaftaran tanpa menghapus data yang sedang diisi.
+- Persetujuan wajib di-reset ketika pengguna berpindah dari mode Daftar ke mode Login lalu kembali ke Daftar. Login pengguna lama tidak boleh dipaksa menyetujui ulang.
+- Jangan menghapus atau menyederhanakan isi ketentuan, halaman Profil, maupun alur autentikasi ketika menggabungkan perubahan lain.
+- Verifikasi source untuk menu Profil, halaman ketentuan, tautan dari pendaftaran, dan guard tombol Daftar sebelum build. CI belum membuktikan keterbacaan/UX; uji layar ringkas dan navigasi Back bila perangkat tersedia.
+
+
+## 15. Standar wajib pemuatan katalog dan navigasi Home
+
+- Setiap proses `produceState` yang menyiapkan daftar/kartu produk wajib menulis hasil akhirnya kembali ke `value`; jangan membiarkan state tetap `null` setelah komputasi selesai.
+- State loading harus berhenti setelah sukses, hasil kosong, maupun kegagalan. Tampilkan pesan kesalahan yang dapat ditindaklanjuti jika pemuatan gagal; jangan biarkan spinner tanpa batas.
+- Daftar produk dan hasil persiapan kartu harus konsisten: loading hanya boleh aktif selama data yang benar-benar dibutuhkan masih diproses.
+- Beranda harus mempertahankan state dan katalog selama perpindahan ke Profil/Riwayat/halaman lain dalam sesi yang sama. Hindari membuat ulang HomeScreen yang memicu pemuatan katalog dari awal.
+- Pekerjaan filter, pengurutan, pengelompokan, dan pemformatan katalog besar harus dijalankan di dispatcher latar belakang, bukan thread UI.
+- Animasi navigasi utama harus ringan pada perangkat kelas menengah/rendah; jangan menambahkan efek/layout mahal yang membuat sentuhan tertunda.
+- Uji masuk kategori, daftar produk, pindah Profil lalu kembali ke Beranda, dan pastikan daftar produk tetap tampil tanpa unduhan ulang yang tidak diperlukan.
+- CI/build bukan pengganti pengujian pada perangkat. Catat perangkat yang benar-benar diuji dan jangan menyatakan performa semua perangkat terjamin.
+
+
+## 16. Lebar cetak nomor token PLN pada printer thermal
+
+- Nomor token PLN harus dicetak dengan mode **bold, double-height, dan double-width** agar memanfaatkan lebar kertas, bukan hanya diperbesar ke arah tinggi.
+- Perataan token harus menggunakan perintah center printer dan mengabaikan spasi indentasi dari format teks normal.
+- Untuk profil 58 mm (32 kolom), batasi satu baris token maksimal 16 karakter cetak; untuk profil 80 mm (48 kolom), maksimal 24 karakter cetak saat double-width aktif.
+- Token yang lebih panjang dibagi pada batas kelompok digit menjadi maksimal dua baris. Semua digit dan urutannya wajib dipertahankan.
+- Setelah setiap baris token, reset mode ukuran, bold, dan alignment agar bagian struk lain tetap normal.
+- Uji printer thermal fisik pada profil 58 mm dan 80 mm jika perangkat tersedia; jangan klaim hasil fisik telah teruji sebelum benar-benar dicetak.
+
+
+## 17. Pembagian otomatis token PLN 20 digit
+- Token PLN yang berisi tepat 20 digit wajib dicetak otomatis menjadi dua baris: **12 digit pertama pada baris pertama dan 8 digit terakhir pada baris kedua**.
+- Pertahankan tanda hubung (`-`) sebagai pemisah kelompok empat digit. Untuk token 20 digit, tampilkan tiga kelompok (12 digit) pada baris pertama dan dua kelompok (8 digit) pada baris kedua, misalnya `1234-5678-9012` lalu `3456-7890`. Jangan menghilangkan atau mengubah digit maupun tanda hubung di dalam kelompok. Kedua baris rata tengah, tebal, dan menggunakan ukuran besar yang tetap muat pada lebar kertas.
+- Pastikan seluruh 20 digit tetap utuh dan urut; jangan memotong, mengubah, atau menukar digit. Preview harus memakai pembagian baris yang sama dengan hasil printer.
+- Token dengan panjang lain tetap dibungkus otomatis maksimal dua baris tanpa kehilangan digit. Uji preview dan printer fisik sebelum menyatakan hasil cetak lolos.
+
+
+## 18. Proporsi kertas pada preview struk APK
+- Kertas preview struk di aplikasi harus ditampilkan lebih ramping dan memanjang, tidak melebar memenuhi seluruh layar.
+- Batasi lebar visual kertas preview maksimal 300 dp dan posisikan tepat di tengah layar; tinggi tetap mengikuti jumlah baris isi struk.
+- Perubahan proporsi preview tidak boleh mengubah lebar kertas fisik, ukuran cetak Bluetooth, isi struk, atau pemenggalan token.
+- Periksa preview pada layar ponsel kecil dan besar agar kertas tetap proporsional, terpusat, dan semua isi terbaca.
+
+
+## 19. Printer Bluetooth tersimpan dan koneksi ulang otomatis
+- Simpan alamat printer Bluetooth terakhir yang dipilih dan profil lebar kertas pada penyimpanan lokal aplikasi; jangan meminta pengguna memilih ulang setiap kali membuka preview atau mencetak.
+- Saat preview struk dibuka, sambungkan ulang secara otomatis ke alamat printer tersimpan jika Bluetooth aktif dan izin tersedia.
+- Sebelum setiap perintah cetak, periksa koneksi dan lakukan reconnect otomatis bila socket terputus. Tampilkan pesan yang jelas bila Bluetooth mati, izin belum diberikan, atau printer tidak tersedia.
+- Tombol Putuskan harus menghapus pilihan printer tersimpan hanya jika pengguna memang memilih Putuskan. Memilih printer baru harus mengganti alamat yang tersimpan.
+- Perubahan koneksi ulang tidak boleh mengubah format/ukuran cetak fisik yang sudah tervalidasi. Uji dengan menutup preview, membuka kembali, mematikan/menyalakan Bluetooth, dan mencetak ulang.
+
+## 20. Proporsi preview struk yang ramping
+- Lebar maksimum visual kertas preview adalah 300 dp, selalu rata tengah, dengan padding horizontal dan vertikal yang proporsional.
+- Ukuran tipografi isi dan token harus menyesuaikan agar tidak terlihat melebar/terlalu gemuk; seluruh isi tetap terbaca dan token tidak terpotong.
+- Aturan ini hanya berlaku pada preview APK. Jangan mengubah format teks, perintah ESC/POS, ukuran huruf printer, lebar fisik, maupun pembagian token saat mencetak.
+- Uji pada layar ponsel kecil dan besar; catat bahwa uji visual perangkat belum dilakukan bila tidak ada perangkat.

@@ -1,6 +1,7 @@
 package id.ncpulsa.member
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothSocket
@@ -15,6 +16,8 @@ import java.util.UUID
 
 data class PairedPrinter(val name: String, val address: String)
 
+// Permission is checked by requireConnectPermission() before each Bluetooth operation.
+@SuppressLint("MissingPermission")
 object BluetoothReceiptPrinter {
     @Volatile private var activeSocket: BluetoothSocket? = null
     @Volatile private var activeAddress: String? = null
@@ -84,9 +87,31 @@ object BluetoothReceiptPrinter {
         // sama seperti yang terlihat pada preview aplikasi.
         val cp437 = Charset.forName("CP437")
         val lines = receipt.trimEnd().split('\n')
-        lines.forEach { line ->
-            output.write(line.toByteArray(cp437))
+        val tokenHeading = lines.indexOfFirst { it.trim() == "-- TOKEN --" }
+        val tokenLineIndices = if (tokenHeading >= 0) {
+            val tokenStart = tokenHeading + 2
+            val tokenEnd = (tokenStart until lines.size).firstOrNull { lines[it].isBlank() } ?: lines.size
+            tokenStart until tokenEnd
+        } else IntRange.EMPTY
+        lines.forEachIndexed { index, line ->
+            val isTokenLine = index in tokenLineIndices && line.isNotBlank()
+            if (isTokenLine) {
+                // Bold + double height + double width. Token lines are pre-wrapped
+                // for the selected 32/48-column paper profile before reaching the printer.
+                // Center the actual digits, not the normal-width padding from the receipt text.
+                output.write(byteArrayOf(0x1B, 0x61, 0x01))
+                output.write(byteArrayOf(0x1B, 0x21, 0x38))
+                output.write(byteArrayOf(0x1B, 0x45, 0x01))
+                output.write(line.trim().toByteArray(cp437))
+            } else {
+                output.write(line.toByteArray(cp437))
+            }
             output.write(byteArrayOf(0x0A))
+            if (isTokenLine) {
+                output.write(byteArrayOf(0x1B, 0x21, 0x00))
+                output.write(byteArrayOf(0x1B, 0x45, 0x00))
+                output.write(byteArrayOf(0x1B, 0x61, 0x00))
+            }
         }
         // Sisakan feed untuk ruang sobek/cutter; ini tidak mengubah isi struk.
         output.write(byteArrayOf(0x0A, 0x0A, 0x0A))

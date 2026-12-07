@@ -1,5 +1,5 @@
 name: Android Member Build
-# Build debug and signed release APKs from the current member source.
+# PR validates the debug build without requiring signing secrets; trusted push/manual runs build the signed release APK.
 # v0.5.95 includes the pinned, scrollable postpaid/Omni review footer layout.
 
 on:
@@ -63,6 +63,7 @@ jobs:
           path: android-member/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Restore permanent release keystore
+        if: github.event_name != 'pull_request'
         working-directory: android-member
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -75,6 +76,7 @@ jobs:
           test -s app/keystore/ncpulsa-release.jks
           echo "RELEASE_STORE_FILE=keystore/ncpulsa-release.jks" >> "$GITHUB_ENV"
       - name: Build signed release APK
+        if: github.event_name != 'pull_request'
         working-directory: android-member
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
@@ -86,6 +88,7 @@ jobs:
           test -n "$RELEASE_KEY_PASSWORD"
           gradle assembleRelease --no-build-cache --stacktrace
       - name: Verify release APK signature and package
+        if: github.event_name != 'pull_request'
         working-directory: android-member
         env:
           EXPECTED_VERSION_CODE: ${{ steps.app_version.outputs.version_code }}
@@ -115,6 +118,7 @@ jobs:
           test "$ACTUAL_SHA256" = "$EXPECTED_RELEASE_SHA256" || { echo "::error::Release SHA-256 mismatch. Refusing to publish APK."; exit 1; }
           echo "Permanent NcPulsa release certificate verified."
       - name: Upload signed release APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: ncpulsa-member-release-v${{ steps.app_version.outputs.version_name }}-code${{ steps.app_version.outputs.version_code }}

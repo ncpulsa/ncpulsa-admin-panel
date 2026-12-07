@@ -197,7 +197,7 @@ private class OmniPaymentCodeBridge(
     }
 }
 
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 @Composable
 fun OmniPascabayarScreen(
     onCodeDetected: (String, (Boolean) -> Unit) -> Unit,
@@ -310,7 +310,7 @@ fun OmniPascabayarScreen(
                                   var copyAttempted = false;
                                   function isSuccess() {
                                     if (window.__ncOmniCaptureCompleted) return false;
-                                    return /\/shops\/channel\/o2o\/\d+\/success(?:[?#]|$)/i.test(location.href);
+                                    return /\\/shops\\/channel\\/o2o\\/\\d+\\/success(?:[?#]|$)/i.test(location.href);
                                   }
                                   function send(text) {
                                     if (!text || !isSuccess() || !window.NcPulsaBridge) return;
@@ -349,8 +349,8 @@ fun OmniPascabayarScreen(
                                     if (!isSuccess() || !document.body) return;
                                     var bodyText = document.body.innerText || '';
                                     var patterns = [
-                                      /(?:kode(?:\s+pembayaran)?|kode\s+bayar|payment\s*code|payment\s+number)[^\d]{0,80}(\d{3}[\s\u00a0-]*\d{3}[\s\u00a0-]*\d{3})/i,
-                                      /(\d{3}[\s\u00a0-]*\d{3}[\s\u00a0-]*\d{3})[^\d]{0,80}(?:salin|copy)/i
+                                      /(?:kode(?:\\s+pembayaran)?|kode\\s+bayar|payment\\s*code|payment\\s+number)[^\\d]{0,80}(\\d{3}[\\s\\u00a0-]*\\d{3}[\\s\\u00a0-]*\\d{3})/i,
+                                      /(\\d{3}[\\s\\u00a0-]*\\d{3}[\\s\\u00a0-]*\\d{3})[^\\d]{0,80}(?:salin|copy)/i
                                     ];
                                     for (var p = 0; p < patterns.length; p++) {
                                       var match = bodyText.match(patterns[p]);
@@ -360,7 +360,7 @@ fun OmniPascabayarScreen(
                                     for (var i = 0; i < buttons.length; i++) {
                                       var label = ((buttons[i].innerText || buttons[i].textContent || buttons[i].value || '') + '').trim();
                                       if (/^(salin|copy)$/i.test(label) && buttons[i].parentElement) {
-                                        var nearby = buttons[i].parentElement.innerText.match(/\d{3}[\s\u00a0-]*\d{3}[\s\u00a0-]*\d{3}/);
+                                        var nearby = buttons[i].parentElement.innerText.match(/\\d{3}[\\s\\u00a0-]*\\d{3}[\\s\\u00a0-]*\\d{3}/);
                                         if (nearby) { send(nearby[0]); return; }
                                       }
                                     }
@@ -384,7 +384,7 @@ fun OmniPascabayarScreen(
                                     for (var i = 0; i < nodes.length; i++) {
                                       var node = nodes[i];
                                       var label = copyLabel(node);
-                                      if (!/(^|\b)(salin|copy)(\b|$)/i.test(label)) continue;
+                                      if (!/(^|\\b)(salin|copy)(\\b|$)/i.test(label)) continue;
                                       if (node.disabled || node.getAttribute('aria-disabled') === 'true') continue;
                                       var rect = node.getBoundingClientRect();
                                       if (rect.width <= 0 || rect.height <= 0) continue;
@@ -392,7 +392,7 @@ fun OmniPascabayarScreen(
                                       var parent = node;
                                       for (var depth = 0; depth < 4 && parent; depth++, parent = parent.parentElement) {
                                         var nearbyText = (parent.innerText || parent.textContent || '');
-                                        var nearbyCode = nearbyText.match(/(?:^|\D)(\d{3}[\s\u00a0-]*\d{3}[\s\u00a0-]*\d{3})(?!\d)/);
+                                        var nearbyCode = nearbyText.match(/(?:^|\\D)(\\d{3}[\\s\\u00a0-]*\\d{3}[\\s\\u00a0-]*\\d{3})(?!\\d)/);
                                         if (nearbyCode) { send(nearbyCode[1]); break; }
                                       }
                                       copyAttempted = true;

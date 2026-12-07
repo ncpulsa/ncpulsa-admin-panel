@@ -13,8 +13,8 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 35
-        versionCode = 123
-        versionName = "0.6.0"
+        versionCode = 144
+        versionName = "0.6.21"
     }
 
     signingConfigs {
@@ -81,4 +81,4 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 
-// v0.5.99: tune page transitions to 240ms and reduce repeated history filtering work.
+// v0.6.21: compact receipt preview and automatic reconnection to the saved Bluetooth printer.

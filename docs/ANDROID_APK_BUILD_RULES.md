@@ -149,3 +149,84 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Configure the Firebase Google provider, Android SHA-1/SHA-256 fingerprints, and OAuth Web Client ID in Firebase Console. Set the server-side `FIREBASE_WEB_API_KEY` Worker variable; do not commit tokens or private credentials.
 - Auth forms must scroll and apply IME/keyboard insets so focused inputs and submit actions remain reachable while typing. Prefer top alignment on compact screens instead of vertically centering a tall form behind the keyboard.
 - Validate compact widths and enlarged font scales; CI compilation does not prove physical-device keyboard behavior.
+
+
+## 15. PLN token/SN thermal receipt rendering
+
+- Print the PLN prepaid token/SN in a large, bold, high-contrast typeface that is readable on thermal paper.
+- Keep the token on one line whenever it fits the available printable width.
+- If it does not fit, wrap automatically to a maximum of two lines. Never allow three or more lines.
+- Wrap only at safe digit-group boundaries; preserve every digit and the exact original token value and order. Never truncate, omit, reorder, or mutate token digits.
+- Short tokens must not be forced onto a second line. Choose the largest practical bold size that fits the printable width while respecting the two-line maximum.
+- Preview and physical print layout must follow the same rules. Other receipt fields must remain visible and must not overlap the enlarged token.
+- Test short and long token samples and supported paper widths. Record actual printer/device tests; do not claim physical printer validation when only preview or CI was checked.
+- Receipt presentation changes must not alter provider data, transaction state, or token value.
+
+## 16. Machine-enforced release gates and manual evidence
+
+- The release workflow must fail closed if mandatory policy files are missing, Gradle version declarations are missing/duplicated/invalid, package metadata differs, version is not above the approved baseline, prior GitHub releases, and retained release artifacts, source PR is absent/not targeting main, or any required check (source CI or equivalent builder-side rerun) is pending/failed.
+- Require the source PR to be open and target main for a PR-source release. All required checks must pass for the exact source SHA. If source-account Actions cannot run because of quota/limits, the ncpulsa builder must execute equivalent checks itself: Android build/signature verification, backend typecheck/tests, dependency security audit, and Android baseline guard. No check may be skipped or assumed successful.
+- Run available unit tests and lint before the signed release build. Verify APK package, versionName, versionCode, signature, certificate identity, file size, and SHA-256.
+- Artifact names must include Gradle-derived version and exact source SHA. Never overwrite an existing release tag; stop if the tag already exists.
+- A policy document being printed in logs is not policy enforcement. Every machine-verifiable rule must have an executable gate that fails the workflow when violated.
+- Device-only visual checks (compact width, enlarged font, gesture/3-button navigation, keyboard, thermal printer output) must be recorded separately as tested or not tested. CI must not mark them passed without evidence.
+- Upload artifacts only after all automated gates pass. Never provide an APK from a failed, partial, stale, or mismatched run.
+- Keep approved baseline metadata separate from the release version history. The workflow must not update the approved baseline automatically.
+
+- The current source workflows define the required baseline: Android Member Build (including backend typecheck and tests), Android Baseline Guard, and Dependency Security Audit. When source-account Actions are unavailable, the release builder must reproduce these checks on the exact PR head SHA before creating the signed APK.
+
+
+## 17. Member Terms & Conditions and registration consent
+
+- Keep a dedicated, scrollable **Syarat dan Ketentuan** page accessible from Profil/Akun.
+- Preserve all eight expandable sections and correct Android Back behavior back to Profile.
+- During registration, show an explicit consent checkbox and a direct link to read the terms without discarding entered form data.
+- Disable the Daftar action until consent is checked. Reset consent when switching between Daftar and Login; existing login must not require renewed consent.
+- Verify the Profile menu, terms page, registration link, and registration submit guard in source before release. Device-level usability remains unverified until actually tested.
+
+
+## 18. Catalog loading and Home navigation performance
+
+- Any `produceState` pipeline that prepares product groups, visible products, or product cards must assign its computed result to `value`. A completed computation must never leave a loading sentinel (`null`) behind.
+- Loading indicators must end on success, empty results, and handled failures. Show a useful error or empty state instead of an indefinite spinner.
+- Keep HomeScreen composed while the member navigates to Profile, History, Referral, or support pages so catalog and scroll state are not discarded on every tab switch.
+- Keep heavy catalog filtering/sorting/formatting on a background dispatcher. Keep root navigation transitions short and avoid unnecessary full-screen recomposition.
+- Validate that products appear in Pulsa, Data, PLN, and postpaid flows and that returning from Profile preserves the already-loaded catalog. Device-level performance still requires real-device testing.
+
+
+## 19. PLN token thermal print width
+
+- Print the PLN token in **bold, double-height, and double-width** mode so it uses the available paper width, not merely a taller normal-width font.
+- Center the token using the printer alignment command and remove normal-receipt indentation before printing token digits.
+- For 58 mm (32-column) paper, limit each double-width token line to 16 printable characters; for 80 mm (48-column) paper, limit it to 24 characters.
+- Wrap longer tokens only at digit-group boundaries, to no more than two lines, preserving every digit and its order.
+- Reset printer size, bold, and alignment after each token line so all other receipt content keeps its normal formatting.
+- Test physical 58 mm and 80 mm printers when available. Do not claim physical validation without an actual print test.
+
+
+## 20. Automatic 20-digit PLN token line split
+- A 20-digit PLN token must automatically print as exactly 12 digits on line one and the remaining 8 digits on line two.
+- Preserve hyphens (`-`) as separators between four-digit groups. For a 20-digit token, print three groups (12 digits) on line one and two groups (8 digits) on line two, for example `1234-5678-9012` then `3456-7890`. Do not remove or alter digits or the hyphens within groups. Center both lines, use large bold text, and keep each line within the supported paper width.
+- Preserve all 20 digits and their order. The receipt preview and thermal printer output must use the same line split.
+- Other token lengths must wrap automatically into no more than two lines without dropping digits. Verify on preview and a physical printer before claiming printer-test success.
+
+
+## 21. Receipt preview paper proportions
+- In the Android receipt preview, render the paper narrower and taller-looking rather than stretching it across the screen.
+- Cap the visual preview width at 300 dp and center it horizontally; let height continue to follow receipt content length.
+- This is a preview-only presentation change and must not alter physical printer paper width, Bluetooth print sizing, receipt content, or PLN token wrapping.
+- Check the centered preview on both compact and larger phone screens for clipping and readability.
+
+
+## 22. Persisted Bluetooth printer and automatic reconnection
+- Persist the last selected Bluetooth printer address and paper profile locally. Do not require printer selection again on every preview or print attempt.
+- When the receipt preview opens, reconnect automatically to the saved printer when Bluetooth and permissions are available.
+- Before every print operation, verify the connection and reconnect automatically if the socket has been lost. Show a clear actionable message when Bluetooth is disabled, permission is missing, or the printer is unavailable.
+- The explicit Disconnect action may clear the saved printer only when the user chooses it. Selecting another printer replaces the saved address.
+- Reconnection logic must not change the already-approved physical ESC/POS receipt formatting or sizing. Test preview close/reopen, Bluetooth off/on, and repeat printing; record device evidence honestly.
+
+## 23. Narrow receipt preview presentation
+- Cap the visual receipt preview width at 300 dp and center it horizontally with balanced internal padding.
+- Adjust preview typography and spacing so the paper does not look bloated while keeping every field and token readable and unclipped.
+- This is preview-only. Do not change physical paper width, Bluetooth print formatting, ESC/POS commands, token wrapping, or token digit order.
+- Verify compact and larger phone screens; mark device visual testing as not performed when no device evidence exists.

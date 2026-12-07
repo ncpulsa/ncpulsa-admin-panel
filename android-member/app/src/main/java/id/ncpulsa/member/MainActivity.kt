@@ -307,7 +307,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
     var isReceiptPreview by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTab != 0 && !isReceiptPreview) {
         rootPageBack = true
-        selectedTab = 0
+        selectedTab = if (selectedTab == 8) 4 else 0
     }
     var homeNavigationRequest by remember { mutableIntStateOf(0) }
     var showContactDialog by remember { mutableStateOf(false) }
@@ -448,7 +448,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 topBar = {},
                 bottomBar = {
                     // Navigasi bawah bergaya gradasi NcPulsa. Semua aksi tetap memakai route lama.
-                    if (!isReceiptPreview && selectedTab != 6 && !(selectedTab == 0 && isCategoryScreen)) {
+                    if (!isReceiptPreview && selectedTab != 6 && selectedTab != 8 && !(selectedTab == 0 && isCategoryScreen)) {
                         Box(Modifier.fillMaxWidth().height(70.dp)) {
                             Surface(
                                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(70.dp),
@@ -512,22 +512,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
             ) { padding ->
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        AnimatedContent(
-                            targetState = selectedTab,
-                            transitionSpec = {
-                                if (rootPageBack) {
-                                    slideInHorizontally(animationSpec = tween(240)) { -it } togetherWith
-                                        slideOutHorizontally(animationSpec = tween(240)) { it }
-                                } else {
-                                    slideInHorizontally(animationSpec = tween(240)) { it } togetherWith
-                                        slideOutHorizontally(animationSpec = tween(240)) { -it }
-                                }
-                            },
-                            // v0.5.99: responsive horizontal navigation transition
-                            label = "member-root-page-transition"
-                        ) { page ->
-                        when (page) {
-                    0 -> HomeScreen(token!!, memberName, balance, loading, error, Modifier.padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { rootPageBack = false; selectedTab = 5 }, onOpenHistory = { rootPageBack = false; selectedTab = 1 }, onRefresh = {
+                        HomeScreen(token!!, memberName, balance, loading, error, Modifier.then(if (selectedTab == 0) Modifier else Modifier.size(0.dp)).padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { rootPageBack = false; selectedTab = 5 }, onOpenHistory = { rootPageBack = false; selectedTab = 1 }, onRefresh = {
                         scope.launch {
                             loading = true
                             try {
@@ -541,16 +526,39 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                             finally { loading = false }
                         }
                     })
+                        if (selectedTab != 0) {
+                        AnimatedContent(
+                            targetState = selectedTab,
+                            transitionSpec = {
+                                if (rootPageBack) {
+                                    slideInHorizontally(animationSpec = tween(140)) { -it } togetherWith
+                                        slideOutHorizontally(animationSpec = tween(140)) { it }
+                                } else {
+                                    slideInHorizontally(animationSpec = tween(140)) { it } togetherWith
+                                        slideOutHorizontally(animationSpec = tween(140)) { -it }
+                                }
+                            },
+                            // v0.5.99: responsive horizontal navigation transition
+                            label = "member-root-page-transition"
+                        ) { page ->
+                        when (page) {
                     1 -> TransactionsScreen(token!!, shopName, Modifier.padding(padding), onReceiptPreviewChange = { isReceiptPreview = it }, onBack = { rootPageBack = true; selectedTab = 0 })
                     2 -> ReferralScreen(token = token!!, modifier = Modifier.padding(padding), onBack = { rootPageBack = true; selectedTab = 0 })
                     4 -> ProfileScreen(token!!, memberUsername, shopName, Modifier.padding(padding), onShopNameChange = { newName ->
                         shopName = newName
                         prefs.edit().putString("shop_name_" + memberUsername.lowercase(), newName).apply()
+                    }, onOpenTerms = {
+                        rootPageBack = false
+                        selectedTab = 8
                     }, onLogout = {
                         sessionPrefs.edit().remove("session_token").apply()
                         token = null
                         selectedTab = 0
                     })
+                    8 -> TermsConditionsScreen(
+                        modifier = Modifier.padding(padding),
+                        onBack = { rootPageBack = true; selectedTab = 4 }
+                    )
                     5 -> WalletHistoryScreen(token!!, balance, Modifier.padding(padding), onBack = { rootPageBack = true; selectedTab = 0 })
                     6 -> SupportChatScreen(token!!, Modifier.padding(padding), onBack = { rootPageBack = true; selectedTab = 0 }, initialTicketId = supportTicketId)
                     7 -> ContactSupportScreen(
@@ -561,6 +569,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         onLiveChat = { rootPageBack = false; selectedTab = 6 },
                         onBack = { rootPageBack = true; selectedTab = 0 }
                     )
+                        }
                         }
                         }
                     }
@@ -730,6 +739,8 @@ private fun AuthScreen(
         }
     }
     var registerMode by remember { mutableStateOf(false) }
+    var termsAccepted by remember { mutableStateOf(false) }
+    var showAuthTerms by remember { mutableStateOf(false) }
     var forgotMode by remember { mutableStateOf(false) }
     var resetStep by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
@@ -743,6 +754,11 @@ private fun AuthScreen(
     var recoveryBusy by remember { mutableStateOf(false) }
     var recoveryMessage by remember { mutableStateOf("") }
     val recoveryScope = rememberCoroutineScope()
+
+    if (showAuthTerms) {
+        TermsConditionsScreen(onBack = { showAuthTerms = false })
+        return
+    }
 
     Column(
         Modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 20.dp),
@@ -806,13 +822,18 @@ private fun AuthScreen(
                         OutlinedTextField(phone, { phone = it }, label = { Text("Nomor HP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         OutlinedTextField(email, { email = it }, label = { Text("Email (opsional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         OutlinedTextField(referralCode, { referralCode = it.filter(Char::isDigit).take(6) }, label = { Text("Kode referral", maxLines = 1, softWrap = false) }, supportingText = { Text("Masukkan 6 angka kode dari pengundang") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        Row(Modifier.fillMaxWidth().clickable { termsAccepted = !termsAccepted }, verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = termsAccepted, onCheckedChange = { termsAccepted = it })
+                            Text("Saya menyetujui", color = Navy, fontSize = 12.sp)
+                            TextButton(onClick = { showAuthTerms = true }) { Text("Syarat dan Ketentuan", fontSize = 12.sp) }
+                        }
                     }
                     OutlinedTextField(username, { username = it }, label = { Text(if (registerMode) "Username" else "Username / HP / Email", maxLines = 1, softWrap = false) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
                     if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
                     Button(
                         onClick = { if (registerMode) onRegister(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim()) else onLogin(username.trim(), password) },
-                        enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank())),
+                        enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank() && termsAccepted)),
                         modifier = Modifier.fillMaxWidth().height(50.dp)
                     ) {
                         if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
@@ -849,7 +870,7 @@ private fun AuthScreen(
                         if (googleError.isNotBlank()) Text(googleError, color = Color(0xFFB42318), fontSize = 11.sp)
                     }
                     if (!registerMode) TextButton(onClick = { forgotMode = true; email = ""; recoveryMessage = "" }) { Text("Lupa password?") }
-                    TextButton(onClick = { registerMode = !registerMode }) {
+                    TextButton(onClick = { registerMode = !registerMode; termsAccepted = false }) {
                         Text(if (registerMode) "Sudah punya akun? Masuk" else "Belum punya akun? Daftar")
                     }
                 }
@@ -1221,10 +1242,10 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
         },
         label = "member-home-page-transition"
-    ) { _ ->
+    ) { targetState ->
     Column(
         modifier.fillMaxSize().drawBehind {
-            if (selectedCategory == null && favoritePage.isBlank()) {
+            if (targetState == homePageKey && selectedCategory == null && favoritePage.isBlank()) {
                 val headerHeight = 232.dp.toPx()
                 val curveDepth = 58.dp.toPx()
                 val headerPath = Path().apply {
@@ -2484,33 +2505,57 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         centered("STRUK PEMBELIAN LISTRIK")
         centered("PRABAYAR")
         out.appendLine()
+        // Provider SN may contain TOKEN/NAMA/TARIF/DAYA/KWH; print each value in its own field.
+        val serialNumber = receiptValue(transaction, "serial_number", "token", "pln_token")
+        val serialParts = serialNumber.split('/').map { it.trim() }
+        val token = serialParts.firstOrNull().orEmpty().ifBlank { serialNumber }
+        val snCustomerName = serialParts.getOrNull(1).orEmpty()
+        val snTariffPower = serialParts.drop(2).take(2).filter { it.isNotBlank() }.joinToString("/")
+        val snKwh = serialParts.lastOrNull()?.takeIf { it.contains("kwh", true) }.orEmpty()
+        fun receiptRupiah(value: Long): String =
+            "Rp " + java.text.NumberFormat.getNumberInstance(Locale("id", "ID")).format(value.coerceAtLeast(0L))
         field("IDPEL", receiptValue(transaction, "customer_no", "destination"))
-        field("NAMA", receiptValue(transaction, "customer_name", "name"))
-        field("TRF/DAYA", receiptValue(transaction, "segment_power", "tariff", "power", "daya"))
-        val nominal = receiptMoney(transaction, "nominal", "token_amount", "product_nominal", "amount") ?: parsePlnNominal(productName)
-        val adminBank = receiptMoney(transaction, "bank_admin", "admin_bank")
-        val subtotal = receiptMoney(transaction, "subtotal", "sub_total") ?: nominal?.plus(adminBank ?: 0L)
-        val totalBayar = finalPrice
-        val jasa = receiptMoney(transaction, "outlet_fee", "service_fee") ?: subtotal?.let { (price - it).coerceAtLeast(0L) }
-        field("NOMINAL", money(nominal))
-        field("RP TOKEN", money(nominal))
-        field("JML KWH", receiptValue(transaction, "kwh", "kwh_amount", "quantity_kwh"))
-        field("ADM BANK", money(adminBank))
-        field("SUB TOTAL", money(subtotal))
+        field("NAMA", receiptValue(transaction, "customer_name", "name").takeUnless { it == "-" } ?: snCustomerName.ifBlank { "-" })
+        field("TRF/DAYA", receiptValue(transaction, "segment_power", "tariff", "power", "daya").takeUnless { it == "-" } ?: snTariffPower.ifBlank { "-" })
+        val nominal = parsePlnNominal(productName)
+            ?: receiptMoney(transaction, "nominal", "token_amount", "product_nominal", "amount")
+            ?: price.coerceAtLeast(0L)
+        field("NOMINAL", receiptRupiah(nominal))
+        field("JML KWH", receiptValue(transaction, "kwh", "kwh_amount", "quantity_kwh").takeUnless { it == "-" } ?: snKwh.ifBlank { "-" })
+        if (adminFee > 0L) field("ADMIN PPOB", receiptRupiah(adminFee))
         out.appendLine("-".repeat(width))
-        field("JASA OUTLET", money(jasa))
-        if (adminFee > 0L) field("ADMIN PPOB", rupiah(adminFee))
-        field("TOTAL BAYAR", money(totalBayar))
+        field("TOTAL BAYAR", receiptRupiah(nominal + adminFee.coerceAtLeast(0L)))
         out.appendLine()
         centered("-- TOKEN --")
         out.appendLine()
-        val token = receiptValue(transaction, "serial_number", "token", "pln_token")
         val tokenDigits = token.filter { it.isDigit() }
-        val tokenParts = if (tokenDigits.length >= 16 && token.all { it.isDigit() || it == '-' || it.isWhitespace() }) {
-            val groups = tokenDigits.chunked(4)
-            listOf(groups.take(2).joinToString("-"), groups.drop(2).joinToString("-"))
-        } else token.chunked(16)
-        tokenParts.forEach { centered(it) }
+        // Preserve the PLN token's hyphen separators. For a 20-digit token,
+        // format five groups of four digits and split after the third group (12+8).
+        // The line break replaces only the separator at the wrap boundary.
+        val tokenGroups = tokenDigits.chunked(4)
+        val tokenParts = when {
+            tokenDigits.length == 20 -> listOf(
+                tokenGroups.take(3).joinToString("-"),
+                tokenGroups.drop(3).joinToString("-")
+            )
+            tokenDigits.length in 1..12 -> listOf(tokenGroups.joinToString("-"))
+            tokenDigits.length in 13..24 -> {
+                val splitAt = minOf(3, tokenGroups.size)
+                listOf(
+                    tokenGroups.take(splitAt).joinToString("-"),
+                    tokenGroups.drop(splitAt).joinToString("-")
+                )
+            }
+            tokenDigits.length > 24 -> {
+                val splitAt = (tokenGroups.size + 1) / 2
+                listOf(
+                    tokenGroups.take(splitAt).joinToString("-"),
+                    tokenGroups.drop(splitAt).joinToString("-")
+                )
+            }
+            else -> listOf(token.trim())
+        }
+        tokenParts.take(2).filter { it.isNotBlank() }.forEach { centered(it) }
         out.appendLine()
         centered("Info Hubungi Call Center 123")
         centered("Atau Hubungi PLN Terdekat")
@@ -2570,9 +2615,12 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
     }
     val lines = receipt.trimEnd().split("\n")
     val tokenHeading = lines.indexOf("-- TOKEN --")
-    val tokenLineIndices = if (tokenHeading >= 0) (tokenHeading + 2)..(tokenHeading + 3) else IntRange.EMPTY
+    val tokenLineStart = if (tokenHeading >= 0) tokenHeading + 2 else lines.size
+    val tokenLineIndices = (tokenLineStart until lines.size)
+        .takeWhile { lines[it].isNotBlank() }
+        .toSet()
     val normalHeight = 29f
-    val tokenHeight = 47f
+    val tokenHeight = 58f
     val contentHeight = lines.indices.sumOf { if (it in tokenLineIndices) tokenHeight.toDouble() else normalHeight.toDouble() }.toFloat()
     val height = (padding * 2 + contentHeight).toInt().coerceAtLeast(200)
     return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
@@ -2581,12 +2629,20 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
         var y = padding
         lines.forEachIndexed { index, line ->
             val isTokenLine = index in tokenLineIndices && line.isNotBlank()
-            paint.textSize = if (isTokenLine) 34f else 20f
             paint.typeface = Typeface.create(Typeface.MONOSPACE, if (isTokenLine) Typeface.BOLD else Typeface.NORMAL)
+            if (isTokenLine) {
+                // Enlarge the token and only reduce it when an unusually long line must fit the paper width.
+                paint.textSize = 40f
+                while (paint.measureText(line) > width - (padding * 2) && paint.textSize > 24f) {
+                    paint.textSize -= 1f
+                }
+            } else {
+                paint.textSize = 20f
+            }
             val x = if (isTokenLine) (width - paint.measureText(line)) / 2f else padding
-            y += if (isTokenLine) 38f else 24f
+            y += if (isTokenLine) 43f else 24f
             canvas.drawText(line, x.coerceAtLeast(padding), y, paint)
-            y += if (isTokenLine) 9f else 5f
+            y += if (isTokenLine) 15f else 5f
         }
     }
 }
@@ -2712,6 +2768,27 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
         selectedPrinterAddress = printerPrefs.getString("printer_address", null)
         paperColumns = printerPrefs.getInt("paper_columns", 32).coerceIn(32, 48)
     }
+    // Sambungkan ulang otomatis ke printer terakhir saat preview struk dibuka.
+    // Alamat dan profil kertas tetap tersimpan meskipun aplikasi ditutup.
+    LaunchedEffect(selectedPrinterAddress, receiptPreviewItemId) {
+        val address = selectedPrinterAddress
+        if (receiptPreviewItemId.isNotBlank() && !address.isNullOrBlank() &&
+            !BluetoothReceiptPrinter.isConnected(address)
+        ) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    printerError = "Izinkan akses Bluetooth untuk menyambungkan printer tersimpan."
+                } else {
+                    BluetoothReceiptPrinter.connect(context, address)
+                    printerError = "Printer tersimpan siap digunakan."
+                }
+            } catch (e: Exception) {
+                printerError = "Gagal menyambungkan printer tersimpan: ${e.message ?: "periksa Bluetooth"}"
+            }
+        }
+    }
     fun scanPairedPrinters() {
         try {
             pairedPrinters = BluetoothReceiptPrinter.pairedDevices(context)
@@ -2778,9 +2855,24 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             }
             val adminFeeOptions = listOf(0, 1000, 1600, 1800, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6500, 7500, 10000, 12500, 15000)
             val receiptPreviewText = formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
-            val receiptLineCount = receiptPreviewText.lineSequence().count().coerceAtLeast(1)
+            val receiptLines = receiptPreviewText.lines()
+            val tokenMarkerIndex = receiptLines.indexOfFirst { it.trim() == "-- TOKEN --" }
+            val tokenStartIndex = if (tokenMarkerIndex >= 0) tokenMarkerIndex + 2 else -1
+            val tokenEndIndex = if (tokenStartIndex >= 0) {
+                (tokenStartIndex until receiptLines.size).firstOrNull { receiptLines[it].isBlank() } ?: receiptLines.size
+            } else -1
+            val previewTokenLines = if (tokenStartIndex >= 0 && tokenEndIndex > tokenStartIndex) {
+                receiptLines.subList(tokenStartIndex, tokenEndIndex).filter { it.isNotBlank() }
+            } else emptyList()
+            val previewBeforeToken = if (previewTokenLines.isNotEmpty()) receiptLines.take(tokenMarkerIndex + 1).joinToString("\n") else receiptPreviewText
+            val previewAfterToken = if (previewTokenLines.isNotEmpty()) receiptLines.drop(tokenEndIndex).joinToString("\n").trimStart() else ""
+            val receiptLineCount = receiptLines.size.coerceAtLeast(1)
             val receiptLineHeightDp = if (paperColumns >= 48) 14 else 16
-            val receiptPaperMinHeight = (receiptLineCount * receiptLineHeightDp + 44).dp
+            val tokenPreviewLineHeightDp = if (paperColumns >= 48) 35 else 38
+            val receiptPaperMinHeight = (
+                receiptLineCount * receiptLineHeightDp +
+                    previewTokenLines.size * (tokenPreviewLineHeightDp - receiptLineHeightDp) + 44
+                ).dp
             Column(modifier.fillMaxSize().background(Page).statusBarsPadding()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -2822,16 +2914,52 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         }
                     }
                     Surface(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).widthIn(max = 480.dp).heightIn(min = receiptPaperMinHeight),
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 300.dp).align(Alignment.CenterHorizontally).heightIn(min = receiptPaperMinHeight),
                         color = Color(0xFFFFFEFC), shape = TornReceiptShape(), shadowElevation = 12.dp
                     ) {
-                        Text(
-                            receiptPreviewText,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 22.dp),
-                            color = Color(0xFF303030), fontFamily = FontFamily.Monospace,
-                            fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
-                            lineHeight = if (paperColumns >= 48) 14.sp else 16.sp
-                        )
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                previewBeforeToken,
+                                modifier = Modifier.width(IntrinsicSize.Max),
+                                color = Color(0xFF303030), fontFamily = FontFamily.Monospace,
+                                fontSize = if (paperColumns >= 48) 9.sp else 10.sp,
+                                lineHeight = if (paperColumns >= 48) 12.sp else 14.sp
+                            )
+                            if (previewTokenLines.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    previewTokenLines.forEach { tokenLine ->
+                                        Text(
+                                            tokenLine.trim(),
+                                            modifier = Modifier.fillMaxWidth(),
+                                            color = Color.Black,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = if (paperColumns >= 48) 26.sp else 28.sp,
+                                            fontWeight = FontWeight.Black,
+                                            letterSpacing = (-1.2).sp,
+                                            lineHeight = if (paperColumns >= 48) 31.sp else 34.sp,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                                Text(
+                                    previewAfterToken,
+                                    modifier = Modifier.width(IntrinsicSize.Max),
+                                    color = Color(0xFF303030),
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
+                                    lineHeight = if (paperColumns >= 48) 14.sp else 16.sp
+                                )
+                            }
+                        }
                     }
                     Surface(
                         color = Color(0xFFE4F7F9), shape = RoundedCornerShape(16.dp),
@@ -2883,13 +3011,18 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         Button(
                             onClick = {
                                 val address = selectedPrinterAddress
-                                if (address.isNullOrBlank() || !BluetoothReceiptPrinter.isConnected(address)) {
-                                    printerError = "Pilih dan hubungkan printer melalui Pengaturan terlebih dahulu."
+                                if (address.isNullOrBlank()) {
+                                    printerError = "Pilih printer satu kali melalui Pengaturan printer."
                                 } else {
                                     printingAddress = address
                                     val receipt = formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
                                     scope.launch {
                                         try {
+                                            // Pulihkan koneksi ke printer yang sudah disimpan tanpa meminta
+                                            // pengguna memilih ulang setiap kali mencetak.
+                                            if (!BluetoothReceiptPrinter.isConnected(address)) {
+                                                BluetoothReceiptPrinter.connect(context, address)
+                                            }
                                             BluetoothReceiptPrinter.print(context, address, receipt)
                                             printerError = "Struk berhasil dicetak."
                                         } catch (e: Exception) {
@@ -3689,7 +3822,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
 }
 
 @Composable
-private fun ProfileScreen(token: String, memberUsername: String, shopName: String, modifier: Modifier = Modifier, onShopNameChange: (String) -> Unit, onLogout: () -> Unit) {
+private fun ProfileScreen(token: String, memberUsername: String, shopName: String, modifier: Modifier = Modifier, onShopNameChange: (String) -> Unit, onOpenTerms: () -> Unit, onLogout: () -> Unit) {
     var profile by remember { mutableStateOf<JSONObject?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -3913,15 +4046,19 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                     Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
                 }
                 HorizontalDivider(color = Color(0xFFF0F3F8))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenTerms).padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(11.dp)) {
                         Icon(Icons.Default.Info, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp))
                     }
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Informasi aplikasi", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("NcPulsa · Layanan transaksi digital", color = Color(0xFF64748B), fontSize = 11.sp)
+                        Text("Syarat & Ketentuan", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Baca aturan penggunaan layanan NcPulsa", color = Color(0xFF64748B), fontSize = 11.sp)
                     }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Blue)
                 }
             }
         }
@@ -3995,6 +4132,82 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
             shape = RoundedCornerShape(22.dp),
             containerColor = Color.White
         )
+    }
+}
+
+@Composable
+private fun TermsConditionsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
+    var expandedSection by remember { mutableIntStateOf(-1) }
+    val sections = listOf(
+        "1. Ketentuan Umum" to "Dengan menggunakan aplikasi NcPulsa, pengguna dianggap telah membaca dan memahami ketentuan ini. NcPulsa menyediakan fasilitas transaksi produk digital sesuai layanan yang tersedia di aplikasi.",
+        "2. Akun dan Keamanan" to "Pengguna wajib memberikan data akun yang benar dan menjaga kerahasiaan username, kata sandi, PIN, serta kode OTP. Segala aktivitas melalui akun menjadi tanggung jawab pengguna. Jangan pernah membagikan kode verifikasi kepada siapa pun, termasuk pihak yang mengaku sebagai petugas.",
+        "3. Saldo dan Deposit" to "Deposit diproses setelah pembayaran diterima dan diverifikasi sesuai prosedur. Pastikan nominal dan tujuan pembayaran benar serta gunakan hanya rekening atau metode pembayaran resmi yang ditampilkan di aplikasi. Simpan bukti pembayaran sampai saldo diterima.",
+        "4. Transaksi Produk Digital" to "Periksa nomor tujuan, operator, produk, nominal, dan biaya sebelum menekan tombol beli. Transaksi yang telah berhasil diproses ke tujuan yang benar pada umumnya tidak dapat dibatalkan atau dialihkan. Status transaksi mengikuti konfirmasi sistem dan penyedia produk.",
+        "5. Harga dan Biaya Layanan" to "Harga jual dan biaya yang ditampilkan pada halaman konfirmasi merupakan acuan sebelum transaksi dilakukan. Harga dapat berubah mengikuti ketersediaan produk dan kebijakan penyedia. Pengguna disarankan memeriksa kembali total pembayaran sebelum menyetujui transaksi.",
+        "6. Gangguan dan Pengembalian Dana" to "Gangguan jaringan, sistem, atau penyedia dapat menyebabkan transaksi tertunda. Jangan mengulangi pembayaran untuk transaksi yang masih diproses sebelum memeriksa statusnya. Jika transaksi gagal tetapi saldo terpotong, hubungi bantuan NcPulsa dengan menyertakan ID transaksi dan bukti yang relevan agar dapat diperiksa.",
+        "7. Privasi dan Penyalahgunaan" to "Data akun dan informasi transaksi digunakan untuk menjalankan layanan, keamanan, penanganan kendala, dan kebutuhan operasional yang terkait. Pengguna dilarang menyalahgunakan aplikasi, melakukan penipuan, mengganggu sistem, atau menggunakan layanan untuk kegiatan yang melanggar hukum.",
+        "8. Perubahan Ketentuan dan Bantuan" to "NcPulsa dapat memperbarui fitur, prosedur, harga, maupun ketentuan layanan sesuai kebutuhan operasional dan aturan yang berlaku. Perubahan akan diinformasikan melalui aplikasi atau kanal resmi bila diperlukan. Untuk pertanyaan atau kendala, gunakan menu Hubungi di aplikasi NcPulsa."
+    )
+
+    Column(modifier.fillMaxSize().background(Page)) {
+        Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke profil", tint = Color.White) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Syarat dan Ketentuan", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Ketentuan penggunaan layanan NcPulsa", color = Color.White.copy(alpha = 0.84f), fontSize = 11.sp)
+                }
+            }
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE4F7F9)), shape = RoundedCornerShape(16.dp)) {
+                Text(
+                    "Mohon baca setiap bagian berikut sebelum menggunakan layanan NcPulsa. Ketuk judul untuk melihat penjelasan.",
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    color = Navy, fontSize = 12.sp, lineHeight = 18.sp
+                )
+            }
+            sections.forEachIndexed { index, section ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(15.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                expandedSection = if (expandedSection == index) -1 else index
+                            }.padding(horizontal = 15.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(section.first, color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Icon(
+                                if (expandedSection == index) Icons.Default.ExpandLess else Icons.Default.Add,
+                                contentDescription = if (expandedSection == index) "Tutup bagian" else "Buka bagian",
+                                tint = Blue
+                            )
+                        }
+                        if (expandedSection == index) {
+                            HorizontalDivider(color = Color(0xFFF0F3F8))
+                            Text(
+                                section.second,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp),
+                                color = Color(0xFF475569), fontSize = 12.sp, lineHeight = 19.sp
+                            )
+                        }
+                    }
+                }
+            }
+            Text(
+                "Ketentuan ini merupakan informasi penggunaan aplikasi. Hak dan kewajiban pengguna tetap mengikuti peraturan perundang-undangan yang berlaku.",
+                color = Color(0xFF64748B), fontSize = 10.sp, lineHeight = 15.sp,
+                modifier = Modifier.padding(horizontal = 3.dp, vertical = 5.dp)
+            )
+        }
     }
 }
 
