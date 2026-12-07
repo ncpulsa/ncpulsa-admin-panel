@@ -189,3 +189,23 @@ Important boundaries:
 - No Windows app integration, D1 migration, Worker deployment, or production write has occurred.
 
 Verification: source has been inspected, but TypeScript typecheck and Vitest have not been run.
+
+
+## Progress update — login and legacy permission gate review
+
+A read-only review of the existing authentication flow found:
+
+- `POST /api/auth/login` already accepts accounts from the shared `admins` table and creates an admin-audience session cookie.
+- `GET /api/auth/me` runs the existing `auth` middleware, which reloads the account and permission codes from D1 on each request.
+- Because `auth` checks that the account status is `active` on every request, setting a cashier to `inactive` or `blocked` prevents subsequent authenticated requests even if the employee still has an old session cookie. This is stronger than the earlier assumption that a separate admin session-version field is immediately required for staff deactivation.
+- The global legacy permission middleware currently assigns unclassified paths the `dashboard.read` permission. A Kasir account does not receive that permission, so simply mounting a cashier sub-router under `/api/cashier/*` would still be denied before the sub-router's exact `cashier.*` permission middleware runs.
+
+Required integration design before mounting:
+
+1. Add a narrowly scoped exception in the legacy permission middleware for only the `/api/cashier/*` namespace. Do not skip the global origin guard, authentication, or cashier sub-router authorization.
+2. Every cashier sub-router must run `auth` and then require its exact `cashier.*` permission. No cashier endpoint may be registered outside that namespace.
+3. Keep the current allowed-Origin/CSRF policy review separate from authorization. A native desktop client must not be trusted solely because it sends the web panel's Origin value.
+4. The existing login endpoint may authenticate a cashier account, but the desktop client must branch by returned role and must not call admin dashboard APIs for a Kasir account. A dedicated cashier home endpoint should return only cashier-safe summary data.
+5. Staff disablement already blocks subsequent requests because `auth` re-reads active status from D1. Any future long-lived token design must preserve equivalent revocation behavior.
+
+This review changed documentation only. No source routes were mounted, no migration was run, and no production system was changed. Typecheck and automated tests remain outstanding.
