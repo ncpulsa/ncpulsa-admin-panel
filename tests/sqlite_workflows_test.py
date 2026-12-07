@@ -268,6 +268,16 @@ class WorkflowTests(unittest.TestCase):
             (shift_id,opening_cash,status,now,now,now)
         )
 
+    def test_cashier_role_gets_shift_permission_without_admin_report_access(self):
+        permissions=[row[0] for row in self.db.execute("""
+            SELECT p.code FROM permissions p
+            JOIN role_permissions rp ON rp.permission_id=p.id
+            WHERE rp.role_id='role-cashier'
+        """).fetchall()]
+        self.assertIn('cashier.shift.manage',permissions)
+        self.assertNotIn('cashier.reports.all',permissions)
+        self.assertNotIn('cashiers.manage',permissions)
+
     def test_cashier_cannot_open_two_active_shifts(self):
         self._insert_cashier_shift('shift-one')
         with self.assertRaises(sqlite3.IntegrityError):
