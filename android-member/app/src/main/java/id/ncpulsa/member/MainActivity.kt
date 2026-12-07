@@ -2529,11 +2529,6 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         centered("-- TOKEN --")
         out.appendLine()
         val tokenDigits = token.filter { it.isDigit() }
-        val formattedToken = if (tokenDigits.isNotEmpty()) {
-            tokenDigits.chunked(4).joinToString("-")
-        } else {
-            token.trim()
-        }
         // Token PLN 20 digit: auto-wrap exactly 12 digits on line 1 and 8 on line 2.
         // Print raw digits (without hyphens) so the requested 12+8 layout is exact.
         // Other token lengths also wrap automatically into at most two lines without losing digits.
