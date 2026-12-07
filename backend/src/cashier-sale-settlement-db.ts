@@ -54,6 +54,7 @@ export async function settleCashierSale(
         provider_message=?,updated_at=?
       WHERE id=? AND payment_method='member_wallet' AND member_id IS NOT NULL
         AND status IN ('created','queued','pending','unknown')
+        AND EXISTS(SELECT 1 FROM wallets w WHERE w.user_id=cashier_sales.member_id)
     `).bind(serialNumber,safeMessage,now,saleId),
     db.prepare(`
       UPDATE wallets SET balance=balance+?,updated_at=?
