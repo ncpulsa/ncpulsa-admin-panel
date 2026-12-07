@@ -258,4 +258,70 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT status FROM cashier_sales WHERE id='sale-success-terminal'").fetchone()[0],'success')
         self.assertEqual(self.db.execute("SELECT balance FROM wallets WHERE user_id='u1'").fetchone()[0],50000)
 
+
+    def _insert_cashier_shift(self, shift_id, opening_cash=20000, status='open'):
+        now='2026-11-25T00:00:00.000Z'
+        self.db.execute(
+            """INSERT INTO cashier_shifts(
+              id,cashier_admin_id,opening_cash,status,opened_at,created_at,updated_at
+            ) VALUES(?,'admin',?,?,?, ?,?)""",
+            (shift_id,opening_cash,status,now,now,now)
+        )
+
+    def test_cashier_cannot_open_two_active_shifts(self):
+        self._insert_cashier_shift('shift-one')
+        with self.assertRaises(sqlite3.IntegrityError):
+            self._insert_cashier_shift('shift-two')
+        self.assertEqual(self.db.execute(
+            "SELECT COUNT(*) FROM cashier_shifts WHERE cashier_admin_id='admin' AND status='open'"
+        ).fetchone()[0],1)
+
+    def test_cashier_shift_expected_cash_counts_only_successful_cash_sales(self):
+        self._insert_cashier_shift('shift-cash')
+        self._insert_cashier_sale('shift-cash-success',payment_method='cash',member_id=None,status='success')
+        self.db.execute("UPDATE cashier_sales SET shift_id='shift-cash',cash_received=15000,change_amount=5000 WHERE id='shift-cash-success'")
+        self._insert_cashier_sale('shift-wallet-success',payment_method='member_wallet',member_id='u1',status='success')
+        self.db.execute("UPDATE cashier_sales SET shift_id='shift-cash' WHERE id='shift-wallet-success'")
+        self._insert_cashier_sale('shift-cash-pending',payment_method='cash',member_id=None,status='pending')
+        self.db.execute("UPDATE cashier_sales SET shift_id='shift-cash' WHERE id='shift-cash-pending'")
+        expected=20000+self.db.execute(
+            "SELECT COALESCE(SUM(selling_price),0) FROM cashier_sales WHERE shift_id='shift-cash' AND payment_method='cash' AND status='success'"
+        ).fetchone()[0]
+        self.assertEqual(expected,30000)
+        now='2026-11-25T01:00:00.000Z'
+        closing_cash=29500
+        self.db.execute("""
+            UPDATE cashier_shifts
+            SET closing_cash=?,
+              expected_cash=opening_cash+COALESCE((
+                SELECT SUM(s.selling_price) FROM cashier_sales s
+                WHERE s.shift_id=cashier_shifts.id AND s.payment_method='cash' AND s.status='success'
+              ),0),
+              cash_difference=?-(opening_cash+COALESCE((
+                SELECT SUM(s.selling_price) FROM cashier_sales s
+                WHERE s.shift_id=cashier_shifts.id AND s.payment_method='cash' AND s.status='success'
+              ),0)),
+              status='closed',closed_at=?,updated_at=?
+            WHERE id='shift-cash' AND status='open'
+        """,(closing_cash,closing_cash,now,now))
+        row=self.db.execute("SELECT status,expected_cash,closing_cash,cash_difference FROM cashier_shifts WHERE id='shift-cash'").fetchone()
+        self.assertEqual(row,('closed',30000,29500,-500))
+
+    def test_cashier_shift_close_is_idempotent(self):
+        self._insert_cashier_shift('shift-close-once')
+        now='2026-11-25T01:00:00.000Z'
+        first=self.db.execute(
+            "UPDATE cashier_shifts SET closing_cash=20000,expected_cash=20000,cash_difference=0,status='closed',closed_at=?,updated_at=? WHERE id='shift-close-once' AND status='open'",
+            (now,now)
+        )
+        self.assertEqual(first.rowcount,1)
+        replay=self.db.execute(
+            "UPDATE cashier_shifts SET closing_cash=19000,expected_cash=20000,cash_difference=-1000,status='closed',closed_at=?,updated_at=? WHERE id='shift-close-once' AND status='open'",
+            (now,now)
+        )
+        self.assertEqual(replay.rowcount,0)
+        self.assertEqual(self.db.execute(
+            "SELECT closing_cash,cash_difference FROM cashier_shifts WHERE id='shift-close-once'"
+        ).fetchone(),(20000,0))
+
 if __name__=='__main__': unittest.main(verbosity=2)
