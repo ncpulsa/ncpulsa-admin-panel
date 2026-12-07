@@ -33,6 +33,16 @@ export async function reserveCashierSale(db: D1Database, x: CashierReservationIn
     ? {ok:true,duplicate:true,saleId:old.id,providerRef:old.provider_ref}
     : {ok:false,reason:'reservation_conflict'};
 
+  const quote = await db.prepare(
+    'SELECT selling_price,payment_method,member_id,status,expires_at FROM cashier_quotes WHERE id=? AND cashier_admin_id=?'
+  ).bind(x.quoteId,x.cashierId).first<{selling_price:number;payment_method:string;member_id:string|null;status:string;expires_at:string}>();
+  if (!quote || quote.status !== 'open' || quote.payment_method !== x.paymentMethod ||
+      Date.parse(quote.expires_at) <= Date.parse(x.now)) return {ok:false,reason:'quote_unavailable'};
+  if (x.paymentMethod === 'cash' && Number(x.cashReceived) < Number(quote.selling_price))
+    return {ok:false,reason:'invalid_input'};
+  if (x.paymentMethod === 'member_wallet' && !quote.member_id)
+    return {ok:false,reason:'payment_not_authorized'};
+
   try {
     let results: D1Result[];
     if (x.paymentMethod === 'cash') {
