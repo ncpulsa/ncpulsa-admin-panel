@@ -1128,7 +1128,7 @@ routes.post('/cashier/authorizations/preview', async c => {
       destination: row.destination,
       amount: Number(row.amount),
       expires_at: row.expires_at,
-      cashier_name: 'Kasir NcPulsa'
+      cashier_name: row.cashier_name
     }
   });
 });
