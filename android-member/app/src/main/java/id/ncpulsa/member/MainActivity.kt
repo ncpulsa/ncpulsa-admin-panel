@@ -100,9 +100,8 @@ import com.google.firebase.auth.GoogleAuthProvider
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.barcode.common.Barcode
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.NumberFormat
@@ -1022,29 +1021,31 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var notificationsLoading by remember { mutableStateOf(false) }
     var showNotifications by remember { mutableStateOf(false) }
     val purchaseScope = rememberCoroutineScope()
-    val plnQrScannerOptions = remember {
-        GmsBarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-            .build()
+    val plnBarcodeScanner = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val raw = result.contents.orEmpty()
+        if (raw.isNotBlank()) {
+            // Kartu PLN umumnya menyimpan ID pelanggan sebagai angka dalam barcode linear.
+            // Buang pemisah/spasi dari hasil scan, lalu validasi panjang nomor tujuan.
+            val digits = raw.filter(Char::isDigit)
+            if (digits.length in 10..13) {
+                destination = digits
+                plnInquiry = null
+                plnDetailsVisible = false
+                purchaseError = ""
+            } else {
+                Toast.makeText(context, "Barcode tidak berisi nomor meter/ID pelanggan PLN yang valid.", Toast.LENGTH_LONG).show()
+            }
+        }
     }
-    fun scanPlnQrCode() {
-        GmsBarcodeScanning.getClient(context, plnQrScannerOptions).startScan()
-            .addOnSuccessListener { barcode ->
-                val raw = barcode.rawValue.orEmpty()
-                val digits = raw.filter(Char::isDigit)
-                if (digits.length in 10..13) {
-                    destination = digits
-                    plnInquiry = null
-                    plnDetailsVisible = false
-                    purchaseError = ""
-                } else {
-                    Toast.makeText(context, "QR tidak berisi nomor meter/ID pelanggan PLN yang valid.", Toast.LENGTH_LONG).show()
-                }
-            }
-            .addOnCanceledListener { }
-            .addOnFailureListener { error ->
-                Toast.makeText(context, error.message ?: "Pemindai QR gagal dibuka. Coba lagi.", Toast.LENGTH_LONG).show()
-            }
+    fun scanPlnBarcode() {
+        val options = ScanOptions().apply {
+            // Dukungan barcode linear (Code 128, Code 39, EAN, ITF, dll.) dan QR kotak.
+            setDesiredBarcodeFormats(ScanOptions.ONE_D_CODE_TYPES + ScanOptions.QR_CODE)
+            setPrompt("Arahkan kamera ke barcode atau QR nomor meter PLN")
+            setBeepEnabled(false)
+            setOrientationLocked(false)
+        }
+        plnBarcodeScanner.launch(options)
     }
     val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
@@ -1847,7 +1848,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                 plnChecking = plnChecking,
                 plnDetailsVisible = plnDetailsVisible,
                 onDismissPlnDetails = { plnDetailsVisible = false },
-                onScanQr = { scanPlnQrCode() },
+                onScanQr = { scanPlnBarcode() },
                 onCheckPln = {
                     val checkedNumber = destination.filter(Char::isDigit)
                     purchaseScope.launch {
