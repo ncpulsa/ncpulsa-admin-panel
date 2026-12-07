@@ -367,3 +367,14 @@ No migration was applied, no Worker was deployed, and no production wallet or pr
 
 
 Follow-up hardening: the commit route now checks the cashier-scoped idempotency key before rejecting a consumed quote. A legitimate retry therefore receives the already-recorded sale, while reuse of the same key for a different quote returns conflict. This early-return path never contacts Digiflazz.
+
+
+## Progress update — admin cashier monitoring APIs
+
+The cashier admin router now also provides:
+- `GET /api/cashiers/sales`: paginated all-cashier sale list, with date/status/cashier filters and product/cashier details.
+- `GET /api/cashiers/reports`: aggregate totals, successful revenue/profit, unresolved/failed counts, payment-method totals, per-cashier performance and daily totals.
+- `GET /api/cashiers/activity`: recent `cashier.*` audit events.
+- Permissions are separated: staff account management requires `cashiers.manage`, reporting/sales list requires `cashier.reports.all`, and activity requires `cashier.audit.read`. Super Admin remains allowed through the existing permission middleware.
+
+The existing staff create/update endpoints now apply their permission individually rather than forcing report readers to also have staff-management permission. These endpoints are code-only on the feature branch; no migration or deployment has occurred.
