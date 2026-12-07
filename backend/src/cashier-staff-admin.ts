@@ -106,8 +106,10 @@ app.get('/sales', requireCashierPermission('cashier.reports.all'), async (c) => 
 });
 
 app.get('/shifts', requireCashierPermission('cashier.reports.all'), async (c) => {
-  const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || 50)));
-  const offset = Math.max(0, Number(c.req.query('offset') || 0));
+  const requestedLimit = Number(c.req.query('limit') || 50);
+  const requestedOffset = Number(c.req.query('offset') || 0);
+  const limit = Number.isSafeInteger(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
+  const offset = Number.isSafeInteger(requestedOffset) ? Math.max(0, requestedOffset) : 0;
   const from = String(c.req.query('from') || '').trim();
   const to = String(c.req.query('to') || '').trim();
   const status = String(c.req.query('status') || '').trim();
