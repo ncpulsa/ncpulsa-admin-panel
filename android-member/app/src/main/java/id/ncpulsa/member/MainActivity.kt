@@ -2768,6 +2768,27 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
         selectedPrinterAddress = printerPrefs.getString("printer_address", null)
         paperColumns = printerPrefs.getInt("paper_columns", 32).coerceIn(32, 48)
     }
+    // Sambungkan ulang otomatis ke printer terakhir saat preview struk dibuka.
+    // Alamat dan profil kertas tetap tersimpan meskipun aplikasi ditutup.
+    LaunchedEffect(selectedPrinterAddress, receiptPreviewItemId) {
+        val address = selectedPrinterAddress
+        if (receiptPreviewItemId.isNotBlank() && !address.isNullOrBlank() &&
+            !BluetoothReceiptPrinter.isConnected(address)
+        ) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    printerError = "Izinkan akses Bluetooth untuk menyambungkan printer tersimpan."
+                } else {
+                    BluetoothReceiptPrinter.connect(context, address)
+                    printerError = "Printer tersimpan siap digunakan."
+                }
+            } catch (e: Exception) {
+                printerError = "Gagal menyambungkan printer tersimpan: ${e.message ?: "periksa Bluetooth"}"
+            }
+        }
+    }
     fun scanPairedPrinters() {
         try {
             pairedPrinters = BluetoothReceiptPrinter.pairedDevices(context)
@@ -2893,19 +2914,19 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         }
                     }
                     Surface(
-                        modifier = Modifier.fillMaxWidth().widthIn(max = 340.dp).align(Alignment.CenterHorizontally).heightIn(min = receiptPaperMinHeight),
+                        modifier = Modifier.fillMaxWidth().widthIn(max = 300.dp).align(Alignment.CenterHorizontally).heightIn(min = receiptPaperMinHeight),
                         color = Color(0xFFFFFEFC), shape = TornReceiptShape(), shadowElevation = 12.dp
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 22.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
                                 previewBeforeToken,
                                 modifier = Modifier.width(IntrinsicSize.Max),
                                 color = Color(0xFF303030), fontFamily = FontFamily.Monospace,
-                                fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
-                                lineHeight = if (paperColumns >= 48) 14.sp else 16.sp
+                                fontSize = if (paperColumns >= 48) 9.sp else 10.sp,
+                                lineHeight = if (paperColumns >= 48) 12.sp else 14.sp
                             )
                             if (previewTokenLines.isNotEmpty()) {
                                 Column(
@@ -2919,10 +2940,10 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                                             modifier = Modifier.fillMaxWidth(),
                                             color = Color.Black,
                                             fontFamily = FontFamily.Monospace,
-                                            fontSize = if (paperColumns >= 48) 29.sp else 31.sp,
+                                            fontSize = if (paperColumns >= 48) 26.sp else 28.sp,
                                             fontWeight = FontWeight.Black,
                                             letterSpacing = (-1.2).sp,
-                                            lineHeight = if (paperColumns >= 48) 35.sp else 38.sp,
+                                            lineHeight = if (paperColumns >= 48) 31.sp else 34.sp,
                                             textAlign = TextAlign.Center,
                                             maxLines = 1,
                                             softWrap = false
@@ -2990,13 +3011,18 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         Button(
                             onClick = {
                                 val address = selectedPrinterAddress
-                                if (address.isNullOrBlank() || !BluetoothReceiptPrinter.isConnected(address)) {
-                                    printerError = "Pilih dan hubungkan printer melalui Pengaturan terlebih dahulu."
+                                if (address.isNullOrBlank()) {
+                                    printerError = "Pilih printer satu kali melalui Pengaturan printer."
                                 } else {
                                     printingAddress = address
                                     val receipt = formatThermalReceipt(shopName, receiptItem, editedSellingPrice, paperColumns, selectedAdminFee.toLong())
                                     scope.launch {
                                         try {
+                                            // Pulihkan koneksi ke printer yang sudah disimpan tanpa meminta
+                                            // pengguna memilih ulang setiap kali mencetak.
+                                            if (!BluetoothReceiptPrinter.isConnected(address)) {
+                                                BluetoothReceiptPrinter.connect(context, address)
+                                            }
                                             BluetoothReceiptPrinter.print(context, address, receipt)
                                             printerError = "Struk berhasil dicetak."
                                         } catch (e: Exception) {
