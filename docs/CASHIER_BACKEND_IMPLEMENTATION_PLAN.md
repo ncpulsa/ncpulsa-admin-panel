@@ -421,3 +421,8 @@ Regression tests were added to `tests/sqlite_workflows_test.py` for one-open-shi
 The Windows client now contains shift API methods and controls for opening, closing, viewing current status, and showing recent shift history. The UI and API code have not yet been compiled or integration-tested together.
 
 Migration 0025 remains un-applied. No production D1, Worker, Digiflazz setting, or member transaction was changed.
+
+
+## Progress update — admin shift reconciliation summary
+
+The admin-wide cashier report endpoint now returns a shift summary for the selected date range: total shifts, active shifts, closed shifts, count of closed shifts with a cash difference, and net cash difference. The Windows admin report page displays this summary and includes it in the printable report. This addition is source-only and still needs TypeScript compilation, WPF compilation, and staging integration tests.
