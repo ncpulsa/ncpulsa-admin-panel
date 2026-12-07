@@ -238,3 +238,12 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Periksa bahwa token tetap muat dan semua teks dapat dibaca pada kedua profil. Pengujian perangkat/printer fisik wajib dicatat terpisah dan tidak boleh diklaim bila belum dilakukan.
 
 - Untuk profil preview 58 mm, ukuran font token harus disesuaikan agar baris token tidak melewati lebar kertas visual yang dibatasi; penyesuaian ini hanya untuk preview dan tidak boleh mengubah ukuran cetak fisik.
+
+
+## 25. Pemindai input Token PLN (lokal, tanpa Google)
+- Tombol Scan pada halaman Token PLN wajib memakai pemindai ZXing lokal di perangkat, bukan Google ML Kit, Google Code Scanner, atau API pemindaian barcode Google Play services.
+- Dukung barcode linear umum (termasuk Code 128) dan QR Code standar pada pemindai yang sama. Jangan menganggap semua kartu PLN menggunakan Code 128 sebelum ada verifikasi sampel fisik.
+- Normalisasi hasil scan menjadi angka saja, validasi panjang nomor pelanggan PLN yang didukung, lalu isi kolom destination yang sudah ada. Bersihkan hasil inquiry lama ketika nomor baru dipindai.
+- Izin kamera hanya untuk fitur scan; jangan meminta izin lokasi. Jika scan dibatalkan, isi kolom saat ini tidak boleh berubah.
+- Hapus dependensi Google ML Kit/Code Scanner khusus scanner dan metadata ML Kit di manifest. Firebase Authentication, Firebase Messaging, dan Google Sign-In adalah fitur akun terpisah dan wajib tetap dipertahankan.
+- Uji Code 128, QR Code, data tidak valid, pembatalan, dan penolakan izin. Build CI bukan bukti barcode kartu PLN fisik dapat dibaca; jangan klaim pengujian perangkat tanpa scan nyata.
