@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { Env, Admin } from './types';
 import { auth } from './security';
 import { authenticatedCashierId, requireCashierPermission } from './cashier-security';
-import { reserveCashierSale } from './cashier-sale-reservation';
+import { isCashierSaleSafeToResume, reserveCashierSale } from './cashier-sale-reservation';
 import { settleCashierSale } from './cashier-sale-settlement-db';
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, reserveDigiflazzStatusCheck } from './digiflazz-service';
 
@@ -332,7 +332,7 @@ app.post('/sales/:id/resume', requireCashierPermission('cashier.sell'), async (c
   `).bind(saleId, ownerId).first<any>();
 
   if (!sale) return c.json({ error: 'Transaksi kasir tidak ditemukan.' }, 404);
-  if (sale.status !== 'created') {
+  if (!isCashierSaleSafeToResume(String(sale.status))) {
     return c.json({
       error: 'Pemulihan hanya diizinkan untuk reservasi berstatus created. Status queued/pending/unknown wajib menggunakan cek status, bukan mengirim order baru.',
       status: sale.status
