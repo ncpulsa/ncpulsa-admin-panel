@@ -105,6 +105,41 @@ app.get('/sales', requireCashierPermission('cashier.reports.all'), async (c) => 
   return c.json({items:rows.results||[],total:Number(count?.total||0),limit,offset});
 });
 
+app.get('/shifts', requireCashierPermission('cashier.reports.all'), async (c) => {
+  const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || 50)));
+  const offset = Math.max(0, Number(c.req.query('offset') || 0));
+  const from = String(c.req.query('from') || '').trim();
+  const to = String(c.req.query('to') || '').trim();
+  const status = String(c.req.query('status') || '').trim();
+  const cashierId = String(c.req.query('cashier_id') || '').trim();
+  if (!validReportDate(from) || !validReportDate(to) || (from && to && from > to) ||
+      (status && !['open','closed'].includes(status)) || cashierId.length > 80) {
+    return c.json({ error: 'Filter shift tidak valid.' }, 400);
+  }
+  const where: string[] = [];
+  const args: unknown[] = [];
+  if (from) { where.push('date(sh.opened_at)>=date(?)'); args.push(from); }
+  if (to) { where.push('date(sh.opened_at)<=date(?)'); args.push(to); }
+  if (status) { where.push('sh.status=?'); args.push(status); }
+  if (cashierId) { where.push('sh.cashier_admin_id=?'); args.push(cashierId); }
+  const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
+  const [rows,count] = await Promise.all([
+    c.env.DB.prepare(`
+      SELECT sh.id,sh.cashier_admin_id,a.username AS cashier_username,a.display_name AS cashier_name,
+        sh.opening_cash,sh.closing_cash,sh.expected_cash,sh.cash_difference,
+        sh.status,sh.opened_at,sh.closed_at,
+        (SELECT COUNT(*) FROM cashier_sales s WHERE s.shift_id=sh.id) AS sales_count,
+        (SELECT COUNT(*) FROM cashier_sales s WHERE s.shift_id=sh.id AND s.status IN ('created','queued','pending','unknown')) AS unresolved_sales
+      FROM cashier_shifts sh JOIN admins a ON a.id=sh.cashier_admin_id
+      ${clause}
+      ORDER BY sh.opened_at DESC LIMIT ? OFFSET ?
+    `).bind(...args,limit,offset).all<any>(),
+    c.env.DB.prepare(`SELECT COUNT(*) AS total FROM cashier_shifts sh${clause}`).bind(...args).first<{total:number}>()
+  ]);
+  c.header('Cache-Control','no-store');
+  return c.json({items:rows.results||[],total:Number(count?.total||0),limit,offset});
+});
+
 app.get('/reports', requireCashierPermission('cashier.reports.all'), async (c) => {
   const from = String(c.req.query('from') || '').trim();
   const to = String(c.req.query('to') || '').trim();
