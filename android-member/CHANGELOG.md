@@ -1,5 +1,17 @@
 # NcPulsa Android Member Changelog
 
+## [0.6.25] - 2026-12-07
+
+### Diperbaiki
+- Mengunci scanner input Token PLN dalam orientasi potret, terlepas dari orientasi layar perangkat.
+- Menambahkan indikator teks mode potret dan memanfaatkan bingkai serta garis laser bawaan ZXing sebagai panduan posisi barcode.
+- Tetap mendukung barcode linear panjang dan QR Code; hasil scan tetap mengisi kolom meter/ID pelanggan.
+- Tidak mengubah kamera lain maupun format/proses cetak struk.
+
+### Catatan pengujian
+- Build CI dan uji scan kartu PLN fisik menunggu verifikasi.
+
+
 ## [0.6.24] - 2026-12-07
 
 ### Diperbaiki
