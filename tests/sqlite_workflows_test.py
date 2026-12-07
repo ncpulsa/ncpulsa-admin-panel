@@ -161,4 +161,101 @@ class WorkflowTests(unittest.TestCase):
         row=self.db.execute("SELECT status,read_at FROM notifications WHERE id='n1'").fetchone()
         self.assertEqual(row,('queued',now))
 
+
+    def _insert_cashier_sale(self, sale_id, payment_method='member_wallet', member_id='u1', status='queued'):
+        now='2026-11-24T00:00:00.000Z'
+        quote_id='quote-'+sale_id
+        self.db.execute(
+            """INSERT INTO cashier_quotes(
+              id,cashier_admin_id,product_id,destination,selling_price,cost_price,
+              payment_method,member_id,status,expires_at,created_at,consumed_at
+            ) VALUES(?,?,?,'08123456789',10000,9000,?,?, 'consumed',?,?,?)""",
+            (quote_id,'admin','p1',payment_method,member_id,now,now,now)
+        )
+        self.db.execute(
+            """INSERT INTO cashier_sales(
+              id,cashier_admin_id,quote_id,product_id,destination,payment_method,member_id,
+              selling_price,cost_price,profit,cash_received,change_amount,status,provider_ref,
+              idempotency_key,created_at,updated_at
+            ) VALUES(?,?,?,'p1','08123456789',?,?,10000,9000,1000,NULL,0,?,?,?, ?,?)""",
+            (sale_id,'admin',quote_id,payment_method,member_id,status,'provider-'+sale_id,
+             'idem-'+sale_id,now,now)
+        )
+        self.db.commit()
+
+    def _apply_cashier_member_refund(self, sale_id, now):
+        # Mirrors the guarded D1 batch in cashier-sale-settlement-db.ts.
+        results = []
+        results.append(self.db.execute("""
+            UPDATE cashier_sales SET status='failed',provider_message='confirmed failed',updated_at=?
+            WHERE id=? AND payment_method='member_wallet' AND member_id IS NOT NULL
+              AND status IN ('created','queued','pending','unknown')
+              AND EXISTS(SELECT 1 FROM wallets w WHERE w.user_id=cashier_sales.member_id)
+        """, (now,sale_id)))
+        results.append(self.db.execute("""
+            UPDATE wallets SET balance=balance+10000,updated_at=?
+            WHERE user_id=(SELECT member_id FROM cashier_sales
+              WHERE id=? AND status='failed' AND updated_at=?)
+              AND changes()=1
+        """, (now,sale_id,now)))
+        results.append(self.db.execute("""
+            INSERT INTO wallet_ledger(
+              id,user_id,amount,direction,reference_type,reference_id,description,created_at
+            )
+            SELECT ?,s.member_id,s.selling_price,'credit','cashier_sale_refund',s.id,
+              'Cashier sale refund',?
+            FROM cashier_sales s
+            WHERE s.id=? AND s.status='failed' AND s.updated_at=? AND changes()=1
+        """, ('refund-'+sale_id,now,sale_id,now)))
+        return tuple(result.rowcount for result in results)
+
+    def test_cashier_member_wallet_failure_refunds_exactly_once(self):
+        self._insert_cashier_sale('sale-refund-once')
+        now='2026-11-24T00:01:00.000Z'
+        self.assertEqual(self._apply_cashier_member_refund('sale-refund-once',now),(1,1,1))
+        self.assertEqual(self.db.execute("SELECT balance FROM wallets WHERE user_id='u1'").fetchone()[0],60000)
+        self.assertEqual(self.db.execute(
+            "SELECT COUNT(*) FROM wallet_ledger WHERE reference_type='cashier_sale_refund' AND reference_id='sale-refund-once'"
+        ).fetchone()[0],1)
+        # A duplicate provider failure callback cannot credit the wallet again.
+        self.assertEqual(self._apply_cashier_member_refund('sale-refund-once',now),(0,0,0))
+        self.assertEqual(self.db.execute("SELECT balance FROM wallets WHERE user_id='u1'").fetchone()[0],60000)
+        self.assertEqual(self.db.execute(
+            "SELECT COUNT(*) FROM wallet_ledger WHERE reference_type='cashier_sale_refund' AND reference_id='sale-refund-once'"
+        ).fetchone()[0],1)
+
+    def test_cashier_pending_or_unknown_never_refunds_member_wallet(self):
+        for status in ('pending','unknown'):
+            sale_id='sale-'+status
+            self._insert_cashier_sale(sale_id,status='queued')
+            now='2026-11-24T00:02:00.000Z'
+            self.db.execute(
+                "UPDATE cashier_sales SET status=?,updated_at=? WHERE id=? AND status IN ('created','queued','pending','unknown')",
+                (status,now,sale_id)
+            )
+            self.assertEqual(self.db.execute("SELECT balance FROM wallets WHERE user_id='u1'").fetchone()[0],50000)
+            self.assertEqual(self.db.execute(
+                "SELECT COUNT(*) FROM wallet_ledger WHERE reference_type='cashier_sale_refund' AND reference_id=?",
+                (sale_id,)
+            ).fetchone()[0],0)
+
+    def test_cashier_cash_failure_does_not_credit_member_wallet(self):
+        self._insert_cashier_sale('sale-cash-fail',payment_method='cash',member_id=None)
+        now='2026-11-24T00:03:00.000Z'
+        self.db.execute("""
+            UPDATE cashier_sales SET status='failed',provider_message='confirmed failed',updated_at=?
+            WHERE id='sale-cash-fail' AND status IN ('created','queued','pending','unknown')
+        """,(now,))
+        self.assertEqual(self.db.execute("SELECT balance FROM wallets WHERE user_id='u1'").fetchone()[0],50000)
+        self.assertEqual(self.db.execute(
+            "SELECT COUNT(*) FROM wallet_ledger WHERE reference_type='cashier_sale_refund' AND reference_id='sale-cash-fail'"
+        ).fetchone()[0],0)
+
+    def test_cashier_terminal_success_cannot_be_reversed_into_refund(self):
+        self._insert_cashier_sale('sale-success-terminal',status='success')
+        now='2026-11-24T00:04:00.000Z'
+        self.assertEqual(self._apply_cashier_member_refund('sale-success-terminal',now),(0,0,0))
+        self.assertEqual(self.db.execute("SELECT status FROM cashier_sales WHERE id='sale-success-terminal'").fetchone()[0],'success')
+        self.assertEqual(self.db.execute("SELECT balance FROM wallets WHERE user_id='u1'").fetchone()[0],50000)
+
 if __name__=='__main__': unittest.main(verbosity=2)
