@@ -2536,7 +2536,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         }
         // 58 mm: up to 16 characters at the large token size; 80 mm can fit a full 20-digit token.
         // Longer tokens are split at 4-digit group boundaries and never exceed two lines.
-        val maxSingleLineChars = if (columns >= 48) 26 else 16
+        val maxSingleLineChars = if (columns >= 48) 24 else 16
         val tokenParts = if (formattedToken.length <= maxSingleLineChars) {
             listOf(formattedToken)
         } else if (tokenDigits.isNotEmpty()) {
