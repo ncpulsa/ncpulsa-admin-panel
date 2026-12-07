@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
@@ -13,7 +15,6 @@
         android:roundIcon="@drawable/ic_ncpulsa_logo"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_ncpulsa" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/ncpulsa_notification_color" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="ncpulsa_transaction_updates" />
