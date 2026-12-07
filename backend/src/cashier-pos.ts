@@ -195,6 +195,20 @@ app.post('/sales/commit', requireCashierPermission('cashier.sell'), async (c) =>
     return c.json({ error: 'Data pembayaran atau kunci transaksi tidak valid.' }, 400);
   }
 
+  // Idempotent retries must return the original sale even though its quote
+  // has already been consumed. Never dispatch the provider from this branch.
+  const priorSale = await c.env.DB.prepare(
+    'SELECT id,quote_id,status,provider_ref,provider_message,provider_serial FROM cashier_sales WHERE cashier_admin_id=? AND idempotency_key=?'
+  ).bind(ownerId, idempotencyKey).first<any>();
+  if (priorSale) {
+    if (priorSale.quote_id !== quoteId) {
+      return c.json({ error: 'Kunci transaksi sudah digunakan untuk penawaran lain.' }, 409);
+    }
+    c.header('Cache-Control', 'no-store');
+    return c.json({ ok: true, duplicate: true, sale: priorSale,
+      message: 'Transaksi ini sudah tercatat. Provider tidak dikirim ulang.' }, 200);
+  }
+
   // Check production readiness before reserving a quote or debiting a wallet.
   const runtime = await c.env.DB.prepare(
     "SELECT production_enabled FROM provider_runtime_settings WHERE provider='digiflazz'"
