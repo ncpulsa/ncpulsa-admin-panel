@@ -1095,10 +1095,11 @@ async function getCashierAuthorization(c: any, member: Member, tokenValue: unkno
     SELECT a.id,a.member_id,a.quote_id,a.amount,a.status,a.expires_at,
       q.cashier_admin_id,q.product_id,q.destination,q.selling_price,q.payment_method,
       q.status AS quote_status,q.expires_at AS quote_expires_at,p.name AS product_name,p.product_type,
-      a.approved_at
+      cashier.display_name AS cashier_name,a.approved_at
     FROM cashier_member_authorizations a
     JOIN cashier_quotes q ON q.id=a.quote_id
     JOIN products p ON p.id=q.product_id
+    JOIN admins cashier ON cashier.id=q.cashier_admin_id
     WHERE a.token_hash=? AND a.member_id=?
   `).bind(tokenHash, member.id).first<any>();
   if (!row) return { error: 'QR tidak ditemukan atau bukan untuk akun Anda.' };
