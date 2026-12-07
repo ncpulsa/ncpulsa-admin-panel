@@ -542,6 +542,25 @@ routes.get('/products', async c => {
   return c.json({ items: rows.results });
 });
 
+function digiflazzPostpaidCustomerName(raw: string): string | null {
+  try {
+    const json = JSON.parse(raw);
+    const data = json?.data || json;
+    const candidates = [
+      data?.customer_name, data?.customerName,
+      data?.desc?.customer_name, data?.desc?.customerName,
+      json?.customer_name, json?.customerName
+    ];
+    for (const value of candidates) {
+      if (typeof value === 'string') {
+        const name = value.trim().slice(0, 200);
+        if (name && !/^[*xX.\s]+$/.test(name)) return name;
+      }
+    }
+  } catch {}
+  return null;
+}
+
 function memberSafeTransaction(row: any) {
   if (!row) return row;
   const safe = { ...row };
@@ -1049,6 +1068,11 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
     payment = { status: 'unknown', serialNumber: null, message: raw, data: null };
   }
   await logDigiflazzRequest(c.env.DB, String(inquiry.inquiry_ref), httpStatus, raw, Date.now() - started);
+  const confirmedCustomerName = digiflazzPostpaidCustomerName(raw);
+  if (confirmedCustomerName) {
+    await c.env.DB.prepare('UPDATE postpaid_inquiries SET customer_name=?,updated_at=? WHERE id=? AND user_id=? AND paid_transaction_id=?')
+      .bind(confirmedCustomerName, new Date().toISOString(), inquiry.id, member.id, txId).run();
+  }
   if (payment.status === 'success' || payment.status === 'failed')
     await settleTransaction(c.env.DB, txId, payment.status, payment.serialNumber, payment.message, 'digiflazz_response', c.env);
   const saved = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
@@ -1082,6 +1106,11 @@ routes.post('/postpaid/transactions/:id/check', async c => {
     const response = await requestDigiflazzPostpaidStatus(credentials, String(tx.provider_sku), String(tx.destination), String(tx.inquiry_ref || tx.provider_ref), c.env);
     await logDigiflazzRequest(c.env.DB, String(tx.inquiry_ref || tx.provider_ref), response.httpStatus, response.raw, Date.now() - started);
     const parsed = confirmedDigiflazzPayment(response.httpStatus, response.raw);
+    const confirmedCustomerName = digiflazzPostpaidCustomerName(response.raw);
+    if (confirmedCustomerName) {
+      await c.env.DB.prepare('UPDATE postpaid_inquiries SET customer_name=?,updated_at=? WHERE paid_transaction_id=? AND user_id=?')
+        .bind(confirmedCustomerName, new Date().toISOString(), tx.id, member.id).run();
+    }
     if (parsed.status === 'success' || parsed.status === 'failed')
       await settleTransaction(c.env.DB, tx.id, parsed.status, parsed.serialNumber, parsed.message, 'digiflazz_response', c.env);
   } catch (e) {
