@@ -36,7 +36,7 @@ Proposed permission codes:
 - `cashier.reports.all`
 - `cashier.audit.read`
 
-Role `Kasir` should be seeded with only `cashier.sell`, `cashier.history.self`, and `cashier.recheck.self`. It must not receive product management, provider, wallet, user, report-all, settings, or staff-management permissions.
+Role `Kasir` should receive only self-service permissions: `cashier.catalog.read`, `cashier.sell`, `cashier.history.self`, `cashier.recheck.self`, and `cashier.shift.manage`. It must not receive product management, provider, wallet, user, report-all, settings, or staff-management permissions.
 
 Important: add a route-specific authorization middleware rather than broadening the existing prefix mapping. For every sale/history/detail/recheck request, query ownership must be constrained to the authenticated cashier ID. Admin report endpoints must use a separate permission.
 
@@ -115,11 +115,12 @@ No implementation in this plan is active in production.
 
 A new additive migration draft now exists at `database/migrations/0023_cashier_role_permissions.sql`.
 
-It creates the `Kasir` role and seven permission codes. The role is granted only:
+It creates the `Kasir` role and seven initial permission codes. Migration 0025 later adds the self-service shift permission. The combined role grants only:
 - `cashier.catalog.read`
 - `cashier.sell`
 - `cashier.history.self`
 - `cashier.recheck.self`
+- `cashier.shift.manage`
 
 The following remain unassigned to Kasir: `cashiers.manage`, `cashier.reports.all`, and `cashier.audit.read`.
 
