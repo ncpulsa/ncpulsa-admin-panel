@@ -212,7 +212,7 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 
 ## 18. Proporsi kertas pada preview struk APK
 - Kertas preview struk di aplikasi harus ditampilkan lebih ramping dan memanjang, tidak melebar memenuhi seluruh layar.
-- Batasi lebar visual kertas preview maksimal 340 dp dan posisikan tepat di tengah layar; tinggi tetap mengikuti jumlah baris isi struk.
+- Batasi lebar visual kertas preview maksimal 300 dp dan posisikan tepat di tengah layar; tinggi tetap mengikuti jumlah baris isi struk.
 - Perubahan proporsi preview tidak boleh mengubah lebar kertas fisik, ukuran cetak Bluetooth, isi struk, atau pemenggalan token.
 - Periksa preview pada layar ponsel kecil dan besar agar kertas tetap proporsional, terpusat, dan semua isi terbaca.
 
