@@ -230,3 +230,10 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Adjust preview typography and spacing so the paper does not look bloated while keeping every field and token readable and unclipped.
 - This is preview-only. Do not change physical paper width, Bluetooth print formatting, ESC/POS commands, token wrapping, or token digit order.
 - Verify compact and larger phone screens; mark device visual testing as not performed when no device evidence exists.
+
+
+## 24. Paper-width-aware receipt preview
+- Apply the Compose `widthIn` constraint before `fillMaxWidth`; the reverse order can force the preview to the parent's full minimum width and defeat the intended cap.
+- Use a centered visual maximum of approximately 220 dp for 58 mm (32-column) paper and 280 dp for 80 mm (48-column) paper. Receipt height remains content-driven.
+- Preview-only: do not change physical printer width, ESC/POS commands, receipt formatting, token wrapping, or digit order.
+- Check token fit and text readability on both profiles. Do not claim real-device or physical-printer validation without evidence.
