@@ -1,3 +1,14 @@
+## 0.6.24 (147)
+- Mengganti pemindai nomor meter Token PLN dari Google ML Kit / Google Code Scanner ke ZXing yang berjalan lokal di perangkat.
+- Fitur Scan sekarang menerima barcode linear (termasuk Code 128 dan format 1D umum) serta QR Code.
+- Hasil scan dinormalisasi menjadi angka dan mengisi kolom nomor meter/ID pelanggan; hasil inquiry lama dibersihkan setelah nomor diganti.
+- Menghapus dependensi dan metadata Google ML Kit/Code Scanner khusus pemindaian barcode. Firebase dan Google Sign-In tetap dipertahankan untuk fungsi akun yang terpisah.
+- Menambahkan izin kamera yang diperlukan oleh pemindai lokal; tidak meminta izin lokasi.
+- Tidak mengubah API PLN, provider, saldo, atau proses transaksi.
+
+### Catatan pengujian
+- Menunggu pemeriksaan CI dan build APK release. Pemindaian kartu PLN fisik belum diuji pada perangkat.
+
 ## 0.5.88
 - Menghilangkan judul dan keterangan deteksi operator dari tampilan pemilihan produk seluler; proses deteksi dan penyaringan provider tetap berjalan.
 - Menghilangkan nama operator dari subjudul daftar produk agar tampilan lebih ringkas.
