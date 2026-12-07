@@ -179,3 +179,15 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Persetujuan wajib di-reset ketika pengguna berpindah dari mode Daftar ke mode Login lalu kembali ke Daftar. Login pengguna lama tidak boleh dipaksa menyetujui ulang.
 - Jangan menghapus atau menyederhanakan isi ketentuan, halaman Profil, maupun alur autentikasi ketika menggabungkan perubahan lain.
 - Verifikasi source untuk menu Profil, halaman ketentuan, tautan dari pendaftaran, dan guard tombol Daftar sebelum build. CI belum membuktikan keterbacaan/UX; uji layar ringkas dan navigasi Back bila perangkat tersedia.
+
+
+## 15. Standar wajib pemuatan katalog dan navigasi Home
+
+- Setiap proses `produceState` yang menyiapkan daftar/kartu produk wajib menulis hasil akhirnya kembali ke `value`; jangan membiarkan state tetap `null` setelah komputasi selesai.
+- State loading harus berhenti setelah sukses, hasil kosong, maupun kegagalan. Tampilkan pesan kesalahan yang dapat ditindaklanjuti jika pemuatan gagal; jangan biarkan spinner tanpa batas.
+- Daftar produk dan hasil persiapan kartu harus konsisten: loading hanya boleh aktif selama data yang benar-benar dibutuhkan masih diproses.
+- Beranda harus mempertahankan state dan katalog selama perpindahan ke Profil/Riwayat/halaman lain dalam sesi yang sama. Hindari membuat ulang HomeScreen yang memicu pemuatan katalog dari awal.
+- Pekerjaan filter, pengurutan, pengelompokan, dan pemformatan katalog besar harus dijalankan di dispatcher latar belakang, bukan thread UI.
+- Animasi navigasi utama harus ringan pada perangkat kelas menengah/rendah; jangan menambahkan efek/layout mahal yang membuat sentuhan tertunda.
+- Uji masuk kategori, daftar produk, pindah Profil lalu kembali ke Beranda, dan pastikan daftar produk tetap tampil tanpa unduhan ulang yang tidak diperlukan.
+- CI/build bukan pengganti pengujian pada perangkat. Catat perangkat yang benar-benar diuji dan jangan menyatakan performa semua perangkat terjamin.
