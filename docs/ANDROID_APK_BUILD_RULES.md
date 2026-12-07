@@ -213,7 +213,7 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 
 ## 21. Receipt preview paper proportions
 - In the Android receipt preview, render the paper narrower and taller-looking rather than stretching it across the screen.
-- Cap the visual preview width at 340 dp and center it horizontally; let height continue to follow receipt content length.
+- Cap the visual preview width at 300 dp and center it horizontally; let height continue to follow receipt content length.
 - This is a preview-only presentation change and must not alter physical printer paper width, Bluetooth print sizing, receipt content, or PLN token wrapping.
 - Check the centered preview on both compact and larger phone screens for clipping and readability.
 
