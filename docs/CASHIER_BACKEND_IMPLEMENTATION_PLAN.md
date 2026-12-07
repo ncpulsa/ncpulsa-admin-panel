@@ -209,3 +209,21 @@ Required integration design before mounting:
 5. Staff disablement already blocks subsequent requests because `auth` re-reads active status from D1. Any future long-lived token design must preserve equivalent revocation behavior.
 
 This review changed documentation only. No source routes were mounted, no migration was run, and no production system was changed. Typecheck and automated tests remain outstanding.
+
+
+## Progress update — cashier route namespace integration (branch only)
+
+The route integration gate has now been implemented on this development branch:
+
+- `/api/cashier/*` and `/api/cashiers/*` pass through the existing authentication check but skip only the legacy route-prefix permission-code mapper.
+- The existing HTTPS Origin guard and CORS policy remain unchanged.
+- `/api/cashier/*` is mounted to the cashier catalog router. It now includes `GET /api/cashier/me`, which returns only the authenticated account's safe identity fields and its `cashier.*` permission codes, plus the existing restricted catalog endpoint.
+- `/api/cashiers/*` is mounted to the staff-management router, which still requires the exact `cashiers.manage` permission.
+- Both sub-routers run the existing `auth` middleware and enforce route-specific permissions. No broad legacy permission such as `transactions.manage` is granted to Kasir.
+
+Important runtime boundary:
+- The role/permission migration is still not applied to any database. Until a separately approved staging migration exists, ordinary Kasir accounts will not have these permission codes and the new endpoints will deny access.
+- Route mounting here changes only the feature branch source. It does not change the deployed Worker or production D1.
+- The current desktop Origin-header workaround is not approved as a final native-client security model. Do not treat it as proof that the Windows app is trusted.
+
+Verification still required: run TypeScript typecheck, Vitest, and isolated local/staging integration tests. No provider order, wallet debit, production write, or deployment has been performed.
