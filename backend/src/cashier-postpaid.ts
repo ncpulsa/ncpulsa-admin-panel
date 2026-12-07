@@ -193,8 +193,18 @@ app.post('/postpaid/inquiries/:id/pay', requireCashierPermission('cashier.sell')
   if (Number(queued.meta?.changes || 0) !== 1) {
     return c.json({ error: 'Reservasi pembayaran tersimpan. Jangan ulangi; periksa riwayat kasir.' },409);
   }
-  await c.env.DB.prepare("UPDATE cashier_postpaid_inquiries SET status='paid',sale_id=?,updated_at=? WHERE id=? AND cashier_admin_id=? AND status='success' AND sale_id IS NULL")
+  const inquiryLinked = await c.env.DB.prepare("UPDATE cashier_postpaid_inquiries SET status='pending',sale_id=?,updated_at=? WHERE id=? AND cashier_admin_id=? AND status='success' AND sale_id IS NULL")
     .bind(saleId,new Date().toISOString(),inquiryId,owner).run();
+  if (Number(inquiryLinked.meta?.changes || 0) !== 1) {
+    await settleCashierSale(c.env.DB,saleId,'unknown',null,'Snapshot pascabayar tidak dapat dikaitkan. Jangan ulangi pembayaran.',new Date().toISOString()).catch(()=>undefined);
+    return c.json({error:'Reservasi tersimpan tetapi snapshot inquiry berubah. Periksa riwayat kasir; jangan ulangi pembayaran.'},409);
+  }
+  const providerRefUpdated = await c.env.DB.prepare("UPDATE cashier_sales SET provider_ref=?,updated_at=? WHERE id=? AND cashier_admin_id=? AND status='queued'")
+    .bind(String(inquiry.inquiry_ref),new Date().toISOString(),saleId,owner).run();
+  if (Number(providerRefUpdated.meta?.changes || 0) !== 1) {
+    await settleCashierSale(c.env.DB,saleId,'unknown',null,'Referensi pascabayar tidak dapat dipasang. Jangan ulangi pembayaran.',new Date().toISOString()).catch(()=>undefined);
+    return c.json({error:'Reservasi tersimpan tetapi referensi provider belum dapat dipasang. Periksa riwayat kasir.'},409);
+  }
   const started = Date.now();
   const logRef = 'cashier-postpaid-pay:' + String(inquiry.inquiry_ref);
   try {
@@ -204,6 +214,8 @@ app.post('/postpaid/inquiries/:id/pay', requireCashierPermission('cashier.sell')
     const parsed = paymentState(response.httpStatus,response.raw);
     const settled = await settleCashierSale(c.env.DB,saleId,parsed.status,parsed.serialNumber,
       parsed.message || 'Respons pembayaran pascabayar diterima.',new Date().toISOString());
+    await c.env.DB.prepare('UPDATE cashier_postpaid_inquiries SET status=?,updated_at=? WHERE sale_id=?')
+      .bind(settled.status === 'success' ? 'paid' : settled.status,new Date().toISOString(),saleId).run();
     return c.json({ok:true,sale_id:saleId,status:settled.status,serial_number:parsed.serialNumber,
       message:parsed.status==='success'?'Pembayaran tagihan berhasil.':
         parsed.status==='failed' && settled.refunded?'Pembayaran gagal. Saldo member dikembalikan.':
@@ -215,6 +227,8 @@ app.post('/postpaid/inquiries/:id/pay', requireCashierPermission('cashier.sell')
     await logDigiflazzRequest(c.env.DB,logRef,0,'POSTPAID_PAYMENT_UNKNOWN: '+message.slice(0,900),Date.now()-started).catch(()=>undefined);
     await settleCashierSale(c.env.DB,saleId,'unknown',null,
       'Status pembayaran belum dapat dipastikan. Gunakan cek status dengan referensi inquiry yang sama.',new Date().toISOString()).catch(()=>undefined);
+    await c.env.DB.prepare("UPDATE cashier_postpaid_inquiries SET status='unknown',updated_at=? WHERE sale_id=?")
+      .bind(new Date().toISOString(),saleId).run().catch(()=>undefined);
     return c.json({ok:true,sale_id:saleId,status:'unknown',
       message:'Status pembayaran belum dapat dipastikan. Jangan ulangi pembayaran; periksa status dengan referensi yang sama.'},202);
   }
@@ -242,6 +256,8 @@ app.post('/postpaid/sales/:id/recheck', requireCashierPermission('cashier.sell')
     const parsed = paymentState(response.httpStatus,response.raw);
     const settled = await settleCashierSale(c.env.DB,saleId,parsed.status,parsed.serialNumber,
       parsed.message || 'Status pascabayar diperbarui.',new Date().toISOString());
+    await c.env.DB.prepare('UPDATE cashier_postpaid_inquiries SET status=?,updated_at=? WHERE sale_id=?')
+      .bind(settled.status === 'success' ? 'paid' : settled.status,new Date().toISOString(),saleId).run();
     return c.json({ok:true,status:settled.status,serial_number:parsed.serialNumber,message:parsed.message},
       parsed.status==='pending'||parsed.status==='unknown'?202:200);
   } catch (error) {
