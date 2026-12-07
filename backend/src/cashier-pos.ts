@@ -253,6 +253,7 @@ app.post('/sales/commit', requireCashierPermission('cashier.sell'), async (c) =>
     return c.json({ error:
       reservation.reason === 'insufficient_balance' ? 'Saldo member tidak mencukupi.' :
       reservation.reason === 'payment_not_authorized' ? 'Persetujuan pembayaran member belum valid atau sudah kedaluwarsa.' :
+      reservation.reason === 'shift_not_open' ? 'Buka shift kasir terlebih dahulu sebelum melakukan penjualan.' :
       reservation.reason === 'quote_unavailable' ? 'Penawaran sudah tidak tersedia.' :
       reservation.reason === 'reservation_conflict' ? 'Transaksi sedang diproses atau kunci transaksi sudah digunakan.' :
       'Data transaksi tidak valid.'
