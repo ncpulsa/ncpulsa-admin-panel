@@ -1,0 +1,112 @@
+# Cashier Backend Foundation — Implementation Plan
+
+Status: development branch only. No production Worker/D1 changes have been made.
+
+Branch: `feature/cashier-backend-foundation`
+
+## Current backend conventions discovered
+
+- Hono application entry point: `backend/src/index.ts`.
+- Admin session middleware: `auth` in `backend/src/security.ts`.
+- Permission helper: `requirePermission(code)`.
+- Admin identities live in `admins`, with roles linked by `admin_roles`.
+- Permissions are resolved from `permissions`, `role_permissions`, and `admin_roles`.
+- Admin audit entries use `admin_logs` through `audit()`.
+- Mutating `/api/*` requests currently pass a strict allowed-Origin guard, except selected member/callback/bootstrap routes.
+- Existing role middleware in `index.ts` maps route prefixes to legacy permission codes. Cashier routes must not accidentally inherit broad `transactions.manage`, `wallet.manage`, or `provider.manage` permissions.
+- Existing admin session uses the `np_session` cookie. Desktop client behavior, CSRF and origin policy require a dedicated security review before cashier login is enabled.
+
+## Work sequence
+
+### Phase 0 — isolate the work
+
+- All work happens on this branch.
+- Do not merge to `main`.
+- Do not deploy Worker.
+- Do not execute migrations against production D1.
+- Do not enable Digiflazz production order submission.
+
+### Phase 1 — role and route authorization
+
+Proposed permission codes:
+- `cashier.sell`
+- `cashier.history.self`
+- `cashier.recheck.self`
+- `cashiers.manage`
+- `cashier.reports.all`
+- `cashier.audit.read`
+
+Role `Kasir` should be seeded with only `cashier.sell`, `cashier.history.self`, and `cashier.recheck.self`. It must not receive product management, provider, wallet, user, report-all, settings, or staff-management permissions.
+
+Important: add a route-specific authorization middleware rather than broadening the existing prefix mapping. For every sale/history/detail/recheck request, query ownership must be constrained to the authenticated cashier ID. Admin report endpoints must use a separate permission.
+
+### Phase 2 — staff lifecycle
+
+Use the existing `admins` and role assignment tables, not a parallel password table. Admin-only staff management should:
+- create a staff account with a Kasir role;
+- activate/deactivate the account;
+- revoke existing sessions on deactivation (requires a deliberate admin session-version design; do not assume current admin JWT has a persisted version);
+- log creation, activation, deactivation and role changes to `admin_logs`.
+
+Do not expose password hashes or session tokens in any response.
+
+### Phase 3 — sale persistence and payment safety
+
+Use the separate cashier sale ledger defined in the Windows repository's `docs/CASHIER_DATABASE_DESIGN.md`. Before migration:
+- verify exact table/column types against the current migration history;
+- settle whether a cash sale can exist without a member row (it should);
+- define status transitions and refund approvals;
+- ensure unique idempotency key scope;
+- prove D1 atomicity for wallet debit + one-time authorization consumption + sale insert;
+- ensure cash flow never writes to member wallet tables.
+
+### Phase 4 — provider adapter
+
+Provider calls must be behind an internal adapter. The adapter must:
+- accept a server-generated unique provider reference;
+- receive already validated product, destination and price context;
+- not mutate wallet balances;
+- preserve the existing Digiflazz payload signing, logging, status parsing and recheck behavior;
+- never retry an uncertain provider request by creating a new provider reference.
+
+Prepaid and postpaid flows need separate adapter methods. Postpaid inquiry/confirmation is not equivalent to prepaid purchase.
+
+### Phase 5 — tests before enabling any route
+
+Use a local/staging D1 database and mocked provider responses. Minimum tests:
+- cashier account login, disabled account rejection, logout;
+- role cannot access admin settings, products, providers, member list, wallet management or other cashier sales;
+- cashier A cannot view/recheck cashier B sale;
+- cash received less than selling price rejected;
+- cash sale never changes member wallet;
+- member wallet sale without authorization rejected;
+- expired, replayed, mismatched member authorization rejected;
+- insufficient wallet rejected without sale/provider request;
+- same idempotency key returns the same sale;
+- same key with changed request conflicts;
+- concurrent double-click creates only one sale and one provider order;
+- provider pending/timeout never creates a second order;
+- failed provider payment refund is recorded once;
+- staff deactivation blocks new sessions and invalidates active sessions;
+- audit event created for every sensitive operation.
+
+## Desktop client security note
+
+The current Windows prototype sends the existing panel origin as an HTTP Origin header because the Worker currently applies an exact origin allow-list to mutating admin routes. This is only a prototype compatibility workaround, not a final desktop security design.
+
+Before cashier login is enabled, choose and test a proper native-client authentication pattern:
+- secure session cookie handling with CSRF protection and an explicit native client policy; or
+- short-lived, audience-bound desktop access tokens with refresh/revocation controls.
+
+Do not treat a spoofable Origin header as proof of a trusted desktop application. Do not add a permissive wildcard origin. CORS is not an authorization mechanism.
+
+## Exit criteria
+
+This branch is not ready for merge until:
+1. migration review and local/staging tests pass;
+2. route authorization and ownership tests pass;
+3. provider mock tests pass for all status paths;
+4. the desktop authentication model is approved;
+5. the complete diff is reviewed for unintended changes.
+
+No implementation in this plan is active in production.
