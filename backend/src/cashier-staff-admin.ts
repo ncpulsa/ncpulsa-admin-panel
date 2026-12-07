@@ -6,9 +6,9 @@ import { requireCashierPermission } from './cashier-security';
 // Development-only router. It is intentionally not mounted in index.ts.
 const app = new Hono<{ Bindings: Env; Variables: { admin: Admin } }>();
 app.use('*', auth);
-app.use('*', requireCashierPermission('cashiers.manage'));
 
-app.get('/staff', async (c) => {
+
+app.get('/staff', requireCashierPermission('cashiers.manage'), async (c) => {
   const rows = await c.env.DB.prepare(`
     SELECT a.id,a.username,a.email,a.display_name,a.status,a.last_login_at,a.created_at
     FROM admins a
@@ -21,7 +21,7 @@ app.get('/staff', async (c) => {
   return c.json({ items: rows.results || [] });
 });
 
-app.post('/staff', async (c) => {
+app.post('/staff', requireCashierPermission('cashiers.manage'), async (c) => {
   let body: any;
   try { body = await c.req.json(); } catch { return c.json({ error: 'Format data tidak valid' }, 400); }
 
@@ -68,7 +68,7 @@ function validReportDate(value: string): boolean {
   return !value || /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
-app.get('/sales', async (c) => {
+app.get('/sales', requireCashierPermission('cashier.reports.all'), async (c) => {
   const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || 50)));
   const offset = Math.max(0, Number(c.req.query('offset') || 0));
   const from = String(c.req.query('from') || '').trim();
@@ -105,7 +105,7 @@ app.get('/sales', async (c) => {
   return c.json({items:rows.results||[],total:Number(count?.total||0),limit,offset});
 });
 
-app.get('/reports', async (c) => {
+app.get('/reports', requireCashierPermission('cashier.reports.all'), async (c) => {
   const from = String(c.req.query('from') || '').trim();
   const to = String(c.req.query('to') || '').trim();
   if (!validReportDate(from) || !validReportDate(to) || (from && to && from > to)) {
@@ -154,7 +154,7 @@ app.get('/reports', async (c) => {
   return c.json({totals:totals||{},by_cashier:byCashier.results||[],daily:daily.results||[]});
 });
 
-app.get('/activity', async (c) => {
+app.get('/activity', requireCashierPermission('cashier.audit.read'), async (c) => {
   const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || 50)));
   const rows = await c.env.DB.prepare(`
     SELECT l.id,l.action,l.entity,l.entity_id,l.details,l.created_at,
@@ -167,7 +167,7 @@ app.get('/activity', async (c) => {
   return c.json({items:rows.results||[]});
 });
 
-app.patch('/staff/:id', async (c) => {
+app.patch('/staff/:id', requireCashierPermission('cashiers.manage'), async (c) => {
   const actor = c.get('admin');
   const id = c.req.param('id');
   if (!id || id === actor.id) {
