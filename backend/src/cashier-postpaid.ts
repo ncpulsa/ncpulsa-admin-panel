@@ -107,11 +107,17 @@ app.post('/postpaid/inquiries', requireCashierPermission('cashier.sell'), async 
     return c.json({ ok: false, inquiry: { id: inquiryId, status: parsed.status, provider_message: parsed.message },
       message: 'Tagihan belum berhasil diverifikasi. Pembayaran tidak tersedia.' }, 200);
   }
-  const markup = Math.max(0, Number(product.selling_price) - Number(product.cost_price));
-  const sellingPrice = Number(parsed.totalAmount) + markup;
+  const baseCost = Number(product.cost_price);
+  const baseSelling = Number(product.selling_price);
   const costPrice = Number(parsed.providerCost);
-  if (!Number.isSafeInteger(sellingPrice) || sellingPrice <= 0 ||
+  if (!Number.isSafeInteger(baseCost) || baseCost < 0 ||
+      !Number.isSafeInteger(baseSelling) || baseSelling < baseCost ||
       !Number.isSafeInteger(costPrice) || costPrice < 0) {
+    return c.json({ error: 'Harga dasar produk atau biaya provider belum valid. Pembayaran dibatalkan.' }, 409);
+  }
+  const markup = Math.max(0, baseSelling - baseCost);
+  const sellingPrice = Number(parsed.totalAmount) + markup;
+  if (!Number.isSafeInteger(sellingPrice) || sellingPrice <= 0 || sellingPrice < costPrice) {
     return c.json({ error: 'Nominal hasil inquiry tidak valid. Pembayaran dibatalkan.' }, 409);
   }
   const quoteId = crypto.randomUUID();
