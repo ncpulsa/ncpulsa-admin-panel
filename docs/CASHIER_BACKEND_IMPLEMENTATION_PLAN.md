@@ -158,3 +158,13 @@ The helper is source-reviewed against `Admin` in `backend/src/types.ts`. A TypeS
 - It is intentionally **not imported or mounted** in `backend/src/index.ts`. The current global legacy permission gate must be adjusted safely in a later reviewed integration step before mounting, otherwise the new cashier role could be rejected by the legacy permission mapping.
 - Added `backend/src/cashier-security.test.ts` covering exact permission allow/deny, unauthenticated denial, Super Admin policy, and authenticated owner identity.
 - Neither the test suite nor TypeScript typecheck has been executed in this environment. No Worker deploy, D1 migration, live transaction, APK, or production panel change was performed.
+
+
+## Progress update — cashier payment domain validation
+
+- Added `backend/src/cashier-domain.ts` with pure validation/calculation for the two approved cashier payment methods: cash and member wallet.
+- Cash handling uses integer rupiah values, rejects invalid/unsafe amounts and underpayment, and calculates change without floating-point arithmetic.
+- Member-wallet authorization must be a server-loaded verified record bound to the same member, quote, and amount; it must be unexpired and unused.
+- The helper does not debit a wallet, consume an authorization, create a sale, or call Digiflazz. Those actions require a later atomic persistence/settlement design.
+- Added `backend/src/cashier-domain.test.ts` for exact cash, change, underpayment, invalid amounts, missing/mismatched/expired/reused member authorization.
+- These files are only on `feature/cashier-backend-foundation`. Tests and typecheck have not been run. No endpoint is mounted, no D1 migration applied, and no production system touched.
