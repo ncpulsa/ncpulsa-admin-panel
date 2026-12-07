@@ -307,7 +307,7 @@ app.post('/sales/:id/recheck', requireCashierPermission('cashier.history.self'),
   const ownerId = authenticatedCashierId(c.get('admin'));
   const saleId = c.req.param('id');
   const sale = await c.env.DB.prepare(`
-    SELECT s.id,s.status,s.provider_ref,s.destination,s.created_at,p.provider_sku,p.product_type
+    SELECT s.id,s.status,s.payment_method,s.provider_ref,s.destination,s.created_at,p.provider_sku,p.product_type
     FROM cashier_sales s JOIN products p ON p.id=s.product_id
     WHERE s.id=? AND s.cashier_admin_id=?
   `).bind(saleId, ownerId).first<any>();
