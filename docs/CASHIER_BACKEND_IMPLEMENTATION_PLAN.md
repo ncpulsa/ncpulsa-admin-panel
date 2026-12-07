@@ -426,3 +426,6 @@ Migration 0025 remains un-applied. No production D1, Worker, Digiflazz setting, 
 ## Progress update — admin shift reconciliation summary
 
 The admin-wide cashier report endpoint now returns a shift summary for the selected date range: total shifts, active shifts, closed shifts, count of closed shifts with a cash difference, and net cash difference. The Windows admin report page displays this summary and includes it in the printable report. This addition is source-only and still needs TypeScript compilation, WPF compilation, and staging integration tests.
+
+
+Admin shift detail listing is also available in the development branch at `GET /api/cashiers/shifts`, protected by `cashier.reports.all`, with date/status filters, pagination, per-cashier identity, opening/closing/expected cash, variance, sales count, and unresolved count. The Windows reports page now has a Rincian Shift action. It is not production-enabled.
