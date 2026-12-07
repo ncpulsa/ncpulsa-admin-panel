@@ -3,13 +3,17 @@ import type { Env, Admin } from './types';
 import { auth } from './security';
 import { requireCashierPermission } from './cashier-security';
 
-// DEVELOPMENT FOUNDATION ONLY.
-// This sub-router is deliberately not mounted in index.ts. Before mounting it,
-// the global legacy permission gate must explicitly exempt /api/cashier/* and
-// route-level cashier permissions must remain the only authorization decision.
+// Cashier API sub-router. The global legacy permission mapper exempts only this
+// namespace; auth and exact cashier permissions are enforced here.
 const app = new Hono<{ Bindings: Env; Variables: { admin: Admin } }>();
 
 app.use('*', auth);
+
+app.get('/me', requireCashierPermission('cashier.catalog.read'), async (c) => {
+  const admin = c.get('admin');
+  c.header('Cache-Control', 'no-store');
+  return c.json({ cashier: { id: admin.id, username: admin.username, display_name: admin.display_name, role: admin.role }, permissions: admin.permissions.filter((permission) => permission.startsWith('cashier.')) });
+});
 
 app.get('/catalog', requireCashierPermission('cashier.catalog.read'), async (c) => {
   const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || 50)));
