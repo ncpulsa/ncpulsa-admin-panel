@@ -63,6 +63,110 @@ app.post('/staff', async (c) => {
   return c.json({ ok: true, id }, 201);
 });
 
+
+function validReportDate(value: string): boolean {
+  return !value || /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+app.get('/sales', async (c) => {
+  const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || 50)));
+  const offset = Math.max(0, Number(c.req.query('offset') || 0));
+  const from = String(c.req.query('from') || '').trim();
+  const to = String(c.req.query('to') || '').trim();
+  const status = String(c.req.query('status') || '').trim();
+  const cashierId = String(c.req.query('cashier_id') || '').trim();
+  if (!validReportDate(from) || !validReportDate(to) ||
+      (from && to && from > to) ||
+      (status && !['created','queued','pending','success','failed','cancelled','unknown'].includes(status))) {
+    return c.json({ error: 'Filter tanggal atau status tidak valid.' }, 400);
+  }
+  const where: string[] = [];
+  const args: unknown[] = [];
+  if (from) { where.push('date(s.created_at)>=date(?)'); args.push(from); }
+  if (to) { where.push('date(s.created_at)<=date(?)'); args.push(to); }
+  if (status) { where.push('s.status=?'); args.push(status); }
+  if (cashierId) { where.push('s.cashier_admin_id=?'); args.push(cashierId); }
+  const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
+  const [rows,count] = await Promise.all([
+    c.env.DB.prepare(`
+      SELECT s.id,s.cashier_admin_id,a.username AS cashier_username,a.display_name AS cashier_name,
+        s.product_id,p.name AS product_name,s.destination,s.payment_method,s.member_id,
+        s.selling_price,s.cost_price,s.profit,s.cash_received,s.change_amount,s.status,
+        s.provider_ref,s.provider_serial,s.provider_message,s.created_at,s.updated_at
+      FROM cashier_sales s
+      JOIN admins a ON a.id=s.cashier_admin_id
+      JOIN products p ON p.id=s.product_id
+      ${clause}
+      ORDER BY s.created_at DESC LIMIT ? OFFSET ?
+    `).bind(...args,limit,offset).all<any>(),
+    c.env.DB.prepare(`SELECT COUNT(*) AS total FROM cashier_sales s${clause}`).bind(...args).first<{total:number}>()
+  ]);
+  c.header('Cache-Control','no-store');
+  return c.json({items:rows.results||[],total:Number(count?.total||0),limit,offset});
+});
+
+app.get('/reports', async (c) => {
+  const from = String(c.req.query('from') || '').trim();
+  const to = String(c.req.query('to') || '').trim();
+  if (!validReportDate(from) || !validReportDate(to) || (from && to && from > to)) {
+    return c.json({ error: 'Rentang tanggal tidak valid.' }, 400);
+  }
+  const where: string[] = [];
+  const args: unknown[] = [];
+  if (from) { where.push('date(s.created_at)>=date(?)'); args.push(from); }
+  if (to) { where.push('date(s.created_at)<=date(?)'); args.push(to); }
+  const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
+  const [totals,byCashier,daily] = await Promise.all([
+    c.env.DB.prepare(`
+      SELECT COUNT(*) AS total,
+        SUM(CASE WHEN s.status='success' THEN 1 ELSE 0 END) AS success,
+        SUM(CASE WHEN s.status='failed' THEN 1 ELSE 0 END) AS failed,
+        SUM(CASE WHEN s.status IN ('created','queued','pending','unknown') THEN 1 ELSE 0 END) AS unresolved,
+        COALESCE(SUM(CASE WHEN s.status='success' THEN s.selling_price ELSE 0 END),0) AS revenue,
+        COALESCE(SUM(CASE WHEN s.status='success' THEN s.profit ELSE 0 END),0) AS profit,
+        COALESCE(SUM(CASE WHEN s.status='success' AND s.payment_method='cash' THEN s.selling_price ELSE 0 END),0) AS cash_revenue,
+        COALESCE(SUM(CASE WHEN s.status='success' AND s.payment_method='member_wallet' THEN s.selling_price ELSE 0 END),0) AS wallet_revenue
+      FROM cashier_sales s${clause}
+    `).bind(...args).first<any>(),
+    c.env.DB.prepare(`
+      SELECT s.cashier_admin_id,a.username,a.display_name,
+        COUNT(*) AS total,
+        SUM(CASE WHEN s.status='success' THEN 1 ELSE 0 END) AS success,
+        SUM(CASE WHEN s.status='failed' THEN 1 ELSE 0 END) AS failed,
+        SUM(CASE WHEN s.status IN ('created','queued','pending','unknown') THEN 1 ELSE 0 END) AS unresolved,
+        COALESCE(SUM(CASE WHEN s.status='success' THEN s.selling_price ELSE 0 END),0) AS revenue,
+        COALESCE(SUM(CASE WHEN s.status='success' THEN s.profit ELSE 0 END),0) AS profit
+      FROM cashier_sales s JOIN admins a ON a.id=s.cashier_admin_id
+      ${clause}
+      GROUP BY s.cashier_admin_id,a.username,a.display_name
+      ORDER BY revenue DESC,a.display_name COLLATE NOCASE
+    `).bind(...args).all<any>(),
+    c.env.DB.prepare(`
+      SELECT date(s.created_at) AS day,COUNT(*) AS total,
+        SUM(CASE WHEN s.status='success' THEN 1 ELSE 0 END) AS success,
+        COALESCE(SUM(CASE WHEN s.status='success' THEN s.selling_price ELSE 0 END),0) AS revenue,
+        COALESCE(SUM(CASE WHEN s.status='success' THEN s.profit ELSE 0 END),0) AS profit
+      FROM cashier_sales s${clause}
+      GROUP BY date(s.created_at) ORDER BY day DESC LIMIT 90
+    `).bind(...args).all<any>()
+  ]);
+  c.header('Cache-Control','no-store');
+  return c.json({totals:totals||{},by_cashier:byCashier.results||[],daily:daily.results||[]});
+});
+
+app.get('/activity', async (c) => {
+  const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || 50)));
+  const rows = await c.env.DB.prepare(`
+    SELECT l.id,l.action,l.entity,l.entity_id,l.details,l.created_at,
+      a.username AS admin_username,a.display_name AS admin_name
+    FROM admin_logs l LEFT JOIN admins a ON a.id=l.admin_id
+    WHERE l.action LIKE 'cashier.%'
+    ORDER BY l.created_at DESC LIMIT ?
+  `).bind(limit).all<any>();
+  c.header('Cache-Control','no-store');
+  return c.json({items:rows.results||[]});
+});
+
 app.patch('/staff/:id', async (c) => {
   const actor = c.get('admin');
   const id = c.req.param('id');
