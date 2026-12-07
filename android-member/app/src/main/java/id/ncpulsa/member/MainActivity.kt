@@ -554,7 +554,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         token = null
                         selectedTab = 0
                     })
-                    8 -> TermsScreen(
+                    8 -> TermsConditionsScreen(
                         modifier = Modifier.padding(padding),
                         onBack = { rootPageBack = true; selectedTab = 4 }
                     )
@@ -737,6 +737,8 @@ private fun AuthScreen(
         }
     }
     var registerMode by remember { mutableStateOf(false) }
+    var termsAccepted by remember { mutableStateOf(false) }
+    var showAuthTerms by remember { mutableStateOf(false) }
     var forgotMode by remember { mutableStateOf(false) }
     var resetStep by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
@@ -750,6 +752,11 @@ private fun AuthScreen(
     var recoveryBusy by remember { mutableStateOf(false) }
     var recoveryMessage by remember { mutableStateOf("") }
     val recoveryScope = rememberCoroutineScope()
+
+    if (showAuthTerms) {
+        TermsConditionsScreen(onBack = { showAuthTerms = false })
+        return
+    }
 
     Column(
         Modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 20.dp),
@@ -813,13 +820,18 @@ private fun AuthScreen(
                         OutlinedTextField(phone, { phone = it }, label = { Text("Nomor HP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         OutlinedTextField(email, { email = it }, label = { Text("Email (opsional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         OutlinedTextField(referralCode, { referralCode = it.filter(Char::isDigit).take(6) }, label = { Text("Kode referral", maxLines = 1, softWrap = false) }, supportingText = { Text("Masukkan 6 angka kode dari pengundang") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        Row(Modifier.fillMaxWidth().clickable { termsAccepted = !termsAccepted }, verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = termsAccepted, onCheckedChange = { termsAccepted = it })
+                            Text("Saya menyetujui", color = Navy, fontSize = 12.sp)
+                            TextButton(onClick = { showAuthTerms = true }) { Text("Syarat dan Ketentuan", fontSize = 12.sp) }
+                        }
                     }
                     OutlinedTextField(username, { username = it }, label = { Text(if (registerMode) "Username" else "Username / HP / Email", maxLines = 1, softWrap = false) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
                     if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
                     Button(
                         onClick = { if (registerMode) onRegister(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim()) else onLogin(username.trim(), password) },
-                        enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank())),
+                        enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank() && termsAccepted)),
                         modifier = Modifier.fillMaxWidth().height(50.dp)
                     ) {
                         if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
@@ -856,7 +868,7 @@ private fun AuthScreen(
                         if (googleError.isNotBlank()) Text(googleError, color = Color(0xFFB42318), fontSize = 11.sp)
                     }
                     if (!registerMode) TextButton(onClick = { forgotMode = true; email = ""; recoveryMessage = "" }) { Text("Lupa password?") }
-                    TextButton(onClick = { registerMode = !registerMode }) {
+                    TextButton(onClick = { registerMode = !registerMode; termsAccepted = false }) {
                         Text(if (registerMode) "Sudah punya akun? Masuk" else "Belum punya akun? Daftar")
                     }
                 }
@@ -4038,45 +4050,77 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
 }
 
 @Composable
-private fun TermsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
-    val expanded = remember { mutableStateListOf(false, false, false, false, false, false, false, false) }
+private fun TermsConditionsScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
+    var expandedSection by remember { mutableIntStateOf(-1) }
     val sections = listOf(
-        "Ketentuan Umum" to "Gunakan NcPulsa dengan data yang benar dan sesuai aturan.",
-        "Akun dan Keamanan" to "Jaga password, PIN, dan OTP. Jangan berikan kepada orang lain.",
-        "Saldo dan Deposit" to "Deposit masuk setelah pembayaran diverifikasi. Saldo digunakan untuk transaksi NcPulsa.",
-        "Transaksi" to "Periksa nomor tujuan dan produk sebelum konfirmasi. Transaksi diproses oleh penyedia layanan.",
-        "Transaksi Gagal" to "Pengembalian saldo dilakukan setelah transaksi dinyatakan gagal.",
-        "Komplain" to "Sertakan nomor referensi transaksi saat menghubungi bantuan.",
-        "Larangan" to "Dilarang melakukan penipuan, manipulasi saldo, atau penyalahgunaan layanan.",
-        "Perubahan Ketentuan" to "Ketentuan dapat diperbarui melalui saluran resmi NcPulsa."
+        "1. Ketentuan Umum" to "Dengan menggunakan aplikasi NcPulsa, pengguna dianggap telah membaca dan memahami ketentuan ini. NcPulsa menyediakan fasilitas transaksi produk digital sesuai layanan yang tersedia di aplikasi.",
+        "2. Akun dan Keamanan" to "Pengguna wajib memberikan data akun yang benar dan menjaga kerahasiaan username, kata sandi, PIN, serta kode OTP. Segala aktivitas melalui akun menjadi tanggung jawab pengguna. Jangan pernah membagikan kode verifikasi kepada siapa pun, termasuk pihak yang mengaku sebagai petugas.",
+        "3. Saldo dan Deposit" to "Deposit diproses setelah pembayaran diterima dan diverifikasi sesuai prosedur. Pastikan nominal dan tujuan pembayaran benar serta gunakan hanya rekening atau metode pembayaran resmi yang ditampilkan di aplikasi. Simpan bukti pembayaran sampai saldo diterima.",
+        "4. Transaksi Produk Digital" to "Periksa nomor tujuan, operator, produk, nominal, dan biaya sebelum menekan tombol beli. Transaksi yang telah berhasil diproses ke tujuan yang benar pada umumnya tidak dapat dibatalkan atau dialihkan. Status transaksi mengikuti konfirmasi sistem dan penyedia produk.",
+        "5. Harga dan Biaya Layanan" to "Harga jual dan biaya yang ditampilkan pada halaman konfirmasi merupakan acuan sebelum transaksi dilakukan. Harga dapat berubah mengikuti ketersediaan produk dan kebijakan penyedia. Pengguna disarankan memeriksa kembali total pembayaran sebelum menyetujui transaksi.",
+        "6. Gangguan dan Pengembalian Dana" to "Gangguan jaringan, sistem, atau penyedia dapat menyebabkan transaksi tertunda. Jangan mengulangi pembayaran untuk transaksi yang masih diproses sebelum memeriksa statusnya. Jika transaksi gagal tetapi saldo terpotong, hubungi bantuan NcPulsa dengan menyertakan ID transaksi dan bukti yang relevan agar dapat diperiksa.",
+        "7. Privasi dan Penyalahgunaan" to "Data akun dan informasi transaksi digunakan untuk menjalankan layanan, keamanan, penanganan kendala, dan kebutuhan operasional yang terkait. Pengguna dilarang menyalahgunakan aplikasi, melakukan penipuan, mengganggu sistem, atau menggunakan layanan untuk kegiatan yang melanggar hukum.",
+        "8. Perubahan Ketentuan dan Bantuan" to "NcPulsa dapat memperbarui fitur, prosedur, harga, maupun ketentuan layanan sesuai kebutuhan operasional dan aturan yang berlaku. Perubahan akan diinformasikan melalui aplikasi atau kanal resmi bila diperlukan. Untuk pertanyaan atau kendala, gunakan menu Hubungi di aplikasi NcPulsa."
     )
+
     Column(modifier.fillMaxSize().background(Page)) {
         Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke profil", tint = Color.White) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Syarat & Ketentuan", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Syarat dan Ketentuan", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                     Text("Ketentuan penggunaan layanan NcPulsa", color = Color.White.copy(alpha = 0.84f), fontSize = 11.sp)
                 }
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Mohon baca ketentuan berikut sebelum menggunakan layanan NcPulsa.", color = Color(0xFF64748B), fontSize = 12.sp, lineHeight = 18.sp)
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE4F7F9)), shape = RoundedCornerShape(16.dp)) {
+                Text(
+                    "Mohon baca setiap bagian berikut sebelum menggunakan layanan NcPulsa. Ketuk judul untuk melihat penjelasan.",
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    color = Navy, fontSize = 12.sp, lineHeight = 18.sp
+                )
+            }
             sections.forEachIndexed { index, section ->
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth().clickable { expanded[index] = !expanded[index] }) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    shape = RoundedCornerShape(15.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                expandedSection = if (expandedSection == index) -1 else index
+                            }.padding(horizontal = 15.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(section.first, color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text(if (expanded[index]) "−" else "+", color = Blue, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                            Icon(
+                                if (expandedSection == index) Icons.Default.ExpandLess else Icons.Default.Add,
+                                contentDescription = if (expandedSection == index) "Tutup bagian" else "Buka bagian",
+                                tint = Blue
+                            )
                         }
-                        if (expanded[index]) {
-                            Spacer(Modifier.height(9.dp))
-                            Text(section.second, color = Color(0xFF64748B), fontSize = 12.sp, lineHeight = 18.sp)
+                        if (expandedSection == index) {
+                            HorizontalDivider(color = Color(0xFFF0F3F8))
+                            Text(
+                                section.second,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 13.dp),
+                                color = Color(0xFF475569), fontSize = 12.sp, lineHeight = 19.sp
+                            )
                         }
                     }
                 }
             }
-            Text("NcPulsa • Terima kasih telah menggunakan layanan kami.", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            Text(
+                "Ketentuan ini merupakan informasi penggunaan aplikasi. Hak dan kewajiban pengguna tetap mengikuti peraturan perundang-undangan yang berlaku.",
+                color = Color(0xFF64748B), fontSize = 10.sp, lineHeight = 15.sp,
+                modifier = Modifier.padding(horizontal = 3.dp, vertical = 5.dp)
+            )
         }
     }
 }
