@@ -13,8 +13,8 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 35
-        versionCode = 145
-        versionName = "0.6.22"
+        versionCode = 146
+        versionName = "0.6.23"
     }
 
     signingConfigs {
@@ -81,4 +81,4 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 
-// v0.6.22: paper-width-aware narrow receipt preview; physical print output unchanged.
+// v0.6.23: paper-width-aware narrow receipt preview with compact 58mm token preview; physical print output unchanged.
