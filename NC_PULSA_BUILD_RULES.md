@@ -201,3 +201,10 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Token yang lebih panjang dibagi pada batas kelompok digit menjadi maksimal dua baris. Semua digit dan urutannya wajib dipertahankan.
 - Setelah setiap baris token, reset mode ukuran, bold, dan alignment agar bagian struk lain tetap normal.
 - Uji printer thermal fisik pada profil 58 mm dan 80 mm jika perangkat tersedia; jangan klaim hasil fisik telah teruji sebelum benar-benar dicetak.
+
+
+## 17. Pembagian otomatis token PLN 20 digit
+- Token PLN yang berisi tepat 20 digit wajib dicetak otomatis menjadi dua baris: **12 digit pertama pada baris pertama dan 8 digit terakhir pada baris kedua**.
+- Cetak digit mentah tanpa tanda hubung atau spasi tambahan di antara digit. Kedua baris rata tengah, tebal, dan menggunakan ukuran besar yang tetap muat pada lebar kertas.
+- Pastikan seluruh 20 digit tetap utuh dan urut; jangan memotong, mengubah, atau menukar digit. Preview harus memakai pembagian baris yang sama dengan hasil printer.
+- Token dengan panjang lain tetap dibungkus otomatis maksimal dua baris tanpa kehilangan digit. Uji preview dan printer fisik sebelum menyatakan hasil cetak lolos.
