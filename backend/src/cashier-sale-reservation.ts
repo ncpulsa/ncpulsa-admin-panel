@@ -26,10 +26,10 @@ export function isValidCashierReservationInput(x: CashierReservationInput): bool
 export async function reserveCashierSale(db: D1Database, x: CashierReservationInput): Promise<CashierReservationResult> {
   if (!isValidCashierReservationInput(x)) return { ok: false, reason: 'invalid_input' };
   const findDuplicate = () => db.prepare(
-    'SELECT id,provider_ref FROM cashier_sales WHERE cashier_admin_id=? AND idempotency_key=?'
-  ).bind(x.cashierId, x.idempotencyKey).first<{id:string;provider_ref:string|null}>();
+    'SELECT id,quote_id,provider_ref FROM cashier_sales WHERE cashier_admin_id=? AND idempotency_key=?'
+  ).bind(x.cashierId, x.idempotencyKey).first<{id:string;quote_id:string;provider_ref:string|null}>();
   const old = await findDuplicate();
-  if (old) return old.provider_ref
+  if (old) return old.quote_id === x.quoteId && old.provider_ref
     ? {ok:true,duplicate:true,saleId:old.id,providerRef:old.provider_ref}
     : {ok:false,reason:'reservation_conflict'};
 
