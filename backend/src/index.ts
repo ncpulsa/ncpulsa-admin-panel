@@ -7,7 +7,7 @@ import whatsappRoutes from './whatsapp';
 import {refreshDigiflazzProductHealth} from './product-health';
 import cashierCatalogRoutes from './cashier-catalog';
 import cashierShiftRoutes from './cashier-shifts';
-import cashierStaffAdminRoutes from './cashier-staff-admin';import cashierPosRoutes from './cashier-pos';
+import cashierStaffAdminRoutes from './cashier-staff-admin';import cashierPosRoutes from './cashier-pos';import cashierPostpaidRoutes from './cashier-postpaid';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token' ,'X-Callback-Secret','X-Hub-Signature']}));
 app.use('/api/*',async(c,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(c.req.method)){const path=new URL(c.req.url).pathname,origin=c.req.header('Origin');const externalCallback=path==='/api/auth/bootstrap'||path==='/api/provider/digiflazz/webhook';if(path.startsWith('/api/member/'))return next();if(!externalCallback&&!isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS))return c.json({error:'Origin tidak diizinkan atau tidak tersedia'},403);}await next();});
@@ -97,7 +97,7 @@ app.get('/api/auth/me', auth, c => {
 
 app.use('/api/*',async(c,next)=>{const path=new URL(c.req.url).pathname;if(path.startsWith('/api/member/'))return next();if(['/api/auth/login','/api/auth/logout','/api/auth/bootstrap','/api/provider/digiflazz/webhook'].includes(path))return next();const response=await auth(c,async()=>{});if(response instanceof Response)return response;if(path.startsWith('/api/cashier/')||path.startsWith('/api/cashiers/'))return next();const admin=c.get('admin');if(admin?.role!=='Super Admin'){let permission='dashboard.read';if(path.startsWith('/api/products')||path.startsWith('/api/categories')||path.startsWith('/api/pricing')||path.startsWith('/api/promotions'))permission='products.manage';else if(path.startsWith('/api/users'))permission='users.manage';else if(path.startsWith('/api/transactions')||path.startsWith('/api/admin/test-transactions'))permission='transactions.manage';else if(path.startsWith('/api/deposits')||path.startsWith('/api/bank-accounts'))permission='deposits.manage';else if(path.startsWith('/api/wallet')||path.startsWith('/api/commissions'))permission='wallet.manage';else if(path.startsWith('/api/provider'))permission='provider.manage';else if(path.startsWith('/api/support'))permission='support.manage';else if(path.startsWith('/api/reports')||path.startsWith('/api/audit'))permission='reports.read';if(!admin?.permissions?.includes(permission))return c.json({error:'Tidak memiliki izin untuk fitur ini'},403);}return next();});
 // Cashier namespaces bypass only the legacy permission-code mapper above; each sub-router enforces auth and exact cashier permissions.
-app.route('/api/cashier',cashierCatalogRoutes);app.route('/api/cashier',cashierShiftRoutes);app.route('/api/cashier',cashierPosRoutes);
+app.route('/api/cashier',cashierCatalogRoutes);app.route('/api/cashier',cashierShiftRoutes);app.route('/api/cashier',cashierPosRoutes);app.route('/api/cashier',cashierPostpaidRoutes);
 app.route('/api/cashiers',cashierStaffAdminRoutes);
 app.get('/api/admin-management',async c=>{
  const actor=c.get('admin');
