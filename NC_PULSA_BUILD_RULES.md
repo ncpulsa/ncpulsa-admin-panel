@@ -159,7 +159,7 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 ## 12. Gerbang kepatuhan sebelum APK boleh dibagikan
 
 - Workflow wajib gagal (fail closed) jika dokumen kebijakan wajib hilang, versi Gradle tidak ditemukan/duplikat/tidak valid, package salah, versi tidak lebih tinggi dari baseline atau versi rilis GitHub sebelumnya, PR sumber tidak ditemukan, PR bukan menuju `main`, atau pemeriksaan PR belum seluruhnya selesai dengan status sukses.
-- Workflow wajib mencatat source ref, SHA penuh, PR terkait, versi Gradle, versi Gradle wrapper, hasil test/lint/build, metadata APK, identitas sertifikat penandatangan, ukuran APK, dan SHA-256.
+- Workflow wajib mencatat source ref, SHA penuh, PR terkait, versi Gradle, versi Gradle yang benar-benar digunakan, hasil test/lint/build, metadata APK, identitas sertifikat penandatangan, ukuran APK, dan SHA-256.
 - Jalankan pemeriksaan otomatis yang tersedia: unit test, lint, build release, aapt metadata verification, apksigner verification, serta pemeriksaan diff agar file sensitif/di luar lingkup tidak berubah tanpa persetujuan.
 - Jangan menganggap pembacaan/penampilan dokumen kebijakan sebagai bukti kepatuhan. Setiap aturan yang dapat diperiksa mesin harus memiliki langkah pemeriksaan yang menggagalkan workflow bila gagal.
 - Uji visual/perangkat yang tidak dapat dibuktikan oleh CI harus dicatat sebagai belum diuji, bukan dianggap lulus. Checklist manual harus ditinjau sebelum persetujuan rilis.
