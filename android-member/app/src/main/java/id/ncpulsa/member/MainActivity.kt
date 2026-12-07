@@ -1221,10 +1221,10 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
         },
         label = "member-home-page-transition"
-    ) { _ ->
+    ) { targetState ->
     Column(
         modifier.fillMaxSize().drawBehind {
-            if (selectedCategory == null && favoritePage.isBlank()) {
+            if (targetState == homePageKey && selectedCategory == null && favoritePage.isBlank()) {
                 val headerHeight = 232.dp.toPx()
                 val curveDepth = 58.dp.toPx()
                 val headerPath = Path().apply {
