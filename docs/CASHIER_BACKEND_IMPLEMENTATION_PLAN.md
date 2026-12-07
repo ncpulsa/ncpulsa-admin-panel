@@ -29,9 +29,11 @@ Branch: `feature/cashier-backend-foundation`
 ### Phase 1 — role and route authorization
 
 Proposed permission codes:
+- `cashier.catalog.read`
 - `cashier.sell`
 - `cashier.history.self`
 - `cashier.recheck.self`
+- `cashier.shift.manage`
 - `cashiers.manage`
 - `cashier.reports.all`
 - `cashier.audit.read`
