@@ -246,3 +246,15 @@ Safety properties intended by this schema:
 Not implemented yet: quote issuance API, member-side approval/QR flow, atomic wallet debit + ledger posting, provider submission/recheck adapter, sale history and receipt endpoints. The new migration has not been applied or tested against D1. A sale must not be enabled until those operations are implemented with atomic/idempotent semantics and tested in isolated staging.
 
 No D1 migration was executed and no Worker was deployed.
+
+
+## Progress update — quote issuance and cashier-owned history (API skeleton)
+
+Added `backend/src/cashier-pos.ts` and mounted it under `/api/cashier` on this feature branch:
+
+- `POST /api/cashier/quotes` requires exact `cashier.sell`, validates product/destination/payment method, reads the active product and current server-side price rule, validates an active member for wallet-payment quotes, then stores a five-minute quote snapshot owned by the authenticated cashier.
+- `GET /api/cashier/history` requires exact `cashier.history.self` and filters exclusively by the authenticated cashier ID. Supports bounded pagination and status filtering.
+
+Important limitations: quote creation does not debit a member wallet, consume authorization, create a sale, or contact Digiflazz. The history endpoint will remain empty until a separately implemented sale-commit flow exists. The quote API currently uses the same general price-rule precedence/formula as the cashier catalog, but this must be validated against production pricing cases and schema migrations in isolated staging before use. No migration was applied, no tests/typecheck were run, and no deployment occurred.
+
+Next required work before a sale can be enabled: member-authenticated approval/challenge endpoints, robust one-time token hashing/verification, atomic wallet debit + wallet ledger + quote consumption + sale insert, and an idempotent provider submission/reconciliation design. Do not enable a payment button before those are complete.
