@@ -378,3 +378,19 @@ The cashier admin router now also provides:
 - Permissions are separated: staff account management requires `cashiers.manage`, reporting/sales list requires `cashier.reports.all`, and activity requires `cashier.audit.read`. Super Admin remains allowed through the existing permission middleware.
 
 The existing staff create/update endpoints now apply their permission individually rather than forcing report readers to also have staff-management permission. These endpoints are code-only on the feature branch; no migration or deployment has occurred.
+
+
+## Progress update — safe recovery for pre-dispatch reservations
+
+Added `POST /api/cashier/sales/:id/resume` on the feature branch.
+
+Recovery rules:
+- The route is cashier-owner scoped and requires `cashier.sell`.
+- It accepts only a sale whose persisted status is `created`. In the implemented lifecycle, `created` is written by the durable reservation batch before the separate compare-and-set transition to `queued`; the provider adapter is called only after that transition.
+- The route rechecks current product eligibility, production enablement, relay configuration and Digiflazz credentials before attempting recovery.
+- A conditional `created -> queued` update is the single dispatch gate. Only the request that changes exactly one row may call Digiflazz; concurrent attempts lose the gate and do not send an order.
+- The original persisted provider reference, SKU and destination are reused.
+- `queued`, `pending`, and `unknown` are never eligible for resume. They may already have reached the provider and must use the existing status-check route with the same reference.
+- If preflight fails, the row stays `created`; no new order is submitted. If the provider result becomes uncertain after the queue transition, the sale becomes `unknown` and must be rechecked, not resumed.
+
+Added a pure recovery-state predicate and unit cases proving only `created` is eligible. These tests have been added but not executed. The new endpoint has not been typechecked or integration-tested against D1. No migration, Worker deployment, or production transaction was performed.
