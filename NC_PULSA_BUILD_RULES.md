@@ -168,3 +168,14 @@ Dokumen ini adalah aturan kerja wajib untuk semua perubahan aplikasi Android NcP
 - Baseline yang disetujui pengguna tetap terpisah dari batas versi tertinggi yang pernah dirilis. Catatan baseline tidak boleh diubah otomatis oleh workflow.
 
 - Jika Actions pada akun pemilik source tidak dapat berjalan karena kuota/limit, builder pada akun `ncpulsa` wajib menjalankan ulang seluruh pemeriksaan yang didefinisikan workflow sumber pada SHA yang sama: Android build dan verifikasi sertifikat, backend typecheck/test, dependency security audit, serta Android baseline guard. Kegagalan/ketidaktersediaan CI sumber tidak boleh dianggap lulus dan tidak boleh menjadi alasan melewati pemeriksaan.
+
+
+## 14. Standar wajib Syarat dan Ketentuan member
+
+- Menu **Syarat dan Ketentuan** harus tersedia sebagai halaman tersendiri yang dapat dibuka dari Profil/Akun.
+- Halaman harus berisi delapan bagian ketentuan yang dapat dibuka/tutup dan seluruh halaman dapat digulir; tombol kembali dan tombol Back Android harus kembali ke Profil.
+- Pada mode pendaftaran, checkbox persetujuan wajib ditampilkan. Tombol Daftar tidak boleh aktif sebelum checkbox dicentang.
+- Tautan/aksi untuk membaca isi ketentuan harus tersedia langsung dari halaman pendaftaran tanpa menghapus data yang sedang diisi.
+- Persetujuan wajib di-reset ketika pengguna berpindah dari mode Daftar ke mode Login lalu kembali ke Daftar. Login pengguna lama tidak boleh dipaksa menyetujui ulang.
+- Jangan menghapus atau menyederhanakan isi ketentuan, halaman Profil, maupun alur autentikasi ketika menggabungkan perubahan lain.
+- Verifikasi source untuk menu Profil, halaman ketentuan, tautan dari pendaftaran, dan guard tombol Daftar sebelum build. CI belum membuktikan keterbacaan/UX; uji layar ringkas dan navigasi Back bila perangkat tersedia.
