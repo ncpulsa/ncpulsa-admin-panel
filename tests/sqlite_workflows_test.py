@@ -307,6 +307,26 @@ class WorkflowTests(unittest.TestCase):
         row=self.db.execute("SELECT status,expected_cash,closing_cash,cash_difference FROM cashier_shifts WHERE id='shift-cash'").fetchone()
         self.assertEqual(row,('closed',30000,29500,-500))
 
+    def test_cashier_shift_cannot_close_with_unresolved_sales(self):
+        self._insert_cashier_shift('shift-unresolved')
+        self._insert_cashier_sale('sale-unresolved',payment_method='cash',member_id=None,status='pending')
+        self.db.execute("UPDATE cashier_sales SET shift_id='shift-unresolved' WHERE id='sale-unresolved'")
+        now='2026-11-25T01:00:00.000Z'
+        result=self.db.execute("""
+            UPDATE cashier_shifts
+            SET closing_cash=20000,expected_cash=20000,cash_difference=0,
+                status='closed',closed_at=?,updated_at=?
+            WHERE id='shift-unresolved' AND status='open'
+              AND NOT EXISTS(
+                SELECT 1 FROM cashier_sales s
+                WHERE s.shift_id=cashier_shifts.id AND s.status IN ('created','queued','pending','unknown')
+              )
+        """,(now,now))
+        self.assertEqual(result.rowcount,0)
+        self.assertEqual(self.db.execute(
+            "SELECT status FROM cashier_shifts WHERE id='shift-unresolved'"
+        ).fetchone()[0],'open')
+
     def test_cashier_shift_close_is_idempotent(self):
         self._insert_cashier_shift('shift-close-once')
         now='2026-11-25T01:00:00.000Z'
