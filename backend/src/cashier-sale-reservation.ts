@@ -144,3 +144,9 @@ export async function reserveCashierSale(db: D1Database, x: CashierReservationIn
     return {ok:false,reason:'reservation_conflict'};
   }
 }
+
+
+/** Only created means the durable reservation exists but provider dispatch has not begun. */
+export function isCashierSaleSafeToResume(status: string): boolean {
+  return status === 'created';
+}
