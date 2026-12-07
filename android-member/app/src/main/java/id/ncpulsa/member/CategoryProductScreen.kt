@@ -446,6 +446,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 )
             }
         }
+        value = computedProductCards
     }
     val categoryPreparing = categoryProductsState == null || productGroupsState == null ||
         (selectedProductGroup.isNotBlank() && (visibleProductsState == null || productCardsState == null))
