@@ -416,7 +416,7 @@ Safety rules implemented:
 - Cash expected is opening cash plus successful cash-sale selling prices only. Member-wallet sales and non-terminal/failed sales do not increase physical cash.
 - POS reservation now requires a current active shift and writes the server-selected shift ID into the sale row. The active-shift condition is rechecked in the same D1 batch gate that allocates the provider reference.
 
-Regression tests were added to `tests/sqlite_workflows_test.py` for one-open-shift uniqueness, cash reconciliation, close idempotency, and unresolved-sale close rejection. These tests are authored but have not been run against the full repository fixture or Cloudflare D1.
+Regression tests were added to `tests/sqlite_workflows_test.py` for least-privilege shift permission seeding, one-open-shift uniqueness, cash reconciliation, close idempotency, and unresolved-sale close rejection. These tests are authored but have not been run against the full repository fixture or Cloudflare D1.
 
 The Windows client now contains shift API methods and controls for opening, closing, viewing current status, and showing recent shift history. The UI and API code have not yet been compiled or integration-tested together.
 
