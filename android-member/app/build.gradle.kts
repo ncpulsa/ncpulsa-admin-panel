@@ -13,8 +13,8 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 35
-        versionCode = 148
-        versionName = "0.6.25"
+        versionCode = 149
+        versionName = "0.6.26"
     }
 
     signingConfigs {
@@ -81,4 +81,4 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 
-// v0.6.24: replace Google barcode scanner with ZXing scanner supporting linear barcodes and QR for PLN input.
+// v0.6.26: add custom portrait PLN scanner controls and NcPulsa footer branding.
