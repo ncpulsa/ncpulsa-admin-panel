@@ -2,6 +2,9 @@ import { Hono } from 'hono';
 import type { Env, Admin } from './types';
 import { auth } from './security';
 import { authenticatedCashierId, requireCashierPermission } from './cashier-security';
+import { reserveCashierSale } from './cashier-sale-reservation';
+import { settleCashierSale } from './cashier-sale-settlement-db';
+import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest } from './digiflazz-service';
 
 const app = new Hono<{ Bindings: Env; Variables: { admin: Admin } }>();
 app.use('*', auth);
@@ -173,6 +176,130 @@ app.get('/quotes/:id/authorization', requireCashierPermission('cashier.sell'), a
   }
   c.header('Cache-Control', 'no-store');
   return c.json({ authorization: row });
+});
+
+
+app.post('/sales/commit', requireCashierPermission('cashier.sell'), async (c) => {
+  const ownerId = authenticatedCashierId(c.get('admin'));
+  const body = await c.req.json<Record<string, unknown>>().catch(() => ({}));
+  const quoteId = String(body.quote_id ?? '').trim();
+  const idempotencyKey = String(c.req.header('Idempotency-Key') || body.idempotency_key || '').trim();
+  const paymentMethod = String(body.payment_method ?? '') as 'cash' | 'member_wallet';
+  const authorizationId = paymentMethod === 'member_wallet' ? String(body.authorization_id ?? '').trim() : undefined;
+  const cashReceived = paymentMethod === 'cash' ? Number(body.cash_received) : undefined;
+
+  if (!quoteId || quoteId.length > 80 || !/^[A-Za-z0-9_-]{8,80}$/.test(idempotencyKey) ||
+      !['cash','member_wallet'].includes(paymentMethod) ||
+      (paymentMethod === 'member_wallet' && (!authorizationId || authorizationId.length > 80)) ||
+      (paymentMethod === 'cash' && !Number.isSafeInteger(cashReceived))) {
+    return c.json({ error: 'Data pembayaran atau kunci transaksi tidak valid.' }, 400);
+  }
+
+  // Check production readiness before reserving a quote or debiting a wallet.
+  const runtime = await c.env.DB.prepare(
+    "SELECT production_enabled FROM provider_runtime_settings WHERE provider='digiflazz'"
+  ).first<{ production_enabled: number }>();
+  if (Number(runtime?.production_enabled || 0) !== 1) {
+    return c.json({ error: 'Akses Digiflazz Production sedang nonaktif. Tidak ada pembayaran yang diproses.' }, 409);
+  }
+  if (!String(c.env.NCPULSA_RELAY_URL || '').trim() || !String(c.env.NCPULSA_RELAY_SECRET || '')) {
+    return c.json({ error: 'Relay Digiflazz belum dikonfigurasi. Tidak ada pembayaran yang diproses.' }, 503);
+  }
+  const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!credentials.configured) {
+    return c.json({ error: 'Kredensial Digiflazz Production belum lengkap. Tidak ada pembayaran yang diproses.' }, 503);
+  }
+
+  const quote = await c.env.DB.prepare(`
+    SELECT q.id,q.product_id,q.destination,q.selling_price,q.payment_method,q.member_id,q.status,q.expires_at,
+      p.provider_sku,p.product_type,p.status AS product_status,p.provider_active
+    FROM cashier_quotes q JOIN products p ON p.id=q.product_id
+    WHERE q.id=? AND q.cashier_admin_id=?
+  `).bind(quoteId, ownerId).first<any>();
+  if (!quote) return c.json({ error: 'Penawaran tidak ditemukan.' }, 404);
+  if (quote.status !== 'open' || Date.parse(quote.expires_at) <= Date.now()) {
+    return c.json({ error: 'Penawaran sudah kedaluwarsa atau sudah digunakan.' }, 409);
+  }
+  if (quote.payment_method !== paymentMethod ||
+      String(quote.product_type || '').toLowerCase() !== 'prepaid' ||
+      quote.product_status !== 'active' || Number(quote.provider_active) !== 1 ||
+      !String(quote.provider_sku || '').trim()) {
+    return c.json({ error: 'Produk tidak lagi memenuhi syarat transaksi prabayar.' }, 409);
+  }
+
+  const saleId = crypto.randomUUID();
+  const reservation = await reserveCashierSale(c.env.DB, {
+    saleId, cashierId: ownerId, quoteId, idempotencyKey,
+    now: new Date().toISOString(), paymentMethod,
+    ...(paymentMethod === 'cash' ? { cashReceived } : { authorizationId })
+  });
+  if (!reservation.ok) {
+    const status = reservation.reason === 'invalid_input' ? 400 :
+      reservation.reason === 'insufficient_balance' ? 409 : 409;
+    return c.json({ error:
+      reservation.reason === 'insufficient_balance' ? 'Saldo member tidak mencukupi.' :
+      reservation.reason === 'payment_not_authorized' ? 'Persetujuan pembayaran member belum valid atau sudah kedaluwarsa.' :
+      reservation.reason === 'quote_unavailable' ? 'Penawaran sudah tidak tersedia.' :
+      reservation.reason === 'reservation_conflict' ? 'Transaksi sedang diproses atau kunci transaksi sudah digunakan.' :
+      'Data transaksi tidak valid.'
+    }, status);
+  }
+
+  if (reservation.duplicate) {
+    const existing = await c.env.DB.prepare(
+      'SELECT id,status,provider_message,provider_serial FROM cashier_sales WHERE id=? AND cashier_admin_id=?'
+    ).bind(reservation.saleId, ownerId).first<any>();
+    c.header('Cache-Control', 'no-store');
+    return c.json({ ok: true, duplicate: true, sale: existing, message: 'Permintaan ini sudah pernah diterima. Provider tidak dikirim ulang.' }, 200);
+  }
+
+  // A durable reservation exists. Mark queued exactly once before making the
+  // one provider request. Any retry of this HTTP call will be duplicate=true
+  // and will not submit a second order.
+  const queued = await c.env.DB.prepare(
+    "UPDATE cashier_sales SET status='queued',updated_at=? WHERE id=? AND cashier_admin_id=? AND status='created'"
+  ).bind(new Date().toISOString(), reservation.saleId, ownerId).run();
+  if (Number(queued.meta?.changes || 0) !== 1) {
+    return c.json({ error: 'Reservasi tersimpan tetapi status antrean berubah. Jangan ulangi pembayaran; periksa riwayat kasir.' }, 409);
+  }
+
+  const started = Date.now();
+  const logRef = 'cashier-sale:' + reservation.providerRef;
+  try {
+    const outcome = await requestDigiflazzPrepaid(
+      credentials, String(quote.provider_sku), String(quote.destination),
+      reservation.providerRef, c.env
+    );
+    await logDigiflazzRequest(c.env.DB, logRef, outcome.httpStatus, outcome.raw, Date.now() - started);
+    const parsed = outcome.parsed;
+    const settled = await settleCashierSale(
+      c.env.DB, reservation.saleId, parsed.status, parsed.serialNumber,
+      parsed.message || 'Respons Digiflazz diterima.', new Date().toISOString()
+    );
+    c.header('Cache-Control', 'no-store');
+    return c.json({
+      ok: true, sale_id: reservation.saleId, provider_ref: reservation.providerRef,
+      status: settled.status, refunded: settled.refunded,
+      serial_number: parsed.serialNumber,
+      message: parsed.status === 'failed' && paymentMethod === 'cash'
+        ? 'Transaksi gagal dari provider. Uang tunai harus dikembalikan kepada pembeli.'
+        : parsed.status === 'failed' && settled.refunded
+          ? 'Transaksi gagal. Saldo member telah dikembalikan.'
+          : parsed.message || 'Status provider belum dapat dipastikan.'
+    }, parsed.status === 'pending' || parsed.status === 'unknown' ? 202 : 200);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Respons provider tidak dapat dipastikan.';
+    await logDigiflazzRequest(c.env.DB, logRef, 0, 'CASHIER_PROVIDER_ERROR: ' + message.slice(0, 1000), Date.now() - started).catch(() => undefined);
+    await settleCashierSale(c.env.DB, reservation.saleId, 'unknown', null,
+      'Status provider belum dapat dipastikan. Jangan kirim ulang transaksi; lakukan cek status dengan referensi yang sama.', new Date().toISOString()
+    ).catch(() => undefined);
+    c.header('Cache-Control', 'no-store');
+    return c.json({
+      ok: true, sale_id: reservation.saleId, provider_ref: reservation.providerRef,
+      status: 'unknown', refunded: false,
+      message: 'Status provider belum dapat dipastikan. Jangan ulangi pembayaran atau membuat transaksi baru; periksa status menggunakan referensi yang sama.'
+    }, 202);
+  }
 });
 
 app.get('/history', requireCashierPermission('cashier.history.self'), async (c) => {
