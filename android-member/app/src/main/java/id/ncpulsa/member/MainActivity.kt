@@ -2534,21 +2534,25 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         } else {
             token.trim()
         }
-        // 58 mm: up to 16 characters at the large token size; 80 mm can fit a full 20-digit token.
-        // Longer tokens are split at 4-digit group boundaries and never exceed two lines.
-        val maxSingleLineChars = if (columns >= 48) 24 else 16
-        val tokenParts = if (formattedToken.length <= maxSingleLineChars) {
-            listOf(formattedToken)
-        } else if (tokenDigits.isNotEmpty()) {
-            val groups = tokenDigits.chunked(4)
-            val splitIndex = ((groups.size + 1) / 2).coerceIn(1, groups.lastIndex)
-            listOf(
-                groups.take(splitIndex).joinToString("-"),
-                groups.drop(splitIndex).joinToString("-")
-            )
-        } else {
-            val splitIndex = (formattedToken.length + 1) / 2
-            listOf(formattedToken.substring(0, splitIndex), formattedToken.substring(splitIndex))
+        // Token PLN 20 digit: auto-wrap exactly 12 digits on line 1 and 8 on line 2.
+        // Print raw digits (without hyphens) so the requested 12+8 layout is exact.
+        // Other token lengths also wrap automatically into at most two lines without losing digits.
+        val tokenParts = when {
+            tokenDigits.length == 20 -> listOf(tokenDigits.take(12), tokenDigits.drop(12))
+            tokenDigits.length in 1..12 -> listOf(tokenDigits)
+            tokenDigits.length in 13..24 -> listOf(tokenDigits.take(12), tokenDigits.drop(12))
+            tokenDigits.length > 24 -> {
+                val splitIndex = (tokenDigits.length + 1) / 2
+                listOf(tokenDigits.take(splitIndex), tokenDigits.drop(splitIndex))
+            }
+            else -> {
+                val value = token.trim()
+                if (value.length <= 12) listOf(value)
+                else {
+                    val splitIndex = (value.length + 1) / 2
+                    listOf(value.take(splitIndex), value.drop(splitIndex))
+                }
+            }
         }
         tokenParts.take(2).filter { it.isNotBlank() }.forEach { centered(it) }
         out.appendLine()
