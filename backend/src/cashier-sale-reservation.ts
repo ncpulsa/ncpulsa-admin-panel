@@ -7,7 +7,7 @@ export type CashierReservationInput = {
 };
 export type CashierReservationResult =
   | { ok: true; duplicate: boolean; saleId: string; providerRef: string }
-  | { ok: false; reason: 'invalid_input' | 'quote_unavailable' | 'payment_not_authorized' | 'insufficient_balance' | 'reservation_conflict' };
+  | { ok: false; reason: 'invalid_input' | 'quote_unavailable' | 'payment_not_authorized' | 'insufficient_balance' | 'reservation_conflict' | 'shift_not_open' };
 
 export function isValidCashierReservationInput(x: CashierReservationInput): boolean {
   if (!x.saleId || !x.cashierId || !x.quoteId ||
@@ -32,6 +32,12 @@ export async function reserveCashierSale(db: D1Database, x: CashierReservationIn
   if (old) return old.quote_id === x.quoteId && old.provider_ref
     ? {ok:true,duplicate:true,saleId:old.id,providerRef:old.provider_ref}
     : {ok:false,reason:'reservation_conflict'};
+
+  const activeShift = await db.prepare(
+    "SELECT id FROM cashier_shifts WHERE cashier_admin_id=? AND status='open' ORDER BY opened_at DESC LIMIT 1"
+  ).bind(x.cashierId).first<{id:string}>();
+  if (!activeShift) return {ok:false,reason:'shift_not_open'};
+  const shiftId = activeShift.id;
 
   const quote = await db.prepare(
     'SELECT selling_price,payment_method,member_id,status,expires_at FROM cashier_quotes WHERE id=? AND cashier_admin_id=?'
