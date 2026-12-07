@@ -174,3 +174,12 @@ These rules are mandatory for every NcPulsa Member Android change and release.
 - Keep approved baseline metadata separate from the release version history. The workflow must not update the approved baseline automatically.
 
 - The current source workflows define the required baseline: Android Member Build (including backend typecheck and tests), Android Baseline Guard, and Dependency Security Audit. When source-account Actions are unavailable, the release builder must reproduce these checks on the exact PR head SHA before creating the signed APK.
+
+
+## 17. Member Terms & Conditions and registration consent
+
+- Keep a dedicated, scrollable **Syarat dan Ketentuan** page accessible from Profil/Akun.
+- Preserve all eight expandable sections and correct Android Back behavior back to Profile.
+- During registration, show an explicit consent checkbox and a direct link to read the terms without discarding entered form data.
+- Disable the Daftar action until consent is checked. Reset consent when switching between Daftar and Login; existing login must not require renewed consent.
+- Verify the Profile menu, terms page, registration link, and registration submit guard in source before release. Device-level usability remains unverified until actually tested.
