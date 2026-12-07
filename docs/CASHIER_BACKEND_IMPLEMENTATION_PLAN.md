@@ -110,3 +110,17 @@ This branch is not ready for merge until:
 5. the complete diff is reviewed for unintended changes.
 
 No implementation in this plan is active in production.
+
+## Progress update — permission seed prepared
+
+A new additive migration draft now exists at `database/migrations/0023_cashier_role_permissions.sql`.
+
+It creates the `Kasir` role and seven permission codes. The role is granted only:
+- `cashier.catalog.read`
+- `cashier.sell`
+- `cashier.history.self`
+- `cashier.recheck.self`
+
+The following remain unassigned to Kasir: `cashiers.manage`, `cashier.reports.all`, and `cashier.audit.read`.
+
+The migration is committed only to this development branch. It has not been run against local, staging, preview, or production D1. The existing global route-prefix permission middleware still needs a dedicated cashier-route branch before any cashier API route is registered; do not expose endpoints until that mapping and ownership checks are implemented and tested.
