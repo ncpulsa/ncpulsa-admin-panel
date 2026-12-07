@@ -168,3 +168,24 @@ The helper is source-reviewed against `Admin` in `backend/src/types.ts`. A TypeS
 - The helper does not debit a wallet, consume an authorization, create a sale, or call Digiflazz. Those actions require a later atomic persistence/settlement design.
 - Added `backend/src/cashier-domain.test.ts` for exact cash, change, underpayment, invalid amounts, missing/mismatched/expired/reused member authorization.
 - These files are only on `feature/cashier-backend-foundation`. Tests and typecheck have not been run. No endpoint is mounted, no D1 migration applied, and no production system touched.
+
+
+## Progress update — isolated cashier account management API
+
+Added `backend/src/cashier-staff-admin.ts` as a development-only Hono router. It is not imported or mounted in `index.ts`.
+
+Implemented in the isolated router:
+- List accounts assigned to the dedicated `Kasir` role, without returning password hashes.
+- Create a cashier login using the existing `admins` + `admin_roles` tables and the existing PBKDF2 password hash function.
+- Validate username, display name, optional email, and minimum password length.
+- Change cashier display name and active/inactive/blocked status.
+- Require the exact `cashiers.manage` permission and write admin audit events.
+- Prevent an operator from changing their own account through this endpoint.
+
+Important boundaries:
+- The additive role migration has not been applied, so account creation intentionally returns a service-unavailable response until the `Kasir` role exists in the target database.
+- The router is not active; the current global legacy permission middleware and route mounting strategy still need a reviewed integration change.
+- The current admin session model is reused, so each employee signs in with their own username/password from any authorized workstation. This design does not rely on spoofable MAC addresses or claim a device lock.
+- No Windows app integration, D1 migration, Worker deployment, or production write has occurred.
+
+Verification: source has been inspected, but TypeScript typecheck and Vitest have not been run.
