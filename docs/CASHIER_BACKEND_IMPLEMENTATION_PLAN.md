@@ -258,3 +258,17 @@ Added `backend/src/cashier-pos.ts` and mounted it under `/api/cashier` on this f
 Important limitations: quote creation does not debit a member wallet, consume authorization, create a sale, or contact Digiflazz. The history endpoint will remain empty until a separately implemented sale-commit flow exists. The quote API currently uses the same general price-rule precedence/formula as the cashier catalog, but this must be validated against production pricing cases and schema migrations in isolated staging before use. No migration was applied, no tests/typecheck were run, and no deployment occurred.
 
 Next required work before a sale can be enabled: member-authenticated approval/challenge endpoints, robust one-time token hashing/verification, atomic wallet debit + wallet ledger + quote consumption + sale insert, and an idempotent provider submission/reconciliation design. Do not enable a payment button before those are complete.
+
+
+## Progress update — member-authenticated QR approval
+
+Added the first member-side approval flow on the feature branch:
+
+- Cashier `POST /api/cashier/quotes/:id/authorization`: creates a random 256-bit opaque token for a member-wallet quote, stores only its SHA-256 hash, and returns the raw token once for QR rendering. The challenge expires no later than two minutes or the quote expiry. A previous pending challenge is revoked; a second active approval is blocked.
+- Cashier `GET /api/cashier/quotes/:id/authorization`: owner-scoped status polling; the authenticated cashier can see pending/approved/expired state, not the raw token.
+- Member `POST /api/member/cashier/authorizations/preview`: requires the member's own Bearer session and matching member ID; returns product, destination, amount and expiry without approving.
+- Member `POST /api/member/cashier/authorizations/approve`: requires the same member session and explicit app confirmation; conditional update only approves a pending, unexpired authorization for an open quote belonging to that member.
+
+The QR token is bound to the intended member in D1 and cannot be approved from another member account. It is not a password and does not debit the wallet. The member app must display the preview and ask for a clear confirmation before calling approve.
+
+Still not implemented: atomic quote consumption + wallet debit + wallet ledger + cashier sale insert, idempotent sale commit, provider submission/recheck, and receipt output. No migration has been applied, no D1 operation has been run, no typecheck/tests were run, and no Worker deployment occurred. The Windows app and Android member app have not yet been wired to these endpoints.
