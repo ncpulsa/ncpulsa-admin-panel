@@ -148,7 +148,8 @@ class IdentityCaptureActivity : ComponentActivity() {
                     .setTargetRotation(previewView.display.rotation)
                     .build()
                 provider.unbindAll()
-                provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, imageCapture)
+                val selector = if (currentStep == STEP_SELFIE) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                provider.bindToLifecycle(this, selector, preview, imageCapture)
             } catch (e: Exception) {
                 hint.text = "Kamera tidak dapat dibuka. Periksa izin dan coba lagi."
             }
@@ -188,7 +189,7 @@ class IdentityCaptureActivity : ComponentActivity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(AndroidColor.BLACK)
         }
-        val root = findViewById<LinearLayout>(android.R.id.content).getChildAt(0) as LinearLayout
+        val root = rootLayout()
         val cameraFrame = root.getChildAt(1) as FrameLayout
         cameraFrame.removeAllViews()
         cameraFrame.addView(image, FrameLayout.LayoutParams(-1, -1))
@@ -224,7 +225,7 @@ class IdentityCaptureActivity : ComponentActivity() {
         reviewFile?.delete()
         reviewFile = null
         previewMode = false
-        val root = (findViewById<LinearLayout>(android.R.id.content).getChildAt(0) as LinearLayout)
+        val root = rootLayout()
         val frame = root.getChildAt(1) as FrameLayout
         frame.removeAllViews()
         frame.addView(previewView, FrameLayout.LayoutParams(-1, -1))
@@ -246,6 +247,7 @@ class IdentityCaptureActivity : ComponentActivity() {
             overlay.mode = CaptureGuideView.MODE_SELFIE
             title.text = "Verifikasi Identitas • Selfie + KTP"
             hint.text = "Foto wajah Anda sambil memegang KTP di samping wajah. Wajah dan kartu harus terlihat jelas."
+            startCamera()
         } else {
             selfieFile = file
             setResult(RESULT_OK, intent.apply {
@@ -274,6 +276,9 @@ class IdentityCaptureActivity : ComponentActivity() {
         super.onDestroy()
         cameraExecutor.shutdown()
     }
+
+    private fun rootLayout(): LinearLayout =
+        (findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as LinearLayout)
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
