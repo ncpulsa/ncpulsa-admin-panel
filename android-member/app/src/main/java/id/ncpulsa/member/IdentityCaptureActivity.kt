@@ -187,12 +187,7 @@ class IdentityCaptureActivity : ComponentActivity() {
                 setBackgroundColor(AndroidColor.rgb(255, 242, 219))
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         }
-        content.addView(TextView(this).apply {
-            text = "1. Foto KTP"
-            setTextColor(AndroidColor.rgb(20, 39, 52))
-            textSize = 17f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+        content.addView(createTutorialSectionHeader("1. FOTO KTP", "Pastikan seluruh kartu terlihat jelas"), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
         content.addView(TextView(this).apply {
             text = "Letakkan KTP asli mendatar. Seluruh sisi kartu, foto, dan tulisan harus masuk bingkai, fokus, tidak terpotong, serta tidak terkena pantulan cahaya."
             setTextColor(AndroidColor.rgb(65, 78, 88))
@@ -203,14 +198,9 @@ class IdentityCaptureActivity : ComponentActivity() {
             setImageResource(R.drawable.ktp)
             scaleType = ImageView.ScaleType.FIT_CENTER
             adjustViewBounds = true
-            contentDescription = "Contoh foto KTP yang benar dan salah"
+            contentDescription = "Panduan contoh foto KTP"
         }, LinearLayout.LayoutParams(-1, dp(174)))
-        content.addView(TextView(this).apply {
-            text = "2. Selfie sambil memegang KTP"
-            setTextColor(AndroidColor.rgb(20, 39, 52))
-            textSize = 17f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+        content.addView(createTutorialSectionHeader("2. SELFIE + KTP", "Wajah dan KTP harus terlihat dalam satu foto"), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
         content.addView(TextView(this).apply {
             text = "Hadapkan wajah ke kamera depan. Pegang KTP asli di samping wajah setinggi pipi, jangan menutupi wajah atau tulisan pada kartu. Wajah dan KTP harus terlihat jelas dalam satu foto."
             setTextColor(AndroidColor.rgb(65, 78, 88))
@@ -221,7 +211,7 @@ class IdentityCaptureActivity : ComponentActivity() {
             setImageResource(R.drawable.selfi_ktp)
             scaleType = ImageView.ScaleType.FIT_CENTER
             adjustViewBounds = true
-            contentDescription = "Contoh foto selfie sambil memegang KTP yang benar dan salah"
+            contentDescription = "Panduan contoh foto selfie sambil memegang KTP"
         }, LinearLayout.LayoutParams(-1, dp(200)))
         content.addView(TextView(this).apply {
             text = "Pastikan foto dibuat langsung melalui kamera NcPulsa. Jangan gunakan foto hasil edit atau foto KTP milik orang lain."
@@ -290,12 +280,7 @@ class IdentityCaptureActivity : ComponentActivity() {
             setPadding(0, dp(8), 0, 0)
         })
         content.addView(header, LinearLayout.LayoutParams(-1, -2))
-        content.addView(TextView(this).apply {
-            text = "Cara mengambil foto selfie"
-            setTextColor(AndroidColor.rgb(20, 39, 52))
-            textSize = 17f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+        content.addView(createTutorialSectionHeader("PANDUAN SELFIE + KTP", "Gunakan KTP yang sama dengan tahap pertama"), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
         content.addView(TextView(this).apply {
             text = "1. Kamera depan akan terbuka. Hadapkan wajah ke kamera dan pastikan wajah terlihat utuh.\n2. Pegang KTP asli yang sama di samping pipi, jangan menutupi wajah, foto pada kartu, atau tulisan KTP.\n3. Pastikan wajah dan seluruh bagian penting KTP terlihat jelas, tidak buram, dan tidak silau.\n4. Ambil foto ketika wajah dan KTP sudah berada dalam satu bingkai."
             setTextColor(AndroidColor.rgb(65, 78, 88))
@@ -728,6 +713,26 @@ class IdentityCaptureActivity : ComponentActivity() {
 
     private fun rootLayout(): LinearLayout =
         (findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as LinearLayout)
+
+    private fun createTutorialSectionHeader(heading: String, subtitle: String): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+            setBackgroundColor(AndroidColor.rgb(224, 245, 248))
+            addView(TextView(this@IdentityCaptureActivity).apply {
+                text = heading
+                setTextColor(AndroidColor.rgb(12, 91, 108))
+                textSize = 15f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            })
+            addView(TextView(this@IdentityCaptureActivity).apply {
+                text = subtitle
+                setTextColor(AndroidColor.rgb(65, 78, 88))
+                textSize = 12f
+                setPadding(0, dp(3), 0, 0)
+            })
+        }
+    }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
