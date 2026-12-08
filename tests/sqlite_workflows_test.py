@@ -35,6 +35,31 @@ class WorkflowTests(unittest.TestCase):
         self.db.execute("UPDATE products SET cost_price=9500,selling_price=CASE WHEN pricing_mode='manual' THEN selling_price ELSE 9500 END,updated_at=? WHERE provider_sku='SKU1'",(now,))
         row=self.db.execute("SELECT cost_price,selling_price FROM products WHERE provider_sku='SKU1'").fetchone()
         self.assertEqual(row,(9500,10000))
+    def test_shared_manual_rule_preserves_each_product_margin_after_cost_change(self):
+        now='2026-12-08T00:00:00.000Z'
+        self.db.execute(
+            "INSERT INTO products(id,provider_sku,name,category_id,cost_price,selling_price,pricing_mode,status,created_at,updated_at) VALUES('p2','SKU2','Data 5K','cat',5000,12000,'automatic','active',?,?)",
+            (now,now)
+        )
+        self.db.execute(
+            "INSERT INTO price_rules(id,scope,markup_type,markup_value,created_at,updated_at) VALUES('r1','default','manual',12000,?,?)",
+            (now,now)
+        )
+        # Simulate the same initialization SQL used when a new rule is saved.
+        self.db.execute(
+            """INSERT OR IGNORE INTO price_rule_product_margins(rule_id,product_id,markup_amount,created_at,updated_at)
+               SELECT 'r1',p.id,MAX(0,12000-p.cost_price),?,? FROM products p""",
+            (now,now)
+        )
+        self.db.execute("UPDATE products SET cost_price=9500 WHERE id='p1'")
+        self.db.execute("UPDATE products SET cost_price=6000 WHERE id='p2'")
+        prices=self.db.execute(
+            """SELECT p.id,p.cost_price + rpm.markup_amount
+               FROM products p JOIN price_rule_product_margins rpm ON rpm.product_id=p.id
+               WHERE rpm.rule_id='r1' ORDER BY p.id"""
+        ).fetchall()
+        self.assertEqual(prices,[('p1',12500),('p2',13000)])
+
     def test_deposit_approval_credits_wallet_once(self):
         now='2026-11-22T00:04:00.000Z'
         self.db.execute("INSERT INTO deposits(id,user_id,amount,method,status,created_at,updated_at) VALUES('d1','u1',5000,'bank_transfer','pending',?,?)",(now,now))
