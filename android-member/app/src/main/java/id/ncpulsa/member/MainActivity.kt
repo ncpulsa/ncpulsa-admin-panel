@@ -2542,7 +2542,15 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         val prefix = label.padEnd(labelWidth) + " : "
         val fieldValueWidth = (width - prefix.length).coerceAtLeast(8)
         val lines = mutableListOf<String>()
-        val paragraphs = rawValue.ifBlank { "-" }.replace("\r\n", "\n").replace('\r', '\n').split('\n')
+        // Provider payloads sometimes include the field label inside serial_number.
+        // Strip repeated SN/REFF prefixes so the formatter prints the label only once.
+        val displayValue = if (label.trim().equals("SN/REFF", ignoreCase = true)) {
+            rawValue.replace(
+                Regex("^(?:\\s*SN\\s*/\\s*REFF\\s*[:：-]\\s*)+", RegexOption.IGNORE_CASE),
+                ""
+            ).trim().ifBlank { "-" }
+        } else rawValue
+        val paragraphs = displayValue.ifBlank { "-" }.replace("\r\n", "\n").replace('\r', '\n').split('\n')
         paragraphs.forEach { paragraph ->
             var rest = paragraph
             if (rest.isEmpty()) {
@@ -2776,7 +2784,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     field("KETERANGAN", transaction.optString("provider_message").ifBlank { "Transaksi berhasil" })
     field("STATUS", "SUKSES")
     out.appendLine("-".repeat(width))
-    centered("-- SN/TOKEN/NO.REF --")
+    centered("RINCIAN TRANSAKSI")
     out.appendLine("-".repeat(width))
     // Keep long SN/REFF values fully visible and align wrapped lines under the value.
     field("SN/REFF", transaction.optString("serial_number", "-").ifBlank { "-" })
@@ -2807,7 +2815,8 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
         .takeWhile { lines[it].isNotBlank() }
         .toSet()
     val normalHeight = 29f
-    val tokenHeight = 58f
+    // Give shared PNG exports a token size closer to the enlarged APK preview.
+    val tokenHeight = 70f
     val contentHeight = lines.indices.sumOf { if (it in tokenLineIndices) tokenHeight.toDouble() else normalHeight.toDouble() }.toFloat()
     val height = (padding * 2 + contentHeight).toInt().coerceAtLeast(200)
     return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
@@ -2819,8 +2828,8 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
             paint.typeface = Typeface.create(Typeface.MONOSPACE, if (isTokenLine) Typeface.BOLD else Typeface.NORMAL)
             if (isTokenLine) {
                 // Enlarge the token and only reduce it when an unusually long line must fit the paper width.
-                paint.textSize = 40f
-                while (paint.measureText(line) > width - (padding * 2) && paint.textSize > 24f) {
+                paint.textSize = 52f
+                while (paint.measureText(line) > width - (padding * 2) && paint.textSize > 28f) {
                     paint.textSize -= 1f
                 }
             } else {
@@ -2832,9 +2841,9 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
                 }
             }
             val x = if (isTokenLine) (width - paint.measureText(line)) / 2f else padding
-            y += if (isTokenLine) 43f else 24f
+            y += if (isTokenLine) 54f else 24f
             canvas.drawText(line, x.coerceAtLeast(padding), y, paint)
-            y += if (isTokenLine) 15f else 5f
+            y += if (isTokenLine) 16f else 5f
         }
     }
 }
