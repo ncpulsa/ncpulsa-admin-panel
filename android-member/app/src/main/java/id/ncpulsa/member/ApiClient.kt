@@ -77,6 +77,17 @@ object NcPulsaApi {
     suspend fun register(username: String, name: String, phone: String, email: String, password: String, referralCode: String = "") =
         request("/api/member/auth/register", "POST", JSONObject().put("username", username).put("name", name).put("phone", phone).put("email", email).put("password", password).put("referral_code", referralCode))
 
+    suspend fun identityVerification(token: String) =
+        request("/api/member/identity-verification", token = token)
+
+    suspend fun identityStorageToken(token: String) =
+        request("/api/member/identity-verification/storage-token", "POST", JSONObject(), token)
+
+    suspend fun submitIdentityVerification(nik: String, ktpObjectKey: String, selfieObjectKey: String, token: String) =
+        request("/api/member/identity-verification", "POST",
+            JSONObject().put("nik", nik).put("ktp_object_key", ktpObjectKey)
+                .put("selfie_object_key", selfieObjectKey), token)
+
     suspend fun referral(token: String) = request("/api/member/referral", token = token)
 
     suspend fun requestCommissionWithdrawal(token: String, amount: Long) =
