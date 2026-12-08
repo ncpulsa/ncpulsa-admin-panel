@@ -529,7 +529,7 @@ routes.get('/products', async c => {
         ELSE p.selling_price
       END)
     ) AS selling_price,
-    p.product_type,c.name category,c.slug category_slug,p.provider_active,
+    p.product_type,p.requires_identity_verification,c.name category,c.slug category_slug,p.provider_active,
     CASE
       WHEN p.provider_active=0 AND (h.status IS NULL OR h.status='normal') THEN 'gangguan'
       WHEN h.status IS NOT NULL THEN h.status
