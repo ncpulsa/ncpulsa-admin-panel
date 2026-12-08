@@ -201,8 +201,12 @@ router.post('/sync', async c => {
                WHERE upm.user_id=user_prices.user_id AND upm.product_id=user_prices.product_id),
               MAX(0,user_prices.selling_price-?)
             ),updated_at=?
-            WHERE product_id=?`)
-            .bind(p.price,oldCost,now,id));
+            WHERE product_id=?
+              AND (user_prices.selling_price>=? OR EXISTS(
+                SELECT 1 FROM user_price_product_margins upm
+                WHERE upm.user_id=user_prices.user_id AND upm.product_id=user_prices.product_id
+              ))`)
+            .bind(p.price,oldCost,now,id,oldCost));
         }
         updated++;
       } else inserted++;
