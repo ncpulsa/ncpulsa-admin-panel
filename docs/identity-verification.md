@@ -55,3 +55,14 @@ Tambahkan secret Worker `IDENTITY_NIK_HMAC_SECRET` yang acak, minimal 32 karakte
 - [ ] Mapping lima penyedia e-wallet diverifikasi per SKU sebelum flag produk diaktifkan.
 - [ ] Migrasi dan deploy produksi hanya setelah persetujuan eksplisit.
 
+
+
+## Fondasi kamera Android (tahap UI capture)
+
+- Menu **Verifikasi Identitas** kini tersedia dari Profil/Akun dan membuka Activity kamera khusus.
+- Foto KTP memakai bingkai horizontal mengikuti proporsi kartu, dengan petunjuk agar empat sudut dan teks masuk ke area panduan.
+- Foto selfie memakai kamera depan, panduan kepala/bahu, serta kotak kecil untuk posisi KTP di samping wajah.
+- Kedua tahap memakai CameraX, pratinjau foto, dan aksi ulangi/gunakan foto. Tidak ada pemilih galeri.
+- ML Kit Text Recognition dijalankan pada foto KTP untuk membantu membaca teks dan mendeteksi pola NIK 16 digit. Hasil OCR bukan validasi Dukcapil atau bukti keaslian dokumen; admin tetap harus memeriksa foto.
+- File hasil foto disimpan sementara di cache privat aplikasi. **Belum ada upload atau pengajuan ke backend dari layar ini.** Integrasi Firebase Storage, pengiriman metadata yang tervalidasi server, tampilan foto privat di panel admin, dan penghapusan file sementara setelah upload sukses masih menjadi pekerjaan berikutnya.
+- Jangan mengaktifkan gate Premium atau menyatakan verifikasi aktif hanya berdasarkan layar kamera/OCR ini.
