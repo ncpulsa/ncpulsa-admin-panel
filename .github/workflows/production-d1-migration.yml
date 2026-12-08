@@ -20,7 +20,7 @@ jobs:
   migrate:
     if: inputs.confirm_production == true
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Checkout current reviewed main
         uses: actions/checkout@v4
