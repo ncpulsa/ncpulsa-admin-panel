@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
-import { getDigiflazzCredentials, verifyDigiflazzWebhook, logDigiflazzRequest } from './digiflazz-service';
+import { getDigiflazzCredentials, verifyDigiflazzWebhook, logDigiflazzRequest, parseDigiflazzPostpaidCustomerName } from './digiflazz-service';
 import { settleTransaction } from './transaction-settlement';
 import { decryptSecret } from './security';
 import { markDigiflazzProductFailure } from './product-health';
@@ -226,6 +226,13 @@ router.post('/webhook', async c => {
   }
 
   const status = classifyWebhook(data);
+  if (isPostpaid && status === 'success') {
+    const customerName = parseDigiflazzPostpaidCustomerName(JSON.stringify({ data }));
+    if (customerName) {
+      await c.env.DB.prepare('UPDATE postpaid_inquiries SET customer_name=?,updated_at=? WHERE paid_transaction_id=?')
+        .bind(customerName, new Date().toISOString(), tx.id).run();
+    }
+  }
   if (status === 'unknown' || status === 'pending') {
     await diagnostic(200, 'accepted', status === 'pending' ? 'provider_still_pending' : 'provider_status_unrecognized', {
       classifiedStatus: status, transactionStatus: String(tx.status)
