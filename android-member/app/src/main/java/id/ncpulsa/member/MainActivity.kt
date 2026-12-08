@@ -2448,7 +2448,7 @@ private fun parsePlnNominal(productName: String): Long? {
 }
 
 private fun formatPlnMoney(value: Long?): String = value?.let {
-    "RP. " + NumberFormat.getNumberInstance(Locale("id", "ID")).format(it) + ",00"
+    "Rp " + NumberFormat.getNumberInstance(Locale("id", "ID")).format(it.coerceAtLeast(0L))
 } ?: "-"
 
 private fun formatReceiptDate(raw: String): String {
@@ -2485,6 +2485,17 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         lines.drop(1).forEach { out.appendLine(" ".repeat(prefix.length) + it) }
     }
     fun money(value: Long?): String = formatPlnMoney(value)
+    fun receiptRupiah(value: Long): String = formatPlnMoney(value)
+    fun providerValue(vararg keys: String): String {
+        val direct = receiptValue(transaction, *keys)
+        if (direct != "-") return direct
+        val desc = transaction.optJSONObject("desc") ?: return "-"
+        return receiptValue(desc, *keys)
+    }
+    fun optionalProviderField(label: String, vararg keys: String) {
+        val value = providerValue(*keys)
+        if (value != "-") field(label, value)
+    }
     val productName = transaction.optString("product_name", "")
     val productType = transaction.optString("product_type", "").lowercase()
     val isPostpaidType = productType in setOf("postpaid", "pascabayar", "pasca-bayar", "post paid")
@@ -2572,18 +2583,17 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         field("STD MTR", receiptValue(transaction, "meter_reading", "meter_start_end", "std_mtr"))
         field("DENDA", money(receiptMoney(transaction, "penalty", "denda")))
         field("BIAYA ADM", money(receiptMoney(transaction, "admin_fee", "admin")))
-        if (adminFee > 0L) field("ADMIN PPOB", rupiah(adminFee))
-        field("TOTAL BAYAR", rupiah(finalPrice))
+        if (adminFee > 0L) field("ADMIN PPOB", receiptRupiah(adminFee))
+        field("TOTAL BAYAR", receiptRupiah(finalPrice))
         out.appendLine()
         centered("Info Hubungi Call Center 123")
         centered("Atau Hubungi PLN Terdekat")
         return out.toString()
     }
 
-    val isGasOrIndiHomePostpaid = isPostpaidType && !isPlnProduct && listOf(
-        "gas", "pgn", "pertagas", "indihome", "internet"
-    ).any { productName.contains(it, ignoreCase = true) }
-    if (isGasOrIndiHomePostpaid) {
+    // All remaining postpaid services use one aligned bill-receipt layout.
+    // Service-specific details are shown only when the API/history payload contains them.
+    if (isPostpaidType && !isPlnProduct) {
         centered("STRUK PEMBAYARAN TAGIHAN")
         centered(productName.uppercase())
         out.appendLine()
@@ -2592,11 +2602,31 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         field("PERIODE", receiptValue(transaction, "bill_period", "period", "periode"))
         field("TAGIHAN", money(receiptMoney(transaction, "bill_amount", "customer_amount")))
         field("BIAYA ADM", money(receiptMoney(transaction, "admin_fee", "admin")))
-        if (adminFee > 0L) field("ADMIN PPOB", rupiah(adminFee))
-        field("TOTAL BAYAR", rupiah(finalPrice))
+        optionalProviderField("ALAMAT", "alamat", "address")
+        optionalProviderField("JATUH TEMPO", "jatuh_tempo", "due_date")
+        optionalProviderField("TARIF", "tarif", "tariff")
+        optionalProviderField("JUMLAH PESERTA", "jumlah_peserta")
+        optionalProviderField("TAHUN PAJAK", "tahun_pajak")
+        optionalProviderField("KELURAHAN", "kelurahan")
+        optionalProviderField("KECAMATAN", "kecamatan")
+        optionalProviderField("KAB/KOTA", "kab_kota", "kabupaten_kota")
+        optionalProviderField("PROVINSI", "provinsi")
+        optionalProviderField("METER AWAL", "meter_awal")
+        optionalProviderField("METER AKHIR", "meter_akhir")
+        optionalProviderField("PEMAKAIAN", "usage")
+        optionalProviderField("KODE IURAN", "kode_iuran")
+        optionalProviderField("PROGRAM", "kode_program", "program")
+        optionalProviderField("KANTOR CABANG", "kantor_cabang")
+        optionalProviderField("TGL EFEKTIF", "tgl_efektif")
+        optionalProviderField("TGL EXPIRED", "tgl_expired")
+        optionalProviderField("NO REGISTRASI", "no_registrasi")
+        optionalProviderField("TGL REGISTRASI", "tanggal_registrasi")
+        optionalProviderField("NO REFERENSI", "no_ref", "reference_number")
+        if (adminFee > 0L) field("ADMIN PPOB", receiptRupiah(adminFee))
+        field("TOTAL BAYAR", receiptRupiah(finalPrice))
         field("STATUS", transaction.optString("status", "success").uppercase())
         field("NO RESI", receiptValue(transaction, "provider_ref", "inquiry_ref"))
-        field("SN/REFERENSI", receiptValue(transaction, "serial_number", "reference_number"))
+        field("SN/REFERENSI", receiptValue(transaction, "serial_number", "reference_number", "sn"))
         out.appendLine()
         centered("Terima kasih telah menggunakan")
         centered("layanan NcPulsa")
@@ -2615,8 +2645,8 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     out.appendLine("-".repeat(width))
     centered(transaction.optString("serial_number", "-").ifBlank { "-" })
     out.appendLine("-".repeat(width))
-    if (adminFee > 0L) field("ADMIN PPOB", rupiah(adminFee))
-    field("TOTAL HARGA", rupiah(finalPrice))
+    if (adminFee > 0L) field("ADMIN PPOB", receiptRupiah(adminFee))
+    field("TOTAL HARGA", receiptRupiah(finalPrice))
     out.appendLine("-".repeat(width))
     centered("Harap Simpan struk ini sebagai")
     centered("tanda bukti pembayaran yang sah")
@@ -2991,7 +3021,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         ) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(adminFeeLabel, color = Color(0xFF4B5563), fontSize = 14.sp)
-                                Text(NumberFormat.getNumberInstance(Locale("id", "ID")).format(selectedAdminFee), color = Color(0xFF263238), fontSize = 19.sp, fontWeight = FontWeight.Medium)
+                                Text("Rp " + NumberFormat.getNumberInstance(Locale("id", "ID")).format(selectedAdminFee), color = Color(0xFF263238), fontSize = 19.sp, fontWeight = FontWeight.Medium)
                             }
                             IconButton(onClick = { showAdminFeeDialog = true }) {
                                 Icon(Icons.Default.Edit, contentDescription = "Ubah admin khusus PPOB", tint = Blue)
