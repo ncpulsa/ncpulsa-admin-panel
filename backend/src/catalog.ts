@@ -196,9 +196,13 @@ router.post('/sync', async c => {
         // their individual nominal margin. Clamp at provider cost to prevent losses.
         if (costDelta !== 0) {
           statements.push(c.env.DB.prepare(`UPDATE user_prices
-            SET selling_price=MAX(?,selling_price+?),updated_at=?
+            SET selling_price=?+COALESCE(
+              (SELECT upm.markup_amount FROM user_price_product_margins upm
+               WHERE upm.user_id=user_prices.user_id AND upm.product_id=user_prices.product_id),
+              MAX(0,user_prices.selling_price-?)
+            ),updated_at=?
             WHERE product_id=?`)
-            .bind(p.price,costDelta,now,id));
+            .bind(p.price,oldCost,now,id));
         }
         updated++;
       } else inserted++;
