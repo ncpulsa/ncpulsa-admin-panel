@@ -507,9 +507,9 @@ routes.get('/products', async c => {
              OR pr.scope='default'
           ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END
           LIMIT 1) = 'manual'
-        THEN p.cost_price + COALESCE((SELECT rpm.markup_amount FROM price_rule_product_margins rpm
-          JOIN price_rules pr ON pr.id=rpm.rule_id
-          WHERE rpm.product_id=p.id AND ((pr.scope='level' AND pr.level=u.level)
+        THEN p.cost_price + COALESCE((SELECT COALESCE(rpm.markup_amount,MAX(0,pr.markup_value-p.cost_price)) FROM price_rules pr
+          LEFT JOIN price_rule_product_margins rpm ON rpm.rule_id=pr.id AND rpm.product_id=p.id
+          WHERE ((pr.scope='level' AND pr.level=u.level)
              OR (pr.scope='product' AND pr.scope_id=p.id)
              OR (pr.scope='category' AND pr.scope_id=p.category_id)
              OR (pr.scope='brand' AND pr.scope_id=p.brand)
