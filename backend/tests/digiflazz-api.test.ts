@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseDigiflazzInquiry, parseDigiflazzPayment, parseDigiflazzPrepaid, verifyDigiflazzWebhook } from '../src/digiflazz-service';
+import { parseDigiflazzInquiry, parseDigiflazzPayment, parseDigiflazzPrepaid, parseDigiflazzPostpaidCustomerName, verifyDigiflazzWebhook } from '../src/digiflazz-service';
 import { jakartaDayExpiry } from '../src/transaction-settlement';
 import { MAX_WEBHOOK_BODY_BYTES, readWebhookBody } from '../src/digiflazz';
 
@@ -42,6 +42,13 @@ describe('Digiflazz Buyer API postpaid parser', () => {
   it('parses payment status using the same Digiflazz data envelope', () => {
     expect(parseDigiflazzPayment(200, JSON.stringify({data:{status:'Sukses',rc:'00',sn:'BILL-001'}})))
       .toMatchObject({status:'success',serialNumber:'BILL-001'});
+  });
+
+  it('extracts only unmasked PLN postpaid customer names from provider responses', () => {
+    expect(parseDigiflazzPostpaidCustomerName(JSON.stringify({data:{customer_name:'NUR A***A'}}))).toBeNull();
+    expect(parseDigiflazzPostpaidCustomerName(JSON.stringify({data:{customer_name:'NUR AZZAHRA'}}))).toBe('NUR AZZAHRA');
+    expect(parseDigiflazzPostpaidCustomerName(JSON.stringify({data:{desc:{name:'NUR AZZAHRA'}}}))).toBe('NUR AZZAHRA');
+    expect(parseDigiflazzPostpaidCustomerName('not-json')).toBeNull();
   });
 });
 
