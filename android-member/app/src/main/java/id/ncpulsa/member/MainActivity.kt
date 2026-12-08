@@ -4026,6 +4026,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
 
 @Composable
 private fun ProfileScreen(token: String, memberUsername: String, shopName: String, modifier: Modifier = Modifier, onShopNameChange: (String) -> Unit, onOpenTerms: () -> Unit, onLogout: () -> Unit) {
+    val context = LocalContext.current
     var profile by remember { mutableStateOf<JSONObject?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -4154,6 +4155,30 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                 ProfileDetailRow(Icons.Default.Phone, "Nomor HP", data?.optString("phone").orEmpty().ifBlank { "Belum diisi" })
                 HorizontalDivider(color = Color(0xFFF0F3F8))
                 ProfileDetailRow(Icons.Default.Email, "Email", data?.optString("email").orEmpty().ifBlank { "Belum diisi" })
+            }
+        }
+
+        Text("VERIFIKASI IDENTITAS", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                Modifier.fillMaxWidth().clickable {
+                    context.startActivity(Intent(context, IdentityCaptureActivity::class.java))
+                }.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(12.dp)) {
+                    Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Blue, modifier = Modifier.padding(11.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Verifikasi Identitas", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Ambil foto KTP dan selfie sambil memegang KTP untuk pengajuan Premium.", color = Color(0xFF64748B), fontSize = 12.sp)
+                }
+                Icon(Icons.Default.ChevronRight, contentDescription = "Buka verifikasi identitas", tint = Blue)
             }
         }
 
