@@ -232,7 +232,7 @@ routes.post('/identity-verification', async c => {
   const expectedPrefix = `identity-verifications/${member.id}/`;
   const validKey = (key: string) => key.startsWith(expectedPrefix)
     && key.length === expectedPrefix.length + 40
-    && /^[a-f0-9-]{36}\\.jpg$/.test(key.slice(expectedPrefix.length));
+    && /^[a-f0-9-]{36}\.jpg$/.test(key.slice(expectedPrefix.length));
   if (!validKey(ktpKey) || !validKey(selfieKey) || ktpKey === selfieKey) {
     return c.json({ error: 'Berkas foto verifikasi tidak valid. Silakan ambil foto kembali.' }, 400);
   }
