@@ -2515,6 +2515,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
             "KANTOR CABANG", "TGL EFEKTIF", "TGL EXPIRED", "NO REGISTRASI",
             "TGL REGISTRASI")
         val seen = mutableSetOf<String>()
+        var detailSectionStarted = false
         for (index in 0 until fields.length()) {
             val item = fields.optJSONObject(index) ?: continue
             val label = item.optString("label").trim().uppercase()
@@ -2526,6 +2527,11 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
                 val amount = value.replace(Regex("[^0-9]"), "").toLongOrNull()
                 if (amount != null) java.text.NumberFormat.getNumberInstance(Locale("id", "ID")).format(amount) else value
             } else value
+            if (!detailSectionStarted) {
+                out.appendLine()
+                centered("RINCIAN TAGIHAN")
+                detailSectionStarted = true
+            }
             field(label, displayValue)
         }
     }
