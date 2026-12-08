@@ -2509,18 +2509,30 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     }
     fun providerReceiptFields() {
         val fields = transaction.optJSONObject("provider_receipt")?.optJSONArray("fields") ?: return
-        val standardLabels = setOf("REFERENSI", "METER AWAL", "METER AKHIR", "PEMAKAIAN", "DENDA",
+        val standardLabels = setOf("REFERENSI", "METER", "METER AWAL", "METER AKHIR", "PEMAKAIAN", "DENDA", "TAGIHAN", "PERIODE",
             "ALAMAT", "JATUH TEMPO", "JUMLAH PESERTA", "TAHUN PAJAK", "KELURAHAN",
             "KECAMATAN", "KAB/KOTA", "PROVINSI", "KODE IURAN", "PROGRAM",
             "KANTOR CABANG", "TGL EFEKTIF", "TGL EXPIRED", "NO REGISTRASI",
-            "TGL REGISTRASI", "RINCIAN TAGIHAN")
+            "TGL REGISTRASI")
         val seen = mutableSetOf<String>()
+        var detailSectionStarted = false
         for (index in 0 until fields.length()) {
             val item = fields.optJSONObject(index) ?: continue
             val label = item.optString("label").trim().uppercase()
             val value = item.optString("value").trim()
-            if (label.isBlank() || value.isBlank() || label !in standardLabels || printedFields.contains(label) || !seen.add(label)) continue
-            field(label, value)
+            val isDetailField = item.optString("key").startsWith("detail_")
+            if (label.isBlank() || value.isBlank() || label !in standardLabels ||
+                (!isDetailField && (printedFields.contains(label) || !seen.add(label)))) continue
+            val displayValue = if (label in setOf("DENDA", "TAGIHAN") && value.matches(Regex("[0-9][0-9.,]*"))) {
+                val amount = value.replace(Regex("[^0-9]"), "").toLongOrNull()
+                if (amount != null) java.text.NumberFormat.getNumberInstance(Locale("id", "ID")).format(amount) else value
+            } else value
+            if (!detailSectionStarted) {
+                out.appendLine()
+                centered("RINCIAN TAGIHAN")
+                detailSectionStarted = true
+            }
+            field(label, displayValue)
         }
     }
     val productName = transaction.optString("product_name", "")
