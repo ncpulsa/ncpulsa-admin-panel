@@ -180,6 +180,50 @@ app.post('/postpaid/inquiries/:id/pay', requireCashierPermission('cashier.sell')
   if (!(await productionReady(c.env.DB,c.env))) return c.json({ error: 'Digiflazz Production tidak siap. Pembayaran tidak dikirim.' }, 409);
   const credentials = await getDigiflazzCredentials(c.env.DB,c.env.SESSION_SECRET);
   if (!credentials.configured) return c.json({ error: 'Kredensial Digiflazz belum lengkap.' }, 503);
+
+  // Re-inquire immediately before reserving/debiting. The original quote is
+  // only a display snapshot; provider bill identity and every amount must still
+  // match exactly. A timeout or changed bill must never reach payment dispatch.
+  const verifyStarted = Date.now();
+  let verification: any;
+  try {
+    verification = await requestDigiflazzPostpaid(
+      credentials, String(inquiry.provider_sku), String(inquiry.destination),
+      String(inquiry.inquiry_ref), 'inq-pasca', c.env
+    );
+    await logDigiflazzRequest(
+      c.env.DB, 'cashier-postpaid-verify:' + String(inquiry.inquiry_ref),
+      verification.httpStatus, verification.raw, Date.now() - verifyStarted
+    );
+  } catch (error) {
+    await c.env.DB.batch([
+      c.env.DB.prepare("UPDATE cashier_quotes SET status='cancelled' WHERE id=? AND status='open'")
+        .bind(inquiry.quote_id),
+      c.env.DB.prepare("UPDATE cashier_postpaid_inquiries SET status='unknown',provider_message=?,updated_at=? WHERE id=? AND sale_id IS NULL")
+        .bind('Verifikasi ulang provider gagal; wajib inquiry baru sebelum pembayaran.',new Date().toISOString(),inquiryId)
+    ]).catch(() => undefined);
+    return c.json({ error: 'Verifikasi ulang tagihan gagal. Penawaran dibatalkan; cek tagihan kembali. Pembayaran tidak dikirim.' }, 502);
+  }
+  const verified = providerState(verification.httpStatus, verification.raw);
+  const sameBill =
+    verified.status === 'success' &&
+    verified.customerName === inquiry.customer_name &&
+    Number(verified.billAmount) === Number(inquiry.bill_amount) &&
+    Number(verified.adminFee) === Number(inquiry.admin_fee) &&
+    Number(verified.totalAmount) === Number(inquiry.total_amount) &&
+    Number(verified.providerCost) === Number(inquiry.provider_cost) &&
+    String(verified.billPeriod || '') === String(inquiry.bill_period || '') &&
+    String(verified.tariff || '') === String(inquiry.tariff || '');
+  if (!sameBill) {
+    await c.env.DB.batch([
+      c.env.DB.prepare("UPDATE cashier_quotes SET status='cancelled' WHERE id=? AND status='open'")
+        .bind(inquiry.quote_id),
+      c.env.DB.prepare("UPDATE cashier_postpaid_inquiries SET status='unknown',provider_message=?,updated_at=? WHERE id=? AND sale_id IS NULL")
+        .bind('Data tagihan berubah atau tidak dapat diverifikasi ulang. Silakan inquiry kembali.',new Date().toISOString(),inquiryId)
+    ]).catch(() => undefined);
+    return c.json({ error: 'Data tagihan berubah atau tidak cocok dengan hasil cek terakhir. Penawaran dibatalkan; lakukan cek tagihan ulang. Tidak ada pembayaran dikirim.' }, 409);
+  }
+
   const saleId = crypto.randomUUID();
   const reservation = await reserveCashierSale(c.env.DB, {
     saleId,cashierId:owner,quoteId:String(inquiry.quote_id),idempotencyKey:key,
