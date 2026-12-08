@@ -579,7 +579,7 @@ function postpaidReceiptFields(raw: unknown): Array<{ key: string; label: string
       // those legacy entries back into independent receipt rows.
       for (const segment of item.value.split(';')) {
         for (const part of segment.split('|')) {
-          const match = part.trim().match(/^(Periode|Tagihan|Denda|Meter Awal|Meter Akhir|Meter|Pemakaian)\\s*:?\\s*(.+)$/i);
+          const match = part.trim().match(/^(Periode|Tagihan|Denda|Meter Awal|Meter Akhir|Meter|Pemakaian)\s*:?\\s*(.+)$/i);
           if (!match || !match[2].trim()) continue;
           const label = match[1].toUpperCase();
           normalized.push({
