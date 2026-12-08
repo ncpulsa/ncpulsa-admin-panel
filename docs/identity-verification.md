@@ -30,6 +30,15 @@ Implementasi berikut harus diselesaikan bersama:
 7. OCR hanya membantu ekstraksi dan review data. OCR bukan bukti keaslian KTP atau kecocokan Dukcapil.
 8. Sediakan kebijakan retensi, penghapusan foto, audit akses, dan prosedur jika NIK terlanjur terkait akun yang salah.
 
+## Fondasi autentikasi Firebase Storage
+
+- Backend menyediakan `POST /api/member/identity-verification/storage-token`; endpoint hanya menerima sesi NcPulsa yang valid dan mengambil Firebase UID dari ID member hasil autentikasi server.
+- Token Firebase custom berlaku 10 menit. Klien tidak boleh mengirim UID member sendiri atau menyimpan token ini secara permanen.
+- `firebase.storage.rules` hanya mengizinkan pembuatan file JPEG maksimum 8 MiB di folder `identity-verifications/{memberId}/` milik UID yang sama. Akses baca, ubah, dan hapus dari klien ditolak.
+- File aturan ini baru berada di source repository. Belum dipublikasikan ke Firebase Storage dan belum membuktikan bucket aktif atau izin service account. Jangan mengaktifkan upload sebelum aturan dipasang dan diuji.
+- Endpoint token menggunakan konfigurasi service account Firebase yang saat ini dipakai untuk FCM (`FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY`). Pastikan service account benar-benar milik project `ncpulsa-a67f6`; jangan menaruh private key di APK atau repository.
+- Admin belum dapat membaca foto melalui backend pada tahap ini. Semua akses baca klien tetap ditolak sampai endpoint admin privat dan otorisasi `users.manage` selesai.
+
 ## Konfigurasi rahasia
 
 Tambahkan secret Worker `IDENTITY_NIK_HMAC_SECRET` yang acak, minimal 32 karakter, berbeda dari `SESSION_SECRET`. Jangan commit nilai secret. Secret yang hilang harus membuat pengajuan identitas gagal secara tertutup (fail closed).
