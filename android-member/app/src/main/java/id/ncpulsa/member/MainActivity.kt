@@ -2517,7 +2517,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
             val item = fields.optJSONObject(index) ?: continue
             val label = item.optString("label").trim().uppercase()
             val value = item.optString("value").trim()
-            if (label.isBlank() || value.isBlank() || label !in standardLabels || !seen.add(label)) continue
+            if (label.isBlank() || value.isBlank() || label !in standardLabels || printedFields.contains(label) || !seen.add(label)) continue
             field(label, value)
         }
     }
