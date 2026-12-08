@@ -164,23 +164,11 @@ class IdentityCaptureActivity : ComponentActivity() {
         }
         addBackButton(header)
         header.addView(TextView(this).apply {
-            text = "NcPulsa  •  VERIFIKASI MEMBER"
+            text = "Verifikasi Identitas"
             setTextColor(AndroidColor.WHITE)
-            textSize = 12f
+            textSize = 20f
             setTypeface(null, android.graphics.Typeface.BOLD)
-        })
-        header.addView(TextView(this).apply {
-            text = "Panduan Verifikasi Identitas"
-            setTextColor(AndroidColor.WHITE)
-            textSize = 21f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(0, dp(5), 0, 0)
-        })
-        header.addView(TextView(this).apply {
-            text = "2 tahap foto: KTP asli, lalu selfie sambil memegang KTP."
-            setTextColor(AndroidColor.WHITE)
-            textSize = 14f
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(4), 0, dp(4))
         })
         screen.addView(header, LinearLayout.LayoutParams(-1, -2))
         if (!message.isNullOrBlank()) {
@@ -272,25 +260,19 @@ class IdentityCaptureActivity : ComponentActivity() {
         }
         addBackButton(header)
         header.addView(TextView(this).apply {
-            text = "NcPulsa  •  VERIFIKASI MEMBER"
-            setTextColor(AndroidColor.WHITE)
-            textSize = 12f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-        })
-        header.addView(TextView(this).apply {
-            text = "Tahap 2 dari 2 — Foto Selfie"
+            text = "Verifikasi Identitas"
             setTextColor(AndroidColor.WHITE)
             textSize = 20f
             setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(0, dp(5), 0, 0)
-        })
-        header.addView(TextView(this).apply {
-            text = "Foto KTP berhasil diambil. Selanjutnya ambil satu foto wajah sambil memegang KTP yang sama."
-            setTextColor(AndroidColor.WHITE)
-            textSize = 14f
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(4), 0, dp(4))
         })
         screen.addView(header, LinearLayout.LayoutParams(-1, -2))
+        content.addView(TextView(this).apply {
+            text = "Tahap 2 dari 2 — Foto Selfie. Foto KTP berhasil diambil. Selanjutnya ambil satu foto wajah sambil memegang KTP yang sama."
+            setTextColor(AndroidColor.rgb(65, 78, 88))
+            textSize = 13f
+            setPadding(0, 0, 0, dp(8))
+        })
         content.addView(createTutorialSectionHeader("PANDUAN SELFIE + KTP", "Gunakan KTP yang sama dengan tahap pertama"), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
         content.addView(TextView(this).apply {
             text = "1. Kamera depan akan terbuka. Hadapkan wajah ke kamera dan pastikan wajah terlihat utuh.\n2. Pegang KTP asli yang sama di samping pipi, jangan menutupi wajah, foto pada kartu, atau tulisan KTP.\n3. Pastikan wajah dan seluruh bagian penting KTP terlihat jelas, tidak buram, dan tidak silau.\n4. Ambil foto ketika wajah dan KTP sudah berada dalam satu bingkai."
