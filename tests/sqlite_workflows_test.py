@@ -70,10 +70,22 @@ class WorkflowTests(unittest.TestCase):
         )
         old_cost=9000
         new_cost=10500
-        delta=new_cost-old_cost
         self.db.execute(
-            "UPDATE user_prices SET selling_price=MAX(?,selling_price+?),updated_at=? WHERE product_id='p1'",
-            (new_cost,delta,now)
+            """INSERT INTO user_price_product_margins(user_id,product_id,markup_amount,created_at,updated_at)
+               SELECT up.user_id,up.product_id,MAX(0,up.selling_price-p.cost_price),?,?
+               FROM user_prices up JOIN products p ON p.id=up.product_id
+               WHERE up.selling_price>=p.cost_price""",
+            (now,now)
+        )
+        self.db.execute(
+            """UPDATE user_prices SET selling_price=?+COALESCE(
+                 (SELECT upm.markup_amount FROM user_price_product_margins upm
+                  WHERE upm.user_id=user_prices.user_id AND upm.product_id=user_prices.product_id),
+                 MAX(0,user_prices.selling_price-?)),updated_at=?
+               WHERE product_id=? AND (user_prices.selling_price>=? OR EXISTS(
+                 SELECT 1 FROM user_price_product_margins upm
+                 WHERE upm.user_id=user_prices.user_id AND upm.product_id=user_prices.product_id))""",
+            (new_cost,old_cost,now,'p1',old_cost)
         )
         self.assertEqual(
             self.db.execute("SELECT selling_price FROM user_prices WHERE user_id='u1' AND product_id='p1'").fetchone()[0],
