@@ -1118,7 +1118,7 @@ routes.post('/postpaid/transactions/:id/check', async c => {
     await logDigiflazzRequest(c.env.DB, String(tx.inquiry_ref || tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
     return c.json({ ok: false, status: 'pending', message: 'Status belum dapat diverifikasi. Saldo tetap ditahan.' }, 502);
   }
-  const latest = await c.env.DB.prepare('SELECT id,status,provider_ref,selling_price,serial_number,provider_message,created_at FROM transactions WHERE id=?')
+  const latest = await c.env.DB.prepare('SELECT t.id,t.status,t.provider_ref,t.selling_price,t.serial_number,t.provider_message,t.created_at,pi.customer_name,pi.bill_amount,pi.admin_fee,pi.total_amount,pi.customer_amount,pi.bill_period,pi.tariff,pi.inquiry_ref FROM transactions t LEFT JOIN postpaid_inquiries pi ON pi.paid_transaction_id=t.id WHERE t.id=?')
     .bind(tx.id).first<any>();
   return c.json({ ok: true, transaction: memberSafeTransaction(latest) });
 });
