@@ -97,6 +97,11 @@ class IdentityCaptureActivity : ComponentActivity() {
                 when (status.optString("status")) {
                     "pending" -> showExistingStatus("Pengajuan Sedang Ditinjau", "Foto KTP dan selfie sudah diterima. Mohon tunggu pemeriksaan admin.")
                     "approved" -> showExistingStatus("Akun Sudah Premium", "Identitas akun ini telah disetujui. Anda tidak perlu mengirim pengajuan lagi.")
+                    "rejected" -> {
+                        val note = status.optString("review_note").takeIf { it.isNotBlank() }
+                        hint.text = if (note != null) "Pengajuan sebelumnya ditolak: $note. Silakan ambil foto dan ajukan kembali." else "Pengajuan sebelumnya ditolak. Silakan ambil foto dan ajukan kembali."
+                        requestCameraAccess()
+                    }
                     else -> requestCameraAccess()
                 }
             } catch (_: Exception) {
