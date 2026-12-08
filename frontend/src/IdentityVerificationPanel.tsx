@@ -6,7 +6,7 @@ const stamp=(value:string|null)=>value?new Date(value).toLocaleString('id-ID'):'
 const statusLabel=(value:string)=>value==='approved'?'Premium · Disetujui':value==='rejected'?'Ditolak':'Menunggu review';
 
 export default function IdentityVerificationPanel({request}:Props){
- const [rows,setRows]=useState<Verification[]>([]),[status,setStatus]=useState('pending'),[loading,setLoading]=useState(false),[busy,setBusy]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [rows,setRows]=useState<Verification[]>([]),[status,setStatus]=useState('pending'),[loading,setLoading]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  async function refresh(){setLoading(true);setError('');try{const q=new URLSearchParams({limit:'100'});if(status)q.set('status',status);const d=await request('/api/identity-verifications?'+q.toString());setRows(d.items||[]);}catch(e:any){setError(e.message||'Gagal memuat pengajuan verifikasi');}finally{setLoading(false);}}
  useEffect(()=>{refresh();},[status]);
  return <div className="panel">
