@@ -242,7 +242,13 @@ routes.post('/identity-verification', async c => {
   if (existing?.status === 'approved') return c.json({ error: 'Identitas akun ini sudah disetujui sebagai Premium.' }, 409);
   let hashed: {hash:string;last4:string};
   try {
-    hashed = await hashIdentityNIK(body?.nik, String(c.env.IDENTITY_NIK_HMAC_SECRET || ''));
+    const configuredSecret = String(c.env.IDENTITY_NIK_HMAC_SECRET || '').trim();
+    let nikSecret = configuredSecret;
+    if (!nikSecret) {
+      const stored = await c.env.DB.prepare('SELECT secret_encrypted FROM identity_security_settings WHERE id=1').first<{secret_encrypted:string}>();
+      if (stored?.secret_encrypted) nikSecret = await decryptSecret(stored.secret_encrypted, c.env.SESSION_SECRET);
+    }
+    hashed = await hashIdentityNIK(body?.nik, nikSecret);
   } catch (error) {
     return c.json({ error: error instanceof Error ? error.message : 'NIK tidak valid.' }, 400);
   }
