@@ -2815,7 +2815,8 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
         .takeWhile { lines[it].isNotBlank() }
         .toSet()
     val normalHeight = 29f
-    val tokenHeight = 58f
+    // Give shared PNG exports a token size closer to the enlarged APK preview.
+    val tokenHeight = 70f
     val contentHeight = lines.indices.sumOf { if (it in tokenLineIndices) tokenHeight.toDouble() else normalHeight.toDouble() }.toFloat()
     val height = (padding * 2 + contentHeight).toInt().coerceAtLeast(200)
     return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
@@ -2827,8 +2828,8 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
             paint.typeface = Typeface.create(Typeface.MONOSPACE, if (isTokenLine) Typeface.BOLD else Typeface.NORMAL)
             if (isTokenLine) {
                 // Enlarge the token and only reduce it when an unusually long line must fit the paper width.
-                paint.textSize = 40f
-                while (paint.measureText(line) > width - (padding * 2) && paint.textSize > 24f) {
+                paint.textSize = 52f
+                while (paint.measureText(line) > width - (padding * 2) && paint.textSize > 28f) {
                     paint.textSize -= 1f
                 }
             } else {
@@ -2840,9 +2841,9 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
                 }
             }
             val x = if (isTokenLine) (width - paint.measureText(line)) / 2f else padding
-            y += if (isTokenLine) 43f else 24f
+            y += if (isTokenLine) 54f else 24f
             canvas.drawText(line, x.coerceAtLeast(padding), y, paint)
-            y += if (isTokenLine) 15f else 5f
+            y += if (isTokenLine) 16f else 5f
         }
     }
 }
