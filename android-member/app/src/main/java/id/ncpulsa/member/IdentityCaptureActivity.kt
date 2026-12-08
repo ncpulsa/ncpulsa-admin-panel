@@ -159,13 +159,20 @@ class IdentityCaptureActivity : ComponentActivity() {
             setBackgroundColor(AndroidColor.rgb(23, 162, 184))
         }
         header.addView(TextView(this).apply {
+            text = "NcPulsa  •  VERIFIKASI MEMBER"
+            setTextColor(AndroidColor.WHITE)
+            textSize = 12f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        })
+        header.addView(TextView(this).apply {
             text = "Panduan Verifikasi Identitas"
             setTextColor(AndroidColor.WHITE)
             textSize = 21f
             setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(0, dp(5), 0, 0)
         })
         header.addView(TextView(this).apply {
-            text = "Siapkan KTP asli dan ikuti dua contoh foto berikut sebelum kamera dibuka."
+            text = "2 tahap foto: KTP asli, lalu selfie sambil memegang KTP."
             setTextColor(AndroidColor.WHITE)
             textSize = 14f
             setPadding(0, dp(8), 0, 0)
@@ -230,6 +237,80 @@ class IdentityCaptureActivity : ComponentActivity() {
             }
         }
         content.addView(start, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(6) })
+        scroll.addView(content)
+        setContentView(scroll)
+    }
+
+    /** Petunjuk khusus setelah foto KTP diterima, sebelum kamera depan dibuka. */
+    private fun showSelfieTutorial() {
+        val scroll = android.widget.ScrollView(this).apply {
+            setFillViewport(true)
+            setBackgroundColor(AndroidColor.rgb(244, 248, 250))
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(scroll)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(24))
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+            setBackgroundColor(AndroidColor.rgb(23, 162, 184))
+        }
+        header.addView(TextView(this).apply {
+            text = "NcPulsa  •  VERIFIKASI MEMBER"
+            setTextColor(AndroidColor.WHITE)
+            textSize = 12f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        })
+        header.addView(TextView(this).apply {
+            text = "Tahap 2 dari 2 — Foto Selfie"
+            setTextColor(AndroidColor.WHITE)
+            textSize = 20f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(0, dp(5), 0, 0)
+        })
+        header.addView(TextView(this).apply {
+            text = "Foto KTP berhasil diambil. Selanjutnya ambil satu foto wajah sambil memegang KTP yang sama."
+            setTextColor(AndroidColor.WHITE)
+            textSize = 14f
+            setPadding(0, dp(8), 0, 0)
+        })
+        content.addView(header, LinearLayout.LayoutParams(-1, -2))
+        content.addView(TextView(this).apply {
+            text = "Cara mengambil foto selfie"
+            setTextColor(AndroidColor.rgb(20, 39, 52))
+            textSize = 17f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+        content.addView(TextView(this).apply {
+            text = "1. Kamera depan akan terbuka. Hadapkan wajah ke kamera dan pastikan wajah terlihat utuh.\n2. Pegang KTP asli yang sama di samping pipi, jangan menutupi wajah, foto pada kartu, atau tulisan KTP.\n3. Pastikan wajah dan seluruh bagian penting KTP terlihat jelas, tidak buram, dan tidak silau.\n4. Ambil foto ketika wajah dan KTP sudah berada dalam satu bingkai."
+            setTextColor(AndroidColor.rgb(65, 78, 88))
+            textSize = 14f
+            setPadding(0, dp(7), 0, dp(12))
+        })
+        content.addView(TutorialExampleView(this, TutorialExampleView.TYPE_SELFIE),
+            LinearLayout.LayoutParams(-1, dp(210)))
+        content.addView(TextView(this).apply {
+            text = "Gunakan KTP yang sama dengan foto tahap pertama. Setelah selfie, Anda dapat meninjau foto sebelum mengirim pengajuan."
+            setTextColor(AndroidColor.rgb(65, 78, 88))
+            textSize = 13f
+            setPadding(0, dp(12), 0, dp(14))
+        })
+        val openCamera = Button(this).apply {
+            text = "LANJUT — BUKA KAMERA DEPAN"
+            isAllCaps = true
+            setOnClickListener {
+                setContentView(cameraRoot)
+                previewView.post { requestCameraAccess() }
+            }
+        }
+        content.addView(openCamera, LinearLayout.LayoutParams(-1, dp(56)))
         scroll.addView(content)
         setContentView(scroll)
     }
@@ -497,8 +578,8 @@ class IdentityCaptureActivity : ComponentActivity() {
             discardPreviewWithoutDelete()
             overlay.mode = CaptureGuideView.MODE_SELFIE
             title.text = "Verifikasi Identitas • Selfie + KTP"
-            hint.text = "Foto wajah Anda sambil memegang KTP di samping wajah. Wajah dan kartu harus terlihat jelas."
-            startCamera()
+            hint.text = "Posisikan wajah dan KTP di dalam bingkai."
+            showSelfieTutorial()
         } else {
             selfieFile = file
             requestNikConfirmation()
