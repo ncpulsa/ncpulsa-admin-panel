@@ -51,7 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           RESULT="$(npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "SELECT CASE WHEN COUNT(*)=2 THEN 'pricing_migrations_ready' ELSE 'pricing_migrations_missing' END AS status FROM sqlite_master WHERE type='table' AND name IN ('price_rule_product_margins','user_price_product_margins');")"
-          printf '%s\\n' "$RESULT"
+          echo "$RESULT"
           grep -q 'pricing_migrations_ready' <<< "$RESULT"
 
       - name: Deploy NcPulsa API Worker
