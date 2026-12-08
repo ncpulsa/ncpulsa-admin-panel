@@ -7,7 +7,7 @@ function base64Url(input: Uint8Array | string): string {
   return btoa(binary).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 }
 
-async function accessToken(env: Env): Promise<string> {
+async function accessToken(env: Env, scope = 'https://www.googleapis.com/auth/firebase.messaging'): Promise<string> {
   const email = String(env.FCM_CLIENT_EMAIL || '').trim();
   const pem = String(env.FCM_PRIVATE_KEY || '').replace(/\\n/g, '\n');
   if (!email || !pem) throw new Error('FCM service account is not configured');
@@ -15,7 +15,7 @@ async function accessToken(env: Env): Promise<string> {
   const unsigned = base64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' })) + '.' +
     base64Url(JSON.stringify({
       iss: email,
-      scope: 'https://www.googleapis.com/auth/firebase.messaging',
+      scope,
       aud: 'https://oauth2.googleapis.com/token',
       iat: now,
       exp: now + 3600
@@ -79,6 +79,12 @@ export async function createMemberFirebaseCustomToken(env: Env, memberId: string
     'RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned)
   );
   return unsigned + '.' + base64Url(new Uint8Array(signature));
+}
+
+
+/** Short-lived OAuth token for backend-only reads of private Firebase Storage objects. */
+export async function createFirebaseStorageReadAccessToken(env: Env): Promise<string> {
+  return accessToken(env, 'https://www.googleapis.com/auth/devstorage.read_only');
 }
 
 export async function sendMemberPush(
