@@ -41,3 +41,13 @@ Baca `docs/INSTALL-ID.md`, `docs/API.md`, dan `docs/FEATURE-STATUS.md` sebelum d
 ## Upgrade 2
 
 Upgrade ini memakai Digiflazz Buyer API untuk transaksi prabayar/pascabayar, webhook/refund/komisi, sinkronisasi katalog, quote harga berprioritas, harga khusus pengguna, deposit proof R2, laporan CSV, promo, customer service, audit log, dan kontrol UI. Lihat `docs/FEATURE-STATUS.md` untuk batasan dan hasil pengujian aktual.
+
+## Cashier postpaid (development branch)
+
+Branch `feature/cashier-backend-foundation` contains a dedicated postpaid lifecycle and additive migration `database/migrations/0026_cashier_postpaid.sql` (not applied to production):
+- `POST /api/cashier/postpaid/inquiries` calls Digiflazz `inq-pasca` and stores a server-side snapshot of customer identity, bill period, tariff, bill amount, admin fee, provider cost, total, and expiry.
+- `POST /api/cashier/postpaid/inquiries/:id/pay` re-runs `inq-pasca` with the same inquiry reference immediately before payment reservation/debit. Every snapshot field must match; provider uncertainty or any change cancels the quote and blocks payment.
+- Only after a matching verification does the endpoint reserve the cashier sale and send `pay-pasca`. Idempotency and the original inquiry reference are retained.
+- `POST /api/cashier/postpaid/sales/:id/recheck` uses `status-pasca` with the same reference and never submits a second payment.
+
+Unit tests for strict snapshot matching are added in `backend/src/cashier-postpaid.test.ts`. They have not yet been executed in this environment. Desktop device authentication, Windows UI wiring, staging integration, full typecheck, and final release build remain outstanding. Do not apply migration or deploy this branch without explicit approval.
