@@ -42,7 +42,7 @@ Implementasi berikut harus diselesaikan bersama:
 
 ## Konfigurasi rahasia
 
-Tambahkan secret Worker `IDENTITY_NIK_HMAC_SECRET` yang acak, minimal 32 karakter, berbeda dari `SESSION_SECRET`. Jangan commit nilai secret. Secret yang hilang harus membuat pengajuan identitas gagal secara tertutup (fail closed).
+Super Admin dapat mengatur `IDENTITY_NIK_HMAC_SECRET` dari menu **Sistem → Verifikasi Identitas** pada panel. Secret minimal 32 karakter dan disimpan terenkripsi di D1 menggunakan `SESSION_SECRET`; API hanya mengembalikan status konfigurasi, bukan nilainya. Secret juga dapat disediakan melalui Cloudflare Worker Secret (prioritas tertinggi). Jangan commit nilai secret. Jaga `SESSION_SECRET` tetap stabil karena diperlukan untuk membuka secret terenkripsi. Kunci HMAC bersifat permanen: jangan diganti setelah pengajuan identitas pertama karena seluruh hash NIK bergantung pada kunci yang sama. Jika secret belum tersedia, pengajuan gagal secara tertutup (fail closed).
 
 ## Checklist sebelum mengaktifkan produk
 
@@ -69,5 +69,5 @@ Tambahkan secret Worker `IDENTITY_NIK_HMAC_SECRET` yang acak, minimal 32 karakte
 - Foto KTP dan selfie kini diunggah ke prefix privat Firebase Storage memakai Firebase custom token 10 menit yang UID-nya berasal dari sesi member di backend. Aplikasi meminta member memeriksa/mengonfirmasi 16 digit NIK sebelum mengirim pengajuan; backend menyimpan HMAC NIK, empat digit terakhir, dan dua object key, bukan NIK mentah.
 - Pengajuan pending/approved tidak dapat dikirim ulang. Pengajuan rejected dapat diajukan ulang; keunikan HMAC mencegah NIK yang sama digunakan akun lain.
 - Panel admin kini memiliki review foto KTP + selfie melalui proxy backend berizin `users.manage`; tombol setujui/tolak aktif setelah kedua foto berhasil dimuat. Akses foto dicatat di audit log.
-- Integrasi source ini belum berarti layanan aktif: D1 migration `0025`, Worker binding `FIREBASE_STORAGE_BUCKET`, secret `IDENTITY_NIK_HMAC_SECRET`, service account Firebase + Storage Object Viewer, dan `firebase.storage.rules` harus dikonfigurasi/dideploy serta diuji sebelum digunakan.
+- Integrasi source ini belum berarti layanan aktif: D1 migration `0025`, Worker binding `FIREBASE_STORAGE_BUCKET`, migrasi D1 `0026_identity_security_settings`, secret `IDENTITY_NIK_HMAC_SECRET` melalui panel atau Worker, service account Firebase + Storage Object Viewer, dan `firebase.storage.rules` harus dikonfigurasi/dideploy serta diuji sebelum digunakan.
 - Jangan mengaktifkan gate Premium atau menyatakan verifikasi aktif hanya berdasarkan layar kamera/OCR ini.
