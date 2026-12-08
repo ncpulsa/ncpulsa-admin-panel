@@ -9,7 +9,7 @@ import android.graphics.RectF
 import android.net.Uri
 import android.text.InputType
 import android.widget.EditText
-import androidx.appcompat.app.AlertDialog
+import android.app.AlertDialog
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
