@@ -30,11 +30,13 @@ class WorkflowTests(unittest.TestCase):
         self.db.execute("INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) VALUES('refund1','u1',10000,'credit','transaction_refund','tx1','refund',?)",(now,))
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) VALUES('refund2','u1',10000,'credit','transaction_refund','tx1','duplicate',?)",(now,))
-    def test_manual_price_survives_provider_upsert(self):
+    def test_product_manual_price_preserves_margin_when_provider_cost_changes(self):
         now='2026-11-22T00:02:00.000Z'
-        self.db.execute("UPDATE products SET cost_price=9500,selling_price=CASE WHEN pricing_mode='manual' THEN selling_price ELSE 9500 END,updated_at=? WHERE provider_sku='SKU1'",(now,))
+        # Match the catalog sync rule: new selling price = new provider cost
+        # plus the previous non-negative nominal margin.
+        self.db.execute("UPDATE products SET cost_price=9500,selling_price=9500+MAX(0,selling_price-cost_price),updated_at=? WHERE provider_sku='SKU1'",(now,))
         row=self.db.execute("SELECT cost_price,selling_price FROM products WHERE provider_sku='SKU1'").fetchone()
-        self.assertEqual(row,(9500,10000))
+        self.assertEqual(row,(9500,10500))
     def test_shared_manual_rule_preserves_each_product_margin_after_cost_change(self):
         now='2026-12-08T00:00:00.000Z'
         self.db.execute(
