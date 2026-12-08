@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
 import { audit } from './security';
-import { getDigiflazzCredentials, requestDigiflazzPrepaid, requestDigiflazzPostpaidStatus, parseDigiflazzPayment, logDigiflazzRequest, reserveDigiflazzStatusCheck } from './digiflazz-service';
+import { getDigiflazzCredentials, requestDigiflazzPrepaid, requestDigiflazzPostpaidStatus, parseDigiflazzPayment, parseDigiflazzPostpaidCustomerName, logDigiflazzRequest, reserveDigiflazzStatusCheck } from './digiflazz-service';
 import { settleTransaction } from './transaction-settlement';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
@@ -50,6 +50,13 @@ router.post('/:id/recheck', async c => {
 
     let settled = false;
     if (parsed.status === 'success' || parsed.status === 'failed') {
+      if (postpaid && parsed.status === 'success') {
+        const customerName = parseDigiflazzPostpaidCustomerName(outcome.raw);
+        if (customerName) {
+          await c.env.DB.prepare('UPDATE postpaid_inquiries SET customer_name=?,updated_at=? WHERE paid_transaction_id=?')
+            .bind(customerName, new Date().toISOString(), tx.id).run();
+        }
+      }
       settled = await settleTransaction(c.env.DB, String(tx.id), parsed.status, parsed.serialNumber,
         parsed.message || 'Status diperbarui dari Digiflazz', 'digiflazz_response', c.env);
     }
