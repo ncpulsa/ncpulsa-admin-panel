@@ -4166,7 +4166,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         ) {
             Row(
                 Modifier.fillMaxWidth().clickable {
-                    context.startActivity(Intent(context, IdentityCaptureActivity::class.java))
+                    context.startActivity(Intent(context, IdentityCaptureActivity::class.java).putExtra(IdentityCaptureActivity.EXTRA_MEMBER_TOKEN, token))
                 }.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
