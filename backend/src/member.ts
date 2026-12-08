@@ -567,8 +567,30 @@ function postpaidReceiptFields(raw: unknown): Array<{ key: string; label: string
   let parsed: any;
   try { parsed = JSON.parse(raw); } catch { return []; }
   if (Array.isArray(parsed?.receipt_fields)) {
-    return parsed.receipt_fields.filter((item: any) => item && typeof item.key === 'string' &&
-      typeof item.label === 'string' && typeof item.value === 'string' && item.value.trim()).slice(0, 32);
+    const normalized: Array<{key:string;label:string;value:string}> = [];
+    for (const item of parsed.receipt_fields) {
+      if (!item || typeof item.key !== 'string' || typeof item.label !== 'string' ||
+          typeof item.value !== 'string' || !item.value.trim()) continue;
+      if (item.label.trim().toUpperCase() !== 'RINCIAN TAGIHAN') {
+        normalized.push({key:item.key,label:item.label,value:item.value.trim()});
+        continue;
+      }
+      // Older saved responses combined several values into one string. Split
+      // those legacy entries back into independent receipt rows.
+      for (const segment of item.value.split(';')) {
+        for (const part of segment.split('|')) {
+          const match = part.trim().match(/^(Periode|Tagihan|Denda|Meter Awal|Meter Akhir|Meter|Pemakaian)\\s*:?\\s*(.+)$/i);
+          if (!match || !match[2].trim()) continue;
+          const label = match[1].toUpperCase();
+          normalized.push({
+            key: 'detail_' + label.toLowerCase().replace(/[^a-z0-9]+/g, '_'),
+            label,
+            value: match[2].trim().slice(0,300)
+          });
+        }
+      }
+    }
+    return normalized.slice(0, 32);
   }
   const roots: any[] = [];
   const addTree = (value: any, depth = 0) => {
@@ -612,22 +634,31 @@ function postpaidReceiptFields(raw: unknown): Array<{ key: string; label: string
       break;
     }
   }
-  const details: string[] = [];
+  const addDetailField = (key: string, label: string, value: unknown) => {
+    if (value === undefined || value === null || String(value).trim() === '') return;
+    const text = String(value).trim().slice(0,300);
+    if (text && text !== '0' && text.toLowerCase() !== 'null' &&
+        !fields.some(field => field.label === label && field.value === text)) {
+      fields.push({key,label,value:text});
+    }
+  };
   for (const root of roots) {
     const rows = Array.isArray(root.detail) ? root.detail : Array.isArray(root.details) ? root.details : [];
     for (const item of rows) {
       if (!item || typeof item !== 'object') continue;
-      const period = item.periode ?? item.period ?? item.bill_period;
-      const amount = item.nilai_tagihan ?? item.bill_amount ?? item.amount;
-      const penalty = item.denda ?? item.penalty;
-      const start = item.meter_awal ?? item.first_meter, end = item.meter_akhir ?? item.last_meter;
-      const parts = [period != null ? String(period) : '', amount != null ? 'Tagihan ' + String(amount) : '',
-        penalty != null ? 'Denda ' + String(penalty) : '',
-        start != null || end != null ? 'Meter ' + String(start ?? '-') + '-' + String(end ?? '-') : ''].filter(Boolean);
-      if (parts.length) details.push(parts.join(' | ').slice(0,300));
+      addDetailField('detail_period', 'PERIODE', item.periode ?? item.period ?? item.bill_period);
+      addDetailField('detail_bill_amount', 'TAGIHAN', item.nilai_tagihan ?? item.bill_amount ?? item.amount);
+      addDetailField('detail_penalty', 'DENDA', item.denda ?? item.penalty);
+      const meter = item.meter ?? item.meter_reading ?? item.std_mtr ?? item.nomor_meter;
+      if (meter !== undefined && meter !== null) {
+        addDetailField('detail_meter', 'METER', meter);
+      } else {
+        addDetailField('detail_meter_start', 'METER AWAL', item.meter_awal ?? item.first_meter);
+        addDetailField('detail_meter_end', 'METER AKHIR', item.meter_akhir ?? item.last_meter);
+      }
+      addDetailField('detail_usage', 'PEMAKAIAN', item.usage ?? item.pemakaian);
     }
   }
-  if (details.length) fields.push({key:'bill_details',label:'RINCIAN TAGIHAN',value:details.join('; ').slice(0,900)});
   return fields;
 }
 
