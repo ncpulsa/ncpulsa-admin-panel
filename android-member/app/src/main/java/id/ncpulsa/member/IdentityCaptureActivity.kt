@@ -98,6 +98,7 @@ class IdentityCaptureActivity : ComponentActivity() {
 
     private fun checkVerificationStatus() {
         if (memberToken.isBlank()) {
+            setContentView(cameraRoot)
             title.text = "Verifikasi Identitas"
             hint.text = "Sesi member tidak ditemukan. Silakan login kembali."
             captureButton.isEnabled = false
@@ -117,6 +118,8 @@ class IdentityCaptureActivity : ComponentActivity() {
                     else -> showTutorial()
                 }
             } catch (_: Exception) {
+                setContentView(cameraRoot)
+                title.text = "Verifikasi Identitas"
                 hint.text = "Status verifikasi belum dapat diperiksa. Periksa koneksi lalu coba buka kembali."
                 captureButton.isEnabled = false
             }
@@ -144,6 +147,12 @@ class IdentityCaptureActivity : ComponentActivity() {
             fillViewport = true
             setBackgroundColor(AndroidColor.rgb(244, 248, 250))
         }
+        ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(scroll)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(24))
