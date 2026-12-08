@@ -211,6 +211,26 @@ export function parseDigiflazzPayment(httpStatus: number, raw: string) {
   return { status: parsed.status, serialNumber: parsed.serialNumber, message: parsed.message, data: parsed.data };
 }
 
+// Return only a provider-supplied, unmasked name. Callers must require a
+// confirmed successful payment before persisting this value.
+export function parseDigiflazzPostpaidCustomerName(raw: string): string | null {
+  try {
+    const json = JSON.parse(raw);
+    const data = json?.data || json;
+    const candidates = [
+      data?.customer_name, data?.customerName, data?.name,
+      data?.desc?.customer_name, data?.desc?.customerName, data?.desc?.name,
+      json?.customer_name, json?.customerName, json?.name
+    ];
+    for (const value of candidates) {
+      if (typeof value !== 'string') continue;
+      const name = value.trim().slice(0, 200);
+      if (name && !/[*•]/.test(name) && !/x{2,}/i.test(name) && !/^\.+$/.test(name)) return name;
+    }
+  } catch {}
+  return null;
+}
+
 export async function requestDigiflazzPostpaid(
   credentials: DigiflazzCredentials,
   sku: string,
