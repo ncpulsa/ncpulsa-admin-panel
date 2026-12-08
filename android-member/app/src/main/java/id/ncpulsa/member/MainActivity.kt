@@ -2488,13 +2488,25 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         }
     }
     fun receiptFooter() {
+        // A provider/shop-specific closing message takes precedence over the generic shop footer.
+        val renderedReceipt = out.toString().lowercase(Locale.ROOT)
+        val sourceReceipt = transaction.toString().lowercase(Locale.ROOT)
+        val footerMarkers = listOf(
+            "terima kasih", "thank you", "powered by", "call center",
+            "customer service", "simpan struk", "tanda bukti pembayaran"
+        )
+        val hasOwnFooter = sourceReceipt.contains("\"footer\"") ||
+            sourceReceipt.contains("receipt_footer") ||
+            footerMarkers.any { renderedReceipt.contains(it) || sourceReceipt.contains(it) }
+        if (hasOwnFooter) return
         out.appendLine()
         centered("Terima kasih telah menggunakan")
         centered("layanan " + shopName.ifBlank { "NC PULSA" })
     }
     fun field(label: String, rawValue: String) {
         printedFields.add(label.trim().uppercase())
-        val prefix = if (label == "SN/REFF") "$label : " else label.padEnd(labelWidth) + " : "
+        // Keep every label, including SN/REFF, in the same fixed-width label column.
+        val prefix = label.padEnd(labelWidth) + " : "
         val fieldValueWidth = (width - prefix.length).coerceAtLeast(8)
         var rest = rawValue.ifBlank { "-" }
         val lines = mutableListOf<String>()
@@ -2640,9 +2652,9 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         }
         tokenParts.take(2).filter { it.isNotBlank() }.forEach { centered(it) }
         out.appendLine()
-        receiptFooter()
         centered("Info Hubungi Call Center 123")
         centered("Atau Hubungi PLN Terdekat")
+        receiptFooter()
         return out.toString()
     }
 
@@ -2666,9 +2678,9 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         if (adminFee > 0L) field("ADMIN PPOB", receiptRupiah(adminFee))
         field("TOTAL BAYAR", receiptRupiah(finalPrice))
         out.appendLine()
-        receiptFooter()
         centered("Info Hubungi Call Center 123")
         centered("Atau Hubungi PLN Terdekat")
+        receiptFooter()
         return out.toString()
     }
 
@@ -2731,9 +2743,9 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     if (adminFee > 0L) field("ADMIN PPOB", receiptRupiah(adminFee))
     field("TOTAL HARGA", receiptRupiah(finalPrice))
     out.appendLine("-".repeat(width))
-    receiptFooter()
     centered("Harap Simpan struk ini sebagai")
     centered("tanda bukti pembayaran yang sah")
+    receiptFooter()
     return out.toString()
 }
 
