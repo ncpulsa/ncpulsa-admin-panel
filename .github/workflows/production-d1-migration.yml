@@ -34,8 +34,15 @@ jobs:
 
       - name: Upgrade npm to 11.6.0
         run: npm install --global npm@11.6.0
-      - name: Install Wrangler
+      - name: Install dependencies
         run: npm install --no-audit --no-fund
+
+      - name: Verify application and SQL tests before touching production D1
+        run: |
+          set -euo pipefail
+          npm run typecheck -w backend
+          npm run test -w backend
+          npm run test:sql
 
       - name: Record verified existing migrations
         env:
@@ -63,4 +70,6 @@ jobs:
           set -euo pipefail
           npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "PRAGMA table_info(deposits);"
           npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "PRAGMA table_info(bank_accounts);"
+          npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "SELECT COUNT(*) AS price_rule_margin_rows FROM price_rule_product_margins;"
+          npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "SELECT COUNT(*) AS member_price_margin_rows FROM user_price_product_margins;"
           npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "SELECT id, name, applied_at FROM d1_migrations ORDER BY id;"
