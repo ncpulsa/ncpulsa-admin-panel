@@ -566,6 +566,7 @@ function postpaidReceiptFields(raw: unknown): Array<{ key: string; label: string
   if (typeof raw !== 'string' || !raw.trim()) return [];
   let parsed: any;
   try { parsed = JSON.parse(raw); } catch { return []; }
+  if (Array.isArray(parsed?.receipt_fields)) return parsed.receipt_fields.filter((item: any) => item && typeof item.key === 'string' && typeof item.label === 'string' && typeof item.value === 'string' && item.value.trim()).slice(0, 32);
   const roots: any[] = [];
   const addTree = (value: any, depth = 0) => {
     if (!value || typeof value !== 'object' || depth > 4) return;
@@ -637,7 +638,11 @@ function postpaidReceiptFields(raw: unknown): Array<{ key: string; label: string
 
 function memberSafeTransaction(row: any) {
   if (!row) return row;
-  const safe = { ...row };\n  if (safe.postpaid_raw_response) {\n    safe.provider_receipt = { fields: postpaidReceiptFields(safe.postpaid_raw_response) };\n  }\n  delete safe.postpaid_raw_response;
+  const safe = { ...row };
+  if (safe.postpaid_raw_response) {
+    safe.provider_receipt = { fields: postpaidReceiptFields(safe.postpaid_raw_response) };
+  }
+  delete safe.postpaid_raw_response;
   if (String(safe.status || '').toLowerCase() === 'pending') {
     safe.provider_message = 'Transaksi sedang diproses. Mohon tunggu konfirmasi.';
   } else if (typeof safe.provider_message === 'string') {
@@ -1179,7 +1184,15 @@ routes.post('/postpaid/transactions/:id/check', async c => {
   try {
     const response = await requestDigiflazzPostpaidStatus(credentials, String(tx.provider_sku), String(tx.destination), String(tx.inquiry_ref || tx.provider_ref), c.env);
     await logDigiflazzRequest(c.env.DB, String(tx.inquiry_ref || tx.provider_ref), response.httpStatus, response.raw, Date.now() - started);
-    const parsed = confirmedDigiflazzPayment(response.httpStatus, response.raw);\n    const statusReceipt = postpaidReceiptFields(response.raw);\n    if (statusReceipt.length) {\n      const prior = postpaidReceiptFields(tx.postpaid_raw_response);\n      const merged = [...prior];\n      for (const item of statusReceipt) { const at = merged.findIndex(old => old.key === item.key); if (at >= 0) merged[at] = item; else merged.push(item); }\n      await c.env.DB.prepare('UPDATE postpaid_inquiries SET raw_response=?,updated_at=? WHERE paid_transaction_id=? AND user_id=?')\n        .bind(JSON.stringify({ receipt_fields: merged }), new Date().toISOString(), tx.id, member.id).run();\n    }
+    const parsed = confirmedDigiflazzPayment(response.httpStatus, response.raw);
+    const statusReceipt = postpaidReceiptFields(response.raw);
+    if (statusReceipt.length) {
+      const prior = postpaidReceiptFields(tx.postpaid_raw_response);
+      const merged = [...prior];
+      for (const item of statusReceipt) { const at = merged.findIndex(old => old.key === item.key); if (at >= 0) merged[at] = item; else merged.push(item); }
+      await c.env.DB.prepare('UPDATE postpaid_inquiries SET raw_response=?,updated_at=? WHERE paid_transaction_id=? AND user_id=?')
+        .bind(JSON.stringify({ receipt_fields: merged }), new Date().toISOString(), tx.id, member.id).run();
+    }
     const confirmedCustomerName = digiflazzPostpaidCustomerName(response.raw);
     if (confirmedCustomerName) {
       await c.env.DB.prepare('UPDATE postpaid_inquiries SET customer_name=?,updated_at=? WHERE paid_transaction_id=? AND user_id=?')
@@ -1773,7 +1786,13 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
   }
   if (payment.status === 'success' || payment.status === 'failed')
     await settleTransaction(c.env.DB, txId, payment.status, payment.serialNumber, payment.message, 'digiflazz_response', c.env);
-  const priorReceipt = postpaidReceiptFields(inquiry.raw_response);\n  const latestReceipt = postpaidReceiptFields(raw);\n  const mergedReceipt = [...priorReceipt];\n  for (const item of latestReceipt) { const at = mergedReceipt.findIndex(old => old.key === item.key); if (at >= 0) mergedReceipt[at] = item; else mergedReceipt.push(item); }\n  await c.env.DB.prepare('UPDATE postpaid_inquiries SET raw_response=?,updated_at=? WHERE id=? AND user_id=? AND paid_transaction_id=?')\n    .bind(JSON.stringify({ receipt_fields: mergedReceipt }), new Date().toISOString(), inquiry.id, member.id, txId).run();\n  const saved = await c.env.DB.prepare('SELECT t.id,t.status,t.provider_ref,t.selling_price,t.serial_number,t.provider_message,t.created_at,pi.customer_name,pi.bill_amount,pi.admin_fee,pi.total_amount,pi.customer_amount,pi.bill_period,pi.tariff,pi.inquiry_ref,pi.raw_response postpaid_raw_response FROM transactions t LEFT JOIN postpaid_inquiries pi ON pi.paid_transaction_id=t.id WHERE t.id=?')
+  const priorReceipt = postpaidReceiptFields(inquiry.raw_response);
+  const latestReceipt = postpaidReceiptFields(raw);
+  const mergedReceipt = [...priorReceipt];
+  for (const item of latestReceipt) { const at = mergedReceipt.findIndex(old => old.key === item.key); if (at >= 0) mergedReceipt[at] = item; else mergedReceipt.push(item); }
+  await c.env.DB.prepare('UPDATE postpaid_inquiries SET raw_response=?,updated_at=? WHERE id=? AND user_id=? AND paid_transaction_id=?')
+    .bind(JSON.stringify({ receipt_fields: mergedReceipt }), new Date().toISOString(), inquiry.id, member.id, txId).run();
+  const saved = await c.env.DB.prepare('SELECT t.id,t.status,t.provider_ref,t.selling_price,t.serial_number,t.provider_message,t.created_at,pi.customer_name,pi.bill_amount,pi.admin_fee,pi.total_amount,pi.customer_amount,pi.bill_period,pi.tariff,pi.inquiry_ref,pi.raw_response postpaid_raw_response FROM transactions t LEFT JOIN postpaid_inquiries pi ON pi.paid_transaction_id=t.id WHERE t.id=?')
     .bind(txId).first<any>();
   return c.json({
     ok: true, transaction: memberSafeTransaction(saved),
