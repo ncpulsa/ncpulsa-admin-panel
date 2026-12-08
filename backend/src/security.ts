@@ -20,8 +20,8 @@ export function unb64(s: string) {
 
 // Normalize and hash NIK using a server-only HMAC key. Never log or persist the raw value.
 export function normalizeIdentityNIK(value: unknown): string {
-  const nik = String(value ?? '').replace(/\\s+/g, '');
-  if (!/^\\d{16}$/.test(nik)) throw new Error('NIK harus terdiri dari tepat 16 angka.');
+  const nik = String(value ?? '').replace(/\s+/g, '');
+  if (!/^\d{16}$/.test(nik)) throw new Error('NIK harus terdiri dari tepat 16 angka.');
   return nik;
 }
 
