@@ -2466,11 +2466,13 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     val labelWidth = 12
     val valueWidth = (width - labelWidth - 3).coerceAtLeast(8)
     val out = StringBuilder()
+    val printedFields = mutableSetOf<String>()
     fun centered(value: String) {
         val text = value.take(width)
         out.appendLine(" ".repeat(((width - text.length) / 2).coerceAtLeast(0)) + text)
     }
     fun field(label: String, rawValue: String) {
+        printedFields.add(label.trim().uppercase())
         val prefix = label.padEnd(labelWidth) + " : "
         var rest = rawValue.ifBlank { "-" }
         val lines = mutableListOf<String>()
