@@ -144,7 +144,7 @@ class IdentityCaptureActivity : ComponentActivity() {
      */
     private fun showTutorial(message: String? = null) {
         val scroll = android.widget.ScrollView(this).apply {
-            fillViewport = true
+            setFillViewport(true)
             setBackgroundColor(AndroidColor.rgb(244, 248, 250))
         }
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
