@@ -4,6 +4,7 @@ import { hashPassword, verifyPassword, createSession, readSession, refreshSessio
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus, requestDigiflazzPlnInquiry } from './digiflazz-service';
 import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
 import { notifyMember } from './firebase-push';
+import { createMemberFirebaseCustomToken } from './firebase-push';
 import { markDigiflazzProductFailure } from './product-health';
 import { generateGeminiContent } from './gemini-support';
 
@@ -201,6 +202,23 @@ routes.get('/auth/me', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Sesi member tidak valid atau kedaluwarsa.' }, 401);
   return c.json({ member: safeMember(member) });
+});
+
+
+/**
+ * Exchange an authenticated NcPulsa session for a 10-minute Firebase custom token.
+ * The UID is always taken from memberAuth(), never from request data.
+ */
+routes.post('/identity-verification/storage-token', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  try {
+    const customToken = await createMemberFirebaseCustomToken(c.env, member.id);
+    return c.json({ custom_token: customToken, expires_in: 600 });
+  } catch (error) {
+    console.error('IDENTITY_STORAGE_TOKEN_ERROR', error instanceof Error ? error.message : 'unknown');
+    return c.json({ error: 'Layanan penyimpanan verifikasi belum dikonfigurasi.' }, 503);
+  }
 });
 
 // Status verifikasi identitas terpisah dari level reseller/agen.
