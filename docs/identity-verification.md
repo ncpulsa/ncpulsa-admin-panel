@@ -37,7 +37,8 @@ Implementasi berikut harus diselesaikan bersama:
 - `firebase.storage.rules` hanya mengizinkan pembuatan file JPEG maksimum 8 MiB di folder `identity-verifications/{memberId}/` milik UID yang sama. Akses baca, ubah, dan hapus dari klien ditolak.
 - File aturan ini baru berada di source repository. Belum dipublikasikan ke Firebase Storage dan belum membuktikan bucket aktif atau izin service account. Jangan mengaktifkan upload sebelum aturan dipasang dan diuji.
 - Endpoint token menggunakan konfigurasi service account Firebase yang saat ini dipakai untuk FCM (`FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY`). Pastikan service account benar-benar milik project `ncpulsa-a67f6`; jangan menaruh private key di APK atau repository.
-- Admin belum dapat membaca foto melalui backend pada tahap ini. Semua akses baca klien tetap ditolak sampai endpoint admin privat dan otorisasi `users.manage` selesai.
+- Backend menyediakan proxy foto privat `GET /api/identity-verifications/:id/photo/ktp` dan `/selfie`; akses dilindungi sesi admin dan izin `users.manage`, lalu dicatat pada audit log. Foto tidak diberikan sebagai URL publik.
+- Isi binding Worker `FIREBASE_STORAGE_BUCKET=ncpulsa-a67f6.firebasestorage.app`. Service account yang dipakai untuk custom token dan pembacaan foto harus berasal dari Firebase project yang benar; berikan izin Storage Object Viewer untuk pembacaan backend. Pastikan bucket benar-benar tersedia.
 
 ## Konfigurasi rahasia
 
@@ -48,7 +49,8 @@ Tambahkan secret Worker `IDENTITY_NIK_HMAC_SECRET` yang acak, minimal 32 karakte
 - [ ] Firebase Storage bucket aktif dan kebijakan biaya/kuota telah diperiksa.
 - [ ] Firebase Storage security rules diuji untuk akses lintas akun (harus ditolak).
 - [ ] Custom-token flow diuji untuk login password dan Google member.
-- [ ] Admin dapat melihat foto tanpa membuat URL publik permanen.
+- [ ] Admin dapat melihat foto melalui proxy privat tanpa URL publik permanen; uji izin `users.manage` dan audit log.
+- [ ] Worker binding `FIREBASE_STORAGE_BUCKET` terpasang dan service account memiliki izin baca objek Storage.
 - [ ] OCR dan kamera diuji di beberapa perangkat Android.
 - [ ] Uji NIK duplikat lintas akun, resubmit setelah ditolak, dan persetujuan admin.
 - [ ] Backend typecheck, test, Android build, dan review keamanan lulus.
