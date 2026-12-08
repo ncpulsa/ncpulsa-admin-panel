@@ -2487,6 +2487,11 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
             out.appendLine(" ".repeat(((width - line.length) / 2).coerceAtLeast(0)) + line)
         }
     }
+    fun receiptFooter() {
+        out.appendLine()
+        centered("Terima kasih telah menggunakan")
+        centered("layanan " + shopName.ifBlank { "NC PULSA" })
+    }
     fun field(label: String, rawValue: String) {
         printedFields.add(label.trim().uppercase())
         val prefix = if (label == "SN/REFF") "$label : " else label.padEnd(labelWidth) + " : "
@@ -2631,6 +2636,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         }
         tokenParts.take(2).filter { it.isNotBlank() }.forEach { centered(it) }
         out.appendLine()
+        receiptFooter()
         centered("Info Hubungi Call Center 123")
         centered("Atau Hubungi PLN Terdekat")
         return out.toString()
@@ -2700,8 +2706,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         field("NO RESI", receiptValue(transaction, "provider_ref", "inquiry_ref"))
         field("SN/REFF", receiptValue(transaction, "serial_number", "reference_number", "sn"))
         out.appendLine()
-        centered("Terima kasih telah menggunakan")
-        centered("layanan " + shopName.ifBlank { "toko Anda" })
+        receiptFooter()
         return out.toString()
     }
 
@@ -2721,6 +2726,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     if (adminFee > 0L) field("ADMIN PPOB", receiptRupiah(adminFee))
     field("TOTAL HARGA", receiptRupiah(finalPrice))
     out.appendLine("-".repeat(width))
+    receiptFooter()
     centered("Harap Simpan struk ini sebagai")
     centered("tanda bukti pembayaran yang sah")
     return out.toString()
