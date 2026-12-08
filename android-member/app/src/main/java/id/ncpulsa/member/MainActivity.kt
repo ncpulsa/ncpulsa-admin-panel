@@ -2662,6 +2662,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         if (adminFee > 0L) field("ADMIN PPOB", receiptRupiah(adminFee))
         field("TOTAL BAYAR", receiptRupiah(finalPrice))
         out.appendLine()
+        receiptFooter()
         centered("Info Hubungi Call Center 123")
         centered("Atau Hubungi PLN Terdekat")
         return out.toString()
