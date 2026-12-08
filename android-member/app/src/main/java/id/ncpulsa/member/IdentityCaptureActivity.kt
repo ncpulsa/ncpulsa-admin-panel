@@ -81,6 +81,42 @@ class IdentityCaptureActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         cameraExecutor = Executors.newSingleThreadExecutor()
         buildScreen()
+        checkVerificationStatus()
+    }
+
+    private fun checkVerificationStatus() {
+        if (memberToken.isBlank()) {
+            title.text = "Verifikasi Identitas"
+            hint.text = "Sesi member tidak ditemukan. Silakan login kembali."
+            captureButton.isEnabled = false
+            return
+        }
+        lifecycleScope.launch {
+            try {
+                val status = NcPulsaApi.identityVerification(memberToken)
+                when (status.optString("status")) {
+                    "pending" -> showExistingStatus("Pengajuan Sedang Ditinjau", "Foto KTP dan selfie sudah diterima. Mohon tunggu pemeriksaan admin.")
+                    "approved" -> showExistingStatus("Akun Sudah Premium", "Identitas akun ini telah disetujui. Anda tidak perlu mengirim pengajuan lagi.")
+                    else -> requestCameraAccess()
+                }
+            } catch (_: Exception) {
+                hint.text = "Status verifikasi belum dapat diperiksa. Periksa koneksi lalu coba buka kembali."
+                captureButton.isEnabled = false
+            }
+        }
+    }
+
+    private fun showExistingStatus(heading: String, message: String) {
+        title.text = heading
+        hint.text = message
+        captureButton.visibility = View.GONE
+        retakeButton.visibility = View.GONE
+        continueButton.visibility = View.VISIBLE
+        continueButton.text = "SELESAI"
+        continueButton.setOnClickListener { finish() }
+    }
+
+    private fun requestCameraAccess() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             startCamera()
         } else {
@@ -321,7 +357,7 @@ class IdentityCaptureActivity : ComponentActivity() {
                 val storageToken = NcPulsaApi.identityStorageToken(memberToken).getString("custom_token")
                 val app = withContext(Dispatchers.IO) {
                     FirebaseApp.getApps(this@IdentityCaptureActivity).firstOrNull { it.name == IDENTITY_APP_NAME }
-                        ?: FirebaseApp.initializeApp(this@IdentityCaptureActivity, FirebaseApp.getInstance().options, IDENTITY_APP_NAME)
+                        ?: FirebaseApp.initializeApp(this@IdentityCaptureActivity, FirebaseApp.getInstance().options, IDENTITY_APP_NAME)\n                        ?: throw IllegalStateException("Firebase belum siap untuk upload foto")
                 }
                 val auth = FirebaseAuth.getInstance(app)
                 auth.signInWithCustomToken(storageToken).await()
@@ -412,13 +448,13 @@ class IdentityCaptureActivity : ComponentActivity() {
             super.onDraw(canvas)
             val w = width.toFloat(); val h = height.toFloat()
             if (mode == MODE_KTP) {
-                val rect = RectF(w * .08f, h * .32f, w * .92f, h * .68f)
+                val cardWidth = minOf(w * .88f, h * .48f * 1.586f)\n                val cardHeight = cardWidth / 1.586f\n                val rect = RectF((w - cardWidth) / 2f, (h - cardHeight) / 2f, (w + cardWidth) / 2f, (h + cardHeight) / 2f)
                 drawFocus(canvas, rect, 28f)
                 canvas.drawText("SEJAJARKAN KTP DI SINI", w / 2, rect.bottom + 62f, label)
             } else {
                 val face = RectF(w * .30f, h * .12f, w * .70f, h * .55f)
                 val shoulders = RectF(w * .16f, h * .42f, w * .84f, h * .91f)
-                val card = RectF(w * .61f, h * .53f, w * .94f, h * .72f)
+                val cardLeft = w * .61f\n                val cardTop = h * .53f\n                val cardWidth = w * .33f\n                val card = RectF(cardLeft, cardTop, cardLeft + cardWidth, cardTop + cardWidth / 1.586f)
                 canvas.drawOval(face, accent)
                 canvas.drawRoundRect(shoulders, 100f, 100f, line)
                 canvas.drawRoundRect(card, 18f, 18f, accent)
