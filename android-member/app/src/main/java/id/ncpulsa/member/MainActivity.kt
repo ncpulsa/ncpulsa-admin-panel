@@ -2473,12 +2473,13 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     }
     fun field(label: String, rawValue: String) {
         printedFields.add(label.trim().uppercase())
-        val prefix = label.padEnd(labelWidth) + " : "
+        val prefix = if (label == "SN/REFF") "$label : " else label.padEnd(labelWidth) + " : "
+        val fieldValueWidth = (width - prefix.length).coerceAtLeast(8)
         var rest = rawValue.ifBlank { "-" }
         val lines = mutableListOf<String>()
         while (rest.isNotEmpty()) {
-            if (rest.length <= valueWidth) { lines.add(rest); break }
-            val splitAt = rest.lastIndexOf(' ', valueWidth).let { if (it >= valueWidth / 2) it else valueWidth }
+            if (rest.length <= fieldValueWidth) { lines.add(rest); break }
+            val splitAt = rest.lastIndexOf(' ', fieldValueWidth).let { if (it >= fieldValueWidth / 2) it else fieldValueWidth }
             lines.add(rest.substring(0, splitAt).trimEnd())
             rest = rest.substring(splitAt).trimStart()
         }
