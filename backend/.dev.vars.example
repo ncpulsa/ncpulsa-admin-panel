@@ -1,4 +1,6 @@
 SESSION_SECRET=REPLACE_WITH_RANDOM_32_BYTE_OR_LONGER_SECRET
+# Dedicated secret for HMAC-based NIK uniqueness. Never reuse SESSION_SECRET.
+IDENTITY_NIK_HMAC_SECRET=REPLACE_WITH_DIFFERENT_RANDOM_32_BYTE_OR_LONGER_SECRET
 BOOTSTRAP_SECRET=REPLACE_WITH_TEMPORARY_BOOTSTRAP_SECRET
 # Digiflazz-only Buyer API relay. Keep Production disabled until hosting + webhook are verified.
 NCPULSA_RELAY_URL=https://ncpulsa.my.id/digiflazz-relay.php
