@@ -2488,17 +2488,50 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         }
     }
     fun receiptFooter() {
-        // A provider/shop-specific closing message takes precedence over the generic shop footer.
-        val renderedReceipt = out.toString().lowercase(Locale.ROOT)
-        val sourceReceipt = transaction.toString().lowercase(Locale.ROOT)
+        // One shared footer policy is used by thermal, PNG, and the in-app preview.
         val footerMarkers = listOf(
             "terima kasih", "thank you", "powered by", "call center",
             "customer service", "simpan struk", "tanda bukti pembayaran"
         )
-        val hasOwnFooter = sourceReceipt.contains("\"footer\"") ||
-            sourceReceipt.contains("receipt_footer") ||
-            footerMarkers.any { renderedReceipt.contains(it) || sourceReceipt.contains(it) }
-        if (hasOwnFooter) return
+        val renderedReceipt = out.toString().lowercase(Locale.ROOT)
+        if (footerMarkers.any { renderedReceipt.contains(it) }) return
+
+        val payloads = listOfNotNull(
+            transaction,
+            transaction.optJSONObject("provider_receipt"),
+            transaction.optJSONObject("desc")
+        )
+        val footerKeys = listOf(
+            "footer", "receipt_footer", "provider_footer",
+            "closing", "closing_message", "thank_you"
+        )
+        var providerFooter = payloads.asSequence()
+            .flatMap { payload -> footerKeys.asSequence().map { key -> payload.optString(key).trim() } }
+            .firstOrNull { it.isNotBlank() && it != "null" }
+
+        if (providerFooter.isNullOrBlank()) {
+            val fields = transaction.optJSONObject("provider_receipt")?.optJSONArray("fields")
+            if (fields != null) {
+                for (index in 0 until fields.length()) {
+                    val item = fields.optJSONObject(index) ?: continue
+                    val label = item.optString("label").lowercase(Locale.ROOT)
+                    if (label.contains("footer") || label.contains("closing") || label.contains("thank")) {
+                        val value = item.optString("value").trim()
+                        if (value.isNotBlank() && value != "null") {
+                            providerFooter = value
+                            break
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!providerFooter.isNullOrBlank()) {
+            out.appendLine()
+            centered(providerFooter)
+            return
+        }
+
         out.appendLine()
         centered("Terima kasih telah menggunakan")
         centered("layanan " + shopName.ifBlank { "NC PULSA" })
@@ -2508,13 +2541,21 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         // Keep every label, including SN/REFF, in the same fixed-width label column.
         val prefix = label.padEnd(labelWidth) + " : "
         val fieldValueWidth = (width - prefix.length).coerceAtLeast(8)
-        var rest = rawValue.ifBlank { "-" }
         val lines = mutableListOf<String>()
-        while (rest.isNotEmpty()) {
-            if (rest.length <= fieldValueWidth) { lines.add(rest); break }
-            val splitAt = rest.lastIndexOf(' ', fieldValueWidth).let { if (it >= fieldValueWidth / 2) it else fieldValueWidth }
-            lines.add(rest.substring(0, splitAt).trimEnd())
-            rest = rest.substring(splitAt).trimStart()
+        val paragraphs = rawValue.ifBlank { "-" }.replace("\r\n", "\n").replace('\r', '\n').split('\n')
+        paragraphs.forEach { paragraph ->
+            var rest = paragraph
+            if (rest.isEmpty()) {
+                lines.add("")
+            } else {
+                while (rest.length > fieldValueWidth) {
+                    val candidate = rest.lastIndexOf(' ', fieldValueWidth)
+                    val splitAt = if (candidate >= fieldValueWidth / 2) candidate else fieldValueWidth
+                    lines.add(rest.substring(0, splitAt).trimEnd())
+                    rest = rest.substring(splitAt).trimStart()
+                }
+                lines.add(rest)
+            }
         }
         if (lines.isEmpty()) lines.add("-")
         out.appendLine(prefix + lines.first())
@@ -2784,6 +2825,11 @@ private fun renderReceiptPng(shopName: String, transaction: JSONObject, price: L
                 }
             } else {
                 paint.textSize = 20f
+                // Fit unusually long Unicode/provider text to the bitmap instead of clipping it.
+                val availableWidth = width - (padding * 2)
+                while (paint.measureText(line) > availableWidth && paint.textSize > 12f) {
+                    paint.textSize -= 1f
+                }
             }
             val x = if (isTokenLine) (width - paint.measureText(line)) / 2f else padding
             y += if (isTokenLine) 43f else 24f
@@ -3069,10 +3115,11 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         ) {
                             Text(
                                 previewBeforeToken,
-                                modifier = Modifier.width(IntrinsicSize.Max),
+                                modifier = Modifier.fillMaxWidth(),
                                 color = Color(0xFF303030), fontFamily = FontFamily.Monospace,
                                 fontSize = if (paperColumns >= 48) 9.sp else 10.sp,
-                                lineHeight = if (paperColumns >= 48) 12.sp else 14.sp
+                                lineHeight = if (paperColumns >= 48) 12.sp else 14.sp,
+                                softWrap = false
                             )
                             if (previewTokenLines.isNotEmpty()) {
                                 Column(
@@ -3098,11 +3145,12 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                                 }
                                 Text(
                                     previewAfterToken,
-                                    modifier = Modifier.width(IntrinsicSize.Max),
+                                    modifier = Modifier.fillMaxWidth(),
                                     color = Color(0xFF303030),
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = if (paperColumns >= 48) 9.5.sp else 11.sp,
-                                    lineHeight = if (paperColumns >= 48) 14.sp else 16.sp
+                                    lineHeight = if (paperColumns >= 48) 14.sp else 16.sp,
+                                    softWrap = false
                                 )
                             }
                         }
