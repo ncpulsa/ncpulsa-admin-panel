@@ -207,7 +207,12 @@ app.delete('/api/products',async c=>{
  const protectedRow=await c.env.DB.prepare('SELECT COUNT(*) total FROM products p WHERE EXISTS(SELECT 1 FROM transactions t WHERE t.product_id=p.id)').first<any>();
  const totalRow=await c.env.DB.prepare('SELECT COUNT(*) total FROM products').first<any>();
  const protectedCount=Number(protectedRow?.total||0),total=Number(totalRow?.total||0);
- await c.env.DB.prepare('DELETE FROM user_prices WHERE product_id IN (SELECT p.id FROM products p WHERE NOT EXISTS(SELECT 1 FROM transactions t WHERE t.product_id=p.id))').run();
+ const deletable='SELECT p.id FROM products p WHERE NOT EXISTS(SELECT 1 FROM transactions t WHERE t.product_id=p.id)';
+ await c.env.DB.batch([
+  c.env.DB.prepare('DELETE FROM user_prices WHERE product_id IN ('+deletable+')'),
+  c.env.DB.prepare('DELETE FROM user_price_product_margins WHERE product_id IN ('+deletable+')'),
+  c.env.DB.prepare('DELETE FROM price_rule_product_margins WHERE product_id IN ('+deletable+')')
+ ]);
  const result=await c.env.DB.prepare('DELETE FROM products WHERE NOT EXISTS(SELECT 1 FROM transactions t WHERE t.product_id=products.id)').run();
  const deleted=Number(result.meta.changes||0);
  await audit(c,'product.bulk_delete','products','all',{deleted,protected:protectedCount});
