@@ -6,13 +6,13 @@ const stamp=(value:string|null)=>value?new Date(value).toLocaleString('id-ID'):'
 const statusLabel=(value:string)=>value==='approved'?'Premium · Disetujui':value==='rejected'?'Ditolak':'Menunggu review';
 
 export default function IdentityVerificationPanel({request}:Props){
- const [rows,setRows]=useState<Verification[]>([]),[status,setStatus]=useState('pending'),[loading,setLoading]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [rows,setRows]=useState<Verification[]>([]),[status,setStatus]=useState('pending'),[loading,setLoading]=useState(false),[error,setError]=useState('');
  async function refresh(){setLoading(true);setError('');try{const q=new URLSearchParams({limit:'100'});if(status)q.set('status',status);const d=await request('/api/identity-verifications?'+q.toString());setRows(d.items||[]);}catch(e:any){setError(e.message||'Gagal memuat pengajuan verifikasi');}finally{setLoading(false);}}
  useEffect(()=>{refresh();},[status]);
  return <div className="panel">
   <div className="panel-head"><div><h3>Verifikasi Identitas Member</h3><p className="muted tiny">Tinjau status pengajuan dan tetapkan kelayakan Premium. Persetujuan hanya untuk identitas yang sudah diperiksa secara manual.</p></div><button className="mini-action" onClick={refresh} disabled={loading}>{loading?'Memuat…':'Muat ulang'}</button></div>
   <div className="form-grid"><label>Filter status<select value={status} onChange={e=>setStatus(e.target.value)}><option value="pending">Menunggu review</option><option value="approved">Disetujui / Premium</option><option value="rejected">Ditolak</option><option value="">Semua status</option></select></label></div>
-  {error&&<div className="alert error">{error}</div>}{notice&&<div className="alert success">{notice}</div>}
+  {error&&<div className="alert error">{error}</div>}
   <div className="alert" style={{marginTop:12}}>Catatan: halaman ini baru menampilkan metadata dan keputusan review. Foto KTP belum terhubung ke penyimpanan privat, jadi jangan menyetujui pengajuan hanya berdasarkan data di tabel ini.</div>
   {loading?<div className="center">Memuat pengajuan…</div>:!rows.length?<div className="empty">Belum ada pengajuan pada filter ini.</div>:<div className="table-wrap"><table><thead><tr><th>Member</th><th>Kontak</th><th>NIK</th><th>Status</th><th>Diajukan</th><th>Ditinjau</th><th>Catatan admin</th><th>Aksi</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}>
    <td><b>{row.name||row.username}</b><small className="muted" style={{display:'block'}}>{row.username}</small></td>
