@@ -2503,9 +2503,29 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         }
         return "-"
     }
-    fun optionalProviderField(label: String, vararg keys: String) {
+    var detailSectionStarted = false
+    fun beginDetailSection() {
+        if (detailSectionStarted) return
+        out.appendLine()
+        out.appendLine("-".repeat(width))
+        centered("RINCIAN TAGIHAN")
+        out.appendLine("-".repeat(width))
+        detailSectionStarted = true
+    }
+    fun formattedDetailValue(label: String, value: String): String {
+        return if (label in setOf("DENDA", "TAGIHAN") && value.matches(Regex("[0-9][0-9.,]*"))) {
+            val amount = value.replace(Regex("[^0-9]"), "").toLongOrNull()
+            if (amount != null) java.text.NumberFormat.getNumberInstance(Locale("id", "ID")).format(amount) else value
+        } else value
+    }
+    fun detailField(label: String, value: String) {
+        if (value.isBlank() || value == "-") return
+        beginDetailSection()
+        field(label, formattedDetailValue(label, value))
+    }
+    fun optionalDetailProviderField(label: String, vararg keys: String) {
         val value = providerValue(*keys)
-        if (value != "-") field(label, value)
+        if (value != "-") detailField(label, value)
     }
     fun providerReceiptFields() {
         val fields = transaction.optJSONObject("provider_receipt")?.optJSONArray("fields") ?: return
@@ -2515,7 +2535,6 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
             "KANTOR CABANG", "TGL EFEKTIF", "TGL EXPIRED", "NO REGISTRASI",
             "TGL REGISTRASI")
         val seen = mutableSetOf<String>()
-        var detailSectionStarted = false
         for (index in 0 until fields.length()) {
             val item = fields.optJSONObject(index) ?: continue
             val label = item.optString("label").trim().uppercase()
@@ -2523,16 +2542,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
             val isDetailField = item.optString("key").startsWith("detail_")
             if (label.isBlank() || value.isBlank() || label !in standardLabels ||
                 (!isDetailField && (printedFields.contains(label) || !seen.add(label)))) continue
-            val displayValue = if (label in setOf("DENDA", "TAGIHAN") && value.matches(Regex("[0-9][0-9.,]*"))) {
-                val amount = value.replace(Regex("[^0-9]"), "").toLongOrNull()
-                if (amount != null) java.text.NumberFormat.getNumberInstance(Locale("id", "ID")).format(amount) else value
-            } else value
-            if (!detailSectionStarted) {
-                out.appendLine()
-                centered("RINCIAN TAGIHAN")
-                detailSectionStarted = true
-            }
-            field(label, displayValue)
+            detailField(label, value)
         }
     }
     val productName = transaction.optString("product_name", "")
@@ -2619,7 +2629,11 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         field("TAGIHAN", money(receiptMoney(transaction, "bill_amount", "customer_amount")))
         optionalProviderField("PLN REFF", "pln_ref", "pln_reff", "reference_number", "pln_reference")
         field("BL/TH", receiptValue(transaction, "bill_period", "period", "periode"))
-        optionalProviderField("STD MTR", "meter_reading", "meter_start_end", "std_mtr")
+        optionalDetailProviderField("STD MTR", "meter_reading", "meter_start_end", "std_mtr")
+        optionalDetailProviderField("METER AWAL", "meter_awal", "meter_start")
+        optionalDetailProviderField("METER AKHIR", "meter_akhir", "meter_end")
+        optionalDetailProviderField("PEMAKAIAN", "usage", "pemakaian")
+        optionalDetailProviderField("DENDA", "denda", "penalty")
         providerReceiptFields()
         field("BIAYA ADM", money(receiptMoney(transaction, "admin_fee", "admin")))
         if (adminFee > 0L) field("ADMIN PPOB", receiptRupiah(adminFee))
@@ -2641,26 +2655,27 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         field("PERIODE", receiptValue(transaction, "bill_period", "period", "periode"))
         field("TAGIHAN", money(receiptMoney(transaction, "bill_amount", "customer_amount")))
         field("BIAYA ADM", money(receiptMoney(transaction, "admin_fee", "admin")))
-        optionalProviderField("ALAMAT", "alamat", "address")
-        optionalProviderField("JATUH TEMPO", "jatuh_tempo", "due_date")
-        optionalProviderField("TARIF", "tarif", "tariff")
-        optionalProviderField("JUMLAH PESERTA", "jumlah_peserta")
-        optionalProviderField("TAHUN PAJAK", "tahun_pajak")
-        optionalProviderField("KELURAHAN", "kelurahan")
-        optionalProviderField("KECAMATAN", "kecamatan")
-        optionalProviderField("KAB/KOTA", "kab_kota", "kabupaten_kota")
-        optionalProviderField("PROVINSI", "provinsi")
-        optionalProviderField("METER AWAL", "meter_awal")
-        optionalProviderField("METER AKHIR", "meter_akhir")
-        optionalProviderField("PEMAKAIAN", "usage")
-        optionalProviderField("KODE IURAN", "kode_iuran")
-        optionalProviderField("PROGRAM", "kode_program", "program")
-        optionalProviderField("KANTOR CABANG", "kantor_cabang")
-        optionalProviderField("TGL EFEKTIF", "tgl_efektif")
-        optionalProviderField("TGL EXPIRED", "tgl_expired")
-        optionalProviderField("NO REGISTRASI", "no_registrasi")
-        optionalProviderField("TGL REGISTRASI", "tanggal_registrasi")
-        optionalProviderField("NO REFERENSI", "no_ref", "reference_number")
+        optionalDetailProviderField("ALAMAT", "alamat", "address")
+        optionalDetailProviderField("JATUH TEMPO", "jatuh_tempo", "due_date")
+        optionalDetailProviderField("TARIF", "tarif", "tariff")
+        optionalDetailProviderField("JUMLAH PESERTA", "jumlah_peserta")
+        optionalDetailProviderField("TAHUN PAJAK", "tahun_pajak")
+        optionalDetailProviderField("KELURAHAN", "kelurahan")
+        optionalDetailProviderField("KECAMATAN", "kecamatan")
+        optionalDetailProviderField("KAB/KOTA", "kab_kota", "kabupaten_kota")
+        optionalDetailProviderField("PROVINSI", "provinsi")
+        optionalDetailProviderField("METER AWAL", "meter_awal", "meter_start")
+        optionalDetailProviderField("METER AKHIR", "meter_akhir", "meter_end")
+        optionalDetailProviderField("PEMAKAIAN", "usage", "pemakaian")
+        optionalDetailProviderField("DENDA", "denda", "penalty")
+        optionalDetailProviderField("KODE IURAN", "kode_iuran")
+        optionalDetailProviderField("PROGRAM", "kode_program", "program")
+        optionalDetailProviderField("KANTOR CABANG", "kantor_cabang")
+        optionalDetailProviderField("TGL EFEKTIF", "tgl_efektif")
+        optionalDetailProviderField("TGL EXPIRED", "tgl_expired")
+        optionalDetailProviderField("NO REGISTRASI", "no_registrasi")
+        optionalDetailProviderField("TGL REGISTRASI", "tanggal_registrasi")
+        optionalDetailProviderField("NO REFERENSI", "no_ref", "reference_number")
         providerReceiptFields()
         if (adminFee > 0L) field("ADMIN PPOB", receiptRupiah(adminFee))
         field("TOTAL BAYAR", receiptRupiah(finalPrice))
