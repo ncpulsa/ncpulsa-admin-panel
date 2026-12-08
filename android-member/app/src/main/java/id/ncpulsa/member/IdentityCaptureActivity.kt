@@ -422,6 +422,11 @@ class IdentityCaptureActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (!isChangingConfigurations) {
+            ktpFile?.delete()
+            selfieFile?.delete()
+            if (reviewFile !== ktpFile && reviewFile !== selfieFile) reviewFile?.delete()
+        }
         super.onDestroy()
         cameraExecutor.shutdown()
     }
