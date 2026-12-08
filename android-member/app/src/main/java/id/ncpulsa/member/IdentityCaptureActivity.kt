@@ -64,6 +64,7 @@ class IdentityCaptureActivity : ComponentActivity() {
     private lateinit var retakeButton: Button
     private lateinit var continueButton: Button
     private lateinit var retryCameraButton: Button
+    private lateinit var cameraRoot: LinearLayout
     private lateinit var cameraExecutor: ExecutorService
     private val cameraHandler = Handler(Looper.getMainLooper())
     private var cameraTimeoutRunnable: Runnable? = null
@@ -91,6 +92,7 @@ class IdentityCaptureActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         cameraExecutor = Executors.newSingleThreadExecutor()
         buildScreen()
+        showTutorial()
         checkVerificationStatus()
     }
 
@@ -109,10 +111,10 @@ class IdentityCaptureActivity : ComponentActivity() {
                     "approved" -> showExistingStatus("Akun Sudah Premium", "Identitas akun ini telah disetujui. Anda tidak perlu mengirim pengajuan lagi.")
                     "rejected" -> {
                         val note = status.optString("review_note").takeIf { it.isNotBlank() }
-                        hint.text = if (note != null) "Pengajuan sebelumnya ditolak: $note. Silakan ambil foto dan ajukan kembali." else "Pengajuan sebelumnya ditolak. Silakan ambil foto dan ajukan kembali."
-                        requestCameraAccess()
+                        showTutorial(note?.let { "Pengajuan sebelumnya ditolak: $it. Silakan ikuti panduan dan ajukan kembali." }
+                            ?: "Pengajuan sebelumnya ditolak. Silakan ikuti panduan dan ajukan kembali.")
                     }
-                    else -> requestCameraAccess()
+                    else -> showTutorial()
                 }
             } catch (_: Exception) {
                 hint.text = "Status verifikasi belum dapat diperiksa. Periksa koneksi lalu coba buka kembali."
@@ -122,6 +124,7 @@ class IdentityCaptureActivity : ComponentActivity() {
     }
 
     private fun showExistingStatus(heading: String, message: String) {
+        setContentView(cameraRoot)
         title.text = heading
         hint.text = message
         captureButton.visibility = View.GONE
@@ -129,6 +132,94 @@ class IdentityCaptureActivity : ComponentActivity() {
         continueButton.visibility = View.VISIBLE
         continueButton.text = "SELESAI"
         continueButton.setOnClickListener { finish() }
+    }
+
+
+    /**
+     * Shown before requesting camera permission. The examples are generic illustrations,
+     * not real identity documents or photos of real people.
+     */
+    private fun showTutorial(message: String? = null) {
+        val scroll = android.widget.ScrollView(this).apply {
+            fillViewport = true
+            setBackgroundColor(AndroidColor.rgb(244, 248, 250))
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(24))
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+            setBackgroundColor(AndroidColor.rgb(23, 162, 184))
+        }
+        header.addView(TextView(this).apply {
+            text = "Panduan Verifikasi Identitas"
+            setTextColor(AndroidColor.WHITE)
+            textSize = 21f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        })
+        header.addView(TextView(this).apply {
+            text = "Siapkan KTP asli dan ikuti dua contoh foto berikut sebelum kamera dibuka."
+            setTextColor(AndroidColor.WHITE)
+            textSize = 14f
+            setPadding(0, dp(8), 0, 0)
+        })
+        content.addView(header, LinearLayout.LayoutParams(-1, -2))
+        if (!message.isNullOrBlank()) {
+            content.addView(TextView(this).apply {
+                text = message
+                setTextColor(AndroidColor.rgb(130, 72, 0))
+                textSize = 13f
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                setBackgroundColor(AndroidColor.rgb(255, 242, 219))
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        }
+        content.addView(TextView(this).apply {
+            text = "1. Foto KTP"
+            setTextColor(AndroidColor.rgb(20, 39, 52))
+            textSize = 17f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+        content.addView(TextView(this).apply {
+            text = "Letakkan KTP asli mendatar. Seluruh sisi kartu, foto, dan tulisan harus masuk bingkai, fokus, tidak terpotong, serta tidak terkena pantulan cahaya."
+            setTextColor(AndroidColor.rgb(65, 78, 88))
+            textSize = 13f
+            setPadding(0, dp(5), 0, dp(10))
+        })
+        content.addView(TutorialExampleView(this, TutorialExampleView.TYPE_KTP),
+            LinearLayout.LayoutParams(-1, dp(174)))
+        content.addView(TextView(this).apply {
+            text = "2. Selfie sambil memegang KTP"
+            setTextColor(AndroidColor.rgb(20, 39, 52))
+            textSize = 17f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+        content.addView(TextView(this).apply {
+            text = "Hadapkan wajah ke kamera depan. Pegang KTP asli di samping wajah setinggi pipi, jangan menutupi wajah atau tulisan pada kartu. Wajah dan KTP harus terlihat jelas dalam satu foto."
+            setTextColor(AndroidColor.rgb(65, 78, 88))
+            textSize = 13f
+            setPadding(0, dp(5), 0, dp(10))
+        })
+        content.addView(TutorialExampleView(this, TutorialExampleView.TYPE_SELFIE),
+            LinearLayout.LayoutParams(-1, dp(200)))
+        content.addView(TextView(this).apply {
+            text = "Pastikan foto dibuat langsung melalui kamera NcPulsa. Jangan gunakan foto hasil edit atau foto KTP milik orang lain."
+            setTextColor(AndroidColor.rgb(65, 78, 88))
+            textSize = 12f
+            setPadding(0, dp(12), 0, dp(12))
+        })
+        val start = Button(this).apply {
+            text = "MULAI VERIFIKASI"
+            isAllCaps = true
+            setOnClickListener {
+                setContentView(cameraRoot)
+                requestCameraAccess()
+            }
+        }
+        content.addView(start, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(6) })
+        scroll.addView(content)
+        setContentView(scroll)
     }
 
     private fun requestCameraAccess() {
@@ -144,6 +235,7 @@ class IdentityCaptureActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(AndroidColor.rgb(12, 25, 39))
         }
+        cameraRoot = root
         // Keep header and every action button inside the safe area on gesture and 3-button navigation.
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -531,6 +623,60 @@ class IdentityCaptureActivity : ComponentActivity() {
         (findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as LinearLayout)
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+
+    /** Simple, clearly fictional visual examples for the pre-camera tutorial. */
+    class TutorialExampleView(context: android.content.Context, private val type: Int) : View(context) {
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.rgb(229, 239, 242) }
+        private val card = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.WHITE }
+        private val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.rgb(42, 62, 75) }
+        private val accent = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.rgb(23, 162, 184) }
+        private val skin = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.rgb(225, 178, 143) }
+        private val shirt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.rgb(23, 162, 184) }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), 20f, 20f, bg)
+            if (type == TYPE_KTP) {
+                val w = width * .72f
+                val h = w / 1.586f
+                val left = (width - w) / 2f
+                val top = (height - h) / 2f
+                val r = RectF(left, top, left + w, top + h)
+                canvas.drawRoundRect(r, 14f, 14f, card)
+                val photo = RectF(left + w * .07f, top + h * .20f, left + w * .32f, top + h * .82f)
+                canvas.drawRoundRect(photo, 7f, 7f, accent)
+                canvas.drawCircle(photo.centerX(), photo.top + photo.height() * .30f, photo.width() * .16f, skin)
+                canvas.drawRoundRect(RectF(photo.left + 8f, photo.top + photo.height() * .52f, photo.right - 8f, photo.bottom - 6f), 12f, 12f, shirt)
+                canvas.drawText("CONTOH KTP", left + w * .39f, top + h * .28f, textPaint(ink, 12f))
+                canvas.drawText("NIK: 0000 0000 0000 0000", left + w * .39f, top + h * .48f, textPaint(ink, 8f))
+                canvas.drawText("NAMA: CONTOH", left + w * .39f, top + h * .65f, textPaint(ink, 8f))
+                canvas.drawText("DATA ILUSTRASI", left + w * .39f, top + h * .82f, textPaint(accent, 8f))
+            } else {
+                val cx = width * .43f
+                val headY = height * .32f
+                canvas.drawOval(RectF(cx - 35f, headY - 42f, cx + 35f, headY + 42f), skin)
+                canvas.drawRoundRect(RectF(cx - 68f, headY + 38f, cx + 68f, height * .94f), 40f, 40f, shirt)
+                val ktp = RectF(width * .64f, height * .39f, width * .91f, height * .70f)
+                canvas.drawRoundRect(ktp, 8f, 8f, card)
+                canvas.drawText("KTP", ktp.centerX(), ktp.centerY(), textPaint(accent, 13f).apply { textAlign = Paint.Align.CENTER })
+                val hand = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.rgb(225, 178, 143) }
+                canvas.drawRoundRect(RectF(width * .55f, height * .56f, width * .68f, height * .64f), 12f, 12f, hand)
+                canvas.drawText("WAJAH + KTP TERLIHAT", width * .43f, height * .97f, textPaint(ink, 9f).apply { textAlign = Paint.Align.CENTER })
+            }
+        }
+
+        private fun textPaint(source: Paint, size: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = source.color
+            textSize = size * resources.displayMetrics.density
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+        }
+
+        companion object {
+            const val TYPE_KTP = 0
+            const val TYPE_SELFIE = 1
+        }
+    }
 
     class CaptureGuideView(context: android.content.Context) : View(context) {
         var mode = MODE_KTP
