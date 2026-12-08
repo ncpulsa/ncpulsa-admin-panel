@@ -2646,7 +2646,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     centered(transaction.optString("serial_number", "-").ifBlank { "-" })
     out.appendLine("-".repeat(width))
     if (adminFee > 0L) field("ADMIN PPOB", receiptRupiah(adminFee))
-    field("TOTAL HARGA", rupiah(finalPrice))
+    field("TOTAL HARGA", receiptRupiah(finalPrice))
     out.appendLine("-".repeat(width))
     centered("Harap Simpan struk ini sebagai")
     centered("tanda bukti pembayaran yang sah")
