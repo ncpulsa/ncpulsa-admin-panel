@@ -2580,6 +2580,29 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         return out.toString()
     }
 
+    val isGasOrIndiHomePostpaid = isPostpaidType && !isPlnProduct && listOf(
+        "gas", "pgn", "pertagas", "indihome", "internet"
+    ).any { productName.contains(it, ignoreCase = true) }
+    if (isGasOrIndiHomePostpaid) {
+        centered("STRUK PEMBAYARAN TAGIHAN")
+        centered(productName.uppercase())
+        out.appendLine()
+        field("NO PELANGGAN", receiptValue(transaction, "customer_no", "destination"))
+        field("NAMA", receiptValue(transaction, "customer_name", "name"))
+        field("PERIODE", receiptValue(transaction, "bill_period", "period", "periode"))
+        field("TAGIHAN", money(receiptMoney(transaction, "bill_amount", "customer_amount")))
+        field("BIAYA ADM", money(receiptMoney(transaction, "admin_fee", "admin")))
+        if (adminFee > 0L) field("ADMIN PPOB", rupiah(adminFee))
+        field("TOTAL BAYAR", rupiah(finalPrice))
+        field("STATUS", transaction.optString("status", "success").uppercase())
+        field("NO RESI", receiptValue(transaction, "provider_ref", "inquiry_ref"))
+        field("SN/REFERENSI", receiptValue(transaction, "serial_number", "reference_number"))
+        out.appendLine()
+        centered("Terima kasih telah menggunakan")
+        centered("layanan NcPulsa")
+        return out.toString()
+    }
+
     centered("STRUK PEMBELIAN")
     out.appendLine("-".repeat(width))
     field("NO RESI", transaction.optString("provider_ref", "-"))
