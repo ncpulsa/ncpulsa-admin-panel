@@ -2784,7 +2784,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     field("KETERANGAN", transaction.optString("provider_message").ifBlank { "Transaksi berhasil" })
     field("STATUS", "SUKSES")
     out.appendLine("-".repeat(width))
-    centered("-- SN/TOKEN/NO.REF --")
+    centered("RINCIAN TRANSAKSI")
     out.appendLine("-".repeat(width))
     // Keep long SN/REFF values fully visible and align wrapped lines under the value.
     field("SN/REFF", transaction.optString("serial_number", "-").ifBlank { "-" })
