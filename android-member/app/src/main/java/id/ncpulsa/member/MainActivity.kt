@@ -2470,7 +2470,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     fun centered(value: String) {
         // Never truncate long centered headings or footer text; wrap them to paper width.
         val wrapped = mutableListOf<String>()
-        value.split("\\n").forEach { paragraph ->
+        value.split("\n").forEach { paragraph ->
             var rest = paragraph
             if (rest.isEmpty()) {
                 wrapped.add("")
