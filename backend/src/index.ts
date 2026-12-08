@@ -240,7 +240,7 @@ app.patch('/api/identity-verifications/:id/decision',async c=>{
  const id=c.req.param('id'),b=await c.req.json<any>().catch(()=>({}));
  const decision=String(b.decision||''),note=String(b.note||'').trim(),admin=c.get('admin');
  if(!['approved','rejected'].includes(decision))return c.json({error:'Keputusan verifikasi harus approved atau rejected'},400);
- if(note.length>500)return c.json({error:'Catatan maksimal 500 karakter'},400);
+ if(note.length>500)return c.json({error:'Catatan maksimal 500 karakter'},400);if(decision==='rejected'&&!note)return c.json({error:'Alasan penolakan wajib diisi agar member dapat memperbaiki pengajuan.'},400);
  const current=await c.env.DB.prepare('SELECT id,user_id,status FROM member_identity_verifications WHERE id=?').bind(id).first<any>();
  if(!current)return c.json({error:'Pengajuan verifikasi tidak ditemukan'},404);
  if(current.status!=='pending')return c.json({error:'Pengajuan sudah ditinjau. Muat ulang daftar untuk melihat status terbaru.'},409);
