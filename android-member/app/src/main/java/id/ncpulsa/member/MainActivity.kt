@@ -2681,7 +2681,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         field("TOTAL BAYAR", receiptRupiah(finalPrice))
         field("STATUS", transaction.optString("status", "success").uppercase())
         field("NO RESI", receiptValue(transaction, "provider_ref", "inquiry_ref"))
-        field("SN/REFERENSI", receiptValue(transaction, "serial_number", "reference_number", "sn"))
+        field("SN/REFF", receiptValue(transaction, "serial_number", "reference_number", "sn"))
         out.appendLine()
         centered("Terima kasih telah menggunakan")
         centered("layanan NcPulsa")
@@ -2698,7 +2698,8 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     out.appendLine("-".repeat(width))
     centered("-- SN/TOKEN/NO.REF --")
     out.appendLine("-".repeat(width))
-    centered(transaction.optString("serial_number", "-").ifBlank { "-" })
+    // Keep long SN/REFF values fully visible and align wrapped lines under the value.
+    field("SN/REFF", transaction.optString("serial_number", "-").ifBlank { "-" })
     out.appendLine("-".repeat(width))
     if (adminFee > 0L) field("ADMIN PPOB", receiptRupiah(adminFee))
     field("TOTAL HARGA", receiptRupiah(finalPrice))
