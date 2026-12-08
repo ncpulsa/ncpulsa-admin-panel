@@ -4,6 +4,7 @@ import {
   requestDigiflazzPrepaid,
   requestDigiflazzPostpaidStatus,
   parseDigiflazzPayment,
+  parseDigiflazzPostpaidCustomerName,
   logDigiflazzRequest,
   reserveDigiflazzStatusCheck
 } from './digiflazz-service';
@@ -69,6 +70,13 @@ export async function reconcilePendingDigiflazzTransactions(env: Env): Promise<v
       const parsed = outcome.parsed || parseDigiflazzPayment(outcome.httpStatus, outcome.raw);
 
       if (parsed.status === 'success' || parsed.status === 'failed') {
+        if (postpaid && parsed.status === 'success') {
+          const customerName = parseDigiflazzPostpaidCustomerName(outcome.raw);
+          if (customerName) {
+            await env.DB.prepare('UPDATE postpaid_inquiries SET customer_name=?,updated_at=? WHERE paid_transaction_id=?')
+              .bind(customerName, new Date().toISOString(), tx.id).run();
+          }
+        }
         const changed = await settleTransaction(
           env.DB,
           String(tx.id),
