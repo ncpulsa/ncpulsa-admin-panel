@@ -172,16 +172,27 @@ router.post('/sync', async c => {
       const mode = existing?.pricing_mode === 'manual' ? 'manual' : 'automatic';
       const oldCost = existing ? Number(existing.cost_price) || 0 : 0;
       const oldSelling = existing ? Number(existing.selling_price) || 0 : 0;
-      // Preserve the nominal margin for automatic pricing when provider cost changes.
-      // Manual selling prices remain untouched by the SQL upsert below.
+      // Keep the existing nominal profit for both automatic and manual product prices.
+      // A provider cost increase/decrease moves the member-facing price by the same delta.
       const selling = existing
-        ? (mode === 'manual' ? oldSelling : p.price + Math.max(0, oldSelling - oldCost))
+        ? p.price + Math.max(0, oldSelling - oldCost)
         : p.price + 1000;
       statements.push(c.env.DB.prepare(`INSERT INTO products(id,provider_sku,name,category_id,brand,cost_price,selling_price,pricing_mode,status,product_type,provider_description,last_synced_at,created_at,updated_at,provider_active)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)
-        ON CONFLICT(provider_sku) DO UPDATE SET name=excluded.name,category_id=excluded.category_id,brand=excluded.brand,cost_price=excluded.cost_price,selling_price=CASE WHEN products.pricing_mode='manual' THEN products.selling_price ELSE excluded.selling_price END,product_type=excluded.product_type,provider_description=excluded.provider_description,provider_active=1,last_synced_at=excluded.last_synced_at,updated_at=excluded.updated_at`)
+        ON CONFLICT(provider_sku) DO UPDATE SET name=excluded.name,category_id=excluded.category_id,brand=excluded.brand,cost_price=excluded.cost_price,selling_price=excluded.selling_price,product_type=excluded.product_type,provider_description=excluded.provider_description,provider_active=1,last_synced_at=excluded.last_synced_at,updated_at=excluded.updated_at`)
         .bind(id,p.sku,p.name,categoryId,p.brand,p.price,selling,mode,p.active?'active':'inactive',p.type,p.description,now,now,now));
-      if (existing) updated++; else inserted++;
+      if (existing) {
+        const costDelta = p.price - oldCost;
+        // Per-member manual overrides follow the same cost delta while retaining
+        // their individual nominal margin. Clamp at provider cost to prevent losses.
+        if (costDelta !== 0) {
+          statements.push(c.env.DB.prepare(`UPDATE user_prices
+            SET selling_price=MAX(?,selling_price+?),updated_at=?
+            WHERE product_id=?`)
+            .bind(p.price,costDelta,now,id));
+        }
+        updated++;
+      } else inserted++;
     }
     for (let i = 0; i < statements.length; i += 80) await c.env.DB.batch(statements.slice(i, i + 80));
     const summary = { total: products.length, prepaid: products.filter(p => p.type === 'prepaid').length,
