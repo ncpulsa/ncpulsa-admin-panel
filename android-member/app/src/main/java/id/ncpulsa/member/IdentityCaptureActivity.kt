@@ -717,18 +717,18 @@ class IdentityCaptureActivity : ComponentActivity() {
     private fun rootLayout(): LinearLayout =
         (findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as LinearLayout)
 
-    /** Tombol kembali konsisten pada halaman panduan dan kamera verifikasi. */
+    /** Tombol panah kembali mengikuti ukuran dan gaya CategoryHeader NcPulsa. */
     private fun addBackButton(header: LinearLayout) {
         header.addView(TextView(this).apply {
-            text = "←  KEMBALI"
+            text = "←"
+            contentDescription = "Kembali"
             setTextColor(AndroidColor.WHITE)
-            textSize = 14f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(0, 0, 0, dp(12))
+            textSize = 24f
+            gravity = Gravity.CENTER
             isClickable = true
             isFocusable = true
             setOnClickListener { finish() }
-        })
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
     }
 
     private fun createTutorialSectionHeader(heading: String, subtitle: String): LinearLayout {
