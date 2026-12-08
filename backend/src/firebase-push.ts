@@ -69,7 +69,7 @@ export async function createMemberFirebaseCustomToken(env: Env, memberId: string
       claims: { ncpulsa_member: true }
     }));
   const keyBytes = Uint8Array.from(
-    atob(pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g, '')),
+    atob(pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, '')),
     ch => ch.charCodeAt(0)
   );
   const key = await crypto.subtle.importKey(
