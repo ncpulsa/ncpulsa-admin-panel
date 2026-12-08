@@ -60,6 +60,24 @@ class WorkflowTests(unittest.TestCase):
         ).fetchall()
         self.assertEqual(prices,[('p1',12500),('p2',13000)])
 
+    def test_member_override_keeps_its_margin_when_provider_cost_changes(self):
+        now='2026-12-08T00:00:00.000Z'
+        self.db.execute(
+            "INSERT INTO user_prices(id,user_id,product_id,selling_price,created_at,updated_at) VALUES('up1','u1','p1',11000,?,?)",
+            (now,now)
+        )
+        old_cost=9000
+        new_cost=10500
+        delta=new_cost-old_cost
+        self.db.execute(
+            "UPDATE user_prices SET selling_price=MAX(?,selling_price+?),updated_at=? WHERE product_id='p1'",
+            (new_cost,delta,now)
+        )
+        self.assertEqual(
+            self.db.execute("SELECT selling_price FROM user_prices WHERE user_id='u1' AND product_id='p1'").fetchone()[0],
+            12500
+        )
+
     def test_deposit_approval_credits_wallet_once(self):
         now='2026-11-22T00:04:00.000Z'
         self.db.execute("INSERT INTO deposits(id,user_id,amount,method,status,created_at,updated_at) VALUES('d1','u1',5000,'bank_transfer','pending',?,?)",(now,now))
