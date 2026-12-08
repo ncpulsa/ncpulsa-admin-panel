@@ -231,4 +231,37 @@ class WorkflowTests(unittest.TestCase):
         snapshots=self.db.execute("SELECT rule_id,markup_amount FROM price_rule_product_margins WHERE product_id='p-new' ORDER BY rule_id").fetchall()
         self.assertEqual(snapshots,[('rule-category',8000),('rule-default',5000)])
 
+    def test_member_override_margin_survives_large_cost_increase_and_decrease(self):
+        now='2026-12-08T00:05:00.000Z'
+        self.db.execute(
+            "INSERT INTO user_prices(id,user_id,product_id,selling_price,created_at,updated_at) VALUES('up-swing','u1','p1',11000,?,?)",
+            (now,now)
+        )
+        self.db.execute(
+            """INSERT OR IGNORE INTO user_price_product_margins(user_id,product_id,markup_amount,created_at,updated_at)
+               SELECT up.user_id,up.product_id,MAX(0,up.selling_price-p.cost_price),?,?
+               FROM user_prices up JOIN products p ON p.id=up.product_id""",
+            (now,now)
+        )
+        self.assertEqual(
+            self.db.execute("SELECT markup_amount FROM user_price_product_margins WHERE user_id='u1' AND product_id='p1'").fetchone()[0],
+            2000
+        )
+        # Cost rises above the old selling price: preserve margin rather than lose it at break-even.
+        self.db.execute(
+            """UPDATE user_prices SET selling_price=13000+COALESCE(
+                 (SELECT markup_amount FROM user_price_product_margins WHERE user_id=user_prices.user_id AND product_id=user_prices.product_id),
+                 MAX(0,user_prices.selling_price-9000)),updated_at=? WHERE product_id='p1'""",
+            (now,)
+        )
+        self.assertEqual(self.db.execute("SELECT selling_price FROM user_prices WHERE product_id='p1'").fetchone()[0],15000)
+        # Later cost decrease restores the same original margin.
+        self.db.execute(
+            """UPDATE user_prices SET selling_price=10000+COALESCE(
+                 (SELECT markup_amount FROM user_price_product_margins WHERE user_id=user_prices.user_id AND product_id=user_prices.product_id),
+                 MAX(0,user_prices.selling_price-13000)),updated_at=? WHERE product_id='p1'""",
+            (now,)
+        )
+        self.assertEqual(self.db.execute("SELECT selling_price FROM user_prices WHERE product_id='p1'").fetchone()[0],12000)
+
 if __name__=='__main__': unittest.main(verbosity=2)
