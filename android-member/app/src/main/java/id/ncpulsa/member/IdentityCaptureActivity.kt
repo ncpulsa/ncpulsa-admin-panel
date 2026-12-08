@@ -6,6 +6,10 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.net.Uri
+import android.text.InputType
+import android.widget.EditText
+import androidx.appcompat.app.AlertDialog
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -24,6 +28,15 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageMetadata
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -35,7 +48,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Camera-only identity capture. The KTP and selfie images stay in app-private cache;
  * this Activity deliberately does not expose a gallery picker or public storage URI.
- * Upload/metadata submission is handled only after the backend submission flow is ready.
+ * Images upload to the member-private Firebase prefix; the backend stores only the NIK HMAC and object keys.
  */
 class IdentityCaptureActivity : ComponentActivity() {
     private lateinit var previewView: PreviewView
@@ -53,6 +66,8 @@ class IdentityCaptureActivity : ComponentActivity() {
     private var reviewFile: File? = null
     private var ocrText = ""
     private var previewMode = false
+    private var submitting = false
+    private val memberToken by lazy { intent.getStringExtra(EXTRA_MEMBER_TOKEN).orEmpty() }
     private val capturing = AtomicBoolean(false)
 
     private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -250,12 +265,109 @@ class IdentityCaptureActivity : ComponentActivity() {
             startCamera()
         } else {
             selfieFile = file
-            setResult(RESULT_OK, intent.apply {
-                putExtra(EXTRA_KTP_PATH, ktpFile?.absolutePath)
-                putExtra(EXTRA_SELFIE_PATH, selfieFile?.absolutePath)
-                putExtra(EXTRA_OCR_TEXT, ocrText.take(12000))
-            })
-            finish()
+            requestNikConfirmation()
+        }
+    }
+
+    private fun requestNikConfirmation() {
+        val input = EditText(this).apply {
+            hint = "Masukkan 16 digit NIK"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(Regex("(?<!\\d)\\d{16}(?!\\d)").find(ocrText)?.value.orEmpty())
+            filters = arrayOf(android.text.InputFilter.LengthFilter(16))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Konfirmasi NIK")
+            .setMessage("Periksa NIK yang terbaca dari KTP. NIK diproses untuk mencegah satu KTP digunakan pada beberapa akun.")
+            .setView(input)
+            .setNegativeButton("BATAL", null)
+            .setPositiveButton("KIRIM PENGAJUAN", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val nik = input.text.toString().trim()
+                if (!Regex("^\\d{16}$").matches(nik)) {
+                    input.error = "NIK harus tepat 16 angka"
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                uploadAndSubmit(nik)
+            }
+        }
+        dialog.show()
+    }
+
+    private fun uploadAndSubmit(nik: String) {
+        val ktp = ktpFile ?: return
+        val selfie = selfieFile ?: return
+        if (memberToken.isBlank()) {
+            hint.text = "Sesi member tidak ditemukan. Silakan buka kembali verifikasi dari Profil."
+            return
+        }
+        if (ktp.length() <= 0 || selfie.length() <= 0 || ktp.length() > MAX_IMAGE_BYTES || selfie.length() > MAX_IMAGE_BYTES) {
+            hint.text = "Ukuran foto tidak valid atau melebihi 8 MB. Silakan ulangi pengambilan foto."
+            return
+        }
+        submitting = true
+        captureButton.isEnabled = false
+        retakeButton.isEnabled = false
+        continueButton.isEnabled = false
+        hint.text = "Mengamankan foto dan mengirim pengajuan…"
+        lifecycleScope.launch {
+            var ktpKey: String? = null
+            var selfieKey: String? = null
+            var storage: FirebaseStorage? = null
+            try {
+                val storageToken = NcPulsaApi.identityStorageToken(memberToken).getString("custom_token")
+                val app = withContext(Dispatchers.IO) {
+                    FirebaseApp.getApps(this@IdentityCaptureActivity).firstOrNull { it.name == IDENTITY_APP_NAME }
+                        ?: FirebaseApp.initializeApp(this@IdentityCaptureActivity, FirebaseApp.getInstance().options, IDENTITY_APP_NAME)
+                }
+                val auth = FirebaseAuth.getInstance(app)
+                auth.signInWithCustomToken(storageToken).await()
+                storage = FirebaseStorage.getInstance(app, STORAGE_BUCKET)
+                val uid = auth.currentUser?.uid ?: throw IllegalStateException("Sesi penyimpanan tidak valid")
+                val prefix = "identity-verifications/$uid/"
+                ktpKey = prefix + java.util.UUID.randomUUID().toString() + ".jpg"
+                selfieKey = prefix + java.util.UUID.randomUUID().toString() + ".jpg"
+                val metadata = StorageMetadata.Builder().setContentType("image/jpeg").build()
+                storage.reference.child(ktpKey!!).putFile(Uri.fromFile(ktp), metadata).await()
+                storage.reference.child(selfieKey!!).putFile(Uri.fromFile(selfie), metadata).await()
+                val result = NcPulsaApi.submitIdentityVerification(nik, ktpKey!!, selfieKey!!, memberToken)
+                hint.text = result.optString("message", "Pengajuan berhasil dikirim.")
+                title.text = "Pengajuan Terkirim"
+                captureButton.visibility = View.GONE
+                retakeButton.visibility = View.GONE
+                continueButton.visibility = View.GONE
+                ktp.delete()
+                selfie.delete()
+                ktpFile = null
+                selfieFile = null
+                reviewFile = null
+                val done = Button(this@IdentityCaptureActivity).apply {
+                    text = "SELESAI"
+                    setOnClickListener { finish() }
+                }
+                (rootLayout().getChildAt(2) as LinearLayout).addView(done, LinearLayout.LayoutParams(-1, dp(52)))
+            } catch (error: Exception) {
+                try {
+                    ktpKey?.let { storage?.reference?.child(it)?.delete()?.await() }
+                    selfieKey?.let { storage?.reference?.child(it)?.delete()?.await() }
+                } catch (_: Exception) { }
+                hint.text = error.message?.take(180) ?: "Pengajuan gagal dikirim. Periksa koneksi dan coba kembali."
+                captureButton.visibility = View.GONE
+                retakeButton.visibility = View.GONE
+                continueButton.visibility = View.VISIBLE
+                continueButton.text = "COBA LAGI"
+                continueButton.setOnClickListener { requestNikConfirmation() }
+            } finally {
+                submitting = false
+                if (!isFinishing) {
+                    captureButton.isEnabled = true
+                    retakeButton.isEnabled = true
+                    continueButton.isEnabled = true
+                }
+            }
         }
     }
 
@@ -326,6 +438,10 @@ class IdentityCaptureActivity : ComponentActivity() {
     }
 
     companion object {
+        const val EXTRA_MEMBER_TOKEN = "identity_member_token"
+        private const val IDENTITY_APP_NAME = "ncpulsa-identity-upload"
+        private const val STORAGE_BUCKET = "gs://ncpulsa-a67f6.firebasestorage.app"
+        private const val MAX_IMAGE_BYTES = 8L * 1024L * 1024L
         const val EXTRA_KTP_PATH = "identity_ktp_path"
         const val EXTRA_SELFIE_PATH = "identity_selfie_path"
         const val EXTRA_OCR_TEXT = "identity_ocr_text"
