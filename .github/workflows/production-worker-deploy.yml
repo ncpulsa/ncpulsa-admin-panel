@@ -42,6 +42,7 @@ jobs:
           set -euo pipefail
           npm run typecheck -w backend
           npm run test -w backend
+          npm run test:sql
 
       - name: Deploy NcPulsa API Worker
         env:
