@@ -206,4 +206,29 @@ class WorkflowTests(unittest.TestCase):
         row=self.db.execute("SELECT status,read_at FROM notifications WHERE id='n1'").fetchone()
         self.assertEqual(row,('queued',now))
 
+    def test_admin_product_cost_edit_preserves_margin_and_member_override(self):
+        now='2026-12-08T00:03:00.000Z'
+        self.db.execute(
+            "INSERT INTO user_prices(id,user_id,product_id,selling_price,created_at,updated_at) VALUES('up-admin','u1','p1',11000,?,?)",
+            (now,now)
+        )
+        old_cost,old_selling,next_cost=9000,10000,10500
+        next_selling=next_cost+max(0,old_selling-old_cost)
+        self.db.execute("UPDATE products SET cost_price=?,selling_price=?,updated_at=? WHERE id='p1'",(next_cost,next_selling,now))
+        self.db.execute("UPDATE user_prices SET selling_price=MAX(?,selling_price+?),updated_at=? WHERE product_id='p1'",(next_cost,next_cost-old_cost,now))
+        self.assertEqual(self.db.execute("SELECT cost_price,selling_price FROM products WHERE id='p1'").fetchone(),(10500,11500))
+        self.assertEqual(self.db.execute("SELECT selling_price FROM user_prices WHERE product_id='p1'").fetchone()[0],12500)
+
+    def test_new_product_gets_matching_shared_manual_rule_margin_snapshots(self):
+        now='2026-12-08T00:04:00.000Z'
+        self.db.execute("INSERT INTO price_rules(id,scope,markup_type,markup_value,created_at,updated_at) VALUES('rule-default','default','manual',12000,?,?)",(now,now))
+        self.db.execute("INSERT INTO price_rules(id,scope,scope_id,markup_type,markup_value,created_at,updated_at) VALUES('rule-category','category','cat','manual',15000,?,?)",(now,now))
+        self.db.execute("INSERT INTO products(id,provider_sku,name,category_id,brand,cost_price,selling_price,pricing_mode,status,created_at,updated_at) VALUES('p-new','SKU-NEW','New product','cat','Telkomsel',7000,8000,'automatic','active',?,?)",(now,now))
+        self.db.execute("""INSERT OR IGNORE INTO price_rule_product_margins(rule_id,product_id,markup_amount,created_at,updated_at)
+            SELECT pr.id,'p-new',MAX(0,pr.markup_value-7000),?,? FROM price_rules pr
+            WHERE pr.markup_type='manual' AND (pr.scope='level' OR (pr.scope='product' AND pr.scope_id='p-new')
+            OR (pr.scope='category' AND pr.scope_id='cat') OR (pr.scope='brand' AND pr.scope_id='Telkomsel') OR pr.scope='default')""",(now,now))
+        snapshots=self.db.execute("SELECT rule_id,markup_amount FROM price_rule_product_margins WHERE product_id='p-new' ORDER BY rule_id").fetchall()
+        self.assertEqual(snapshots,[('rule-category',8000),('rule-default',5000)])
+
 if __name__=='__main__': unittest.main(verbosity=2)
