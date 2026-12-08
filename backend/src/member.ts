@@ -562,9 +562,80 @@ function digiflazzPostpaidCustomerName(raw: string): string | null {
   return null;
 }
 
+function postpaidReceiptFields(raw: unknown): Array<{ key: string; label: string; value: string }> {
+  if (typeof raw !== 'string' || !raw.trim()) return [];
+  let parsed: any;
+  try { parsed = JSON.parse(raw); } catch { return []; }
+  if (Array.isArray(parsed?.receipt_fields)) {
+    return parsed.receipt_fields.filter((item: any) => item && typeof item.key === 'string' &&
+      typeof item.label === 'string' && typeof item.value === 'string' && item.value.trim()).slice(0, 32);
+  }
+  const roots: any[] = [];
+  const addTree = (value: any, depth = 0) => {
+    if (!value || typeof value !== 'object' || depth > 4) return;
+    if (Array.isArray(value)) { for (const item of value) addTree(item, depth + 1); return; }
+    roots.push(value);
+    for (const [key, child] of Object.entries(value)) {
+      if (['detail','details','data','desc','inquiry','payment'].includes(key)) addTree(child, depth + 1);
+    }
+  };
+  addTree(parsed);
+  const definitions: Array<[string, string, string[]]> = [
+    ['reference_number','REFERENSI',['pln_ref','pln_reff','pln_reference','reference_number','reference_no','no_referensi']],
+    ['meter_start','METER AWAL',['first_meter','meter_awal','meter_start','stand_meter_awal']],
+    ['meter_end','METER AKHIR',['last_meter','meter_akhir','meter_end','stand_meter_akhir']],
+    ['usage','PEMAKAIAN',['usage','pemakaian','pemakaian_kwh','jumlah_pemakaian']],
+    ['penalty','DENDA',['penalty','denda','nilai_denda']],
+    ['address','ALAMAT',['address','alamat']],
+    ['due_date','JATUH TEMPO',['due_date','jatuh_tempo','tanggal_jatuh_tempo']],
+    ['participant_count','JUMLAH PESERTA',['jumlah_peserta','participant_count']],
+    ['tax_year','TAHUN PAJAK',['tahun_pajak','tax_year']],
+    ['village','KELURAHAN',['kelurahan','village']],
+    ['district','KECAMATAN',['kecamatan','district']],
+    ['city','KAB/KOTA',['kab_kota','kabupaten_kota','city']],
+    ['province','PROVINSI',['provinsi','province']],
+    ['contribution_code','KODE IURAN',['kode_iuran','contribution_code']],
+    ['program','PROGRAM',['kode_program','program','program_code']],
+    ['branch','KANTOR CABANG',['kantor_cabang','branch_name']],
+    ['effective_date','TGL EFEKTIF',['tgl_efektif','effective_date']],
+    ['expiry_date','TGL EXPIRED',['tgl_expired','expiry_date']],
+    ['registration_number','NO REGISTRASI',['no_registrasi','registration_number']],
+    ['registration_date','TGL REGISTRASI',['tanggal_registrasi','registration_date']]
+  ];
+  const fields: Array<{key:string;label:string;value:string}> = [];
+  for (const [key,label,aliases] of definitions) {
+    for (const root of roots) {
+      const alias = aliases.find(name => root[name] !== undefined && root[name] !== null && String(root[name]).trim() !== '');
+      if (!alias) continue;
+      const value = String(root[alias]).trim().slice(0,300);
+      if (value && value !== '0' && value.toLowerCase() !== 'null') fields.push({key,label,value});
+      break;
+    }
+  }
+  const details: string[] = [];
+  for (const root of roots) {
+    const rows = Array.isArray(root.detail) ? root.detail : Array.isArray(root.details) ? root.details : [];
+    for (const item of rows) {
+      if (!item || typeof item !== 'object') continue;
+      const period = item.periode ?? item.period ?? item.bill_period;
+      const amount = item.nilai_tagihan ?? item.bill_amount ?? item.amount;
+      const penalty = item.denda ?? item.penalty;
+      const start = item.meter_awal ?? item.first_meter, end = item.meter_akhir ?? item.last_meter;
+      const parts = [period != null ? String(period) : '', amount != null ? 'Tagihan ' + String(amount) : '',
+        penalty != null ? 'Denda ' + String(penalty) : '',
+        start != null || end != null ? 'Meter ' + String(start ?? '-') + '-' + String(end ?? '-') : ''].filter(Boolean);
+      if (parts.length) details.push(parts.join(' | ').slice(0,300));
+    }
+  }
+  if (details.length) fields.push({key:'bill_details',label:'RINCIAN TAGIHAN',value:details.join('; ').slice(0,900)});
+  return fields;
+}
+
 function memberSafeTransaction(row: any) {
   if (!row) return row;
   const safe = { ...row };
+  if (safe.postpaid_raw_response) safe.provider_receipt = { fields: postpaidReceiptFields(safe.postpaid_raw_response) };
+  delete safe.postpaid_raw_response;
   if (String(safe.status || '').toLowerCase() === 'pending') {
     safe.provider_message = 'Transaksi sedang diproses. Mohon tunggu konfirmasi.';
   } else if (typeof safe.provider_message === 'string') {
@@ -579,7 +650,7 @@ function memberSafeTransaction(row: any) {
 routes.get('/transactions', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const rows = await c.env.DB.prepare('SELECT t.id,t.provider_ref,t.destination,t.selling_price,t.status,t.serial_number,t.provider_message,t.created_at,t.product_id,p.name product_name,p.product_type,pi.customer_name,pi.bill_amount,pi.admin_fee,pi.total_amount,pi.customer_amount,pi.bill_period,pi.tariff,pi.inquiry_ref FROM transactions t JOIN products p ON p.id=t.product_id LEFT JOIN postpaid_inquiries pi ON pi.paid_transaction_id=t.id WHERE t.user_id=? ORDER BY t.created_at DESC LIMIT 100').bind(member.id).all();
+  const rows = await c.env.DB.prepare('SELECT t.id,t.provider_ref,t.destination,t.selling_price,t.status,t.serial_number,t.provider_message,t.created_at,t.product_id,p.name product_name,p.product_type,pi.customer_name,pi.bill_amount,pi.admin_fee,pi.total_amount,pi.customer_amount,pi.bill_period,pi.tariff,pi.inquiry_ref,pi.raw_response postpaid_raw_response FROM transactions t JOIN products p ON p.id=t.product_id LEFT JOIN postpaid_inquiries pi ON pi.paid_transaction_id=t.id WHERE t.user_id=? ORDER BY t.created_at DESC LIMIT 100').bind(member.id).all();
   return c.json({ items: (rows.results || []).map((row: any) => memberSafeTransaction(row)) });
 });
 
@@ -1006,7 +1077,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
     .bind(c.req.param('id'), member.id).first<any>();
   if (!inquiry) return c.json({ error: 'Data inquiry tidak ditemukan.' }, 404);
   if (inquiry.paid_transaction_id) {
-    const old = await c.env.DB.prepare('SELECT t.id,t.status,t.provider_ref,t.selling_price,t.serial_number,t.provider_message,t.created_at,pi.customer_name,pi.bill_amount,pi.admin_fee,pi.total_amount,pi.customer_amount,pi.bill_period,pi.tariff,pi.inquiry_ref FROM transactions t LEFT JOIN postpaid_inquiries pi ON pi.paid_transaction_id=t.id WHERE t.id=? AND t.user_id=?')
+    const old = await c.env.DB.prepare('SELECT t.id,t.status,t.provider_ref,t.selling_price,t.serial_number,t.provider_message,t.created_at,pi.customer_name,pi.bill_amount,pi.admin_fee,pi.total_amount,pi.customer_amount,pi.bill_period,pi.tariff,pi.inquiry_ref,pi.raw_response postpaid_raw_response FROM transactions t LEFT JOIN postpaid_inquiries pi ON pi.paid_transaction_id=t.id WHERE t.id=? AND t.user_id=?')
       .bind(inquiry.paid_transaction_id, member.id).first<any>();
     return c.json({ ok: true, duplicate: true, transaction: memberSafeTransaction(old) });
   }
@@ -1076,7 +1147,17 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
   }
   if (payment.status === 'success' || payment.status === 'failed')
     await settleTransaction(c.env.DB, txId, payment.status, payment.serialNumber, payment.message, 'digiflazz_response', c.env);
-  const saved = await c.env.DB.prepare('SELECT t.id,t.status,t.provider_ref,t.selling_price,t.serial_number,t.provider_message,t.created_at,pi.customer_name,pi.bill_amount,pi.admin_fee,pi.total_amount,pi.customer_amount,pi.bill_period,pi.tariff,pi.inquiry_ref FROM transactions t LEFT JOIN postpaid_inquiries pi ON pi.paid_transaction_id=t.id WHERE t.id=?')
+  const priorReceipt = postpaidReceiptFields(inquiry.raw_response);
+  const latestReceipt = postpaidReceiptFields(raw);
+  const mergedReceipt = [...priorReceipt];
+  for (const item of latestReceipt) {
+    const at = mergedReceipt.findIndex(old => old.key === item.key);
+    if (at >= 0) mergedReceipt[at] = item;
+    else mergedReceipt.push(item);
+  }
+  await c.env.DB.prepare('UPDATE postpaid_inquiries SET raw_response=?,updated_at=? WHERE id=? AND user_id=? AND paid_transaction_id=?')
+    .bind(JSON.stringify({ receipt_fields: mergedReceipt }), new Date().toISOString(), inquiry.id, member.id, txId).run();
+  const saved = await c.env.DB.prepare('SELECT t.id,t.status,t.provider_ref,t.selling_price,t.serial_number,t.provider_message,t.created_at,pi.customer_name,pi.bill_amount,pi.admin_fee,pi.total_amount,pi.customer_amount,pi.bill_period,pi.tariff,pi.inquiry_ref,pi.raw_response postpaid_raw_response FROM transactions t LEFT JOIN postpaid_inquiries pi ON pi.paid_transaction_id=t.id WHERE t.id=?')
     .bind(txId).first<any>();
   return c.json({
     ok: true, transaction: memberSafeTransaction(saved),
@@ -1107,6 +1188,18 @@ routes.post('/postpaid/transactions/:id/check', async c => {
     const response = await requestDigiflazzPostpaidStatus(credentials, String(tx.provider_sku), String(tx.destination), String(tx.inquiry_ref || tx.provider_ref), c.env);
     await logDigiflazzRequest(c.env.DB, String(tx.inquiry_ref || tx.provider_ref), response.httpStatus, response.raw, Date.now() - started);
     const parsed = confirmedDigiflazzPayment(response.httpStatus, response.raw);
+    const statusReceipt = postpaidReceiptFields(response.raw);
+    if (statusReceipt.length) {
+      const prior = postpaidReceiptFields(tx.postpaid_raw_response);
+      const merged = [...prior];
+      for (const item of statusReceipt) {
+        const at = merged.findIndex(old => old.key === item.key);
+        if (at >= 0) merged[at] = item;
+        else merged.push(item);
+      }
+      await c.env.DB.prepare('UPDATE postpaid_inquiries SET raw_response=?,updated_at=? WHERE paid_transaction_id=? AND user_id=?')
+        .bind(JSON.stringify({ receipt_fields: merged }), new Date().toISOString(), tx.id, member.id).run();
+    }
     const confirmedCustomerName = digiflazzPostpaidCustomerName(response.raw);
     if (confirmedCustomerName) {
       await c.env.DB.prepare('UPDATE postpaid_inquiries SET customer_name=?,updated_at=? WHERE paid_transaction_id=? AND user_id=?')
@@ -1118,7 +1211,7 @@ routes.post('/postpaid/transactions/:id/check', async c => {
     await logDigiflazzRequest(c.env.DB, String(tx.inquiry_ref || tx.provider_ref), 0, 'STATUS_CHECK_NETWORK_ERROR', Date.now() - started);
     return c.json({ ok: false, status: 'pending', message: 'Status belum dapat diverifikasi. Saldo tetap ditahan.' }, 502);
   }
-  const latest = await c.env.DB.prepare('SELECT t.id,t.status,t.provider_ref,t.selling_price,t.serial_number,t.provider_message,t.created_at,pi.customer_name,pi.bill_amount,pi.admin_fee,pi.total_amount,pi.customer_amount,pi.bill_period,pi.tariff,pi.inquiry_ref FROM transactions t LEFT JOIN postpaid_inquiries pi ON pi.paid_transaction_id=t.id WHERE t.id=?')
+  const latest = await c.env.DB.prepare('SELECT t.id,t.status,t.provider_ref,t.selling_price,t.serial_number,t.provider_message,t.created_at,pi.customer_name,pi.bill_amount,pi.admin_fee,pi.total_amount,pi.customer_amount,pi.bill_period,pi.tariff,pi.inquiry_ref,pi.raw_response postpaid_raw_response FROM transactions t LEFT JOIN postpaid_inquiries pi ON pi.paid_transaction_id=t.id WHERE t.id=?')
     .bind(tx.id).first<any>();
   return c.json({ ok: true, transaction: memberSafeTransaction(latest) });
 });

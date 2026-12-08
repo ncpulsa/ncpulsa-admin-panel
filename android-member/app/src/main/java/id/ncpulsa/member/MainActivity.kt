@@ -2489,12 +2489,37 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     fun providerValue(vararg keys: String): String {
         val direct = receiptValue(transaction, *keys)
         if (direct != "-") return direct
-        val desc = transaction.optJSONObject("desc") ?: return "-"
-        return receiptValue(desc, *keys)
+        val desc = transaction.optJSONObject("desc")
+        if (desc != null) {
+            val nested = receiptValue(desc, *keys)
+            if (nested != "-") return nested
+        }
+        val providerData = transaction.optJSONObject("provider_receipt")
+        if (providerData != null) {
+            val nested = receiptValue(providerData, *keys)
+            if (nested != "-") return nested
+        }
+        return "-"
     }
     fun optionalProviderField(label: String, vararg keys: String) {
         val value = providerValue(*keys)
         if (value != "-") field(label, value)
+    }
+    fun providerReceiptFields() {
+        val fields = transaction.optJSONObject("provider_receipt")?.optJSONArray("fields") ?: return
+        val standardLabels = setOf("REFERENSI", "METER AWAL", "METER AKHIR", "PEMAKAIAN", "DENDA",
+            "ALAMAT", "JATUH TEMPO", "JUMLAH PESERTA", "TAHUN PAJAK", "KELURAHAN",
+            "KECAMATAN", "KAB/KOTA", "PROVINSI", "KODE IURAN", "PROGRAM",
+            "KANTOR CABANG", "TGL EFEKTIF", "TGL EXPIRED", "NO REGISTRASI",
+            "TGL REGISTRASI", "RINCIAN TAGIHAN")
+        val seen = mutableSetOf<String>()
+        for (index in 0 until fields.length()) {
+            val item = fields.optJSONObject(index) ?: continue
+            val label = item.optString("label").trim().uppercase()
+            val value = item.optString("value").trim()
+            if (label.isBlank() || value.isBlank() || label !in standardLabels || printedFields.contains(label) || !seen.add(label)) continue
+            field(label, value)
+        }
     }
     val productName = transaction.optString("product_name", "")
     val productType = transaction.optString("product_type", "").lowercase()
@@ -2578,10 +2603,10 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         field("NAMA", receiptValue(transaction, "customer_name", "name"))
         field("TRF/DAYA", receiptValue(transaction, "tariff", "segment_power", "power", "daya"))
         field("TAGIHAN", money(receiptMoney(transaction, "bill_amount", "customer_amount")))
-        field("PLN REFF", receiptValue(transaction, "pln_ref", "pln_reff", "reference_number", "pln_reference", "serial_number"))
+        optionalProviderField("PLN REFF", "pln_ref", "pln_reff", "reference_number", "pln_reference")
         field("BL/TH", receiptValue(transaction, "bill_period", "period", "periode"))
-        field("STD MTR", receiptValue(transaction, "meter_reading", "meter_start_end", "std_mtr"))
-        field("DENDA", money(receiptMoney(transaction, "penalty", "denda")))
+        optionalProviderField("STD MTR", "meter_reading", "meter_start_end", "std_mtr")
+        providerReceiptFields()
         field("BIAYA ADM", money(receiptMoney(transaction, "admin_fee", "admin")))
         if (adminFee > 0L) field("ADMIN PPOB", receiptRupiah(adminFee))
         field("TOTAL BAYAR", receiptRupiah(finalPrice))
@@ -2622,6 +2647,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         optionalProviderField("NO REGISTRASI", "no_registrasi")
         optionalProviderField("TGL REGISTRASI", "tanggal_registrasi")
         optionalProviderField("NO REFERENSI", "no_ref", "reference_number")
+        providerReceiptFields()
         if (adminFee > 0L) field("ADMIN PPOB", receiptRupiah(adminFee))
         field("TOTAL BAYAR", receiptRupiah(finalPrice))
         field("STATUS", transaction.optString("status", "success").uppercase())
