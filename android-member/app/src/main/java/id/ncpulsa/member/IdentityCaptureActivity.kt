@@ -1,0 +1,330 @@
+package id.ncpulsa.member
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.graphics.Color as AndroidColor
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Camera-only identity capture. The KTP and selfie images stay in app-private cache;
+ * this Activity deliberately does not expose a gallery picker or public storage URI.
+ * Upload/metadata submission is handled only after the backend submission flow is ready.
+ */
+class IdentityCaptureActivity : ComponentActivity() {
+    private lateinit var previewView: PreviewView
+    private lateinit var overlay: CaptureGuideView
+    private lateinit var title: TextView
+    private lateinit var hint: TextView
+    private lateinit var captureButton: Button
+    private lateinit var retakeButton: Button
+    private lateinit var continueButton: Button
+    private lateinit var cameraExecutor: ExecutorService
+    private var imageCapture: ImageCapture? = null
+    private var currentStep = STEP_KTP
+    private var ktpFile: File? = null
+    private var selfieFile: File? = null
+    private var reviewFile: File? = null
+    private var ocrText = ""
+    private var previewMode = false
+    private val capturing = AtomicBoolean(false)
+
+    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startCamera() else {
+            hint.text = "Izin kamera diperlukan untuk verifikasi identitas."
+            captureButton.isEnabled = false
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        cameraExecutor = Executors.newSingleThreadExecutor()
+        buildScreen()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            startCamera()
+        } else {
+            permissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun buildScreen() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(AndroidColor.rgb(12, 25, 39))
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(14))
+            setBackgroundColor(AndroidColor.rgb(23, 162, 184))
+        }
+        title = TextView(this).apply {
+            text = "Verifikasi Identitas • Foto KTP"
+            setTextColor(AndroidColor.WHITE); textSize = 19f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+        }
+        hint = TextView(this).apply {
+            text = "Letakkan KTP di dalam bingkai. Pastikan keempat sudut dan tulisan terlihat jelas."
+            setTextColor(AndroidColor.WHITE); textSize = 13f
+            setPadding(0, dp(6), 0, 0)
+        }
+        header.addView(title); header.addView(hint)
+        root.addView(header)
+
+        val cameraFrame = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        }
+        previewView = PreviewView(this).apply {
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+        overlay = CaptureGuideView(this)
+        cameraFrame.addView(previewView, FrameLayout.LayoutParams(-1, -1))
+        cameraFrame.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        root.addView(cameraFrame)
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(12), dp(18), dp(18))
+            setBackgroundColor(AndroidColor.rgb(12, 25, 39))
+        }
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+        captureButton = Button(this).apply {
+            text = "AMBIL FOTO"
+            setOnClickListener { capturePhoto() }
+        }
+        retakeButton = Button(this).apply {
+            text = "ULANGI"
+            visibility = View.GONE
+            setOnClickListener { discardPreview() }
+        }
+        continueButton = Button(this).apply {
+            text = "GUNAKAN FOTO"
+            visibility = View.GONE
+            setOnClickListener { acceptPhoto() }
+        }
+        row.addView(retakeButton, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = dp(8) })
+        row.addView(captureButton, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = dp(8) })
+        row.addView(continueButton, LinearLayout.LayoutParams(0, dp(52), 1f))
+        actions.addView(row)
+        root.addView(actions)
+        setContentView(root)
+    }
+
+    private fun startCamera() {
+        val providerFuture = ProcessCameraProvider.getInstance(this)
+        providerFuture.addListener({
+            try {
+                val provider = providerFuture.get()
+                val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                imageCapture = ImageCapture.Builder()
+                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                    .setTargetRotation(previewView.display.rotation)
+                    .build()
+                provider.unbindAll()
+                provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, imageCapture)
+            } catch (e: Exception) {
+                hint.text = "Kamera tidak dapat dibuka. Periksa izin dan coba lagi."
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun capturePhoto() {
+        val capture = imageCapture ?: return
+        if (!capturing.compareAndSet(false, true)) return
+        captureButton.isEnabled = false
+        val file = File(cacheDir, "identity_${if (currentStep == STEP_KTP) "ktp" else "selfie"}_${System.currentTimeMillis()}.jpg")
+        val options = ImageCapture.OutputFileOptions.Builder(file).build()
+        capture.takePicture(options, cameraExecutor, object : ImageCapture.OnImageSavedCallback {
+            override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                runOnUiThread {
+                    capturing.set(false)
+                    captureButton.isEnabled = true
+                    reviewFile = file
+                    previewMode = true
+                    showReview(file)
+                }
+            }
+            override fun onError(exception: ImageCaptureException) {
+                runOnUiThread {
+                    capturing.set(false)
+                    captureButton.isEnabled = true
+                    hint.text = "Foto gagal diambil. Silakan coba kembali."
+                }
+            }
+        })
+    }
+
+    private fun showReview(file: File) {
+        val bitmap = BitmapFactory.decodeFile(file.absolutePath)
+        val image = ImageView(this).apply {
+            setImageBitmap(bitmap)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(AndroidColor.BLACK)
+        }
+        val root = findViewById<LinearLayout>(android.R.id.content).getChildAt(0) as LinearLayout
+        val cameraFrame = root.getChildAt(1) as FrameLayout
+        cameraFrame.removeAllViews()
+        cameraFrame.addView(image, FrameLayout.LayoutParams(-1, -1))
+        title.text = if (currentStep == STEP_KTP) "Periksa Foto KTP" else "Periksa Foto Selfie"
+        hint.text = if (currentStep == STEP_KTP) "Pastikan tulisan dan seluruh sisi KTP terbaca sebelum melanjutkan." else "Pastikan wajah dan KTP terlihat jelas dalam satu foto."
+        captureButton.visibility = View.GONE
+        retakeButton.visibility = View.VISIBLE
+        continueButton.visibility = View.VISIBLE
+        overlay.visibility = View.GONE
+        if (currentStep == STEP_KTP) runKtpOcr(file)
+    }
+
+    private fun runKtpOcr(file: File) {
+        hint.text = "Memeriksa keterbacaan tulisan KTP…"
+        try {
+            val image = InputImage.fromFilePath(this, android.net.Uri.fromFile(file))
+            TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(image)
+                .addOnSuccessListener { result ->
+                    ocrText = result.text
+                    val nik = Regex("(?<!\\d)\\d{16}(?!\\d)").find(result.text)?.value
+                    hint.text = if (nik != null) "NIK terbaca: $nik. Periksa kembali setelah foto digunakan." else
+                        "Tulisan KTP belum terbaca otomatis. Pastikan foto tajam dan tidak silau, lalu ulangi bila perlu."
+                }
+                .addOnFailureListener {
+                    hint.text = "OCR belum berhasil membaca tulisan. Pastikan foto KTP jelas."
+                }
+        } catch (_: Exception) {
+            hint.text = "Foto tersimpan sementara. Pastikan seluruh tulisan KTP terlihat jelas."
+        }
+    }
+
+    private fun discardPreview() {
+        reviewFile?.delete()
+        reviewFile = null
+        previewMode = false
+        val root = (findViewById<LinearLayout>(android.R.id.content).getChildAt(0) as LinearLayout)
+        val frame = root.getChildAt(1) as FrameLayout
+        frame.removeAllViews()
+        frame.addView(previewView, FrameLayout.LayoutParams(-1, -1))
+        frame.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        overlay.visibility = View.VISIBLE
+        title.text = if (currentStep == STEP_KTP) "Verifikasi Identitas • Foto KTP" else "Verifikasi Identitas • Selfie + KTP"
+        hint.text = if (currentStep == STEP_KTP) "Letakkan KTP di dalam bingkai horizontal." else "Posisikan wajah di area kepala/bahu dan pegang KTP di samping wajah."
+        captureButton.visibility = View.VISIBLE
+        retakeButton.visibility = View.GONE
+        continueButton.visibility = View.GONE
+    }
+
+    private fun acceptPhoto() {
+        val file = reviewFile ?: return
+        if (currentStep == STEP_KTP) {
+            ktpFile = file
+            currentStep = STEP_SELFIE
+            discardPreviewWithoutDelete()
+            overlay.mode = CaptureGuideView.MODE_SELFIE
+            title.text = "Verifikasi Identitas • Selfie + KTP"
+            hint.text = "Foto wajah Anda sambil memegang KTP di samping wajah. Wajah dan kartu harus terlihat jelas."
+        } else {
+            selfieFile = file
+            setResult(RESULT_OK, intent.apply {
+                putExtra(EXTRA_KTP_PATH, ktpFile?.absolutePath)
+                putExtra(EXTRA_SELFIE_PATH, selfieFile?.absolutePath)
+                putExtra(EXTRA_OCR_TEXT, ocrText.take(12000))
+            })
+            finish()
+        }
+    }
+
+    private fun discardPreviewWithoutDelete() {
+        previewMode = false
+        val root = findViewById<LinearLayout>(android.R.id.content).getChildAt(0) as LinearLayout
+        val frame = root.getChildAt(1) as FrameLayout
+        frame.removeAllViews()
+        frame.addView(previewView, FrameLayout.LayoutParams(-1, -1))
+        frame.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        overlay.visibility = View.VISIBLE
+        captureButton.visibility = View.VISIBLE
+        retakeButton.visibility = View.GONE
+        continueButton.visibility = View.GONE
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        cameraExecutor.shutdown()
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    class CaptureGuideView(context: android.content.Context) : View(context) {
+        var mode = MODE_KTP
+            set(value) { field = value; invalidate() }
+        private val shade = Paint( Paint.ANTI_ALIAS_FLAG).apply { color = 0x99000000.toInt() }
+        private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.WHITE; style = Paint.Style.STROKE; strokeWidth = 3f
+        }
+        private val accent = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.rgb(23, 162, 184); style = Paint.Style.STROKE; strokeWidth = 6f
+        }
+        private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.WHITE; textSize = 34f; textAlign = Paint.Align.CENTER
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+        }
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat(); val h = height.toFloat()
+            if (mode == MODE_KTP) {
+                val rect = RectF(w * .08f, h * .32f, w * .92f, h * .68f)
+                drawFocus(canvas, rect, 28f)
+                canvas.drawText("SEJAJARKAN KTP DI SINI", w / 2, rect.bottom + 62f, label)
+            } else {
+                val face = RectF(w * .30f, h * .12f, w * .70f, h * .55f)
+                val shoulders = RectF(w * .16f, h * .42f, w * .84f, h * .91f)
+                val card = RectF(w * .61f, h * .53f, w * .94f, h * .72f)
+                canvas.drawOval(face, accent)
+                canvas.drawRoundRect(shoulders, 100f, 100f, line)
+                canvas.drawRoundRect(card, 18f, 18f, accent)
+                canvas.drawText("WAJAH", w * .5f, face.top - 18f, label)
+                canvas.drawText("KTP", card.centerX(), card.bottom + 42f, label)
+            }
+        }
+        private fun drawFocus(canvas: Canvas, rect: RectF, radius: Float) {
+            canvas.drawRoundRect(rect, radius, radius, accent)
+            val corner = 42f
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = AndroidColor.WHITE; style = Paint.Style.STROKE; strokeWidth = 5f
+            }
+            canvas.drawRoundRect(rect, radius, radius, p)
+        }
+        companion object { const val MODE_KTP = 0; const val MODE_SELFIE = 1 }
+    }
+
+    companion object {
+        const val EXTRA_KTP_PATH = "identity_ktp_path"
+        const val EXTRA_SELFIE_PATH = "identity_selfie_path"
+        const val EXTRA_OCR_TEXT = "identity_ocr_text"
+        private const val STEP_KTP = 0
+        private const val STEP_SELFIE = 1
+    }
+}
