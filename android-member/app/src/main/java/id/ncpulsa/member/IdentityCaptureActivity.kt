@@ -158,6 +158,7 @@ class IdentityCaptureActivity : ComponentActivity() {
             setPadding(dp(20), dp(20), dp(20), dp(20))
             setBackgroundColor(AndroidColor.rgb(23, 162, 184))
         }
+        addBackButton(header)
         header.addView(TextView(this).apply {
             text = "NcPulsa  •  VERIFIKASI MEMBER"
             setTextColor(AndroidColor.WHITE)
@@ -260,6 +261,7 @@ class IdentityCaptureActivity : ComponentActivity() {
             setPadding(dp(20), dp(18), dp(20), dp(18))
             setBackgroundColor(AndroidColor.rgb(23, 162, 184))
         }
+        addBackButton(header)
         header.addView(TextView(this).apply {
             text = "NcPulsa  •  VERIFIKASI MEMBER"
             setTextColor(AndroidColor.WHITE)
@@ -338,6 +340,7 @@ class IdentityCaptureActivity : ComponentActivity() {
             setPadding(dp(20), dp(18), dp(20), dp(14))
             setBackgroundColor(AndroidColor.rgb(23, 162, 184))
         }
+        addBackButton(header)
         title = TextView(this).apply {
             text = "Verifikasi Identitas • Foto KTP"
             setTextColor(AndroidColor.WHITE); textSize = 19f
@@ -713,6 +716,20 @@ class IdentityCaptureActivity : ComponentActivity() {
 
     private fun rootLayout(): LinearLayout =
         (findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0) as LinearLayout)
+
+    /** Tombol kembali konsisten pada halaman panduan dan kamera verifikasi. */
+    private fun addBackButton(header: LinearLayout) {
+        header.addView(TextView(this).apply {
+            text = "←  KEMBALI"
+            setTextColor(AndroidColor.WHITE)
+            textSize = 14f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(0, 0, 0, dp(12))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { finish() }
+        })
+    }
 
     private fun createTutorialSectionHeader(heading: String, subtitle: String): LinearLayout {
         return LinearLayout(this).apply {
