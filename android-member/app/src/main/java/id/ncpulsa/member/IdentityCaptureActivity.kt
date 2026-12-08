@@ -199,8 +199,12 @@ class IdentityCaptureActivity : ComponentActivity() {
             textSize = 13f
             setPadding(0, dp(5), 0, dp(10))
         })
-        content.addView(TutorialExampleView(this, TutorialExampleView.TYPE_KTP),
-            LinearLayout.LayoutParams(-1, dp(174)))
+        content.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ktp)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+            contentDescription = "Contoh foto KTP yang benar dan salah"
+        }, LinearLayout.LayoutParams(-1, dp(174)))
         content.addView(TextView(this).apply {
             text = "2. Selfie sambil memegang KTP"
             setTextColor(AndroidColor.rgb(20, 39, 52))
@@ -213,8 +217,12 @@ class IdentityCaptureActivity : ComponentActivity() {
             textSize = 13f
             setPadding(0, dp(5), 0, dp(10))
         })
-        content.addView(TutorialExampleView(this, TutorialExampleView.TYPE_SELFIE),
-            LinearLayout.LayoutParams(-1, dp(200)))
+        content.addView(ImageView(this).apply {
+            setImageResource(R.drawable.selfi_ktp)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+            contentDescription = "Contoh foto selfie sambil memegang KTP yang benar dan salah"
+        }, LinearLayout.LayoutParams(-1, dp(200)))
         content.addView(TextView(this).apply {
             text = "Pastikan foto dibuat langsung melalui kamera NcPulsa. Jangan gunakan foto hasil edit atau foto KTP milik orang lain."
             setTextColor(AndroidColor.rgb(65, 78, 88))
@@ -294,8 +302,12 @@ class IdentityCaptureActivity : ComponentActivity() {
             textSize = 14f
             setPadding(0, dp(7), 0, dp(12))
         })
-        content.addView(TutorialExampleView(this, TutorialExampleView.TYPE_SELFIE),
-            LinearLayout.LayoutParams(-1, dp(210)))
+        content.addView(ImageView(this).apply {
+            setImageResource(R.drawable.selfi_ktp)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            adjustViewBounds = true
+            contentDescription = "Contoh foto selfie sambil memegang KTP yang benar dan salah"
+        }, LinearLayout.LayoutParams(-1, dp(210)))
         content.addView(TextView(this).apply {
             text = "Gunakan KTP yang sama dengan foto tahap pertama. Setelah selfie, Anda dapat meninjau foto sebelum mengirim pengajuan."
             setTextColor(AndroidColor.rgb(65, 78, 88))
