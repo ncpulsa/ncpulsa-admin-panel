@@ -291,7 +291,7 @@ class IdentityCaptureActivity : ComponentActivity() {
             setImageResource(R.drawable.selfi_ktp)
             scaleType = ImageView.ScaleType.FIT_CENTER
             adjustViewBounds = true
-            contentDescription = "Contoh foto selfie sambil memegang KTP yang benar dan salah"
+            contentDescription = "Panduan contoh foto selfie sambil memegang KTP"
         }, LinearLayout.LayoutParams(-1, dp(210)))
         content.addView(TextView(this).apply {
             text = "Gunakan KTP yang sama dengan foto tahap pertama. Setelah selfie, Anda dapat meninjau foto sebelum mengirim pengajuan."
