@@ -2549,6 +2549,10 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         val value = providerValue(*keys)
         if (value != "-") detailField(label, value)
     }
+    fun optionalProviderField(label: String, vararg keys: String) {
+        val value = providerValue(*keys)
+        if (value != "-") field(label, value)
+    }
     fun providerReceiptFields() {
         val fields = transaction.optJSONObject("provider_receipt")?.optJSONArray("fields") ?: return
         val standardLabels = setOf("REFERENSI", "METER", "METER AWAL", "METER AKHIR", "PEMAKAIAN", "DENDA", "TAGIHAN", "PERIODE",
