@@ -1,0 +1,48 @@
+# Verifikasi Identitas Member NcPulsa
+
+## Status implementasi
+
+Fondasi database, HMAC NIK, status member, review admin, dan entitlement produk sudah ada pada branch fitur. Pengajuan identitas belum boleh diaktifkan atau dipublikasikan sebagai fitur siap pakai.
+
+## Aturan bisnis
+
+- Status verifikasi identitas terpisah dari `users.level` (`user`, `reseller`, `agen`).
+- Hanya status `approved` yang memperoleh entitlement Premium.
+- Satu NIK hanya dapat terikat ke satu akun NcPulsa. Database menegakkan keunikan `nik_hash`.
+- NIK mentah tidak boleh ditulis ke D1, log, audit log, analytics, maupun pesan error. Simpan HMAC dengan secret khusus dan hanya empat digit terakhir untuk tampilan admin.
+- Produk hanya diwajibkan verifikasi jika `requires_identity_verification=1`; default tetap 0.
+- Pemeriksaan entitlement wajib dilakukan server-side saat quote prabayar, inquiry pascabayar, dan pembayaran pascabayar.
+- Penolakan admin wajib menyertakan alasan yang aman dan tidak boleh memuat NIK lengkap.
+
+## Penyimpanan foto dan alur kamera yang wajib sebelum rilis
+
+Firebase project aplikasi saat ini mengiklankan bucket `ncpulsa-a67f6.firebasestorage.app` di `google-services.json`. Namun SDK Storage, custom-token flow untuk sesi member NcPulsa, rules bucket, dan akses foto admin belum tersedia pada baseline repository ini.
+
+Jangan mengunggah foto KTP menggunakan URL publik, Firebase download token permanen, atau aturan Storage yang membolehkan semua pengguna membaca semua file.
+
+Implementasi berikut harus diselesaikan bersama:
+1. Kamera depan aplikasi mengambil satu foto selfie sambil member memegang KTP; tidak menyediakan pemilih galeri/file.
+2. Batasi tipe file ke JPEG/PNG, ukuran maksimum, dan validasi konten di server; jangan mempercayai nama file atau MIME dari klien.
+3. Backend menerbitkan Firebase custom token berumur pendek setelah memvalidasi sesi member. UID Firebase harus dipetakan ke ID member yang tervalidasi.
+4. Firebase Storage rules hanya mengizinkan UID tersebut menulis ke prefix miliknya sendiri dan melarang member membaca file milik akun lain.
+5. Admin melihat foto melalui endpoint backend yang mengautentikasi izin `users.manage`; gunakan URL bertanda tangan singkat atau proxy privat, bukan URL publik.
+6. Saat submit, backend memeriksa object key sesuai prefix akun, menghitung HMAC NIK, dan menyimpan metadata ke D1 dalam transaksi/operasi yang aman.
+7. OCR hanya membantu ekstraksi dan review data. OCR bukan bukti keaslian KTP atau kecocokan Dukcapil.
+8. Sediakan kebijakan retensi, penghapusan foto, audit akses, dan prosedur jika NIK terlanjur terkait akun yang salah.
+
+## Konfigurasi rahasia
+
+Tambahkan secret Worker `IDENTITY_NIK_HMAC_SECRET` yang acak, minimal 32 karakter, berbeda dari `SESSION_SECRET`. Jangan commit nilai secret. Secret yang hilang harus membuat pengajuan identitas gagal secara tertutup (fail closed).
+
+## Checklist sebelum mengaktifkan produk
+
+- [ ] Firebase Storage bucket aktif dan kebijakan biaya/kuota telah diperiksa.
+- [ ] Firebase Storage security rules diuji untuk akses lintas akun (harus ditolak).
+- [ ] Custom-token flow diuji untuk login password dan Google member.
+- [ ] Admin dapat melihat foto tanpa membuat URL publik permanen.
+- [ ] OCR dan kamera diuji di beberapa perangkat Android.
+- [ ] Uji NIK duplikat lintas akun, resubmit setelah ditolak, dan persetujuan admin.
+- [ ] Backend typecheck, test, Android build, dan review keamanan lulus.
+- [ ] Mapping lima penyedia e-wallet diverifikasi per SKU sebelum flag produk diaktifkan.
+- [ ] Migrasi dan deploy produksi hanya setelah persetujuan eksplisit.
+
