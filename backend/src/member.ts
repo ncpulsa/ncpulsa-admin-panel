@@ -507,14 +507,15 @@ routes.get('/products', async c => {
              OR pr.scope='default'
           ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END
           LIMIT 1) = 'manual'
-        THEN (SELECT pr.markup_value FROM price_rules pr
-          WHERE (pr.scope='level' AND pr.level=u.level)
+        THEN p.cost_price + COALESCE((SELECT rpm.markup_amount FROM price_rule_product_margins rpm
+          JOIN price_rules pr ON pr.id=rpm.rule_id
+          WHERE rpm.product_id=p.id AND ((pr.scope='level' AND pr.level=u.level)
              OR (pr.scope='product' AND pr.scope_id=p.id)
              OR (pr.scope='category' AND pr.scope_id=p.category_id)
              OR (pr.scope='brand' AND pr.scope_id=p.brand)
-             OR pr.scope='default'
+             OR pr.scope='default')
           ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END
-          LIMIT 1)
+          LIMIT 1),0)
         ELSE p.selling_price
       END)
     ) AS selling_price,
@@ -727,7 +728,11 @@ export async function memberQuote(db: D1Database, userId: string, productId: str
   if (rule) {
     if (rule.markup_type === 'fixed') price = Number(row.cost_price) + Number(rule.markup_value);
     else if (rule.markup_type === 'percent') price = Math.ceil(Number(row.cost_price) * (1 + Number(rule.markup_value) / 100));
-    else if (rule.markup_type === 'manual') price = Number(rule.markup_value);
+    else if (rule.markup_type === 'manual') {
+      const margin = await db.prepare('SELECT markup_amount FROM price_rule_product_margins WHERE rule_id=? AND product_id=?')
+        .bind(rule.id, productId).first<any>();
+      price = Number(row.cost_price) + Number(margin?.markup_amount ?? Math.max(0, Number(rule.markup_value) - Number(row.cost_price)));
+    }
   }
   if (!Number.isSafeInteger(price) || price < Number(row.cost_price)) throw new Error('Aturan harga menghasilkan harga tidak valid.');
   return { product: row, cost: Number(row.cost_price), selling: price };
