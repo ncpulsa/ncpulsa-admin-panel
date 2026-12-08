@@ -181,6 +181,15 @@ router.post('/sync', async c => {
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)
         ON CONFLICT(provider_sku) DO UPDATE SET name=excluded.name,category_id=excluded.category_id,brand=excluded.brand,cost_price=excluded.cost_price,selling_price=excluded.selling_price,product_type=excluded.product_type,provider_description=excluded.provider_description,provider_active=1,last_synced_at=excluded.last_synced_at,updated_at=excluded.updated_at`)
         .bind(id,p.sku,p.name,categoryId,p.brand,p.price,selling,mode,p.active?'active':'inactive',p.type,p.description,now,now,now));
+      // Initialize margin snapshots for newly matching manual rules. Existing snapshots
+      // are deliberately not overwritten when provider cost changes.
+      statements.push(c.env.DB.prepare(`INSERT OR IGNORE INTO price_rule_product_margins(rule_id,product_id,markup_amount,created_at,updated_at)
+        SELECT pr.id,?,MAX(0,pr.markup_value-?),?,? FROM price_rules pr
+        WHERE pr.markup_type='manual' AND (pr.scope='level' OR
+          (pr.scope='product' AND pr.scope_id=?) OR
+          (pr.scope='category' AND pr.scope_id=?) OR
+          (pr.scope='brand' AND pr.scope_id=?) OR pr.scope='default')`)
+        .bind(id,p.price,now,now,id,categoryId,p.brand));
       if (existing) {
         const costDelta = p.price - oldCost;
         // Per-member manual overrides follow the same cost delta while retaining
