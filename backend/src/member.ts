@@ -203,6 +203,17 @@ routes.get('/auth/me', async c => {
   return c.json({ member: safeMember(member) });
 });
 
+// Status verifikasi identitas terpisah dari level reseller/agen.
+routes.get('/identity-verification', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const row = await c.env.DB.prepare('SELECT status,nik_last4,submitted_at,reviewed_at,review_note FROM member_identity_verifications WHERE user_id=?')
+    .bind(member.id).first<any>();
+  return c.json({ status: row?.status || 'not_submitted', premium: row?.status === 'approved',
+    nik_last4: row?.nik_last4 || null, submitted_at: row?.submitted_at || null,
+    reviewed_at: row?.reviewed_at || null, review_note: row?.review_note || null });
+});
+
 async function memberReferralCode(db: D1Database, memberId: string): Promise<string> {
   const current = await db.prepare('SELECT referral_code FROM users WHERE id=?').bind(memberId).first<{ referral_code: string | null }>();
   if (current?.referral_code) return current.referral_code;
@@ -817,6 +828,10 @@ export async function memberQuote(db: D1Database, userId: string, productId: str
       AND NOT EXISTS(SELECT 1 FROM provider_product_health h WHERE h.provider_sku=p.provider_sku AND h.status IN ('gangguan','stok_habis'))`)
     .bind(userId, productId).first<any>();
   if (!row || !row.provider_sku) throw new Error('Produk tidak tersedia untuk transaksi Digiflazz API.');
+  if (Number(row.requires_identity_verification || 0) === 1) {
+    const verification = await db.prepare('SELECT status FROM member_identity_verifications WHERE user_id=?').bind(userId).first<{status:string}>();
+    if (verification?.status !== 'approved') throw new Error('Produk e-wallet ini hanya dapat dibeli oleh member Premium. Silakan verifikasi identitas terlebih dahulu.');
+  }
   const custom = await db.prepare('SELECT selling_price FROM user_prices WHERE user_id=? AND product_id=?')
     .bind(userId, productId).first<any>();
   if (custom) {
@@ -1111,6 +1126,11 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
     const old = await c.env.DB.prepare('SELECT t.id,t.status,t.provider_ref,t.selling_price,t.serial_number,t.provider_message,t.created_at,pi.customer_name,pi.bill_amount,pi.admin_fee,pi.total_amount,pi.customer_amount,pi.bill_period,pi.tariff,pi.inquiry_ref,pi.raw_response postpaid_raw_response FROM transactions t LEFT JOIN postpaid_inquiries pi ON pi.paid_transaction_id=t.id WHERE t.id=? AND t.user_id=?')
       .bind(inquiry.paid_transaction_id, member.id).first<any>();
     return c.json({ ok: true, duplicate: true, transaction: memberSafeTransaction(old) });
+  }
+  const gatedProduct = await c.env.DB.prepare('SELECT requires_identity_verification FROM products WHERE id=?').bind(inquiry.product_id).first<any>();
+  if (Number(gatedProduct?.requires_identity_verification || 0) === 1) {
+    const verification = await c.env.DB.prepare('SELECT status FROM member_identity_verifications WHERE user_id=?').bind(member.id).first<{status:string}>();
+    if (verification?.status !== 'approved') return c.json({ error: 'Produk e-wallet ini hanya dapat dibeli oleh member Premium. Silakan verifikasi identitas terlebih dahulu.' }, 403);
   }
   if (inquiry.status !== 'success' || !inquiry.expires_at || Date.parse(inquiry.expires_at) <= Date.now())
     return c.json({ error: 'Tagihan belum valid atau sudah kedaluwarsa. Silakan lakukan inquiry ulang.' }, 409);
