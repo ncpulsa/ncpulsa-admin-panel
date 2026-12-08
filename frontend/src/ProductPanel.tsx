@@ -22,7 +22,7 @@ const rupiah = (value: unknown) => 'Rp ' + Number(value || 0).toLocaleString('id
 type Product = {
   id: string; provider_sku?: string; name: string; category_id: string; brand?: string;
   cost_price: number; selling_price: number; pricing_mode: string; status: string;
-  product_type: string; last_synced_at?: string; provider_active?: number;
+  product_type: string; requires_identity_verification?: number; last_synced_at?: string; provider_active?: number;
   availability_status?: 'normal' | 'gangguan' | 'stok_habis' | 'tidak_diketahui' | null;
   availability_message?: string | null; availability_checked_at?: string | null; availability_stock?: number | null;
 };
@@ -45,7 +45,7 @@ export default function ProductPanel() {
   const [message, setMessage] = useState('');
   const [summary, setSummary] = useState<any>(null);
   const [editing, setEditing] = useState<Product | null>(null);
-  const [editForm, setEditForm] = useState({ name: '', brand: '', cost_price: '', selling_price: '', pricing_mode: 'automatic', status: 'active' });
+  const [editForm, setEditForm] = useState({ name: '', brand: '', cost_price: '', selling_price: '', pricing_mode: 'automatic', status: 'active', requires_identity_verification: false });
 
   async function refresh() {
     setLoading(true); setMessage('');
@@ -101,7 +101,7 @@ export default function ProductPanel() {
   const openEdit = (p: Product) => {
     setEditing(p);
     setEditForm({ name: p.name || '', brand: p.brand || '', cost_price: String(p.cost_price ?? 0),
-      selling_price: String(p.selling_price ?? 0), pricing_mode: p.pricing_mode || 'automatic', status: p.status || 'active' });
+      selling_price: String(p.selling_price ?? 0), pricing_mode: p.pricing_mode || 'automatic', status: p.status || 'active', requires_identity_verification: Number(p.requires_identity_verification || 0) === 1 });
   };
   async function saveEdit() {
     if (!editing) return;
@@ -111,7 +111,7 @@ export default function ProductPanel() {
         method: 'PATCH',
         body: JSON.stringify({ name: editForm.name.trim(), brand: editForm.brand.trim(),
           cost_price: Number(editForm.cost_price), selling_price: Number(editForm.selling_price),
-          pricing_mode: editForm.pricing_mode, status: editForm.status })
+          pricing_mode: editForm.pricing_mode, status: editForm.status, requires_identity_verification: editForm.requires_identity_verification })
       });
       setEditing(null); setMessage('Perubahan produk berhasil disimpan.'); await refresh();
     } catch (e: any) { setMessage(e.message); }
@@ -224,7 +224,7 @@ export default function ProductPanel() {
                 <td>{categoryNumbers.get(p.category_id) ? `#${categoryNumbers.get(p.category_id)}` : '—'}</td>
                 <td>{categoryNames.get(p.category_id) || '—'}</td>
                 <td>{p.brand || '—'}</td>
-                <td>{p.product_type === 'postpaid' ? 'Pascabayar' : 'Prabayar'}</td>
+                <td>{p.product_type === 'postpaid' ? 'Pascabayar' : 'Prabayar'}{Number(p.requires_identity_verification || 0) === 1 && <small style={{ display: 'block' }}>Khusus Premium</small>}</td>
                 <td>{rupiah(p.cost_price)}</td>
                 <td>{rupiah(p.selling_price)}<small style={{ display: 'block' }}>{p.pricing_mode === 'manual' ? 'Manual' : 'Otomatis'}</small></td>
                 <td>{rupiah(Number(p.selling_price) - Number(p.cost_price))}</td>
@@ -271,7 +271,7 @@ export default function ProductPanel() {
           <label>Harga modal<input type="number" min="0" value={editForm.cost_price} onChange={e => setEditForm({ ...editForm, cost_price: e.target.value })}/></label>
           <label>Harga jual<input type="number" min="0" value={editForm.selling_price} onChange={e => setEditForm({ ...editForm, selling_price: e.target.value })}/></label>
           <label>Mode harga<select value={editForm.pricing_mode} onChange={e => setEditForm({ ...editForm, pricing_mode: e.target.value })}><option value="automatic">Otomatis</option><option value="manual">Manual</option></select></label>
-          <label>Status<select value={editForm.status} onChange={e => setEditForm({ ...editForm, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
+          <label>Status<select value={editForm.status} onChange={e => setEditForm({ ...editForm, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>\n          <label className="checkbox-label"><input type="checkbox" checked={editForm.requires_identity_verification} onChange={e => setEditForm({ ...editForm, requires_identity_verification: e.target.checked })}/> Wajib verifikasi identitas (khusus member Premium)</label>
         </div>
         <div className="product-modal-actions"><button className="secondary" disabled={saving} onClick={() => setEditing(null)}>Batal</button><button className="primary" disabled={saving || !editForm.name.trim()} onClick={saveEdit}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button></div>
       </section>
