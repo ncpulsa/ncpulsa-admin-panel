@@ -98,10 +98,7 @@ class IdentityCaptureActivity : ComponentActivity() {
 
     private fun checkVerificationStatus() {
         if (memberToken.isBlank()) {
-            setContentView(cameraRoot)
-            title.text = "Verifikasi Identitas"
-            hint.text = "Sesi member tidak ditemukan. Silakan login kembali."
-            captureButton.isEnabled = false
+            showTutorial("Sesi member tidak ditemukan. Silakan login kembali sebelum memulai verifikasi.", allowStart = false)
             return
         }
         lifecycleScope.launch {
@@ -118,10 +115,9 @@ class IdentityCaptureActivity : ComponentActivity() {
                     else -> showTutorial()
                 }
             } catch (_: Exception) {
-                setContentView(cameraRoot)
-                title.text = "Verifikasi Identitas"
-                hint.text = "Status verifikasi belum dapat diperiksa. Periksa koneksi lalu coba buka kembali."
-                captureButton.isEnabled = false
+                // Keep the tutorial visible when the status endpoint is temporarily unavailable.
+                // The member can still proceed; submission will report any session/API issue clearly.
+                showTutorial("Status verifikasi belum dapat diperiksa karena koneksi bermasalah. Periksa koneksi; panduan tetap dapat dibaca.")
             }
         }
     }
@@ -142,7 +138,7 @@ class IdentityCaptureActivity : ComponentActivity() {
      * Shown before requesting camera permission. The examples are generic illustrations,
      * not real identity documents or photos of real people.
      */
-    private fun showTutorial(message: String? = null) {
+    private fun showTutorial(message: String? = null, allowStart: Boolean = true) {
         val scroll = android.widget.ScrollView(this).apply {
             setFillViewport(true)
             setBackgroundColor(AndroidColor.rgb(244, 248, 250))
@@ -221,9 +217,16 @@ class IdentityCaptureActivity : ComponentActivity() {
         val start = Button(this).apply {
             text = "MULAI VERIFIKASI"
             isAllCaps = true
+            isEnabled = allowStart
+            text = if (allowStart) "MULAI VERIFIKASI" else "TUTUP"
             setOnClickListener {
-                setContentView(cameraRoot)
-                requestCameraAccess()
+                if (!allowStart) {
+                    finish()
+                } else {
+                    setContentView(cameraRoot)
+                    // Wait until PreviewView is attached and measured before binding CameraX.
+                    previewView.post { requestCameraAccess() }
+                }
             }
         }
         content.addView(start, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(6) })
@@ -275,8 +278,9 @@ class IdentityCaptureActivity : ComponentActivity() {
         }
         previewView = PreviewView(this).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
-            // TextureView is the initial path; some vendor camera stacks need SurfaceView fallback.
-            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            // Prefer CameraX's SurfaceView path for reliable device preview; fall back to TextureView below.
+            implementationMode = PreviewView.ImplementationMode.PERFORMANCE
+            setBackgroundColor(AndroidColor.BLACK)
         }
         previewView.previewStreamState.observe(this) { state ->
             if (state == PreviewView.StreamState.STREAMING) {
@@ -327,7 +331,7 @@ class IdentityCaptureActivity : ComponentActivity() {
             setOnClickListener {
                 retryCameraButton.visibility = View.GONE
                 usingPerformanceFallback = false
-                previewView.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                previewView.implementationMode = PreviewView.ImplementationMode.PERFORMANCE
                 startCamera()
             }
         }
@@ -367,10 +371,11 @@ class IdentityCaptureActivity : ComponentActivity() {
                     if (previewView.previewStreamState.value != PreviewView.StreamState.STREAMING && !isFinishing) {
                         if (!usingPerformanceFallback) {
                             usingPerformanceFallback = true
-                            hint.text = "Menyesuaikan mode kamera untuk perangkat ini…"
+                            hint.text = "Menyesuaikan mode tampilan kamera…"
                             try {
                                 provider.unbindAll()
-                                previewView.implementationMode = PreviewView.ImplementationMode.PERFORMANCE
+                                // TextureView is a compatibility fallback for devices with SurfaceView issues.
+                                previewView.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                                 previewView.post { startCamera() }
                             } catch (fallbackError: Exception) {
                                 showCameraError(fallbackError)
