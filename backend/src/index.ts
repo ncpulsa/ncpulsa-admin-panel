@@ -250,8 +250,12 @@ app.get('/api/identity-verifications/:id/photo/:kind',async c=>{
   const url='https://storage.googleapis.com/storage/v1/b/'+encodeURIComponent(bucket)+'/o/'+encodeURIComponent(objectKey)+'?alt=media';
   const photo=await fetch(url,{headers:{Authorization:'Bearer '+accessToken}});
   if(!photo.ok){console.error('IDENTITY_PHOTO_READ_FAILED',photo.status);return c.json({error:'Foto belum dapat dibuka dari penyimpanan privat'},502);}
+  const bytes=await photo.arrayBuffer();
+  if(bytes.byteLength<4||bytes.byteLength>8*1024*1024)return c.json({error:'Ukuran foto verifikasi tidak valid'},415);
+  const signature=new Uint8Array(bytes.slice(0,2)),tail=new Uint8Array(bytes.slice(-2));
+  if(signature[0]!==0xff||signature[1]!==0xd8||tail[0]!==0xff||tail[1]!==0xd9)return c.json({error:'Berkas verifikasi bukan JPEG yang valid'},415);
   await audit(c,'identity_verification.photo_view','member_identity_verification',id,{kind});
-  return new Response(photo.body,{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff'}});
+  return new Response(bytes,{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff'}});
  }catch(error){
   console.error('IDENTITY_PHOTO_PROXY_FAILED',error instanceof Error?error.message:'unknown');
   return c.json({error:'Foto verifikasi belum dapat dibuka'},503);
