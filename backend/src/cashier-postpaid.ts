@@ -30,6 +30,28 @@ function paymentState(httpStatus: number, raw: string) {
   if (httpStatus >= 200 && httpStatus < 300) return parseDigiflazzPayment(httpStatus, raw);
   return { status: 'unknown' as const, serialNumber: null, message: 'HTTP provider ' + httpStatus, data: null };
 }
+export function isSamePostpaidBillSnapshot(
+  current: {
+    status: string; customerName: string | null; billAmount: number | null;
+    adminFee: number | null; totalAmount: number | null; providerCost: number | null;
+    billPeriod: string | null; tariff: string | null;
+  },
+  saved: {
+    customer_name: string | null; bill_amount: number | null; admin_fee: number | null;
+    total_amount: number | null; provider_cost: number | null; bill_period: string | null;
+    tariff: string | null;
+  }
+): boolean {
+  return current.status === 'success' &&
+    current.customerName === saved.customer_name &&
+    current.billAmount !== null && current.billAmount === Number(saved.bill_amount) &&
+    current.adminFee !== null && current.adminFee === Number(saved.admin_fee) &&
+    current.totalAmount !== null && current.totalAmount === Number(saved.total_amount) &&
+    current.providerCost !== null && current.providerCost === Number(saved.provider_cost) &&
+    (current.billPeriod || null) === (saved.bill_period || null) &&
+    (current.tariff || null) === (saved.tariff || null);
+}
+
 function inquiryStatusForSale(status: string): 'paid' | 'failed' | 'pending' | 'unknown' {
   if (status === 'success') return 'paid';
   if (status === 'failed' || status === 'pending') return status;
@@ -205,15 +227,7 @@ app.post('/postpaid/inquiries/:id/pay', requireCashierPermission('cashier.sell')
     return c.json({ error: 'Verifikasi ulang tagihan gagal. Penawaran dibatalkan; cek tagihan kembali. Pembayaran tidak dikirim.' }, 502);
   }
   const verified = providerState(verification.httpStatus, verification.raw);
-  const sameBill =
-    verified.status === 'success' &&
-    verified.customerName === inquiry.customer_name &&
-    Number(verified.billAmount) === Number(inquiry.bill_amount) &&
-    Number(verified.adminFee) === Number(inquiry.admin_fee) &&
-    Number(verified.totalAmount) === Number(inquiry.total_amount) &&
-    Number(verified.providerCost) === Number(inquiry.provider_cost) &&
-    String(verified.billPeriod || '') === String(inquiry.bill_period || '') &&
-    String(verified.tariff || '') === String(inquiry.tariff || '');
+  const sameBill = isSamePostpaidBillSnapshot(verified, inquiry);
   if (!sameBill) {
     await c.env.DB.batch([
       c.env.DB.prepare("UPDATE cashier_quotes SET status='cancelled' WHERE id=? AND status='open'")
