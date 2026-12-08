@@ -139,16 +139,20 @@ class IdentityCaptureActivity : ComponentActivity() {
      * not real identity documents or photos of real people.
      */
     private fun showTutorial(message: String? = null, allowStart: Boolean = true) {
-        val scroll = android.widget.ScrollView(this).apply {
-            setFillViewport(true)
+        val screen = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setBackgroundColor(AndroidColor.rgb(244, 248, 250))
         }
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(screen) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
-        ViewCompat.requestApplyInsets(scroll)
+        ViewCompat.requestApplyInsets(screen)
+        val scroll = android.widget.ScrollView(this).apply {
+            setFillViewport(true)
+            setBackgroundColor(AndroidColor.rgb(244, 248, 250))
+        }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(24))
@@ -178,7 +182,7 @@ class IdentityCaptureActivity : ComponentActivity() {
             textSize = 14f
             setPadding(0, dp(8), 0, 0)
         })
-        content.addView(header, LinearLayout.LayoutParams(-1, -2))
+        screen.addView(header, LinearLayout.LayoutParams(-1, -2))
         if (!message.isNullOrBlank()) {
             content.addView(TextView(this).apply {
                 text = message
@@ -237,21 +241,26 @@ class IdentityCaptureActivity : ComponentActivity() {
         }
         content.addView(start, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(6) })
         scroll.addView(content)
-        setContentView(scroll)
+        screen.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(screen)
     }
 
     /** Petunjuk khusus setelah foto KTP diterima, sebelum kamera depan dibuka. */
     private fun showSelfieTutorial() {
-        val scroll = android.widget.ScrollView(this).apply {
-            setFillViewport(true)
+        val screen = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setBackgroundColor(AndroidColor.rgb(244, 248, 250))
         }
-        ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(screen) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
-        ViewCompat.requestApplyInsets(scroll)
+        ViewCompat.requestApplyInsets(screen)
+        val scroll = android.widget.ScrollView(this).apply {
+            setFillViewport(true)
+            setBackgroundColor(AndroidColor.rgb(244, 248, 250))
+        }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(24))
@@ -281,7 +290,7 @@ class IdentityCaptureActivity : ComponentActivity() {
             textSize = 14f
             setPadding(0, dp(8), 0, 0)
         })
-        content.addView(header, LinearLayout.LayoutParams(-1, -2))
+        screen.addView(header, LinearLayout.LayoutParams(-1, -2))
         content.addView(createTutorialSectionHeader("PANDUAN SELFIE + KTP", "Gunakan KTP yang sama dengan tahap pertama"), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
         content.addView(TextView(this).apply {
             text = "1. Kamera depan akan terbuka. Hadapkan wajah ke kamera dan pastikan wajah terlihat utuh.\n2. Pegang KTP asli yang sama di samping pipi, jangan menutupi wajah, foto pada kartu, atau tulisan KTP.\n3. Pastikan wajah dan seluruh bagian penting KTP terlihat jelas, tidak buram, dan tidak silau.\n4. Ambil foto ketika wajah dan KTP sudah berada dalam satu bingkai."
@@ -311,7 +320,8 @@ class IdentityCaptureActivity : ComponentActivity() {
         }
         content.addView(openCamera, LinearLayout.LayoutParams(-1, dp(56)))
         scroll.addView(content)
-        setContentView(scroll)
+        screen.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(screen)
     }
 
     private fun requestCameraAccess() {
