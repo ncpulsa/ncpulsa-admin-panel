@@ -2468,8 +2468,24 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
     val out = StringBuilder()
     val printedFields = mutableSetOf<String>()
     fun centered(value: String) {
-        val text = value.take(width)
-        out.appendLine(" ".repeat(((width - text.length) / 2).coerceAtLeast(0)) + text)
+        // Never truncate long centered headings or footer text; wrap them to paper width.
+        val wrapped = mutableListOf<String>()
+        value.split("\\n").forEach { paragraph ->
+            var rest = paragraph
+            if (rest.isEmpty()) {
+                wrapped.add("")
+            } else {
+                while (rest.length > width) {
+                    val splitAt = rest.lastIndexOf(' ', width).let { if (it > 0) it else width }
+                    wrapped.add(rest.substring(0, splitAt).trimEnd())
+                    rest = rest.substring(splitAt).trimStart()
+                }
+                wrapped.add(rest)
+            }
+        }
+        wrapped.forEach { line ->
+            out.appendLine(" ".repeat(((width - line.length) / 2).coerceAtLeast(0)) + line)
+        }
     }
     fun field(label: String, rawValue: String) {
         printedFields.add(label.trim().uppercase())
@@ -2685,7 +2701,7 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         field("SN/REFF", receiptValue(transaction, "serial_number", "reference_number", "sn"))
         out.appendLine()
         centered("Terima kasih telah menggunakan")
-        centered("layanan NcPulsa")
+        centered("layanan " + shopName.ifBlank { "toko Anda" })
         return out.toString()
     }
 
