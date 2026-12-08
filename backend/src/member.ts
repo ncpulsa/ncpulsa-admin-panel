@@ -236,8 +236,8 @@ routes.post('/identity-verification', async c => {
   if (!validKey(ktpKey) || !validKey(selfieKey) || ktpKey === selfieKey) {
     return c.json({ error: 'Berkas foto verifikasi tidak valid. Silakan ambil foto kembali.' }, 400);
   }
-  const existing = await c.env.DB.prepare('SELECT status FROM member_identity_verifications WHERE user_id=?')
-    .bind(member.id).first<{status:string}>();
+  const existing = await c.env.DB.prepare('SELECT status,nik_hash FROM member_identity_verifications WHERE user_id=?')
+    .bind(member.id).first<{status:string;nik_hash:string}>();
   if (existing?.status === 'pending') return c.json({ error: 'Pengajuan identitas Anda masih menunggu pemeriksaan admin.' }, 409);
   if (existing?.status === 'approved') return c.json({ error: 'Identitas akun ini sudah disetujui sebagai Premium.' }, 409);
   let hashed: {hash:string;last4:string};
@@ -245,6 +245,9 @@ routes.post('/identity-verification', async c => {
     hashed = await hashIdentityNIK(body?.nik, String(c.env.IDENTITY_NIK_HMAC_SECRET || ''));
   } catch (error) {
     return c.json({ error: error instanceof Error ? error.message : 'NIK tidak valid.' }, 400);
+  }
+  if (existing?.status === 'rejected' && existing.nik_hash !== hashed.hash) {
+    return c.json({ error: 'Pengajuan ulang harus menggunakan NIK yang sama dengan pengajuan sebelumnya. Jika NIK sebelumnya salah, hubungi admin NcPulsa.' }, 409);
   }
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
