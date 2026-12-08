@@ -2542,7 +2542,15 @@ private fun formatThermalReceipt(shopName: String, transaction: JSONObject, pric
         val prefix = label.padEnd(labelWidth) + " : "
         val fieldValueWidth = (width - prefix.length).coerceAtLeast(8)
         val lines = mutableListOf<String>()
-        val paragraphs = rawValue.ifBlank { "-" }.replace("\r\n", "\n").replace('\r', '\n').split('\n')
+        // Provider payloads sometimes include the field label inside serial_number.
+        // Strip repeated SN/REFF prefixes so the formatter prints the label only once.
+        val displayValue = if (label.trim().equals("SN/REFF", ignoreCase = true)) {
+            rawValue.replace(
+                Regex("^(?:\\s*SN\\s*/\\s*REFF\\s*[:：-]\\s*)+", RegexOption.IGNORE_CASE),
+                ""
+            ).trim().ifBlank { "-" }
+        } else rawValue
+        val paragraphs = displayValue.ifBlank { "-" }.replace("\r\n", "\n").replace('\r', '\n').split('\n')
         paragraphs.forEach { paragraph ->
             var rest = paragraph
             if (rest.isEmpty()) {
