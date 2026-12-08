@@ -719,8 +719,10 @@ export async function memberQuote(db: D1Database, userId: string, productId: str
     .bind(userId, productId).first<any>();
   if (custom) {
     const price = Number(custom.selling_price);
-    if (!Number.isSafeInteger(price) || price < Number(row.cost_price)) throw new Error('Harga khusus produk tidak valid.');
-    return { product: row, cost: Number(row.cost_price), selling: price };
+    // Ignore stale legacy overrides below current provider cost and continue
+    // through the same rule/product fallback used by the member catalog.
+    if (Number.isSafeInteger(price) && price >= Number(row.cost_price))
+      return { product: row, cost: Number(row.cost_price), selling: price };
   }
   const rule = await db.prepare(`SELECT * FROM price_rules WHERE (scope='level' AND level=?) OR (scope='product' AND scope_id=?) OR (scope='category' AND scope_id=?) OR (scope='brand' AND scope_id=?) OR scope='default' ORDER BY CASE scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END LIMIT 1`)
     .bind(row.level, productId, row.category_id, row.brand || '').first<any>();
