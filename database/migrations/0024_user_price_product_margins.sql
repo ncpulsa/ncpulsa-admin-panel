@@ -14,4 +14,5 @@ CREATE INDEX IF NOT EXISTS idx_user_price_product_margins_product
 INSERT OR IGNORE INTO user_price_product_margins(user_id, product_id, markup_amount, created_at, updated_at)
 SELECT up.user_id, up.product_id, MAX(0, up.selling_price - p.cost_price), datetime('now'), datetime('now')
 FROM user_prices up
-JOIN products p ON p.id = up.product_id;
+JOIN products p ON p.id = up.product_id
+WHERE up.selling_price >= p.cost_price;
