@@ -44,6 +44,16 @@ jobs:
           npm run test -w backend
           npm run test:sql
 
+      - name: Verify production pricing migrations are present
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          RESULT="$(npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "SELECT CASE WHEN COUNT(*)=2 THEN 'pricing_migrations_ready' ELSE 'pricing_migrations_missing' END AS status FROM sqlite_master WHERE type='table' AND name IN ('price_rule_product_margins','user_price_product_margins');")"
+          printf '%s\\n' "$RESULT"
+          grep -q 'pricing_migrations_ready' <<< "$RESULT"
+
       - name: Deploy NcPulsa API Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
