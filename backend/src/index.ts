@@ -1,4 +1,4 @@
-import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret,isAllowedAppOrigin} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import transactionAdminRoutes from './transaction-admin';import {notifyMember,sendBroadcastPush} from './firebase-push';
+import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret,isAllowedAppOrigin} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import transactionAdminRoutes from './transaction-admin';import {notifyMember,sendBroadcastPush,createFirebaseStorageReadAccessToken} from './firebase-push';
 // Automatic order retries remain disabled; scheduled status reconciliation only checks the original Digiflazz ref_id.
 import {reconcilePendingDigiflazzTransactions} from './digiflazz-auto-recheck';
 import {generateGeminiContent} from './gemini-support';
@@ -235,6 +235,27 @@ app.get('/api/identity-verifications',async c=>{
   WHERE (?='' OR v.status=?) ORDER BY CASE v.status WHEN 'pending' THEN 0 WHEN 'rejected' THEN 1 ELSE 2 END,v.submitted_at DESC LIMIT ?`)
   .bind(status,status,limit).all<any>();
  return c.json({items:rows.results||[]});
+});
+app.get('/api/identity-verifications/:id/photo/:kind',async c=>{
+ const id=c.req.param('id'),kind=c.req.param('kind');
+ if(!['ktp','selfie'].includes(kind))return c.json({error:'Jenis foto tidak valid'},400);
+ const row=await c.env.DB.prepare('SELECT user_id,capture_object_key,selfie_object_key FROM member_identity_verifications WHERE id=?').bind(id).first<any>();
+ if(!row)return c.json({error:'Pengajuan verifikasi tidak ditemukan'},404);
+ const objectKey=kind==='ktp'?row.capture_object_key:row.selfie_object_key;
+ const prefix='identity-verifications/'+String(row.user_id)+'/';
+ if(typeof objectKey!=='string'||!objectKey.startsWith(prefix)||!c.env.FIREBASE_STORAGE_BUCKET)return c.json({error:'Foto verifikasi belum tersedia'},404);
+ try{
+  const accessToken=await createFirebaseStorageReadAccessToken(c.env);
+  const bucket=String(c.env.FIREBASE_STORAGE_BUCKET).replace(/^gs:\/\//,'').trim();
+  const url='https://storage.googleapis.com/storage/v1/b/'+encodeURIComponent(bucket)+'/o/'+encodeURIComponent(objectKey)+'?alt=media';
+  const photo=await fetch(url,{headers:{Authorization:'Bearer '+accessToken}});
+  if(!photo.ok){console.error('IDENTITY_PHOTO_READ_FAILED',photo.status);return c.json({error:'Foto belum dapat dibuka dari penyimpanan privat'},502);}
+  await audit(c,'identity_verification.photo_view','member_identity_verification',id,{kind});
+  return new Response(photo.body,{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff'}});
+ }catch(error){
+  console.error('IDENTITY_PHOTO_PROXY_FAILED',error instanceof Error?error.message:'unknown');
+  return c.json({error:'Foto verifikasi belum dapat dibuka'},503);
+ }
 });
 app.patch('/api/identity-verifications/:id/decision',async c=>{
  const id=c.req.param('id'),b=await c.req.json<any>().catch(()=>({}));
