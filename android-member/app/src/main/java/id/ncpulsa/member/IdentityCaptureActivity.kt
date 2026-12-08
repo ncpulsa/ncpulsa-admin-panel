@@ -11,6 +11,8 @@ import android.text.InputType
 import android.widget.EditText
 import android.app.AlertDialog
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -58,7 +60,11 @@ class IdentityCaptureActivity : ComponentActivity() {
     private lateinit var captureButton: Button
     private lateinit var retakeButton: Button
     private lateinit var continueButton: Button
+    private lateinit var retryCameraButton: Button
     private lateinit var cameraExecutor: ExecutorService
+    private val cameraHandler = Handler(Looper.getMainLooper())
+    private var cameraTimeoutRunnable: Runnable? = null
+    private var usingPerformanceFallback = false
     private var imageCapture: ImageCapture? = null
     private var currentStep = STEP_KTP
     private var ktpFile: File? = null
@@ -157,7 +163,21 @@ class IdentityCaptureActivity : ComponentActivity() {
         }
         previewView = PreviewView(this).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
+            // TextureView is the initial path; some vendor camera stacks need SurfaceView fallback.
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+        previewView.previewStreamState.observe(this) { state ->
+            if (state == PreviewView.StreamState.STREAMING) {
+                cameraTimeoutRunnable?.let(cameraHandler::removeCallbacks)
+                cameraTimeoutRunnable = null
+                captureButton.isEnabled = true
+                retryCameraButton.visibility = View.GONE
+                hint.text = if (currentStep == STEP_KTP) {
+                    "Letakkan KTP di dalam bingkai. Pastikan keempat sudut dan tulisan terlihat jelas."
+                } else {
+                    "Posisikan wajah dan pegang KTP di samping wajah."
+                }
+            }
         }
         overlay = CaptureGuideView(this)
         cameraFrame.addView(previewView, FrameLayout.LayoutParams(-1, -1))
@@ -189,31 +209,89 @@ class IdentityCaptureActivity : ComponentActivity() {
         row.addView(captureButton, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = dp(8) })
         row.addView(continueButton, LinearLayout.LayoutParams(0, dp(52), 1f))
         actions.addView(row)
+        retryCameraButton = Button(this).apply {
+            text = "COBA LAGI BUKA KAMERA"
+            visibility = View.GONE
+            setOnClickListener {
+                retryCameraButton.visibility = View.GONE
+                usingPerformanceFallback = false
+                previewView.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                startCamera()
+            }
+        }
+        actions.addView(retryCameraButton, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            topMargin = dp(8)
+        })
         root.addView(actions)
         setContentView(root)
     }
 
     private fun startCamera() {
+        if (isFinishing || previewMode) return
+        captureButton.isEnabled = false
+        retryCameraButton.visibility = View.GONE
+        hint.text = "Membuka kamera…"
+        val selector = if (currentStep == STEP_SELFIE) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
             try {
                 val provider = providerFuture.get()
-                val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
-                imageCapture = ImageCapture.Builder()
-                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
-                    .setTargetRotation(previewView.display.rotation)
+                if (!provider.hasCamera(selector)) {
+                    throw IllegalStateException(if (currentStep == STEP_SELFIE) "Kamera depan tidak tersedia." else "Kamera belakang tidak tersedia.")
+                }
+                val preview = Preview.Builder().build().also {
+                    it.setSurfaceProvider(previewView.surfaceProvider)
+                }
+                val capture = ImageCapture.Builder()
+                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                    .setTargetRotation(previewView.display?.rotation ?: windowManager.defaultDisplay.rotation)
                     .build()
                 provider.unbindAll()
-                val selector = if (currentStep == STEP_SELFIE) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-                provider.bindToLifecycle(this, selector, preview, imageCapture)
+                provider.bindToLifecycle(this, selector, preview, capture)
+                imageCapture = capture
+
+                cameraTimeoutRunnable?.let(cameraHandler::removeCallbacks)
+                cameraTimeoutRunnable = Runnable {
+                    if (previewView.previewStreamState.value != PreviewView.StreamState.STREAMING && !isFinishing) {
+                        if (!usingPerformanceFallback) {
+                            usingPerformanceFallback = true
+                            hint.text = "Menyesuaikan mode kamera untuk perangkat ini…"
+                            try {
+                                provider.unbindAll()
+                                previewView.implementationMode = PreviewView.ImplementationMode.PERFORMANCE
+                                previewView.post { startCamera() }
+                            } catch (fallbackError: Exception) {
+                                showCameraError(fallbackError)
+                            }
+                        } else {
+                            showCameraError(IllegalStateException("Preview kamera belum mengirim gambar."))
+                        }
+                    }
+                }.also { cameraHandler.postDelayed(it, 6000L) }
             } catch (e: Exception) {
-                hint.text = "Kamera tidak dapat dibuka. Periksa izin dan coba lagi."
+                showCameraError(e)
             }
         }, ContextCompat.getMainExecutor(this))
     }
 
+    private fun showCameraError(error: Exception) {
+        imageCapture = null
+        captureButton.isEnabled = false
+        retryCameraButton.visibility = View.VISIBLE
+        val detail = error.localizedMessage?.takeIf { it.isNotBlank() }?.take(110)
+        hint.text = if (detail != null) {
+            "Kamera belum dapat menampilkan gambar ($detail). Tekan COBA LAGI."
+        } else {
+            "Kamera belum dapat menampilkan gambar. Periksa izin kamera lalu tekan COBA LAGI."
+        }
+    }
+
     private fun capturePhoto() {
-        val capture = imageCapture ?: return
+        val capture = imageCapture
+        if (capture == null) {
+            showCameraError(IllegalStateException("Kamera belum siap."))
+            return
+        }
         if (!capturing.compareAndSet(false, true)) return
         captureButton.isEnabled = false
         val file = File(cacheDir, "identity_${if (currentStep == STEP_KTP) "ktp" else "selfie"}_${System.currentTimeMillis()}.jpg")
@@ -432,6 +510,8 @@ class IdentityCaptureActivity : ComponentActivity() {
             selfieFile?.delete()
             if (reviewFile !== ktpFile && reviewFile !== selfieFile) reviewFile?.delete()
         }
+        cameraTimeoutRunnable?.let(cameraHandler::removeCallbacks)
+        cameraTimeoutRunnable = null
         super.onDestroy()
         cameraExecutor.shutdown()
     }
