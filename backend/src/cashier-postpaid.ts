@@ -44,10 +44,10 @@ export function isSamePostpaidBillSnapshot(
 ): boolean {
   return current.status === 'success' &&
     current.customerName === saved.customer_name &&
-    current.billAmount !== null && current.billAmount === Number(saved.bill_amount) &&
-    current.adminFee !== null && current.adminFee === Number(saved.admin_fee) &&
-    current.totalAmount !== null && current.totalAmount === Number(saved.total_amount) &&
-    current.providerCost !== null && current.providerCost === Number(saved.provider_cost) &&
+    current.billAmount !== null && saved.bill_amount !== null && current.billAmount === Number(saved.bill_amount) &&
+    current.adminFee !== null && saved.admin_fee !== null && current.adminFee === Number(saved.admin_fee) &&
+    current.totalAmount !== null && saved.total_amount !== null && current.totalAmount === Number(saved.total_amount) &&
+    current.providerCost !== null && saved.provider_cost !== null && current.providerCost === Number(saved.provider_cost) &&
     (current.billPeriod || null) === (saved.bill_period || null) &&
     (current.tariff || null) === (saved.tariff || null);
 }
