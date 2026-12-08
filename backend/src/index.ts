@@ -26,7 +26,7 @@ app.get('/api/public/catalog',async c=>{
      SELECT CASE
        WHEN pr.markup_type='fixed' THEN COALESCE(p.cost_price,0)+pr.markup_value
        WHEN pr.markup_type='percent' THEN -CAST(-(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)) AS INTEGER)
-       WHEN pr.markup_type='manual' THEN pr.markup_value
+       WHEN pr.markup_type='manual' THEN p.cost_price+COALESCE((SELECT rpm.markup_amount FROM price_rule_product_margins rpm WHERE rpm.rule_id=pr.id AND rpm.product_id=p.id),MAX(0,pr.markup_value-p.cost_price))
        ELSE p.selling_price
      END
      FROM price_rules pr
@@ -258,7 +258,15 @@ app.post('/api/pricing/rules',async c=>{
   :scope==='level'
    ?c.env.DB.prepare("DELETE FROM price_rules WHERE scope='level' AND level=?").bind(level)
    :c.env.DB.prepare("DELETE FROM price_rules WHERE scope=? AND scope_id=?").bind(scope,scopeId);
- await c.env.DB.batch([remove,c.env.DB.prepare('INSERT INTO price_rules(id,scope,scope_id,level,markup_type,markup_value,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').bind(id,scope,scopeId||null,level||null,type,value,now,now)]);
+ await c.env.DB.batch([
+  remove,
+  c.env.DB.prepare('INSERT INTO price_rules(id,scope,scope_id,level,markup_type,markup_value,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').bind(id,scope,scopeId||null,level||null,type,value,now,now),
+  c.env.DB.prepare('DELETE FROM price_rule_product_margins WHERE rule_id NOT IN (SELECT id FROM price_rules)'),
+  ...(type==='manual' ? [c.env.DB.prepare(`INSERT OR IGNORE INTO price_rule_product_margins(rule_id,product_id,markup_amount,created_at,updated_at)
+    SELECT ?,p.id,MAX(0,?-p.cost_price),?,? FROM products p
+    WHERE (?='level' OR (?='product' AND p.id=?) OR (?='category' AND p.category_id=?) OR (?='brand' AND p.brand=?) OR ?='default')`)
+    .bind(id,value,now,now,scope,scope,scopeId,scope,scopeId,scope,scopeId,scope)] : [])
+ ]);
  await audit(c,'pricing.rule_saved','price_rule',id,{scope,scope_id:scopeId||null,level:level||null,markup_type:type,markup_value:value});
  return c.json({ok:true,id});
 });
@@ -270,7 +278,7 @@ async function quotePrice(db:D1Database,userId:string,productId:string){
  if(custom){const customPrice=Number(custom.selling_price);if(Number.isSafeInteger(customPrice)&&customPrice>=Number(row.cost_price))return {cost_price:Number(row.cost_price),selling_price:customPrice,source:'user_override',product:row};}
  const rule=await db.prepare(`SELECT * FROM price_rules WHERE (scope='level' AND level=?) OR (scope='product' AND scope_id=?) OR (scope='category' AND scope_id=?) OR (scope='brand' AND scope_id=?) OR scope='default' ORDER BY CASE scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END LIMIT 1`).bind(row.level,productId,row.category_id,row.brand||'').first<any>();
  let price=Number(row.selling_price);
- if(rule){if(rule.markup_type==='fixed')price=Number(row.cost_price)+Number(rule.markup_value);else if(rule.markup_type==='percent')price=Math.ceil(Number(row.cost_price)*(1+Number(rule.markup_value)/100));else if(rule.markup_type==='manual')price=Number(rule.markup_value);}else if(row.pricing_mode==='manual'){price=Number(row.selling_price);}
+ if(rule){if(rule.markup_type==='fixed')price=Number(row.cost_price)+Number(rule.markup_value);else if(rule.markup_type==='percent')price=Math.ceil(Number(row.cost_price)*(1+Number(rule.markup_value)/100));else if(rule.markup_type==='manual'){const margin=await db.prepare('SELECT markup_amount FROM price_rule_product_margins WHERE rule_id=? AND product_id=?').bind(rule.id,productId).first<any>();price=Number(row.cost_price)+Number(margin?.markup_amount??Math.max(0,Number(rule.markup_value)-Number(row.cost_price)));}}else if(row.pricing_mode==='manual'){price=Number(row.selling_price);}
  if(!Number.isSafeInteger(price))throw new Error('Aturan harga menghasilkan harga tidak valid');
  // Never sell below provider cost: invalid legacy markup is safely clamped to break-even.
  price=Math.max(Number(row.cost_price),price);
