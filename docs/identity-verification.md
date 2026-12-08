@@ -66,5 +66,8 @@ Tambahkan secret Worker `IDENTITY_NIK_HMAC_SECRET` yang acak, minimal 32 karakte
 - Foto selfie memakai kamera depan, panduan kepala/bahu, serta kotak kecil untuk posisi KTP di samping wajah.
 - Kedua tahap memakai CameraX, pratinjau foto, dan aksi ulangi/gunakan foto. Tidak ada pemilih galeri.
 - ML Kit Text Recognition dijalankan pada foto KTP untuk membantu membaca teks dan mendeteksi pola NIK 16 digit. Hasil OCR bukan validasi Dukcapil atau bukti keaslian dokumen; admin tetap harus memeriksa foto.
-- File hasil foto disimpan sementara di cache privat aplikasi. **Belum ada upload atau pengajuan ke backend dari layar ini.** Integrasi Firebase Storage, pengiriman metadata yang tervalidasi server, tampilan foto privat di panel admin, dan penghapusan file sementara setelah upload sukses masih menjadi pekerjaan berikutnya.
+- Foto KTP dan selfie kini diunggah ke prefix privat Firebase Storage memakai Firebase custom token 10 menit yang UID-nya berasal dari sesi member di backend. Aplikasi meminta member memeriksa/mengonfirmasi 16 digit NIK sebelum mengirim pengajuan; backend menyimpan HMAC NIK, empat digit terakhir, dan dua object key, bukan NIK mentah.
+- Pengajuan pending/approved tidak dapat dikirim ulang. Pengajuan rejected dapat diajukan ulang; keunikan HMAC mencegah NIK yang sama digunakan akun lain.
+- Panel admin kini memiliki review foto KTP + selfie melalui proxy backend berizin `users.manage`; tombol setujui/tolak aktif setelah kedua foto berhasil dimuat. Akses foto dicatat di audit log.
+- Integrasi source ini belum berarti layanan aktif: D1 migration `0025`, Worker binding `FIREBASE_STORAGE_BUCKET`, secret `IDENTITY_NIK_HMAC_SECRET`, service account Firebase + Storage Object Viewer, dan `firebase.storage.rules` harus dikonfigurasi/dideploy serta diuji sebelum digunakan.
 - Jangan mengaktifkan gate Premium atau menyatakan verifikasi aktif hanya berdasarkan layar kamera/OCR ini.
