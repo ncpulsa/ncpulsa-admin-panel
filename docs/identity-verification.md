@@ -54,7 +54,7 @@ Super Admin dapat mengatur `IDENTITY_NIK_HMAC_SECRET` dari menu **Sistem → Ver
 - [ ] OCR dan kamera diuji di beberapa perangkat Android.
 - [ ] Uji NIK duplikat lintas akun, resubmit setelah ditolak, dan persetujuan admin.
 - [ ] Backend typecheck, test, Android build, dan review keamanan lulus.
-- [ ] Mapping lima penyedia e-wallet diverifikasi per SKU sebelum flag produk diaktifkan.
+- [ ] Cocokkan hasil sinkronisasi Digiflazz per SKU untuk DANA, OVO, GoPay, ShopeePay, dan LinkAja sebelum aktivasi produksi. Sinkronisasi kini otomatis memberi flag gate pada brand provider yang cocok persis dan kategori eksplisit E-Wallet/E-Money/Dompet Digital/Uang Elektronik; flag aktif tidak dihapus oleh sinkronisasi berikutnya.
 - [ ] Migrasi dan deploy produksi hanya setelah persetujuan eksplisit.
 
 
