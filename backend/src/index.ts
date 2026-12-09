@@ -253,7 +253,7 @@ app.get('/api/identity-verifications/:id/photo/:kind',async c=>{
   if(bytes.byteLength<4||bytes.byteLength>8*1024*1024)return c.json({error:'Ukuran foto verifikasi tidak valid'},415);
   const signature=new Uint8Array(bytes.slice(0,3));
   if(signature[0]!==0xff||signature[1]!==0xd8||signature[2]!==0xff)return c.json({error:'Berkas verifikasi bukan JPEG yang valid'},415);
-  await audit(c,'identity_verification.photo_view','member_identity_verification',id,{kind,storage_provider:'google_drive'});
+  await audit(c,'identity_verification.photo_view','member_identity_verification',id,{kind});
   return new Response(bytes,{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
  }catch(error){
   console.error('IDENTITY_PHOTO_PROXY_FAILED',error instanceof Error?error.message:'unknown');
