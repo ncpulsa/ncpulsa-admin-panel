@@ -7,6 +7,7 @@ import { notifyMember } from './firebase-push';
 import { createMemberFirebaseCustomToken } from './firebase-push';
 import { markDigiflazzProductFailure } from './product-health';
 import { generateGeminiContent } from './gemini-support';
+import { uploadPrivateDriveFile, deletePrivateDriveFile } from './google-drive';
 
 async function productionGate(db: D1Database): Promise<boolean> {
   try {
@@ -239,19 +240,32 @@ routes.post('/identity-verification', async c => {
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
   let body: any;
   try { body = await c.req.json(); } catch { return c.json({ error: 'Data pengajuan tidak valid.' }, 400); }
-  const ktpKey = String(body?.ktp_object_key || '');
-  const selfieKey = String(body?.selfie_object_key || '');
-  const expectedPrefix = `identity-verifications/${member.id}/`;
-  const validKey = (key: string) => key.startsWith(expectedPrefix)
-    && key.length === expectedPrefix.length + 40
-    && /^[a-f0-9-]{36}\.jpg$/.test(key.slice(expectedPrefix.length));
-  if (!validKey(ktpKey) || !validKey(selfieKey) || ktpKey === selfieKey) {
-    return c.json({ error: 'Berkas foto verifikasi tidak valid. Silakan ambil foto kembali.' }, 400);
+
+  const decodeJpeg = (value: unknown): Uint8Array | null => {
+    const raw = String(value || '').trim();
+    if (!raw || raw.length > 5_600_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) return null;
+    try {
+      const binary = atob(raw);
+      if (binary.length < 1024 || binary.length > 4 * 1024 * 1024) return null;
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return null;
+      return bytes;
+    } catch { return null; }
+  };
+
+  const ktpBytes = decodeJpeg(body?.ktp_base64);
+  const selfieBytes = decodeJpeg(body?.selfie_base64);
+  if (!ktpBytes || !selfieBytes) {
+    return c.json({ error: 'Foto KTP dan selfie harus JPEG yang valid, masing-masing maksimal 4 MB. Silakan ambil ulang foto.' }, 400);
   }
-  const existing = await c.env.DB.prepare('SELECT status,nik_hash FROM member_identity_verifications WHERE user_id=?')
-    .bind(member.id).first<{status:string;nik_hash:string}>();
+
+  const existing = await c.env.DB.prepare(
+    'SELECT status,nik_hash,storage_provider,capture_object_key,selfie_object_key FROM member_identity_verifications WHERE user_id=?'
+  ).bind(member.id).first<{status:string;nik_hash:string;storage_provider:string;capture_object_key:string;selfie_object_key:string|null}>();
   if (existing?.status === 'pending') return c.json({ error: 'Pengajuan identitas Anda masih menunggu pemeriksaan admin.' }, 409);
   if (existing?.status === 'approved') return c.json({ error: 'Identitas akun ini sudah disetujui sebagai Premium.' }, 409);
+
   let hashed: {hash:string;last4:string};
   try {
     const configuredSecret = String(c.env.IDENTITY_NIK_HMAC_SECRET || '').trim();
@@ -267,27 +281,37 @@ routes.post('/identity-verification', async c => {
   if (existing?.status === 'rejected' && existing.nik_hash !== hashed.hash) {
     return c.json({ error: 'Pengajuan ulang harus menggunakan NIK yang sama dengan pengajuan sebelumnya. Jika NIK sebelumnya salah, hubungi admin NcPulsa.' }, 409);
   }
+
+  let ktpFileId = '';
+  let selfieFileId = '';
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
   try {
+    const suffix = crypto.randomUUID();
+    ktpFileId = await uploadPrivateDriveFile(c.env, 'ktp_' + suffix + '.jpg', 'image/jpeg', ktpBytes);
+    selfieFileId = await uploadPrivateDriveFile(c.env, 'selfie_' + suffix + '.jpg', 'image/jpeg', selfieBytes);
     await c.env.DB.prepare(`INSERT INTO member_identity_verifications
-      (id,user_id,nik_hash,nik_last4,status,capture_object_key,selfie_object_key,submitted_at,reviewed_at,reviewed_by,review_note,created_at,updated_at)
-      VALUES(?,?,?,?,'pending',?,?,?,NULL,NULL,NULL,?,?)
+      (id,user_id,nik_hash,nik_last4,status,capture_object_key,selfie_object_key,storage_provider,submitted_at,reviewed_at,reviewed_by,review_note,created_at,updated_at)
+      VALUES(?,?,?,?,'pending',?,?,'google_drive',?,NULL,NULL,NULL,?,?)
       ON CONFLICT(user_id) DO UPDATE SET
         nik_hash=excluded.nik_hash,nik_last4=excluded.nik_last4,status='pending',
         capture_object_key=excluded.capture_object_key,selfie_object_key=excluded.selfie_object_key,
-        submitted_at=excluded.submitted_at,reviewed_at=NULL,reviewed_by=NULL,review_note=NULL,updated_at=excluded.updated_at
+        storage_provider='google_drive',submitted_at=excluded.submitted_at,
+        reviewed_at=NULL,reviewed_by=NULL,review_note=NULL,updated_at=excluded.updated_at
       WHERE member_identity_verifications.status='rejected'`)
-      .bind(id, member.id, hashed.hash, hashed.last4, ktpKey, selfieKey, now, now, now).run();
-  } catch (error) {
-    const message = String(error instanceof Error ? error.message : error);
-    if (/unique|constraint/i.test(message)) {
-      return c.json({ error: 'NIK ini sudah terdaftar pada akun NcPulsa lain. Satu NIK hanya dapat digunakan untuk satu akun.' }, 409);
+      .bind(id, member.id, hashed.hash, hashed.last4, ktpFileId, selfieFileId, now, now, now).run();
+
+    if (existing?.storage_provider === 'google_drive') {
+      await deletePrivateDriveFile(c.env, existing.capture_object_key).catch(() => {});
+      if (existing.selfie_object_key) await deletePrivateDriveFile(c.env, existing.selfie_object_key).catch(() => {});
     }
-    console.error('IDENTITY_SUBMISSION_FAILED', 'database_write_failed');
-    return c.json({ error: 'Pengajuan belum dapat disimpan. Silakan coba kembali.' }, 500);
+  } catch (error) {
+    if (ktpFileId) await deletePrivateDriveFile(c.env, ktpFileId).catch(() => {});
+    if (selfieFileId) await deletePrivateDriveFile(c.env, selfieFileId).catch(() => {});
+    console.error('IDENTITY_SUBMISSION_FAILED', error instanceof Error ? error.message : 'unknown');
+    return c.json({ error: 'Pengiriman foto ke Google Drive gagal. Pastikan Google Drive sudah terhubung di Admin NcPulsa, lalu coba kembali.' }, 503);
   }
-  return c.json({ status: 'pending', message: 'Pengajuan identitas berhasil dikirim dan menunggu pemeriksaan admin.' });
+  return c.json({ status: 'pending', message: 'Foto KTP dan selfie berhasil disimpan ke Google Drive dan pengajuan menunggu pemeriksaan admin.' });
 });
 
 // Status verifikasi identitas terpisah dari level reseller/agen.
