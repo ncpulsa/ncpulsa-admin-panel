@@ -1,4 +1,5 @@
 import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret} from './security';import digiflazzRoutes from './digiflazz';import memberRoutes from './member';
+import googleDriveRoutes from './google-drive';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 async function getDigiflazzApiConfig(db:D1Database,secret:string){
  const row=await db.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?').bind('digiflazz','api_credentials').first<any>();
@@ -208,7 +209,7 @@ app.delete('/api/pricing/rules/:id',async c=>{const r=await c.env.DB.prepare('DE
 app.post('/api/promotions',async c=>{const b=await c.req.json<any>(),code=String(b.code||'').trim().toUpperCase();if(!/^[A-Z0-9_-]{3,32}$/.test(code)||!['fixed','percent'].includes(b.kind)||!Number.isSafeInteger(Number(b.amount))||Number(b.amount)<=0)return c.json({error:'Kode, jenis, dan nominal promo tidak valid'},400);const id=crypto.randomUUID();try{await c.env.DB.prepare('INSERT INTO promotions(id,code,kind,amount,min_transaction,max_uses,starts_at,ends_at,status,description,product_ids_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,code,b.kind,Number(b.amount),Math.max(0,Number(b.min_transaction||0)),b.max_uses?Number(b.max_uses):null,b.starts_at||null,b.ends_at||null,'active',b.description||null,JSON.stringify(b.product_ids||[]),new Date().toISOString()).run();}catch{return c.json({error:'Kode promo sudah digunakan atau data tidak valid'},409);}await audit(c,'promotion.created','promotion',id);return c.json({id,code},201);});
 app.patch('/api/support/tickets/:id/status',async c=>{const b=await c.req.json<any>();if(!['new','processing','completed'].includes(b.status))return c.json({error:'Status tiket tidak valid'},400);const r=await c.env.DB.prepare('UPDATE support_tickets SET status=?,updated_at=? WHERE id=?').bind(b.status,new Date().toISOString(),c.req.param('id')).run();if(!r.meta.changes)return c.json({error:'Tiket tidak ditemukan'},404);await audit(c,'support.status_changed','ticket',c.req.param('id'),{status:b.status});return c.json({ok:true});});
 
-app.route('/api/member',memberRoutes);
+app.route('/api/drive',googleDriveRoutes);app.route('/api/member',memberRoutes);
 app.route('/api/provider/digiflazz',digiflazzRoutes);
 app.notFound(c=>c.json({error:'Endpoint tidak ditemukan'},404));app.onError((e,c)=>{console.error('API error',e);return c.json({error:'Terjadi kesalahan internal'},500)});
 export default {fetch:app.fetch,async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){ctx.waitUntil(env.DB.prepare('DELETE FROM login_attempts WHERE created_at < datetime("now","-2 days")').run());}};
