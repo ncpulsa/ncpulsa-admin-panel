@@ -1,5 +1,6 @@
 name: Verify Google Drive restoration
 on:
+  workflow_dispatch:
   push:
     branches:
       - restore-google-drive-settings
