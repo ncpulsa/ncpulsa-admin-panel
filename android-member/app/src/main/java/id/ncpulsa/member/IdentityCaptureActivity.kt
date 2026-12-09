@@ -48,7 +48,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Camera-only identity capture. The KTP and selfie images stay in app-private cache;
  * this Activity deliberately does not expose a gallery picker or public storage URI.
- * Images upload to the member-private Firebase prefix; the backend stores only the NIK HMAC and object keys.
+ * Compressed JPEG images are sent over the authenticated NcPulsa API and stored privately in Google Drive; D1 stores Drive file IDs and only a keyed NIK hash.
  */
 class IdentityCaptureActivity : ComponentActivity() {
     private lateinit var previewView: PreviewView
@@ -864,8 +864,6 @@ class IdentityCaptureActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_MEMBER_TOKEN = "identity_member_token"
-        private const val IDENTITY_APP_NAME = "ncpulsa-identity-upload"
-        private const val STORAGE_BUCKET = "gs://ncpulsa-a67f6.firebasestorage.app"
         private const val MAX_IMAGE_BYTES = 8L * 1024L * 1024L
         const val EXTRA_KTP_PATH = "identity_ktp_path"
         const val EXTRA_SELFIE_PATH = "identity_selfie_path"
