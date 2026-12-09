@@ -68,7 +68,10 @@ jobs:
           cp database/migrations/0026_identity_security_settings.sql "$MIGRATIONS_DIR/"
           cp database/migrations/0029_google_drive_settings.sql "$MIGRATIONS_DIR/"
           cp database/migrations/0030_identity_google_drive_storage.sql "$MIGRATIONS_DIR/"
-          npx wrangler d1 migrations apply ncpulsa-db --remote --config backend/wrangler.toml --migrations-dir "$MIGRATIONS_DIR"
+          mkdir -p database/identity-migrations
+          cp "$MIGRATIONS_DIR"/*.sql database/identity-migrations/
+          sed 's#../database/migrations#../database/identity-migrations#' backend/wrangler.toml > backend/wrangler.identity.toml
+          npx wrangler d1 migrations apply ncpulsa-db --remote --config backend/wrangler.identity.toml
 
       - name: Verify identity schema and migration history
         env:
