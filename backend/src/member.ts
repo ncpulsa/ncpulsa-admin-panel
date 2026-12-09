@@ -19,6 +19,18 @@ async function productionGate(db: D1Database): Promise<boolean> {
 }
 
 const routes = new Hono<{ Bindings: Env }>();
+
+routes.get('/customer-service', async c => {
+  const row = await c.env.DB.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?')
+    .bind('ncpulsa-customer-service', 'public').first<{config_json:string|null}>();
+  let number = '';
+  try {
+    const config = JSON.parse(String(row?.config_json || '{}')) as Record<string, unknown>;
+    number = String(config.whatsapp_number || '');
+  } catch { number = ''; }
+  c.header('Cache-Control', 'no-store, max-age=0');
+  return c.json({ whatsapp_number: number });
+});
 async function maybeGeminiSupportReply(env:Env,ticketId:string):Promise<void>{
  try{
   const ticketOwner=await env.DB.prepare('SELECT user_id FROM support_tickets WHERE id=?').bind(ticketId).first<{user_id:string}>();
