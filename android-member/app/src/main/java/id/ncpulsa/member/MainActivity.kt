@@ -311,6 +311,21 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
     var homeNavigationRequest by remember { mutableIntStateOf(0) }
     var showContactDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val openOfficialWhatsApp: () -> Unit = {
+        scope.launch {
+            try {
+                val number = NcPulsaApi.customerServiceContact()
+                    .optString("whatsapp_number", "").filter { it.isDigit() }
+                if (number.isBlank()) {
+                    Toast.makeText(context, "Nomor WhatsApp Customer Service belum tersedia. Silakan coba lagi nanti.", Toast.LENGTH_LONG).show()
+                } else {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$number")))
+                }
+            } catch (_: Exception) {
+                Toast.makeText(context, "Nomor WhatsApp Customer Service gagal dimuat. Periksa koneksi lalu coba lagi.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -563,7 +578,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                     7 -> ContactSupportScreen(
                         modifier = Modifier.padding(padding),
                         onWhatsApp = {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
+                            openOfficialWhatsApp()
                         },
                         onLiveChat = { rootPageBack = false; selectedTab = 6 },
                         onBack = { rootPageBack = true; selectedTab = 0 }
@@ -584,7 +599,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                             OutlinedButton(
                                 onClick = {
                                     showContactDialog = false
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/6285373821225")))
+                                    openOfficialWhatsApp()
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
