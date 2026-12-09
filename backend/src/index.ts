@@ -395,6 +395,22 @@ app.post('/api/promotions/validate',async c=>{const b=await c.req.json<any>(),co
 app.get('/api/reports/summary',async c=>{const from=c.req.query('from')||'1970-01-01',to=c.req.query('to')||'9999-12-31';const [tx,dep,comm,users,top]=await Promise.all([c.env.DB.prepare('SELECT status,COUNT(*) count,COALESCE(SUM(selling_price),0) sales,COALESCE(SUM(profit),0) profit FROM transactions WHERE date(created_at) BETWEEN date(?) AND date(?) GROUP BY status').bind(from,to).all(),c.env.DB.prepare('SELECT status,COUNT(*) count,COALESCE(SUM(amount),0) amount FROM deposits WHERE date(created_at) BETWEEN date(?) AND date(?) GROUP BY status').bind(from,to).all(),c.env.DB.prepare('SELECT status,COALESCE(SUM(amount),0) amount,COUNT(*) count FROM commissions WHERE date(created_at) BETWEEN date(?) AND date(?) GROUP BY status').bind(from,to).all(),c.env.DB.prepare('SELECT level,COUNT(*) count FROM users GROUP BY level').all(),c.env.DB.prepare('SELECT p.name,COUNT(*) sold,SUM(t.selling_price) revenue FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.status="success" AND date(t.created_at) BETWEEN date(?) AND date(?) GROUP BY p.id ORDER BY sold DESC LIMIT 10').bind(from,to).all()]);return c.json({period:{from,to},transactions:tx.results,deposits:dep.results,commissions:comm.results,users:users.results,best_sellers:top.results});});
 app.get('/api/reports/transactions.csv',async c=>{const from=c.req.query('from')||'1970-01-01',to=c.req.query('to')||'9999-12-31';const rows=await c.env.DB.prepare('SELECT t.id,t.provider_ref,u.username,p.name product,t.destination,t.cost_price,t.selling_price,t.profit,t.status,t.serial_number,t.created_at FROM transactions t JOIN users u ON u.id=t.user_id JOIN products p ON p.id=t.product_id WHERE date(t.created_at) BETWEEN date(?) AND date(?) ORDER BY t.created_at DESC LIMIT 10000').bind(from,to).all<any>();const cols=['id','provider_ref','username','product','destination','cost_price','selling_price','profit','status','serial_number','created_at'];const csv=[cols.join(','),...rows.results.map((r:any)=>cols.map(k=>'"'+String(r[k]??'').replaceAll('"','""')+'"').join(','))].join('\r\n');c.header('Content-Type','text/csv; charset=utf-8');c.header('Content-Disposition','attachment; filename="ncpulsa-transactions.csv"');return c.body('\uFEFF'+csv);});
 
+app.get('/api/customer-service/number',async c=>{
+ if(c.get('admin')?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat melihat nomor Customer Service.'},403);
+ const row=await c.env.DB.prepare("SELECT config_json FROM provider_settings WHERE provider='ncpulsa-customer-service' AND mode='public'").first<any>();
+ let config:any={};try{config=row?.config_json?JSON.parse(row.config_json):{};}catch{}
+ return c.json({whatsapp_number:String(config.whatsapp_number||'')});
+});
+app.put('/api/customer-service/number',async c=>{
+ if(c.get('admin')?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengubah nomor Customer Service.'},403);
+ const body=await c.req.json<any>().catch(()=>({}));
+ const number=String(body.whatsapp_number||'').replace(/[\\s()+.-]/g,'');
+ if(!/^\\d{8,15}$/.test(number))return c.json({error:'Nomor WhatsApp harus 8–15 digit dengan kode negara, tanpa tanda +.'},400);
+ const now=new Date().toISOString();
+ await c.env.DB.prepare("INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at")
+ .bind(crypto.randomUUID(),'ncpulsa-customer-service','public',JSON.stringify({whatsapp_number:number}),now).run();
+ return c.json({ok:true,whatsapp_number:number});
+});
 app.get('/api/support/ai-settings',async c=>{
  const row=await c.env.DB.prepare("SELECT config_json FROM provider_settings WHERE provider='gemini-ai' AND mode='support'").first<any>();
  let config:any={};try{config=row?.config_json?JSON.parse(row.config_json):{};}catch{}
