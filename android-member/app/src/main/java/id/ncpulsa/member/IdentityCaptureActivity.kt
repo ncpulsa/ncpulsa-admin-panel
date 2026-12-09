@@ -34,13 +34,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
-import com.google.firebase.FirebaseApp
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.storage.FirebaseStorage
-import com.google.firebase.storage.StorageMetadata
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -53,7 +48,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Camera-only identity capture. The KTP and selfie images stay in app-private cache;
  * this Activity deliberately does not expose a gallery picker or public storage URI.
- * Images upload to the member-private Firebase prefix; the backend stores only the NIK HMAC and object keys.
+ * Compressed JPEG images are sent over the authenticated NcPulsa API and stored privately in Google Drive; D1 stores Drive file IDs and only a keyed NIK hash.
  */
 class IdentityCaptureActivity : ComponentActivity() {
     private lateinit var previewView: PreviewView
@@ -606,6 +601,45 @@ class IdentityCaptureActivity : ComponentActivity() {
         dialog.show()
     }
 
+    private fun encodeKycImage(file: File): String {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            throw IllegalStateException("Foto tidak dapat dibaca. Silakan ambil ulang.")
+        }
+        var sample = 1
+        while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        val decoded = BitmapFactory.decodeFile(file.absolutePath, options)
+            ?: throw IllegalStateException("Foto tidak dapat diproses. Silakan ambil ulang.")
+        val largest = maxOf(decoded.width, decoded.height)
+        val bitmap = if (largest > 1600) {
+            val ratio = 1600f / largest.toFloat()
+            android.graphics.Bitmap.createScaledBitmap(
+                decoded,
+                (decoded.width * ratio).toInt().coerceAtLeast(1),
+                (decoded.height * ratio).toInt().coerceAtLeast(1),
+                true
+            )
+        } else decoded
+        try {
+            val output = java.io.ByteArrayOutputStream()
+            var quality = 78
+            do {
+                output.reset()
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, output)
+                quality -= 7
+            } while (output.size() > 4 * 1024 * 1024 && quality >= 50)
+            if (output.size() > 4 * 1024 * 1024) {
+                throw IllegalStateException("Ukuran foto masih terlalu besar. Silakan ulangi foto dengan pencahayaan cukup.")
+            }
+            return android.util.Base64.encodeToString(output.toByteArray(), android.util.Base64.NO_WRAP)
+        } finally {
+            if (bitmap !== decoded) bitmap.recycle()
+            decoded.recycle()
+        }
+    }
+
     private fun uploadAndSubmit(nik: String) {
         val ktp = ktpFile ?: return
         val selfie = selfieFile ?: return
@@ -621,29 +655,13 @@ class IdentityCaptureActivity : ComponentActivity() {
         captureButton.isEnabled = false
         retakeButton.isEnabled = false
         continueButton.isEnabled = false
-        hint.text = "Mengamankan foto dan mengirim pengajuan…"
+        hint.text = "Mengompres foto dan mengirim dengan aman ke Google Drive…"
         lifecycleScope.launch {
-            var ktpKey: String? = null
-            var selfieKey: String? = null
-            var storage: FirebaseStorage? = null
             try {
-                val storageToken = NcPulsaApi.identityStorageToken(memberToken).getString("custom_token")
-                val app = withContext(Dispatchers.IO) {
-                    FirebaseApp.getApps(this@IdentityCaptureActivity).firstOrNull { it.name == IDENTITY_APP_NAME }
-                        ?: FirebaseApp.initializeApp(this@IdentityCaptureActivity, FirebaseApp.getInstance().options, IDENTITY_APP_NAME)
-                        ?: throw IllegalStateException("Firebase belum siap untuk upload foto")
+                val (ktpBase64, selfieBase64) = withContext(Dispatchers.IO) {
+                    encodeKycImage(ktp) to encodeKycImage(selfie)
                 }
-                val auth = FirebaseAuth.getInstance(app)
-                auth.signInWithCustomToken(storageToken).await()
-                storage = FirebaseStorage.getInstance(app, STORAGE_BUCKET)
-                val uid = auth.currentUser?.uid ?: throw IllegalStateException("Sesi penyimpanan tidak valid")
-                val prefix = "identity-verifications/$uid/"
-                ktpKey = prefix + java.util.UUID.randomUUID().toString() + ".jpg"
-                selfieKey = prefix + java.util.UUID.randomUUID().toString() + ".jpg"
-                val metadata = StorageMetadata.Builder().setContentType("image/jpeg").build()
-                storage.reference.child(ktpKey!!).putFile(Uri.fromFile(ktp), metadata).await()
-                storage.reference.child(selfieKey!!).putFile(Uri.fromFile(selfie), metadata).await()
-                val result = NcPulsaApi.submitIdentityVerification(nik, ktpKey!!, selfieKey!!, memberToken)
+                val result = NcPulsaApi.submitIdentityVerification(nik, ktpBase64, selfieBase64, memberToken)
                 hint.text = result.optString("message", "Pengajuan berhasil dikirim.")
                 title.text = "Pengajuan Terkirim"
                 captureButton.visibility = View.GONE
@@ -660,11 +678,8 @@ class IdentityCaptureActivity : ComponentActivity() {
                 }
                 (rootLayout().getChildAt(2) as LinearLayout).addView(done, LinearLayout.LayoutParams(-1, dp(52)))
             } catch (error: Exception) {
-                try {
-                    ktpKey?.let { storage?.reference?.child(it)?.delete()?.await() }
-                    selfieKey?.let { storage?.reference?.child(it)?.delete()?.await() }
-                } catch (_: Exception) { }
-                hint.text = error.message?.take(180) ?: "Pengajuan gagal dikirim. Periksa koneksi dan coba kembali."
+                hint.text = error.message?.take(180)
+                    ?: "Pengajuan gagal dikirim. Periksa koneksi dan Google Drive lalu coba kembali."
                 captureButton.visibility = View.GONE
                 retakeButton.visibility = View.GONE
                 continueButton.visibility = View.VISIBLE
@@ -849,8 +864,6 @@ class IdentityCaptureActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_MEMBER_TOKEN = "identity_member_token"
-        private const val IDENTITY_APP_NAME = "ncpulsa-identity-upload"
-        private const val STORAGE_BUCKET = "gs://ncpulsa-a67f6.firebasestorage.app"
         private const val MAX_IMAGE_BYTES = 8L * 1024L * 1024L
         const val EXTRA_KTP_PATH = "identity_ktp_path"
         const val EXTRA_SELFIE_PATH = "identity_selfie_path"

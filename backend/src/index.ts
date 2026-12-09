@@ -1,10 +1,11 @@
-import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret,isAllowedAppOrigin} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import transactionAdminRoutes from './transaction-admin';import {notifyMember,sendBroadcastPush,createFirebaseStorageReadAccessToken} from './firebase-push';
+import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret,isAllowedAppOrigin} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import transactionAdminRoutes from './transaction-admin';import {notifyMember,sendBroadcastPush} from './firebase-push';
+import {downloadPrivateDriveFile} from './google-drive';
 // Automatic order retries remain disabled; scheduled status reconciliation only checks the original Digiflazz ref_id.
 import {reconcilePendingDigiflazzTransactions} from './digiflazz-auto-recheck';
 import {generateGeminiContent} from './gemini-support';
 import emailRoutes, { memberEmailRoutes } from './email';
 import identitySecurityRoutes from './identity-security';
-import whatsappRoutes from './whatsapp';
+import whatsappRoutes from './whatsapp';import googleDriveRoutes from './google-drive';
 import {refreshDigiflazzProductHealth} from './product-health';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token' ,'X-Callback-Secret','X-Hub-Signature']}));
@@ -240,26 +241,28 @@ app.get('/api/identity-verifications',async c=>{
 app.get('/api/identity-verifications/:id/photo/:kind',async c=>{
  const id=c.req.param('id'),kind=c.req.param('kind');
  if(!['ktp','selfie'].includes(kind))return c.json({error:'Jenis foto tidak valid'},400);
- const row=await c.env.DB.prepare('SELECT user_id,capture_object_key,selfie_object_key FROM member_identity_verifications WHERE id=?').bind(id).first<any>();
+ const row=await c.env.DB.prepare('SELECT user_id,capture_object_key,selfie_object_key,storage_provider FROM member_identity_verifications WHERE id=?').bind(id).first<any>();
  if(!row)return c.json({error:'Pengajuan verifikasi tidak ditemukan'},404);
- const objectKey=kind==='ktp'?row.capture_object_key:row.selfie_object_key;
- const prefix='identity-verifications/'+String(row.user_id)+'/';
- if(typeof objectKey!=='string'||!objectKey.startsWith(prefix)||!c.env.FIREBASE_STORAGE_BUCKET)return c.json({error:'Foto verifikasi belum tersedia'},404);
+ const fileId=kind==='ktp'?row.capture_object_key:row.selfie_object_key;
+ if(typeof fileId!=='string'||!fileId)return c.json({error:'Foto verifikasi belum tersedia'},404);
  try{
-  const accessToken=await createFirebaseStorageReadAccessToken(c.env);
-  const bucket=String(c.env.FIREBASE_STORAGE_BUCKET).replace(/^gs:\/\//,'').trim();
-  const url='https://storage.googleapis.com/storage/v1/b/'+encodeURIComponent(bucket)+'/o/'+encodeURIComponent(objectKey)+'?alt=media';
-  const photo=await fetch(url,{headers:{Authorization:'Bearer '+accessToken}});
-  if(!photo.ok){console.error('IDENTITY_PHOTO_READ_FAILED',photo.status);return c.json({error:'Foto belum dapat dibuka dari penyimpanan privat'},502);}
-  const bytes=await photo.arrayBuffer();
+  let bytes:ArrayBuffer;
+  if(row.storage_provider==='google_drive'){
+   const photo=await downloadPrivateDriveFile(c.env,String(fileId));
+   bytes=await photo.arrayBuffer();
+  }else{
+   // Legacy Firebase Storage references are intentionally not fetched.
+   // All new identity photos must be uploaded to private Google Drive.
+   return c.json({error:'Foto pengajuan lama belum dipindahkan ke Google Drive.'},410);
+  }
   if(bytes.byteLength<4||bytes.byteLength>8*1024*1024)return c.json({error:'Ukuran foto verifikasi tidak valid'},415);
-  const signature=new Uint8Array(bytes.slice(0,2)),tail=new Uint8Array(bytes.slice(-2));
-  if(signature[0]!==0xff||signature[1]!==0xd8||tail[0]!==0xff||tail[1]!==0xd9)return c.json({error:'Berkas verifikasi bukan JPEG yang valid'},415);
-  await audit(c,'identity_verification.photo_view','member_identity_verification',id,{kind});
-  return new Response(bytes,{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff'}});
+  const signature=new Uint8Array(bytes.slice(0,3));
+  if(signature[0]!==0xff||signature[1]!==0xd8||signature[2]!==0xff)return c.json({error:'Berkas verifikasi bukan JPEG yang valid'},415);
+  await audit(c,'identity_verification.photo_view','member_identity_verification',id,{kind,storage_provider:'google_drive'});
+  return new Response(bytes,{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
  }catch(error){
   console.error('IDENTITY_PHOTO_PROXY_FAILED',error instanceof Error?error.message:'unknown');
-  return c.json({error:'Foto verifikasi belum dapat dibuka'},503);
+  return c.json({error:'Foto verifikasi belum dapat dibuka dari penyimpanan privat'},503);
  }
 });
 app.patch('/api/identity-verifications/:id/decision',async c=>{
@@ -464,7 +467,7 @@ app.post('/api/support/tickets/:id/close',async c=>{const id=c.req.param('id');c
 app.get('/api/support/tickets/:id/messages',async c=>{const rows=await c.env.DB.prepare('SELECT id,sender_type,sender_id,message,attachment_key,created_at FROM support_messages WHERE ticket_id=? ORDER BY created_at ASC').bind(c.req.param('id')).all();return c.json({items:rows.results});});
 app.get('/api/audit',async c=>{const limit=Math.min(200,Math.max(1,Number(c.req.query('limit')||50)));const rows=await c.env.DB.prepare('SELECT l.id,l.action,l.entity,l.entity_id,l.details,l.ip,l.created_at,a.username admin FROM admin_logs l LEFT JOIN admins a ON a.id=l.admin_id ORDER BY l.created_at DESC LIMIT ?').bind(limit).all();return c.json({items:rows.results});});
 // Strict POST callback: secret is mandatory; callbacks are deduplicated and state changes are conditional.
-app.route('/api/member',memberRoutes);app.route('/api/member/auth',memberEmailRoutes);app.route('/api/email',emailRoutes);app.route('/api/identity-security',identitySecurityRoutes);app.route('/api/whatsapp',whatsappRoutes);app.route('/api/admin/test-transactions',adminTestRoutes);
+app.route('/api/member',memberRoutes);app.route('/api/member/auth',memberEmailRoutes);app.route('/api/email',emailRoutes);app.route('/api/identity-security',identitySecurityRoutes);app.route('/api/drive',googleDriveRoutes);app.route('/api/whatsapp',whatsappRoutes);app.route('/api/admin/test-transactions',adminTestRoutes);
 app.route('/api/bank-accounts',bankAccountsRoutes);
 app.route('/api/transactions',transactionAdminRoutes);app.route('/api/provider/digiflazz',digiflazzAdminRoutes);app.route('/api/provider/digiflazz',digiflazzRoutes);app.route('/api/provider/catalog',catalogRoutes);
 app.notFound(c=>c.json({error:'Endpoint tidak ditemukan'},404));app.onError((e,c)=>{console.error('API error',e);return c.json({error:'Terjadi kesalahan internal'},500)});
