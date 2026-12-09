@@ -1,0 +1,23 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Member may create exactly one private KTP/selfie image in their own folder.
+    // Reads and deletes are denied to clients; admin review must go through the API.
+    match /identity-verifications/{memberId}/{fileName} {
+      allow create: if request.auth != null
+        && request.auth.uid == memberId
+        && request.auth.token.ncpulsa_member == true
+        && fileName.matches('^[a-f0-9-]{36}\\.jpg$')
+        && request.resource.size > 0
+        && request.resource.size <= 8 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow read, update, delete: if false;
+    }
+
+    // No other client access is granted by this ruleset.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

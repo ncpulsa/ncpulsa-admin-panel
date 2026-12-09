@@ -77,6 +77,27 @@ function safeName(value: unknown, max = 120) {
   return s.length > 0 && s.length <= max ? s : '';
 }
 
+// Recognized Indonesian digital-wallet brands are gated even when the provider
+// places them in a generic category. Category matching remains the broad fallback.
+const DIGITAL_WALLET_BRANDS = [
+  'dana', 'ovo', 'gopay', 'shopeepay', 'linkaja',
+  'isaku', 'sakuku', 'doku', 'astrapay', 'kaspro', 'netzme',
+  'truemoney', 'paytren', 'jakonepay', 'motionpay', 'virgo',
+  'ottocash', 'pospay', 'yup'
+] as const;
+
+export function requiresIdentityVerification(product: { brand?: unknown; category?: unknown; name?: unknown }): boolean {
+  const compact = (value: unknown) => String(value ?? '').toLocaleLowerCase('id-ID').replace(/[^a-z0-9]/g, '');
+  const brand = compact(product.brand);
+  const category = compact(product.category);
+  const name = String(product.name ?? '').toLocaleLowerCase('id-ID');
+  const brandMatch = DIGITAL_WALLET_BRANDS.some(token =>
+    brand === token || new RegExp('(^|[^a-z0-9])' + token + '([^a-z0-9]|$)', 'i').test(String(product.brand ?? '')) ||
+    new RegExp('(^|[^a-z0-9])' + token + '([^a-z0-9]|$)', 'i').test(name)
+  );
+  return brandMatch || ['ewallet', 'emoney', 'dompetdigital', 'uangelektronik'].includes(category);
+}
+
 router.post('/sync', async c => {
   const cfg = await readCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!cfg.configured || !cfg.apiKey) return c.json({ error: 'Username dan API Key katalog Production belum disimpan.' }, 400);
@@ -167,7 +188,7 @@ router.post('/sync', async c => {
     const statements: D1PreparedStatement[] = [];
     for (const p of products) {
       const categoryId = categories.get(p.category.toLocaleLowerCase('id-ID'))!;
-      const existing = await c.env.DB.prepare('SELECT id,selling_price,cost_price,pricing_mode FROM products WHERE provider_sku=?').bind(p.sku).first<any>();
+      const existing = await c.env.DB.prepare('SELECT id,selling_price,cost_price,pricing_mode,requires_identity_verification FROM products WHERE provider_sku=?').bind(p.sku).first<any>();
       const id = String(existing?.id || crypto.randomUUID());
       const mode = existing?.pricing_mode === 'manual' ? 'manual' : 'automatic';
       const oldCost = existing ? Number(existing.cost_price) || 0 : 0;
@@ -177,10 +198,10 @@ router.post('/sync', async c => {
       const selling = existing
         ? (mode === 'manual' ? oldSelling : p.price + Math.max(0, oldSelling - oldCost))
         : p.price + 1000;
-      statements.push(c.env.DB.prepare(`INSERT INTO products(id,provider_sku,name,category_id,brand,cost_price,selling_price,pricing_mode,status,product_type,provider_description,last_synced_at,created_at,updated_at,provider_active)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)
-        ON CONFLICT(provider_sku) DO UPDATE SET name=excluded.name,category_id=excluded.category_id,brand=excluded.brand,cost_price=excluded.cost_price,selling_price=CASE WHEN products.pricing_mode='manual' THEN products.selling_price ELSE excluded.selling_price END,product_type=excluded.product_type,provider_description=excluded.provider_description,provider_active=1,last_synced_at=excluded.last_synced_at,updated_at=excluded.updated_at`)
-        .bind(id,p.sku,p.name,categoryId,p.brand,p.price,selling,mode,p.active?'active':'inactive',p.type,p.description,now,now,now));
+      statements.push(c.env.DB.prepare(`INSERT INTO products(id,provider_sku,name,category_id,brand,cost_price,selling_price,pricing_mode,status,product_type,provider_description,last_synced_at,created_at,updated_at,provider_active,requires_identity_verification)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)
+        ON CONFLICT(provider_sku) DO UPDATE SET name=excluded.name,category_id=excluded.category_id,brand=excluded.brand,cost_price=excluded.cost_price,selling_price=CASE WHEN products.pricing_mode='manual' THEN products.selling_price ELSE excluded.selling_price END,product_type=excluded.product_type,provider_description=excluded.provider_description,provider_active=1,requires_identity_verification=MAX(products.requires_identity_verification,excluded.requires_identity_verification),last_synced_at=excluded.last_synced_at,updated_at=excluded.updated_at`)
+        .bind(id,p.sku,p.name,categoryId,p.brand,p.price,selling,mode,p.active?'active':'inactive',p.type,p.description,now,now,now,requiresIdentityVerification({ brand: p.brand, category: p.category, name: p.name })?1:0));
       if (existing) updated++; else inserted++;
     }
     for (let i = 0; i < statements.length; i += 80) await c.env.DB.batch(statements.slice(i, i + 80));

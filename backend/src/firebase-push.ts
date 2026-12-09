@@ -7,7 +7,7 @@ function base64Url(input: Uint8Array | string): string {
   return btoa(binary).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 }
 
-async function accessToken(env: Env): Promise<string> {
+async function accessToken(env: Env, scope = 'https://www.googleapis.com/auth/firebase.messaging'): Promise<string> {
   const email = String(env.FCM_CLIENT_EMAIL || '').trim();
   const pem = String(env.FCM_PRIVATE_KEY || '').replace(/\\n/g, '\n');
   if (!email || !pem) throw new Error('FCM service account is not configured');
@@ -15,7 +15,7 @@ async function accessToken(env: Env): Promise<string> {
   const unsigned = base64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' })) + '.' +
     base64Url(JSON.stringify({
       iss: email,
-      scope: 'https://www.googleapis.com/auth/firebase.messaging',
+      scope,
       aud: 'https://oauth2.googleapis.com/token',
       iat: now,
       exp: now + 3600
@@ -43,6 +43,48 @@ async function accessToken(env: Env): Promise<string> {
   const result = await response.json() as { access_token?: string };
   if (!result.access_token) throw new Error('FCM OAuth token missing');
   return result.access_token;
+}
+
+
+/**
+ * Issue a short-lived Firebase custom token for a verified NcPulsa member.
+ * The Firebase UID is the immutable NcPulsa member ID; never accept it from the client.
+ */
+export async function createMemberFirebaseCustomToken(env: Env, memberId: string): Promise<string> {
+  const email = String(env.FCM_CLIENT_EMAIL || '').trim();
+  const pem = String(env.FCM_PRIVATE_KEY || '').replace(/\\n/g, '\n');
+  const projectId = String(env.FCM_PROJECT_ID || '').trim();
+  if (!email || !pem || !projectId || !memberId) {
+    throw new Error('Firebase service account is not configured');
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = base64Url(JSON.stringify({ alg: 'RS256', typ: 'JWT' })) + '.' +
+    base64Url(JSON.stringify({
+      iss: email,
+      sub: email,
+      aud: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit',
+      iat: now,
+      exp: now + 600,
+      uid: memberId,
+      claims: { ncpulsa_member: true }
+    }));
+  const keyBytes = Uint8Array.from(
+    atob(pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, '')),
+    ch => ch.charCodeAt(0)
+  );
+  const key = await crypto.subtle.importKey(
+    'pkcs8', keyBytes, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']
+  );
+  const signature = await crypto.subtle.sign(
+    'RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned)
+  );
+  return unsigned + '.' + base64Url(new Uint8Array(signature));
+}
+
+
+/** Short-lived OAuth token for backend-only reads of private Firebase Storage objects. */
+export async function createFirebaseStorageReadAccessToken(env: Env): Promise<string> {
+  return accessToken(env, 'https://www.googleapis.com/auth/devstorage.read_only');
 }
 
 export async function sendMemberPush(

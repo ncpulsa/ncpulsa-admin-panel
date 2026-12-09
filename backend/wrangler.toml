@@ -19,6 +19,7 @@ crons = ["* * * * *", "*/5 * * * *"]
 
 [vars]
 APP_ORIGIN = "https://ncpulsa-admin-panel.pages.dev"
+FIREBASE_STORAGE_BUCKET = "ncpulsa-a67f6.firebasestorage.app"
 DIGIFLAZZ_PRODUCTION_ENABLED = "false"
 NCPULSA_RELAY_URL = "https://ncpulsa.my.id/digiflazz-relay.php"
 SESSION_TTL_SECONDS = "2592000"

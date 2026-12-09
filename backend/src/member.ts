@@ -1,9 +1,10 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
-import { hashPassword, verifyPassword, createSession, readSession, refreshSession, decryptSecret } from './security';
+import { hashPassword, verifyPassword, createSession, readSession, refreshSession, decryptSecret, hashIdentityNIK } from './security';
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus, requestDigiflazzPlnInquiry } from './digiflazz-service';
 import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
 import { notifyMember } from './firebase-push';
+import { createMemberFirebaseCustomToken } from './firebase-push';
 import { markDigiflazzProductFailure } from './product-health';
 import { generateGeminiContent } from './gemini-support';
 
@@ -18,6 +19,18 @@ async function productionGate(db: D1Database): Promise<boolean> {
 }
 
 const routes = new Hono<{ Bindings: Env }>();
+
+routes.get('/customer-service', async c => {
+  const row = await c.env.DB.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?')
+    .bind('ncpulsa-customer-service', 'public').first<{config_json:string|null}>();
+  let number = '';
+  try {
+    const config = JSON.parse(String(row?.config_json || '{}')) as Record<string, unknown>;
+    number = String(config.whatsapp_number || '');
+  } catch { number = ''; }
+  c.header('Cache-Control', 'no-store, max-age=0');
+  return c.json({ whatsapp_number: number });
+});
 async function maybeGeminiSupportReply(env:Env,ticketId:string):Promise<void>{
  try{
   const ticketOwner=await env.DB.prepare('SELECT user_id FROM support_tickets WHERE id=?').bind(ticketId).first<{user_id:string}>();
@@ -201,6 +214,91 @@ routes.get('/auth/me', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Sesi member tidak valid atau kedaluwarsa.' }, 401);
   return c.json({ member: safeMember(member) });
+});
+
+
+/**
+ * Exchange an authenticated NcPulsa session for a 10-minute Firebase custom token.
+ * The UID is always taken from memberAuth(), never from request data.
+ */
+routes.post('/identity-verification/storage-token', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  try {
+    const customToken = await createMemberFirebaseCustomToken(c.env, member.id);
+    return c.json({ custom_token: customToken, expires_in: 600 });
+  } catch (error) {
+    console.error('IDENTITY_STORAGE_TOKEN_ERROR', error instanceof Error ? error.message : 'unknown');
+    return c.json({ error: 'Layanan penyimpanan verifikasi belum dikonfigurasi.' }, 503);
+  }
+});
+
+// Submit a KTP + selfie capture. Raw NIK is HMACed immediately and never persisted.
+routes.post('/identity-verification', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  let body: any;
+  try { body = await c.req.json(); } catch { return c.json({ error: 'Data pengajuan tidak valid.' }, 400); }
+  const ktpKey = String(body?.ktp_object_key || '');
+  const selfieKey = String(body?.selfie_object_key || '');
+  const expectedPrefix = `identity-verifications/${member.id}/`;
+  const validKey = (key: string) => key.startsWith(expectedPrefix)
+    && key.length === expectedPrefix.length + 40
+    && /^[a-f0-9-]{36}\.jpg$/.test(key.slice(expectedPrefix.length));
+  if (!validKey(ktpKey) || !validKey(selfieKey) || ktpKey === selfieKey) {
+    return c.json({ error: 'Berkas foto verifikasi tidak valid. Silakan ambil foto kembali.' }, 400);
+  }
+  const existing = await c.env.DB.prepare('SELECT status,nik_hash FROM member_identity_verifications WHERE user_id=?')
+    .bind(member.id).first<{status:string;nik_hash:string}>();
+  if (existing?.status === 'pending') return c.json({ error: 'Pengajuan identitas Anda masih menunggu pemeriksaan admin.' }, 409);
+  if (existing?.status === 'approved') return c.json({ error: 'Identitas akun ini sudah disetujui sebagai Premium.' }, 409);
+  let hashed: {hash:string;last4:string};
+  try {
+    const configuredSecret = String(c.env.IDENTITY_NIK_HMAC_SECRET || '').trim();
+    let nikSecret = configuredSecret;
+    if (!nikSecret) {
+      const stored = await c.env.DB.prepare('SELECT secret_encrypted FROM identity_security_settings WHERE id=1').first<{secret_encrypted:string}>();
+      if (stored?.secret_encrypted) nikSecret = await decryptSecret(stored.secret_encrypted, c.env.SESSION_SECRET);
+    }
+    hashed = await hashIdentityNIK(body?.nik, nikSecret);
+  } catch (error) {
+    return c.json({ error: error instanceof Error ? error.message : 'NIK tidak valid.' }, 400);
+  }
+  if (existing?.status === 'rejected' && existing.nik_hash !== hashed.hash) {
+    return c.json({ error: 'Pengajuan ulang harus menggunakan NIK yang sama dengan pengajuan sebelumnya. Jika NIK sebelumnya salah, hubungi admin NcPulsa.' }, 409);
+  }
+  const now = new Date().toISOString();
+  const id = crypto.randomUUID();
+  try {
+    await c.env.DB.prepare(`INSERT INTO member_identity_verifications
+      (id,user_id,nik_hash,nik_last4,status,capture_object_key,selfie_object_key,submitted_at,reviewed_at,reviewed_by,review_note,created_at,updated_at)
+      VALUES(?,?,?,?,'pending',?,?,?,NULL,NULL,NULL,?,?)
+      ON CONFLICT(user_id) DO UPDATE SET
+        nik_hash=excluded.nik_hash,nik_last4=excluded.nik_last4,status='pending',
+        capture_object_key=excluded.capture_object_key,selfie_object_key=excluded.selfie_object_key,
+        submitted_at=excluded.submitted_at,reviewed_at=NULL,reviewed_by=NULL,review_note=NULL,updated_at=excluded.updated_at
+      WHERE member_identity_verifications.status='rejected'`)
+      .bind(id, member.id, hashed.hash, hashed.last4, ktpKey, selfieKey, now, now, now).run();
+  } catch (error) {
+    const message = String(error instanceof Error ? error.message : error);
+    if (/unique|constraint/i.test(message)) {
+      return c.json({ error: 'NIK ini sudah terdaftar pada akun NcPulsa lain. Satu NIK hanya dapat digunakan untuk satu akun.' }, 409);
+    }
+    console.error('IDENTITY_SUBMISSION_FAILED', 'database_write_failed');
+    return c.json({ error: 'Pengajuan belum dapat disimpan. Silakan coba kembali.' }, 500);
+  }
+  return c.json({ status: 'pending', message: 'Pengajuan identitas berhasil dikirim dan menunggu pemeriksaan admin.' });
+});
+
+// Status verifikasi identitas terpisah dari level reseller/agen.
+routes.get('/identity-verification', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const row = await c.env.DB.prepare('SELECT status,nik_last4,submitted_at,reviewed_at,review_note FROM member_identity_verifications WHERE user_id=?')
+    .bind(member.id).first<any>();
+  return c.json({ status: row?.status || 'not_submitted', premium: row?.status === 'approved',
+    nik_last4: row?.nik_last4 || null, submitted_at: row?.submitted_at || null,
+    reviewed_at: row?.reviewed_at || null, review_note: row?.review_note || null });
 });
 
 async function memberReferralCode(db: D1Database, memberId: string): Promise<string> {
@@ -518,7 +616,7 @@ routes.get('/products', async c => {
         ELSE p.selling_price
       END)
     ) AS selling_price,
-    p.product_type,c.name category,c.slug category_slug,p.provider_active,
+    p.product_type,p.requires_identity_verification,c.name category,c.slug category_slug,p.provider_active,
     CASE
       WHEN p.provider_active=0 AND (h.status IS NULL OR h.status='normal') THEN 'gangguan'
       WHEN h.status IS NOT NULL THEN h.status
@@ -817,6 +915,10 @@ export async function memberQuote(db: D1Database, userId: string, productId: str
       AND NOT EXISTS(SELECT 1 FROM provider_product_health h WHERE h.provider_sku=p.provider_sku AND h.status IN ('gangguan','stok_habis'))`)
     .bind(userId, productId).first<any>();
   if (!row || !row.provider_sku) throw new Error('Produk tidak tersedia untuk transaksi Digiflazz API.');
+  if (Number(row.requires_identity_verification || 0) === 1) {
+    const verification = await db.prepare('SELECT status FROM member_identity_verifications WHERE user_id=?').bind(userId).first<{status:string}>();
+    if (verification?.status !== 'approved') throw new Error('Produk e-wallet ini hanya dapat dibeli oleh member Premium. Silakan verifikasi identitas terlebih dahulu.');
+  }
   const custom = await db.prepare('SELECT selling_price FROM user_prices WHERE user_id=? AND product_id=?')
     .bind(userId, productId).first<any>();
   if (custom) {
@@ -1111,6 +1213,11 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
     const old = await c.env.DB.prepare('SELECT t.id,t.status,t.provider_ref,t.selling_price,t.serial_number,t.provider_message,t.created_at,pi.customer_name,pi.bill_amount,pi.admin_fee,pi.total_amount,pi.customer_amount,pi.bill_period,pi.tariff,pi.inquiry_ref,pi.raw_response postpaid_raw_response FROM transactions t LEFT JOIN postpaid_inquiries pi ON pi.paid_transaction_id=t.id WHERE t.id=? AND t.user_id=?')
       .bind(inquiry.paid_transaction_id, member.id).first<any>();
     return c.json({ ok: true, duplicate: true, transaction: memberSafeTransaction(old) });
+  }
+  const gatedProduct = await c.env.DB.prepare('SELECT requires_identity_verification FROM products WHERE id=?').bind(inquiry.product_id).first<any>();
+  if (Number(gatedProduct?.requires_identity_verification || 0) === 1) {
+    const verification = await c.env.DB.prepare('SELECT status FROM member_identity_verifications WHERE user_id=?').bind(member.id).first<{status:string}>();
+    if (verification?.status !== 'approved') return c.json({ error: 'Produk e-wallet ini hanya dapat dibeli oleh member Premium. Silakan verifikasi identitas terlebih dahulu.' }, 403);
   }
   if (inquiry.status !== 'success' || !inquiry.expires_at || Date.parse(inquiry.expires_at) <= Date.now())
     return c.json({ error: 'Tagihan belum valid atau sudah kedaluwarsa. Silakan lakukan inquiry ulang.' }, 409);

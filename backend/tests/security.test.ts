@@ -1,4 +1,4 @@
-import {describe,it,expect} from 'vitest';import {hashPassword,verifyPassword,isAllowedAppOrigin} from '../src/security';
+import {describe,it,expect} from 'vitest';import {hashPassword,verifyPassword,isAllowedAppOrigin,normalizeIdentityNIK,hashIdentityNIK} from '../src/security';
 describe('password hashing',()=>{it('verifies correct password and rejects incorrect password',async()=>{const h=await hashPassword('contoh-password-yang-kuat');expect(await verifyPassword('contoh-password-yang-kuat',h)).toBe(true);expect(await verifyPassword('salah',h)).toBe(false);});});
 
 describe('application origin allowlist',()=> {
@@ -24,5 +24,27 @@ describe('password hash input validation',()=>{
     for (const value of ['', 'broken', 'pbkdf2_sha256$abc$salt$digest', 'pbkdf2_sha256$100001$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'pbkdf2_sha256$100000$bad!salt$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'pbkdf2_sha256$100000$AAAAAAAAAAAAAAAAAAAAAA$short']) {
       await expect(verifyPassword('password',value)).resolves.toBe(false);
     }
+  });
+});
+
+describe('identity NIK protection',()=>{
+  const secret='ncpulsa-identity-hmac-secret-test-only-32chars';
+  it('normalizes spaces and requires exactly 16 digits',()=>{
+    expect(normalizeIdentityNIK(' 3201 0101 1234 5678 ')).toBe('3201010112345678');
+    expect(()=>normalizeIdentityNIK('320101011234567')).toThrow();
+    expect(()=>normalizeIdentityNIK('320101011234567X')).toThrow();
+    expect(()=>normalizeIdentityNIK('')).toThrow();
+  });
+  it('creates a stable keyed hash without exposing the NIK',async()=>{
+    const first=await hashIdentityNIK('3201010112345678',secret);
+    const second=await hashIdentityNIK('3201 0101 1234 5678',secret);
+    expect(first.hash).toBe(second.hash);
+    expect(first.last4).toBe('5678');
+    expect(first.hash).not.toContain('3201010112345678');
+    expect((await hashIdentityNIK('3201010112345679',secret)).hash).not.toBe(first.hash);
+  });
+  it('refuses weak or missing server HMAC keys',async()=>{
+    await expect(hashIdentityNIK('3201010112345678','short')).rejects.toThrow();
+    await expect(hashIdentityNIK('3201010112345678','')).rejects.toThrow();
   });
 });
