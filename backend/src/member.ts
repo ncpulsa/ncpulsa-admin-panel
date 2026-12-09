@@ -244,8 +244,8 @@ routes.post('/identity-verification', async c => {
   }
 
   const existing = await c.env.DB.prepare(
-    'SELECT status,nik_hash,storage_provider,capture_object_key,selfie_object_key FROM member_identity_verifications WHERE user_id=?'
-  ).bind(member.id).first<{status:string;nik_hash:string;storage_provider:string;capture_object_key:string;selfie_object_key:string|null}>();
+    'SELECT status,nik_hash,capture_object_key,selfie_object_key FROM member_identity_verifications WHERE user_id=?'
+  ).bind(member.id).first<{status:string;nik_hash:string;capture_object_key:string;selfie_object_key:string|null}>();
   if (existing?.status === 'pending') return c.json({ error: 'Pengajuan identitas Anda masih menunggu pemeriksaan admin.' }, 409);
   if (existing?.status === 'approved') return c.json({ error: 'Identitas akun ini sudah disetujui sebagai Premium.' }, 409);
 
@@ -284,7 +284,7 @@ routes.post('/identity-verification', async c => {
       WHERE member_identity_verifications.status='rejected'`)
       .bind(id, member.id, hashed.hash, hashed.last4, ktpFileId, selfieFileId, now, now, now).run();
 
-    if (existing?.storage_provider === 'google_drive') {
+    if (existing) {
       await deletePrivateDriveFile(c.env, existing.capture_object_key).catch(() => {});
       if (existing.selfie_object_key) await deletePrivateDriveFile(c.env, existing.selfie_object_key).catch(() => {});
     }

@@ -241,24 +241,19 @@ app.get('/api/identity-verifications',async c=>{
 app.get('/api/identity-verifications/:id/photo/:kind',async c=>{
  const id=c.req.param('id'),kind=c.req.param('kind');
  if(!['ktp','selfie'].includes(kind))return c.json({error:'Jenis foto tidak valid'},400);
- const row=await c.env.DB.prepare('SELECT user_id,capture_object_key,selfie_object_key,storage_provider FROM member_identity_verifications WHERE id=?').bind(id).first<any>();
+ const row=await c.env.DB.prepare('SELECT user_id,capture_object_key,selfie_object_key FROM member_identity_verifications WHERE id=?').bind(id).first<any>();
  if(!row)return c.json({error:'Pengajuan verifikasi tidak ditemukan'},404);
  const fileId=kind==='ktp'?row.capture_object_key:row.selfie_object_key;
- if(typeof fileId!=='string'||!fileId)return c.json({error:'Foto verifikasi belum tersedia'},404);
+ if(typeof fileId!=='string'||!fileId)return c.json({error:'ID file Google Drive untuk foto ini belum tersedia'},404);
  try{
-  let bytes:ArrayBuffer;
-  if(row.storage_provider==='google_drive'){
-   const photo=await downloadPrivateDriveFile(c.env,String(fileId));
-   bytes=await photo.arrayBuffer();
-  }else{
-   // Legacy Firebase Storage references are intentionally not fetched.
-   // All new identity photos must be uploaded to private Google Drive.
-   return c.json({error:'Foto pengajuan lama belum dipindahkan ke Google Drive.'},410);
-  }
+  // Semua foto identitas NcPulsa disimpan privat di Google Drive.
+  // Tidak ada fallback atau pembacaan dari Firebase Storage.
+  const photo=await downloadPrivateDriveFile(c.env,String(fileId));
+  const bytes=await photo.arrayBuffer();
   if(bytes.byteLength<4||bytes.byteLength>8*1024*1024)return c.json({error:'Ukuran foto verifikasi tidak valid'},415);
   const signature=new Uint8Array(bytes.slice(0,3));
   if(signature[0]!==0xff||signature[1]!==0xd8||signature[2]!==0xff)return c.json({error:'Berkas verifikasi bukan JPEG yang valid'},415);
-  await audit(c,'identity_verification.photo_view','member_identity_verification',id,{kind,storage_provider:'google_drive'});
+  await audit(c,'identity_verification.photo_view','member_identity_verification',id,{kind});
   return new Response(bytes,{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
  }catch(error){
   console.error('IDENTITY_PHOTO_PROXY_FAILED',error instanceof Error?error.message:'unknown');
