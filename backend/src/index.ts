@@ -4,7 +4,7 @@ import {reconcilePendingDigiflazzTransactions} from './digiflazz-auto-recheck';
 import {generateGeminiContent} from './gemini-support';
 import emailRoutes, { memberEmailRoutes } from './email';
 import identitySecurityRoutes from './identity-security';
-import whatsappRoutes from './whatsapp';
+import whatsappRoutes from './whatsapp';import googleDriveRoutes from './google-drive';
 import {refreshDigiflazzProductHealth} from './product-health';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token' ,'X-Callback-Secret','X-Hub-Signature']}));
@@ -464,7 +464,7 @@ app.post('/api/support/tickets/:id/close',async c=>{const id=c.req.param('id');c
 app.get('/api/support/tickets/:id/messages',async c=>{const rows=await c.env.DB.prepare('SELECT id,sender_type,sender_id,message,attachment_key,created_at FROM support_messages WHERE ticket_id=? ORDER BY created_at ASC').bind(c.req.param('id')).all();return c.json({items:rows.results});});
 app.get('/api/audit',async c=>{const limit=Math.min(200,Math.max(1,Number(c.req.query('limit')||50)));const rows=await c.env.DB.prepare('SELECT l.id,l.action,l.entity,l.entity_id,l.details,l.ip,l.created_at,a.username admin FROM admin_logs l LEFT JOIN admins a ON a.id=l.admin_id ORDER BY l.created_at DESC LIMIT ?').bind(limit).all();return c.json({items:rows.results});});
 // Strict POST callback: secret is mandatory; callbacks are deduplicated and state changes are conditional.
-app.route('/api/member',memberRoutes);app.route('/api/member/auth',memberEmailRoutes);app.route('/api/email',emailRoutes);app.route('/api/identity-security',identitySecurityRoutes);app.route('/api/whatsapp',whatsappRoutes);app.route('/api/admin/test-transactions',adminTestRoutes);
+app.route('/api/member',memberRoutes);app.route('/api/member/auth',memberEmailRoutes);app.route('/api/email',emailRoutes);app.route('/api/identity-security',identitySecurityRoutes);app.route('/api/drive',googleDriveRoutes);app.route('/api/whatsapp',whatsappRoutes);app.route('/api/admin/test-transactions',adminTestRoutes);
 app.route('/api/bank-accounts',bankAccountsRoutes);
 app.route('/api/transactions',transactionAdminRoutes);app.route('/api/provider/digiflazz',digiflazzAdminRoutes);app.route('/api/provider/digiflazz',digiflazzRoutes);app.route('/api/provider/catalog',catalogRoutes);
 app.notFound(c=>c.json({error:'Endpoint tidak ditemukan'},404));app.onError((e,c)=>{console.error('API error',e);return c.json({error:'Terjadi kesalahan internal'},500)});
