@@ -74,6 +74,8 @@ object NcPulsaApi {
     suspend fun refreshSession(token: String) =
         request("/api/member/auth/refresh", "POST", JSONObject(), token)
 
+    suspend fun customerServiceContact() = request("/api/member/customer-service")
+
     suspend fun register(username: String, name: String, phone: String, email: String, password: String, referralCode: String = "") =
         request("/api/member/auth/register", "POST", JSONObject().put("username", username).put("name", name).put("phone", phone).put("email", email).put("password", password).put("referral_code", referralCode))
 
