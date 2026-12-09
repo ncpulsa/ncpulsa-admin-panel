@@ -1,5 +1,12 @@
 name: Inspect NcPulsa D1 migration history (read only)
 on:
+  pull_request:
+    branches:
+      - deploy/member-api-origin-fix
+    paths:
+      - ".github/workflows/inspect-d1-migrations.yml"
+      - "database/migrations/**"
+      - "backend/wrangler.toml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22.12.0
