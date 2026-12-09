@@ -36,6 +36,7 @@ Implementasi berikut harus diselesaikan bersama:
 - Token Firebase custom berlaku 10 menit. Klien tidak boleh mengirim UID member sendiri atau menyimpan token ini secara permanen.
 - `firebase.storage.rules` hanya mengizinkan pembuatan file JPEG maksimum 8 MiB di folder `identity-verifications/{memberId}/` milik UID yang sama. Akses baca, ubah, dan hapus dari klien ditolak.
 - File aturan ini baru berada di source repository. Belum dipublikasikan ke Firebase Storage dan belum membuktikan bucket aktif atau izin service account. Jangan mengaktifkan upload sebelum aturan dipasang dan diuji.
+- **Jangan langsung menimpa seluruh Firebase Storage Rules produksi dengan file ini.** File ini memiliki fallback `allow read, write: if false` untuk semua path lain. Sebelum publikasi, bandingkan dengan rules aktif dan gabungkan blok `identity-verifications/{memberId}/{fileName}` ke rules yang sudah ada agar fitur Storage lain tidak ikut terblokir. Uji akses member A vs member B, akses baca klien, dan upload hanya ke prefix milik sendiri.
 - Endpoint token menggunakan konfigurasi service account Firebase yang saat ini dipakai untuk FCM (`FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY`). Pastikan service account benar-benar milik project `ncpulsa-a67f6`; jangan menaruh private key di APK atau repository.
 - Backend menyediakan proxy foto privat `GET /api/identity-verifications/:id/photo/ktp` dan `/selfie`; akses dilindungi sesi admin dan izin `users.manage`, lalu dicatat pada audit log. Foto tidak diberikan sebagai URL publik.
 - Isi binding Worker `FIREBASE_STORAGE_BUCKET=ncpulsa-a67f6.firebasestorage.app`. Service account yang dipakai untuk custom token dan pembacaan foto harus berasal dari Firebase project yang benar; berikan izin Storage Object Viewer untuk pembacaan backend. Pastikan bucket benar-benar tersedia.
@@ -71,3 +72,10 @@ Super Admin dapat mengatur `IDENTITY_NIK_HMAC_SECRET` dari menu **Sistem → Ver
 - Panel admin kini memiliki review foto KTP + selfie melalui proxy backend berizin `users.manage`; tombol setujui/tolak aktif setelah kedua foto berhasil dimuat. Akses foto dicatat di audit log.
 - Integrasi source ini belum berarti layanan aktif: D1 migration `0025`, Worker binding `FIREBASE_STORAGE_BUCKET`, migrasi D1 `0026_identity_security_settings`, secret `IDENTITY_NIK_HMAC_SECRET` melalui panel atau Worker, service account Firebase + Storage Object Viewer, dan `firebase.storage.rules` harus dikonfigurasi/dideploy serta diuji sebelum digunakan.
 - Jangan mengaktifkan gate Premium atau menyatakan verifikasi aktif hanya berdasarkan layar kamera/OCR ini.
+
+
+## Catatan perluasan deteksi E-Wallet
+
+- Sinkronisasi katalog menandai lima merek utama dan merek dompet digital Indonesia lain yang dikenali (iSaku, Sakuku, DOKU, AstraPay, KasPro, Netzme, TrueMoney, PayTren, JakOne Pay, MotionPay, Virgo, OttoCash, PosPay, dan YUP).
+- Nama produk juga diperiksa sebagai fallback bila brand provider terlalu umum; kategori E-Wallet/E-Money/Dompet Digital/Uang Elektronik tetap menjadi aturan umum.
+- Migrasi `0028_expand_ewallet_brand_gate.sql` melakukan backfill untuk produk yang sudah ada. Flag hanya dinaikkan menjadi 1; migrasi dan sinkronisasi tidak menghapus gate manual yang sudah dipasang.
