@@ -77,13 +77,25 @@ function safeName(value: unknown, max = 120) {
   return s.length > 0 && s.length <= max ? s : '';
 }
 
- // Exact wallet brands and explicitly named digital-wallet categories are gated.
-function requiresIdentityVerification(product: { brand?: unknown; category?: unknown }): boolean {
+// Recognized Indonesian digital-wallet brands are gated even when the provider
+// places them in a generic category. Category matching remains the broad fallback.
+const DIGITAL_WALLET_BRANDS = [
+  'dana', 'ovo', 'gopay', 'shopeepay', 'linkaja',
+  'isaku', 'sakuku', 'doku', 'astrapay', 'kaspro', 'netzme',
+  'truemoney', 'paytren', 'jakonepay', 'motionpay', 'virgo',
+  'ottocash', 'pospay', 'yup'
+] as const;
+
+export function requiresIdentityVerification(product: { brand?: unknown; category?: unknown; name?: unknown }): boolean {
   const compact = (value: unknown) => String(value ?? '').toLocaleLowerCase('id-ID').replace(/[^a-z0-9]/g, '');
   const brand = compact(product.brand);
   const category = compact(product.category);
-  return ['dana', 'ovo', 'gopay', 'shopeepay', 'linkaja'].includes(brand) ||
-    ['ewallet', 'emoney', 'dompetdigital', 'uangelektronik'].includes(category);
+  const name = String(product.name ?? '').toLocaleLowerCase('id-ID');
+  const brandMatch = DIGITAL_WALLET_BRANDS.some(token =>
+    brand === token || new RegExp('(^|[^a-z0-9])' + token + '([^a-z0-9]|$)', 'i').test(String(product.brand ?? '')) ||
+    new RegExp('(^|[^a-z0-9])' + token + '([^a-z0-9]|$)', 'i').test(name)
+  );
+  return brandMatch || ['ewallet', 'emoney', 'dompetdigital', 'uangelektronik'].includes(category);
 }
 
 router.post('/sync', async c => {
@@ -189,7 +201,7 @@ router.post('/sync', async c => {
       statements.push(c.env.DB.prepare(`INSERT INTO products(id,provider_sku,name,category_id,brand,cost_price,selling_price,pricing_mode,status,product_type,provider_description,last_synced_at,created_at,updated_at,provider_active,requires_identity_verification)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,?)
         ON CONFLICT(provider_sku) DO UPDATE SET name=excluded.name,category_id=excluded.category_id,brand=excluded.brand,cost_price=excluded.cost_price,selling_price=CASE WHEN products.pricing_mode='manual' THEN products.selling_price ELSE excluded.selling_price END,product_type=excluded.product_type,provider_description=excluded.provider_description,provider_active=1,requires_identity_verification=MAX(products.requires_identity_verification,excluded.requires_identity_verification),last_synced_at=excluded.last_synced_at,updated_at=excluded.updated_at`)
-        .bind(id,p.sku,p.name,categoryId,p.brand,p.price,selling,mode,p.active?'active':'inactive',p.type,p.description,now,now,now,requiresIdentityVerification(p)?1:0));
+        .bind(id,p.sku,p.name,categoryId,p.brand,p.price,selling,mode,p.active?'active':'inactive',p.type,p.description,now,now,now,requiresIdentityVerification({ brand: p.brand, category: p.category, name: p.name })?1:0));
       if (existing) updated++; else inserted++;
     }
     for (let i = 0; i < statements.length; i += 80) await c.env.DB.batch(statements.slice(i, i + 80));
