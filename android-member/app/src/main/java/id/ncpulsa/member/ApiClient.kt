@@ -85,10 +85,10 @@ object NcPulsaApi {
     suspend fun identityStorageToken(token: String) =
         request("/api/member/identity-verification/storage-token", "POST", JSONObject(), token)
 
-    suspend fun submitIdentityVerification(nik: String, ktpObjectKey: String, selfieObjectKey: String, token: String) =
+    suspend fun submitIdentityVerification(nik: String, ktpBase64: String, selfieBase64: String, token: String) =
         request("/api/member/identity-verification", "POST",
-            JSONObject().put("nik", nik).put("ktp_object_key", ktpObjectKey)
-                .put("selfie_object_key", selfieObjectKey), token)
+            JSONObject().put("nik", nik).put("ktp_base64", ktpBase64)
+                .put("selfie_base64", selfieBase64), token)
 
     suspend fun referral(token: String) = request("/api/member/referral", token = token)
 
