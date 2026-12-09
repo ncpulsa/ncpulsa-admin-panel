@@ -9,12 +9,12 @@ import java.net.URL
 object NcPulsaApi {
     private const val BASE_URL = "https://ncpulsa-api.ncpulsa.workers.dev"
 
-    suspend fun request(path: String, method: String = "GET", body: JSONObject? = null, token: String? = null): JSONObject =
+    suspend fun request(path: String, method: String = "GET", body: JSONObject? = null, token: String? = null, readTimeoutMs: Int = 20000): JSONObject =
         withContext(Dispatchers.IO) {
             val connection = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
                 requestMethod = method
                 connectTimeout = 15000
-                readTimeout = 20000
+                readTimeout = readTimeoutMs
                 setRequestProperty("Accept", "application/json")
                 if (body != null) {
                     doOutput = true
@@ -88,7 +88,7 @@ object NcPulsaApi {
     suspend fun submitIdentityVerification(nik: String, ktpBase64: String, selfieBase64: String, token: String) =
         request("/api/member/identity-verification", "POST",
             JSONObject().put("nik", nik).put("ktp_base64", ktpBase64)
-                .put("selfie_base64", selfieBase64), token)
+                .put("selfie_base64", selfieBase64), token, 120000)
 
     suspend fun referral(token: String) = request("/api/member/referral", token = token)
 
