@@ -169,7 +169,7 @@ export async function requestDigiflazzPrepaid(credentials: DigiflazzCredentials,
   return { ...response, parsed: parseDigiflazzPrepaid(response.httpStatus, response.raw) };
 }
 
-export function extractDigiflazzPostpaidCustomerName(raw: string): string | null {
+export function extractDigiflazzPostpaidCustomerName(raw: string, allowMasked = false): string | null {
   try {
     const root = JSON.parse(raw);
     const queue: Array<{ value: any; depth: number }> = [{ value: root, depth: 0 }];
@@ -193,7 +193,7 @@ export function extractDigiflazzPostpaidCustomerName(raw: string): string | null
         const name = candidate.trim().replace(/\s+/g, ' ').slice(0, 200);
         const masked = !name || /[*•●·…?]/.test(name) || /\.{2,}/.test(name) ||
           /(?:^|\s)x{2,}(?:$|\s)/i.test(name);
-        if (!masked && /[A-Za-zÀ-ÿ]/.test(name)) return name;
+        if (name && /[A-Za-zÀ-ÿ*•●·…?]/.test(name) && (allowMasked || !masked)) return name;
       }
       for (const key of nestedKeys) {
         if (value[key] && typeof value[key] === 'object')
@@ -228,7 +228,10 @@ export function parseDigiflazzInquiry(httpStatus: number, raw: string) {
     Number.isSafeInteger(providerCost) && providerCost > 0 && totalAmount >= billAmount;
   return {
     status: status === 'success' && validAmounts ? 'success' as DigiflazzState : status === 'success' ? 'unknown' as DigiflazzState : status,
-    customerName: extractDigiflazzPostpaidCustomerName(raw),
+    // Inquiry responses may intentionally mask subscriber names (e.g. BUDI***).
+    // Preserve the provider value for display; payment reconciliation separately
+    // accepts only an unmasked full name before replacing the stored inquiry name.
+    customerName: extractDigiflazzPostpaidCustomerName(raw, true),
     billAmount: validAmounts ? billAmount : null,
     adminFee: validAmounts ? adminFee : null,
     totalAmount: validAmounts ? totalAmount : null,

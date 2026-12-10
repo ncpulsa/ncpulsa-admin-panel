@@ -39,14 +39,18 @@ describe('Digiflazz Buyer API postpaid parser', () => {
       .toBe('NAMA LENGKAP');
   });
 
-  it('rejects masked customer names and does not return them from inquiry parsing', () => {
+  it('rejects masked names for payment reconciliation but preserves them in inquiry display', () => {
     for (const value of ['***', 'N***A', 'A•••• B', 'NAMA..']) {
       expect(extractDigiflazzPostpaidCustomerName(JSON.stringify({data:{customer_name:value}}))).toBeNull();
     }
     expect(parseDigiflazzInquiry(200, JSON.stringify({data:{
       status:'Sukses',rc:'00',customer_name:'***',admin:100,price:1100,selling_price:1200,
       desc:{detail:[{nilai_tagihan:'1100'}]}
-    }})).customerName).toBeNull();
+    }})).customerName).toBe('***');
+    expect(parseDigiflazzInquiry(200, JSON.stringify({data:{
+      status:'Sukses',rc:'00',customer_name:'BUDI***',admin:100,price:1100,selling_price:1200,
+      desc:{detail:[{nilai_tagihan:'1100'}]}
+    }})).customerName).toBe('BUDI***');
   });
 
   it('keeps incomplete invoice amounts unknown', () => {
