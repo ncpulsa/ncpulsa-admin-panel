@@ -406,6 +406,14 @@ app.get('/api/promotions',async c=>{
  const rows=await c.env.DB.prepare("SELECT id,title,message,channel,status,created_at FROM notifications WHERE user_id IS NULL AND channel='push_broadcast' ORDER BY created_at DESC LIMIT 50").all<any>();
  return c.json({items:rows.results||[]});
 });
+app.delete('/api/promotions/:id',async c=>{
+ const id=c.req.param('id');
+ const item=await c.env.DB.prepare("SELECT id,title FROM notifications WHERE id=? AND user_id IS NULL AND channel='push_broadcast'").bind(id).first<any>();
+ if(!item)return c.json({error:'Riwayat notifikasi tidak ditemukan'},404);
+ await c.env.DB.prepare("DELETE FROM notifications WHERE id=? AND user_id IS NULL AND channel='push_broadcast'").bind(id).run();
+ await audit(c,'promotion.notification.delete','notification',id,{title:String(item.title||'')});
+ return c.json({ok:true});
+});
 app.post('/api/promotions/notify',async c=>{
  const b=await c.req.json<any>().catch(()=>({}));
  const title=String(b.title||'').trim(),message=String(b.message||'').trim(),imageUrl=String(b.image_url||'').trim();
