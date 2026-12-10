@@ -169,6 +169,41 @@ export async function requestDigiflazzPrepaid(credentials: DigiflazzCredentials,
   return { ...response, parsed: parseDigiflazzPrepaid(response.httpStatus, response.raw) };
 }
 
+export function extractDigiflazzPostpaidCustomerName(raw: string): string | null {
+  try {
+    const root = JSON.parse(raw);
+    const queue: Array<{ value: any; depth: number }> = [{ value: root, depth: 0 }];
+    const visited = new Set<any>();
+    const candidateKeys = ['customer_name', 'customerName', 'subscriber_name', 'subscriberName', 'nama_pelanggan', 'nama', 'name'];
+    const nestedKeys = ['data', 'result', 'response', 'desc', 'customer', 'subscriber', 'bill', 'details', 'detail'];
+    let inspected = 0;
+    while (queue.length && inspected < 80) {
+      const current = queue.shift()!;
+      const value = current.value;
+      if (!value || typeof value !== 'object' || visited.has(value) || current.depth > 5) continue;
+      visited.add(value);
+      inspected++;
+      if (Array.isArray(value)) {
+        for (const item of value) queue.push({ value: item, depth: current.depth + 1 });
+        continue;
+      }
+      for (const key of candidateKeys) {
+        const candidate = value[key];
+        if (typeof candidate !== 'string') continue;
+        const name = candidate.trim().replace(/\s+/g, ' ').slice(0, 200);
+        const masked = !name || /[*•●·…?]/.test(name) || /\.{2,}/.test(name) ||
+          /(?:^|\s)x{2,}(?:$|\s)/i.test(name);
+        if (!masked && /[A-Za-zÀ-ÿ]/.test(name)) return name;
+      }
+      for (const key of nestedKeys) {
+        if (value[key] && typeof value[key] === 'object')
+          queue.push({ value: value[key], depth: current.depth + 1 });
+      }
+    }
+  } catch {}
+  return null;
+}
+
 export function parseDigiflazzInquiry(httpStatus: number, raw: string) {
   let json: any = null;
   try { json = JSON.parse(raw); } catch {}
@@ -193,7 +228,7 @@ export function parseDigiflazzInquiry(httpStatus: number, raw: string) {
     Number.isSafeInteger(providerCost) && providerCost > 0 && totalAmount >= billAmount;
   return {
     status: status === 'success' && validAmounts ? 'success' as DigiflazzState : status === 'success' ? 'unknown' as DigiflazzState : status,
-    customerName: data?.customer_name ? String(data.customer_name).slice(0, 200) : null,
+    customerName: extractDigiflazzPostpaidCustomerName(raw),
     billAmount: validAmounts ? billAmount : null,
     adminFee: validAmounts ? adminFee : null,
     totalAmount: validAmounts ? totalAmount : null,

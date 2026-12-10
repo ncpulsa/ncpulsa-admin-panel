@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseDigiflazzInquiry, parseDigiflazzPayment, parseDigiflazzPrepaid, verifyDigiflazzWebhook } from '../src/digiflazz-service';
+import { extractDigiflazzPostpaidCustomerName, parseDigiflazzInquiry, parseDigiflazzPayment, parseDigiflazzPrepaid, verifyDigiflazzWebhook } from '../src/digiflazz-service';
 import { jakartaDayExpiry } from '../src/transaction-settlement';
 import { MAX_WEBHOOK_BODY_BYTES, readWebhookBody } from '../src/digiflazz';
 
@@ -32,6 +32,21 @@ describe('Digiflazz Buyer API postpaid parser', () => {
       billAmount:300000,adminFee:2750,totalAmount:302750,providerCost:300950,
       billPeriod:'202611',tariff:'R1/1300 VA'
     });
+  });
+
+  it('extracts customer names from nested Digiflazz response objects', () => {
+    expect(extractDigiflazzPostpaidCustomerName(JSON.stringify({data:{result:{customer:{name:'NAMA LENGKAP'}}}})))
+      .toBe('NAMA LENGKAP');
+  });
+
+  it('rejects masked customer names and does not return them from inquiry parsing', () => {
+    for (const value of ['***', 'N***A', 'A•••• B', 'NAMA..']) {
+      expect(extractDigiflazzPostpaidCustomerName(JSON.stringify({data:{customer_name:value}}))).toBeNull();
+    }
+    expect(parseDigiflazzInquiry(200, JSON.stringify({data:{
+      status:'Sukses',rc:'00',customer_name:'***',admin:100,price:1100,selling_price:1200,
+      desc:{detail:[{nilai_tagihan:'1100'}]}
+    }})).customerName).toBeNull();
   });
 
   it('keeps incomplete invoice amounts unknown', () => {
