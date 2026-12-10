@@ -88,7 +88,7 @@ routes.get('/products', async c => {
      (SELECT up.selling_price FROM user_prices up WHERE up.user_id=? AND up.product_id=p.id AND up.selling_price>=p.cost_price),
      (SELECT CASE
        WHEN pr.markup_type='fixed' THEN COALESCE(p.cost_price,0)+pr.markup_value
-       WHEN pr.markup_type='percent' THEN -CAST(-(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)) AS INTEGER)
+       WHEN pr.markup_type='percent' THEN (CAST(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0) AS INTEGER)+CASE WHEN COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)>CAST(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0) AS INTEGER) THEN 1 ELSE 0 END)
        WHEN pr.markup_type='manual' THEN pr.markup_value
        ELSE p.selling_price END
       FROM price_rules pr
