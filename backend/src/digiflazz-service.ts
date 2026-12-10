@@ -244,7 +244,7 @@ export function extractDigiflazzPostpaidCustomerName(raw: string): string | null
         if (typeof candidate !== 'string') continue;
         const name = candidate.trim().replace(/\s+/g, ' ').slice(0, 200);
         const masked = !name || /[*•●·…?]/.test(name) || /\.{2,}/.test(name) ||
-          /(?:^|\\s)x{2,}(?:$|\\s)/i.test(name);
+          /(?:^|\s)x{2,}(?:$|\s)/i.test(name);
         if (!masked && /[A-Za-zÀ-ÿ]/.test(name)) return name;
       }
       for (const key of nestedKeys) {
