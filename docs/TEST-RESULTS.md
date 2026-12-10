@@ -1,6 +1,8 @@
 # Hasil pemeriksaan Upgrade 2
 
-Tanggal pemeriksaan: 22 November 2026.
+Tanggal pemeriksaan: 23 November 2026.
+
+Perubahan provider Otomax-only menghapus integrasi Buyer API langsung. Migration 0007 menghapus kredensial/whitelist/mode direct API lama dari tabel `provider_settings`.
 
 | Pemeriksaan | Hasil | Catatan |
 |---|---|---|
@@ -15,7 +17,7 @@ Tanggal pemeriksaan: 22 November 2026.
 | Vitest | Belum dijalankan | Dependency backend tidak terpasang |
 | Cloudflare D1 remote | Belum diuji | Memerlukan akun dan database NcPulsa |
 | R2 upload | Belum diuji di Cloudflare | Memerlukan bucket binding pada akun target |
-| Digiflazz katalog / Otomax | Belum diuji nyata | Memerlukan API Buyer dan Otomax credentials serta IP whitelist |
+| Otomax Buyer | Belum diuji nyata | Memerlukan kredensial Production, relay aktif, saldo provider, dan IP whitelist; katalog tetap lokal dan saldo hanya dilaporkan pada respons transaksi/inquiry |
 | Payment gateway | Belum terintegrasi | Provider belum ditentukan dan kredensial tidak tersedia |
 
 Jalankan pengujian SQL lokal dengan `npm run test:sql` (tidak membutuhkan npm dependency) atau `python3 tests/sqlite_workflows_test.py`. Untuk validasi penuh, instal dependency lalu jalankan `npm run build` dan `npm test`.

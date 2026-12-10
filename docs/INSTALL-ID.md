@@ -42,15 +42,17 @@
 3. Upload bukti transfer harus memakai Worker, validasi MIME (JPEG/PNG/PDF), ukuran maksimum, nama object acak, dan akses privat. Jangan membuat bucket publik untuk bukti transfer.
 4. Pada rilis ini binding R2 sudah disiapkan, tetapi endpoint upload/deposit dengan signed URL belum diaktifkan.
 
-## F. Digiflazz
-1. Masuk Member Digiflazz → Buyer Area → Connection → Otomax.
-2. Daftarkan IP Development dan Production yang diperlukan sesuai panel provider. Worker Cloudflare memakai egress bersama/dinamis; pastikan kebijakan IP provider mendukung model ini sebelum transaksi live.
-3. Siapkan ID, PIN, User, password Development dan Production dari akun Digiflazz.
-4. Masukkan masing-masing melalui `wrangler secret put DIGIFLAZZ_DEV_ID`, `DIGIFLAZZ_DEV_PIN`, `DIGIFLAZZ_DEV_USER`, `DIGIFLAZZ_DEV_PASS` dan versi `DIGIFLAZZ_PROD_*`.
-5. Endpoint transaksi yang diimplementasikan adalah GET `https://api.digiflazz.com/v1/buyer/otomax/transaction`. Request dikirim oleh Worker, bukan browser.
-6. Endpoint callback aplikasi `/api/provider/digiflazz/callback` menerima field report documented. Periksa panduan `DIGIFLAZZ.md` sebelum memasang callback.
-7. Sinkronisasi katalog belum diaktifkan karena katalog Buyer dan Otomax Buyer adalah integrasi terpisah; gunakan dokumentasi/kredensial katalog yang disediakan akun Anda. API saat ini sengaja mengembalikan 501, bukan data palsu.
-8. Jangan menguji transaksi production sebelum saldo provider, harga, dan nomor tujuan diverifikasi.
+## F. Provider transaksi Digiflazz Buyer API (satu-satunya provider)
+
+1. Upload `hosting/digiflazz-relay.php` ke hosting HTTPS, misalnya `https://ncpulsa.my.id/digiflazz-relay.php`.
+2. Pastikan PHP 7.2+ dan ekstensi cURL aktif. Buat `relay-config.php` privat yang menetapkan `$NCPULSA_RELAY_SECRET` dengan string acak minimal 32 karakter.
+3. Simpan shared secret yang sama sebagai Worker Secret `NCPULSA_RELAY_SECRET`; atur `NCPULSA_RELAY_URL` ke alamat relay HTTPS tersebut.
+4. Daftarkan IP outbound hosting pada whitelist Digiflazz. Action `ip_check` pada relay dapat digunakan untuk membaca IP keluar.
+5. Pada menu Pengaturan Provider → API Katalog Produk, simpan Username Buyer dan API Key Production. API Key disimpan terenkripsi dan dipakai bersama untuk katalog dan transaksi.
+6. Atur `DIGIFLAZZ_WEBHOOK_SECRET` (minimal 32 karakter) dan `DIGIFLAZZ_WEBHOOK_ID` sesuai hook yang didaftarkan.
+7. Daftarkan webhook `https://ALAMAT-WORKER.workers.dev/api/provider/digiflazz/webhook`; pastikan ping/handshake berhasil.
+8. Sinkronkan katalog dan cek saldo. Lakukan tes hanya di staging/akun yang disetujui; jangan membuat transaksi uang sungguhan sebagai tes.
+9. Biarkan `DIGIFLAZZ_PRODUCTION_ENABLED=false` sampai relay, whitelist, webhook, saldo, dan seluruh tes staging diverifikasi. Baru kemudian buka gate secara sengaja.
 
 ## G. Payment gateway
 1. Pilih gateway berizin dan buat akun merchant.

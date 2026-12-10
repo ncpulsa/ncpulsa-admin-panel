@@ -45,6 +45,29 @@ class WorkflowTests(unittest.TestCase):
         self.db.execute('INSERT INTO wallets(id,user_id,balance,updated_at) SELECT ?,?,?,? WHERE changes()=1 ON CONFLICT(user_id) DO UPDATE SET balance=wallets.balance+excluded.balance,updated_at=excluded.updated_at',('wallet-new2','u1',5000,now))
         self.assertEqual(self.db.execute("SELECT balance FROM wallets WHERE user_id='u1'").fetchone()[0],55000)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wallet_ledger WHERE reference_type='deposit' AND reference_id='d1'").fetchone()[0],1)
+
+    def test_member_deposit_code_schema_and_full_transfer_amount(self):
+        now='2026-11-22T00:06:00.000Z'
+        expires='2026-11-23T00:06:00.000Z'
+        self.db.execute(
+            "INSERT INTO deposits(id,user_id,amount,method,reference_code,status,created_at,updated_at,base_amount,unique_code,expires_at) VALUES(?,?,?,?,?,'pending',?,?,?,?,?)",
+            ('dep-code','u1',100123,'bank_transfer','DEP-TEST-123',now,now,100000,'123',expires)
+        )
+        row=self.db.execute(
+            "SELECT base_amount,unique_code,amount,expires_at FROM deposits WHERE id='dep-code'"
+        ).fetchone()
+        self.assertEqual(row,(100000,'123',100123,expires))
+        self.db.execute("UPDATE deposits SET status='approved' WHERE id='dep-code' AND status='pending'")
+        self.db.execute(
+            "INSERT INTO wallets(id,user_id,balance,updated_at) SELECT ?,?,?,? WHERE changes()=1 ON CONFLICT(user_id) DO UPDATE SET balance=wallets.balance+excluded.balance,updated_at=excluded.updated_at",
+            ('wallet-dep-code','u1',100123,now)
+        )
+        self.db.execute(
+            "INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,'credit','deposit',?,?,? WHERE changes()=1",
+            ('ledger-dep-code','u1',100123,'dep-code','Deposit dengan kode unik',now)
+        )
+        self.assertEqual(self.db.execute("SELECT balance FROM wallets WHERE user_id='u1'").fetchone()[0],150123)
+        self.assertEqual(self.db.execute("SELECT amount FROM wallet_ledger WHERE reference_type='deposit' AND reference_id='dep-code'").fetchone()[0],100123)
     def test_price_history_tracks_cost_and_selling_types(self):
         now='2026-11-22T00:05:00.000Z'
         self.db.execute("INSERT INTO price_history(id,product_id,old_price,new_price,source,created_at,price_kind) VALUES('h1','p1',9000,9500,'provider_cost_sync',?,'cost')",(now,))
@@ -55,4 +78,87 @@ class WorkflowTests(unittest.TestCase):
         self.db.execute("INSERT INTO commissions(id,user_id,transaction_id,amount,status,created_at) VALUES('c1','u2','tx1',100,'approved',?)",(now,))
         self.db.execute("INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at) VALUES('c2','u2','tx1',100,'approved',?)",(now,))
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM commissions WHERE transaction_id='tx1'").fetchone()[0],1)
+
+    def test_postpaid_inquiry_snapshot_is_unique_and_keeps_bill_amounts(self):
+        now='2026-11-23T02:00:00.000Z'
+        expires='2026-11-23T16:59:59.999Z'
+        self.db.execute(
+            """INSERT INTO postpaid_inquiries(
+              id,user_id,product_id,provider_sku,destination,idempotency_key,inquiry_ref,status,
+              customer_name,bill_amount,admin_fee,total_amount,provider_cost,customer_amount,
+              raw_response,expires_at,created_at,updated_at
+            ) VALUES(?,?,?,?,?,?,?,'success',?,?,?,?,?,?,?,?,?,?)""",
+            ('inq1','u1','p1','PLN','530000000001','inq_key_123','NCI001',
+             'SUBSCRIBER',300000,2750,302750,300950,304750,'raw',expires,now,now)
+        )
+        row=self.db.execute(
+            "SELECT status,bill_amount,admin_fee,total_amount,provider_cost,customer_amount FROM postpaid_inquiries WHERE id='inq1'"
+        ).fetchone()
+        self.assertEqual(row,('success',300000,2750,302750,300950,304750))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute(
+                """INSERT INTO postpaid_inquiries(
+                  id,user_id,product_id,provider_sku,destination,idempotency_key,inquiry_ref,status,created_at,updated_at
+                ) VALUES('inq2','u1','p1','PLN','530000000001','inq_key_123','NCI002','success',?,?)""",
+                (now,now)
+            )
+
+
+    def test_postpaid_payment_reserves_wallet_and_marks_invoice_once(self):
+        now='2026-11-23T02:00:00.000Z'
+        expires='2026-11-23T17:00:00.000Z'
+        self.db.execute(
+            "INSERT INTO products(id,provider_sku,name,category_id,cost_price,selling_price,pricing_mode,status,product_type,created_at,updated_at) VALUES('p2','PLN','PLN Pascabayar','cat',300950,304750,'automatic','active','postpaid',?,?)",
+            (now,now)
+        )
+        self.db.execute(
+            """INSERT INTO postpaid_inquiries(
+              id,user_id,product_id,provider_sku,destination,idempotency_key,inquiry_ref,status,
+              bill_amount,admin_fee,total_amount,provider_cost,customer_amount,expires_at,created_at,updated_at
+            ) VALUES('inq-pay','u1','p2','PLN','530000000001','inq-pay-key','NCI-PAY','success',
+              300000,2750,302750,300950,304750,?,?,?)""",
+            (expires,now,now)
+        )
+        self.db.execute("UPDATE wallets SET balance=500000 WHERE user_id='u1'")
+        txid='postpaid-tx'
+        txref='NCP-POSTPAID-01'
+        idem='POSTPAID_inqpay'
+        for attempt in range(2):
+            self.db.execute(
+                """UPDATE wallets SET balance=balance-?,updated_at=? WHERE user_id='u1' AND balance>=?
+                   AND EXISTS(SELECT 1 FROM postpaid_inquiries WHERE id='inq-pay' AND status='success' AND paid_transaction_id IS NULL AND expires_at>?)
+                   AND NOT EXISTS(SELECT 1 FROM transactions WHERE idempotency_key=?)""",
+                (304750,now,304750,now,idem)
+            )
+            self.db.execute(
+                """INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at,idempotency_key,provider_mode)
+                   SELECT ?, 'u1','p2',?,'530000000001',300950,304750,3800,'pending',?,?,?,'development' WHERE changes()=1""",
+                (txid,txref,now,now,idem)
+            )
+            self.db.execute(
+                """INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at)
+                   SELECT ?, 'u1',-304750,'debit','transaction_purchase',?,'postpaid payment',? WHERE changes()=1""",
+                ('ledger-'+str(attempt),txid,now)
+            )
+            self.db.execute(
+                """UPDATE postpaid_inquiries SET status='paid',paid_transaction_id=?,updated_at=?
+                   WHERE id='inq-pay' AND status='success' AND paid_transaction_id IS NULL AND expires_at>? AND changes()=1""",
+                (txid,now,now)
+            )
+        self.assertEqual(self.db.execute("SELECT balance FROM wallets WHERE user_id='u1'").fetchone()[0],195250)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM transactions WHERE idempotency_key=?",(idem,)).fetchone()[0],1)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wallet_ledger WHERE reference_type='transaction_purchase' AND reference_id=?",(txid,)).fetchone()[0],1)
+        self.assertEqual(self.db.execute("SELECT status,paid_transaction_id FROM postpaid_inquiries WHERE id='inq-pay'").fetchone(),('paid',txid))
+
+
+    def test_member_notification_read_state_is_separate_from_delivery_status(self):
+        now='2026-11-23T02:00:00.000Z'
+        self.db.execute(
+            "INSERT INTO notifications(id,user_id,title,message,channel,status,created_at) VALUES('n1','u1','Transaksi berhasil','Pesanan selesai','in_app','queued',?)",
+            (now,)
+        )
+        self.db.execute("UPDATE notifications SET read_at=? WHERE id='n1' AND user_id='u1' AND read_at IS NULL",(now,))
+        row=self.db.execute("SELECT status,read_at FROM notifications WHERE id='n1'").fetchone()
+        self.assertEqual(row,('queued',now))
+
 if __name__=='__main__': unittest.main(verbosity=2)

@@ -1,0 +1,46 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- NcPulsa teal tile, aligned with the in-app #17A2B8 theme -->
+    <path
+        android:fillColor="#064B5A"
+        android:pathData="M18,2h72c8.84,0 16,7.16 16,16v72c0,8.84 -7.16,16 -16,16h-72c-8.84,0 -16,-7.16 -16,-16v-72c0,-8.84 7.16,-16 16,-16z" />
+    <path
+        android:fillColor="#08758A"
+        android:pathData="M18,5h72c7.18,0 13,5.82 13,13v72c0,7.18 -5.82,13 -13,13h-72c-7.18,0 -13,-5.82 -13,-13v-72c0,-7.18 5.82,-13 13,-13z" />
+    <path
+        android:fillColor="#0B91A8"
+        android:pathData="M18,5h72c7.18,0 13,5.82 13,13v18c-24,13 -53,17 -95,8v-26c0,-7.18 5.82,-13 13,-13z" />
+
+    <!-- Soft theme-color highlight -->
+    <path
+        android:fillColor="#17A2B8"
+        android:pathData="M5,76c20,10 49,13 98,0v14c0,7.18 -5.82,13 -13,13h-72c-7.18,0 -13,-5.82 -13,-13z" />
+
+    <!-- Monogram N -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M22,77V31h13l38,31V31h13v46h-13L35,46v31z" />
+    <path
+        android:fillColor="#C8F2F6"
+        android:pathData="M73,31h13v46h-13z" />
+    <path
+        android:fillColor="#087F95"
+        android:pathData="M35,46l38,31h13L48,46z" />
+
+    <!-- Dynamic orbit / speed accent -->
+    <path
+        android:fillColor="#64D9E8"
+        android:pathData="M9,69c18,-20 53,-29 87,-19 -23,-3 -49,4 -67,18 -7,5 -13,11 -18,18 -3,-6 -4,-11 -2,-17z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M11,72c19,-18 48,-26 76,-20 -25,-1 -47,7 -64,20 -5,4 -9,8 -13,13 -2,-5 -2,-9 1,-13z" />
+
+    <!-- Small digital spark -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M88,17l2.2,5.8 5.8,2.2 -5.8,2.2 -2.2,5.8 -2.2,-5.8 -5.8,-2.2 5.8,-2.2z" />
+</vector>

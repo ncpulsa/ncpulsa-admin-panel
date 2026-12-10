@@ -1,0 +1,106 @@
+name: NcPulsa production deploy (Ro0TN3T)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "Saya menyetujui deployment Worker dan Admin Panel NcPulsa ke produksi"
+        required: true
+        type: boolean
+        default: false
+      confirm_d1_migration:
+        description: "Saya menyetujui penerapan migrasi D1 produksi yang masih tertunda"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ncpulsa-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: inputs.confirm_production == true && inputs.confirm_d1_migration == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout reviewed production main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.12.0"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install npm and locked dependencies
+        run: |
+          npm install --global npm@11.6.0
+          npm ci --no-fund --no-audit
+
+      - name: Build frontend and typecheck Worker
+        run: npm run build
+
+      - name: Run Worker and SQL regression tests
+        run: |
+          set -euo pipefail
+          npm test
+          npm run test:sql
+
+      - name: Read-only production D1 migration preflight
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          MIGRATIONS="$(npx wrangler d1 migrations list ncpulsa-db --remote --config backend/wrangler.toml)"
+          echo "$MIGRATIONS"
+          grep -F '0001_initial.sql' <<< "$MIGRATIONS"
+          grep -F '0002_business_workflows.sql' <<< "$MIGRATIONS"
+          echo "Baseline migration records verified. No migration history will be fabricated or rewritten."
+
+      - name: Apply pending production D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler d1 migrations apply ncpulsa-db --remote --config backend/wrangler.toml
+
+      - name: Verify Google Drive identity verification migration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "SELECT name FROM d1_migrations WHERE name = '0023_google_drive_settings.sql';"
+          npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "PRAGMA table_info(identity_verifications);"
+          npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('google_drive_settings','google_drive_oauth_states','identity_verifications') ORDER BY name;"
+
+      - name: Deploy production API Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --config backend/wrangler.toml
+
+      - name: Deploy production admin Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler pages deploy frontend/dist --project-name ncpulsa-admin-panel --branch main
+
+      - name: Production deployment summary
+        if: always()
+        run: |
+          {
+            echo "## NcPulsa production deployment"
+            echo "- Repository: Ro0TN3T/ncpulsa-admin-panel"
+            echo "- Branch: main"
+            echo "- Pipeline order: validation, D1 preflight, D1 migrations, Worker, Pages"
+            echo "- Deployment runs only when both explicit confirmations are true."
+          } >> "$GITHUB_STEP_SUMMARY"

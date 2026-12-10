@@ -1,26 +1,59 @@
-import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret} from './security';import digiflazzRoutes from './digiflazz';import memberRoutes from './member';
+import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret,isAllowedAppOrigin} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import transactionAdminRoutes from './transaction-admin';import {notifyMember,sendBroadcastPush} from './firebase-push';
+// Automatic order retries remain disabled; scheduled status reconciliation only checks the original Digiflazz ref_id.
+import {reconcilePendingDigiflazzTransactions} from './digiflazz-auto-recheck';
+import {generateGeminiContent} from './gemini-support';
+import emailRoutes, { memberEmailRoutes } from './email';
+import whatsappRoutes from './whatsapp';
+import whatsappCsRoutes from './whatsapp-cs';
+import googleDriveRoutes from './google-drive';
+import { memberVerificationRoutes, adminVerificationRoutes } from './identity-verification';
+import {refreshDigiflazzProductHealth} from './product-health';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
-async function getDigiflazzApiConfig(db:D1Database,secret:string){
- const row=await db.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?').bind('digiflazz','api_credentials').first<any>();
- let config:any={};try{config=JSON.parse(String(row?.config_json||'{}'));}catch{}
- const decrypt=async(value:string)=>value?decryptSecret(value,secret):'';
- return {username:typeof config.username==='string'?config.username:'',developmentKey:await decrypt(String(config.developmentKeyEncrypted||'')),productionKey:await decrypt(String(config.productionKeyEncrypted||'')),developmentConfigured:!!config.developmentKeyEncrypted,productionConfigured:!!config.productionKeyEncrypted};
-}
-async function getDigiflazzMode(_db:D1Database):Promise<'development'>{
- return 'development';
-}
-
-function isAllowedAppOrigin(origin:string|undefined,configuredOrigin:string):boolean{
- if(!origin)return false;
- if(origin===configuredOrigin)return true;
- try{
-  const url=new URL(origin);
-  return url.protocol==='https:'&&/^(?:[a-z0-9-]+\.)?ncpulsa-admin-panel\.pages\.dev$/i.test(url.hostname)&&url.port==='';
- }catch{return false;}
-}
-app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token','X-Callback-Secret']}));
-app.use('/api/*',async(c,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(c.req.method)){const path=new URL(c.req.url).pathname,origin=c.req.header('Origin');const externalCallback=path==='/api/provider/digiflazz/callback-v2'||path==='/api/provider/digiflazz/webhook'||path==='/api/auth/bootstrap';if(path.startsWith('/api/member/'))return next();if(!externalCallback&&!isAllowedAppOrigin(origin,c.env.APP_ORIGIN))return c.json({error:'Origin tidak diizinkan atau tidak tersedia'},403);}await next();});
+app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token' ,'X-Callback-Secret','X-Hub-Signature']}));
+app.use('/api/*',async(c,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(c.req.method)){const path=new URL(c.req.url).pathname,origin=c.req.header('Origin');const externalCallback=path==='/api/auth/bootstrap'||path==='/api/provider/digiflazz/webhook';if(path.startsWith('/api/member/'))return next();if(!externalCallback&&!isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS))return c.json({error:'Origin tidak diizinkan atau tidak tersedia'},403);}await next();});
 app.get('/health',c=>c.json({ok:true,service:'ncpulsa-api',time:new Date().toISOString()}));
+app.get('/api/public/whatsapp-cs',async c=>{
+ c.header('Cache-Control','no-store, max-age=0');
+ const row=await c.env.DB.prepare('SELECT phone_number FROM whatsapp_cs_settings WHERE id=1').first<{phone_number:string}>();
+ const phone=String(row?.phone_number||'');
+ return c.json({configured:/^62[0-9]{8,13}$/.test(phone),phone_number:/^62[0-9]{8,13}$/.test(phone)?phone:''});
+});
+app.get('/api/public/catalog',async c=>{
+ const limit=Math.min(100,Math.max(1,Number(c.req.query('limit')||50)));
+ const offset=Math.max(0,Number(c.req.query('offset')||0));
+ const search=String(c.req.query('search')||'').trim().slice(0,80);
+ const category=String(c.req.query('category')||'').trim().slice(0,80);
+ const term='%'+search+'%';
+ const where=["p.status='active'","(p.provider_active=1 OR p.provider_sku IS NULL)","cat.status='active'"];
+ const args:any[]=[];
+ if(search){where.push("(p.name LIKE ? OR p.provider_sku LIKE ? OR p.brand LIKE ?)");args.push(term,term,term);}
+ if(category){where.push("cat.slug=?");args.push(category);}
+ const clause=' WHERE '+where.join(' AND ');
+ const [rows,total,categories]=await Promise.all([
+  c.env.DB.prepare(`SELECT p.id,p.provider_sku,p.name,p.brand,
+   MAX(COALESCE(p.cost_price,0),COALESCE((
+     SELECT CASE
+       WHEN pr.markup_type='fixed' THEN COALESCE(p.cost_price,0)+pr.markup_value
+       WHEN pr.markup_type='percent' THEN (CAST(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0) AS INTEGER)+CASE WHEN COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)>CAST(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0) AS INTEGER) THEN 1 ELSE 0 END)
+       WHEN pr.markup_type='manual' THEN pr.markup_value
+       ELSE p.selling_price
+     END
+     FROM price_rules pr
+     WHERE (pr.scope='product' AND pr.scope_id=p.id)
+        OR (pr.scope='category' AND pr.scope_id=p.category_id)
+        OR (pr.scope='brand' AND lower(pr.scope_id)=lower(COALESCE(p.brand,'')))
+        OR pr.scope='default'
+     ORDER BY CASE pr.scope WHEN 'product' THEN 1 WHEN 'category' THEN 2 WHEN 'brand' THEN 3 ELSE 4 END
+     LIMIT 1
+   ),p.selling_price)) AS selling_price,
+   p.product_type,p.provider_stock,p.provider_unlimited_stock,cat.name category_name,cat.slug category_slug
+   FROM products p JOIN categories cat ON cat.id=p.category_id`+clause+` ORDER BY cat.sort_order ASC,p.name COLLATE NOCASE ASC LIMIT ? OFFSET ?`).bind(...args,limit,offset).all<any>(),
+  c.env.DB.prepare("SELECT COUNT(*) total FROM products p JOIN categories cat ON cat.id=p.category_id"+clause).bind(...args).first<any>(),
+  c.env.DB.prepare("SELECT DISTINCT cat.name,cat.slug,cat.sort_order FROM categories cat JOIN products p ON p.category_id=cat.id WHERE cat.status='active' AND p.status='active' AND (p.provider_active=1 OR p.provider_sku IS NULL) ORDER BY cat.sort_order ASC,cat.name COLLATE NOCASE ASC").all<any>()
+ ]);
+ c.header('Cache-Control','public, max-age=30, s-maxage=60');
+ return c.json({items:rows.results||[],total:Number(total?.total||0),limit,offset,categories:categories.results||[],updated_at:new Date().toISOString()});
+});
 app.post('/api/auth/bootstrap',async c=>{
  let stage='check_secret';
  try{
@@ -51,187 +84,402 @@ app.post('/api/auth/bootstrap',async c=>{
   return c.json({error:'Bootstrap gagal',stage,detail},500);
  }
 });
-app.post('/api/auth/login',async c=>{const b=await c.req.json<any>();const who=String(b.username||'').trim();const ip=c.req.header('CF-Connecting-IP')||'unknown';const since=new Date(Date.now()-15*60*1000).toISOString();const attempts=await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>? AND success=0').bind(ip,since).first<any>();if((attempts?.n||0)>=8)return c.json({error:'Terlalu banyak percobaan. Coba lagi 15 menit.'},429);const row=await c.env.DB.prepare('SELECT id,username,email,display_name,password_hash,status FROM admins WHERE username=? OR email=?').bind(who,who).first<any>();const ok=!!row&&row.status==='active'&&await verifyPassword(String(b.password||''),row.password_hash);await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,?,?)').bind(ip,ok?1:0,new Date().toISOString()).run();if(!ok)return c.json({error:'Username atau password salah'},401);const token=await createSession(c.env,row.id);await c.env.DB.prepare('UPDATE admins SET last_login_at=? WHERE id=?').bind(new Date().toISOString(),row.id).run();await audit(c,'admin.login','admin',row.id);c.header('Set-Cookie',`np_session=${token}; HttpOnly; ${new URL(c.req.url).protocol==='https:'?'Secure; SameSite=None;':'SameSite=Lax;'} Path=/; Max-Age=${Number(c.env.SESSION_TTL_SECONDS||28800)}`);return c.json({admin:{id:row.id,username:row.username,display_name:row.display_name,role:'Admin'}});});
-app.post('/api/auth/logout',auth,async c=>{await audit(c,'admin.logout');c.header('Set-Cookie','np_session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0');return c.json({ok:true});});
-app.get('/api/auth/me',auth,c=>c.json({admin:c.get('admin')}));
-app.use('/api/*',async(c,next)=>{const path=new URL(c.req.url).pathname;if(path.startsWith('/api/member/'))return next();if(['/api/auth/login','/api/auth/bootstrap','/api/provider/digiflazz/callback','/api/provider/digiflazz/callback-v2','/api/provider/digiflazz/webhook'].includes(path))return next();const response=await auth(c,async()=>{});if(response instanceof Response)return response;const admin=c.get('admin');if(admin?.role!=='Super Admin'){let permission='dashboard.read';if(path.startsWith('/api/products')||path.startsWith('/api/categories')||path.startsWith('/api/pricing')||path.startsWith('/api/promotions'))permission='products.manage';else if(path.startsWith('/api/users'))permission='users.manage';else if(path.startsWith('/api/transactions'))permission='transactions.manage';else if(path.startsWith('/api/deposits'))permission='deposits.manage';else if(path.startsWith('/api/wallet')||path.startsWith('/api/commissions'))permission='wallet.manage';else if(path.startsWith('/api/provider'))permission='provider.manage';else if(path.startsWith('/api/support'))permission='support.manage';else if(path.startsWith('/api/reports')||path.startsWith('/api/audit'))permission='reports.read';if(!admin?.permissions?.includes(permission))return c.json({error:'Tidak memiliki izin untuk fitur ini'},403);}return next();});
-app.get('/api/provider/digiflazz/mode',async c=>{const mode=await getDigiflazzMode(c.env.DB);return c.json({mode});});
-app.get('/api/provider/digiflazz/credentials',async c=>{
- const config=await getDigiflazzApiConfig(c.env.DB,c.env.SESSION_SECRET);
- return c.json({username:config.username,developmentKeyConfigured:config.developmentConfigured,productionKeyConfigured:config.productionConfigured});
+app.post('/api/auth/login',async c=>{const b=await c.req.json<any>();const who=String(b.username||'').trim();const ip=c.req.header('CF-Connecting-IP')||'unknown';const since=new Date(Date.now()-15*60*1000).toISOString();const attempts=await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>? AND success=0').bind(ip,since).first<any>();if((attempts?.n||0)>=8)return c.json({error:'Terlalu banyak percobaan. Coba lagi 15 menit.'},429);const row=await c.env.DB.prepare('SELECT id,username,email,display_name,password_hash,status FROM admins WHERE username=? OR email=?').bind(who,who).first<any>();const ok=!!row&&row.status==='active'&&await verifyPassword(String(b.password||''),row.password_hash);await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,?,?)').bind(ip,ok?1:0,new Date().toISOString()).run();if(!ok)return c.json({error:'Username atau password salah'},401);const token=await createSession(c.env,row.id);const role=await c.env.DB.prepare('SELECT r.name FROM admin_roles ar JOIN roles r ON r.id=ar.role_id WHERE ar.admin_id=? LIMIT 1').bind(row.id).first<any>();await c.env.DB.prepare('UPDATE admins SET last_login_at=? WHERE id=?').bind(new Date().toISOString(),row.id).run();await audit(c,'admin.login','admin',row.id);c.header('Set-Cookie',`np_session=${token}; HttpOnly; ${new URL(c.req.url).protocol==='https:'?'Secure; SameSite=None;':'SameSite=Lax;'} Path=/; Max-Age=${Number(c.env.SESSION_TTL_SECONDS||28800)}`);return c.json({admin:{id:row.id,username:row.username,display_name:row.display_name,role:role?.name||'Admin'}});});
+app.post('/api/auth/logout', async c => {
+  // Always clear the cookie, including when the session has expired or is invalid.
+  const protocol = new URL(c.req.url).protocol;
+  c.header(
+    'Set-Cookie',
+    `np_session=; HttpOnly; ${protocol === 'https:' ? 'Secure; SameSite=None;' : 'SameSite=Lax;'} Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`
+  );
+  c.header('Cache-Control', 'no-store');
+  return c.json({ ok: true });
 });
-app.post('/api/provider/digiflazz/credentials',async c=>{
- const b=await c.req.json<any>(),username=String(b.username||'').trim();
- if(username.length<3||username.length>80)return c.json({error:'Username Digiflazz wajib 3-80 karakter'},400);
- if(b.developmentKey!==undefined&&(typeof b.developmentKey!=='string'||b.developmentKey.length>256))return c.json({error:'Development Key tidak valid'},400);
- if(b.productionKey!==undefined&&(typeof b.productionKey!=='string'||b.productionKey.length>256))return c.json({error:'Production Key tidak valid'},400);
- const old=await c.env.DB.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?').bind('digiflazz','api_credentials').first<any>();
- let config:any={};try{config=JSON.parse(String(old?.config_json||'{}'));}catch{}
- config.username=username;
- if(typeof b.developmentKey==='string'&&b.developmentKey.trim())config.developmentKeyEncrypted=await encryptSecret(b.developmentKey.trim(),c.env.SESSION_SECRET);
- if(typeof b.productionKey==='string'&&b.productionKey.trim())config.productionKeyEncrypted=await encryptSecret(b.productionKey.trim(),c.env.SESSION_SECRET);
- const now=new Date().toISOString();
- await c.env.DB.prepare('INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at').bind('digiflazz-api-credentials','digiflazz','api_credentials',JSON.stringify(config),now).run();
- await audit(c,'provider.digiflazz.credentials_updated','provider','digiflazz',{usernameUpdated:true,developmentKeyUpdated:!!b.developmentKey?.trim(),productionKeyUpdated:!!b.productionKey?.trim()});
- return c.json({ok:true,username,developmentKeyConfigured:!!config.developmentKeyEncrypted,productionKeyConfigured:!!config.productionKeyEncrypted});
-});
-app.post('/api/provider/digiflazz/test',async c=>{
- const b=await c.req.json<any>().catch(()=>({})),mode=b.mode==='production'?'production':'development';
- if(mode!=='development')return c.json({error:'Pengujian Production dinonaktifkan sampai ada persetujuan khusus. Tidak ada transaksi yang dibuat.'},403);
- const config=await getDigiflazzApiConfig(c.env.DB,c.env.SESSION_SECRET);
- if(!config.username||!config.developmentKey)return c.json({error:'Simpan Username dan Development Key terlebih dahulu'},400);
- const payload={cmd:'deposit',username:config.username,sign:md5(config.username+config.developmentKey+'depo')};
- const started=Date.now();let upstream:Response,raw='';
- try{upstream=await fetch('https://api.digiflazz.com/v1/cek-saldo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});raw=await upstream.text();}
- catch(e){return c.json({error:'Tidak dapat menghubungi Digiflazz API',detail:e instanceof Error?e.message:'Network error'},502);}
- let parsed:any={};try{parsed=JSON.parse(raw);}catch{}
- const data=parsed?.data||{},rc=String(data.rc||parsed.rc||'');
- await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),'digiflazz-api','development','cek-saldo',upstream.status,raw.slice(0,2000),Date.now()-started,new Date().toISOString()).run();
- await audit(c,'provider.digiflazz.connection_tested','provider','digiflazz',{mode:'development',httpStatus:upstream.status,rc:rc||null});
- const success=upstream.ok&&data.deposit!==undefined&&(!rc||rc==='00');
- if(!success)return c.json({ok:false,mode:'development',http_status:upstream.status,message:String(data.message||parsed?.message||'Respons Digiflazz tidak valid'),rc:rc||null},502);
- return c.json({ok:true,mode:'development',http_status:upstream.status,rc:rc||null,message:String(data.message||parsed.message||'Koneksi Digiflazz berhasil'),deposit:data.deposit});
-});
-function validIPv4(value:string):boolean{
- const parts=value.split('.');
- return parts.length===4&&parts.every(part=>/^\d{1,3}$/.test(part)&&Number(part)>=0&&Number(part)<=255&&String(Number(part))===part);
-}
-function parseWhitelist(value:unknown):{items:string[];error?:string}{
- if(value===undefined||value===null||value==='')return {items:[]};
- if(typeof value!=='string')return {items:[],error:'Daftar IP harus berupa teks'};
- const raw=value.split(',').map(x=>x.trim()).filter(Boolean);
- if(raw.length>20)return {items:[],error:'Maksimal 20 IP untuk setiap mode'};
- if(raw.some(ip=>!validIPv4(ip)))return {items:[],error:'Format IP tidak valid. Gunakan IPv4 publik dan pisahkan dengan koma.'};
- return {items:[...new Set(raw)]};
-}
-app.get('/api/provider/digiflazz/whitelist',async c=>{
- const row=await c.env.DB.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?').bind('digiflazz','whitelist').first<any>();
- let config:any={};try{config=JSON.parse(String(row?.config_json||'{}'));}catch{}
- return c.json({developmentIp:typeof config.developmentIp==='string'?config.developmentIp:'',productionIp:typeof config.productionIp==='string'?config.productionIp:''});
-});
-app.post('/api/provider/digiflazz/whitelist',async c=>{
- const b=await c.req.json<any>();
- const development=parseWhitelist(b.developmentIp),production=parseWhitelist(b.productionIp);
- if(development.error||production.error)return c.json({error:development.error||production.error},400);
- const config={developmentIp:development.items.join(','),productionIp:production.items.join(',')};
- const now=new Date().toISOString();
- await c.env.DB.prepare('INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at').bind('digiflazz-whitelist','digiflazz','whitelist',JSON.stringify(config),now).run();
- await audit(c,'provider.digiflazz.whitelist_updated','provider','digiflazz',{developmentCount:development.items.length,productionCount:production.items.length});
- return c.json({ok:true,...config});
-});
-app.post('/api/provider/digiflazz/mode',async c=>{
- const b=await c.req.json<any>();
- if(b.mode!=='development')return c.json({error:'Mode Production belum diaktifkan. NcPulsa tetap menggunakan Development.'},403);
- const now=new Date().toISOString();
- await c.env.DB.prepare('INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at').bind('digiflazz-active-mode','digiflazz','active',JSON.stringify({mode:'development'}),now).run();
- await audit(c,'provider.digiflazz.mode_changed','provider','digiflazz',{mode:'development'});
- return c.json({ok:true,mode:'development'});
-});
-app.get('/api/dashboard',async c=>{const db=c.env.DB;const [users,products,tx,deposits,balances,depositTotal,commissionTotal,activity,chart]=await Promise.all([db.prepare('SELECT COUNT(*) total,SUM(CASE WHEN status="active" THEN 1 ELSE 0 END) active,SUM(CASE WHEN level="agen" THEN 1 ELSE 0 END) agents,SUM(CASE WHEN level="reseller" THEN 1 ELSE 0 END) resellers FROM users').first<any>(),db.prepare('SELECT COUNT(*) total FROM products WHERE status="active"').first<any>(),db.prepare('SELECT COUNT(*) total,SUM(CASE WHEN status="success" THEN 1 ELSE 0 END) success,SUM(CASE WHEN status="pending" THEN 1 ELSE 0 END) pending,SUM(CASE WHEN status="failed" THEN 1 ELSE 0 END) failed,COALESCE(SUM(CASE WHEN status="success" THEN selling_price ELSE 0 END),0) revenue,COALESCE(SUM(CASE WHEN status="success" THEN profit ELSE 0 END),0) profit FROM transactions WHERE date(created_at)=date("now")').first<any>(),db.prepare('SELECT COUNT(*) pending,COALESCE(SUM(CASE WHEN status="approved" THEN amount ELSE 0 END),0) approved_total FROM deposits WHERE date(created_at)>=date("now","-30 days")').first<any>(),db.prepare('SELECT COALESCE(SUM(balance),0) total FROM wallets').first<any>(),db.prepare('SELECT COALESCE(SUM(amount),0) total FROM deposits WHERE status="approved"').first<any>(),db.prepare('SELECT COALESCE(SUM(amount),0) total FROM commissions WHERE status="approved"').first<any>(),db.prepare('SELECT id,action,admin_id,created_at FROM admin_logs ORDER BY created_at DESC LIMIT 8').all<any>(),db.prepare('SELECT date(created_at) day,COUNT(*) total,SUM(CASE WHEN status="success" THEN 1 ELSE 0 END) success FROM transactions WHERE date(created_at)>=date("now","-6 days") GROUP BY date(created_at) ORDER BY day').all<any>()]);return c.json({users:users?.total||0,active_users:users?.active||0,agents:users?.agents||0,resellers:users?.resellers||0,products:products?.total||0,transactions_today:tx?.total||0,success_today:tx?.success||0,pending_today:tx?.pending||0,failed_today:tx?.failed||0,deposits_pending:deposits?.pending||0,total_wallet_balance:balances?.total||0,total_deposits:depositTotal?.total||0,total_commissions:commissionTotal?.total||0,revenue_today:tx?.revenue||0,profit_today:tx?.profit||0,recent_activity:activity.results,transactions_by_day:chart.results});});
-const resources=['products','users','categories','deposits','transactions'];for(const resource of resources){app.get(`/api/${resource}`,async c=>{const limit=Math.min(100,Math.max(1,Number(c.req.query('limit')||50))),offset=Math.max(0,Number(c.req.query('offset')||0));if(resource==='products'){const rows=await c.env.DB.prepare(`SELECT p.*,
- MAX(COALESCE(p.cost_price,0),COALESCE((SELECT CASE
-  WHEN pr.markup_type='fixed' THEN COALESCE(p.cost_price,0)+pr.markup_value
-  WHEN pr.markup_type='percent' THEN (CAST(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0) AS INTEGER)+CASE WHEN COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)>CAST(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0) AS INTEGER) THEN 1 ELSE 0 END)
-  WHEN pr.markup_type='manual' THEN pr.markup_value ELSE p.selling_price END
-  FROM price_rules pr
-  WHERE (pr.scope='product' AND pr.scope_id=p.id)
-     OR (pr.scope='category' AND pr.scope_id=p.category_id)
-     OR (pr.scope='brand' AND lower(pr.scope_id)=lower(COALESCE(p.brand,'')))
-     OR pr.scope='default'
-  ORDER BY CASE pr.scope WHEN 'product' THEN 1 WHEN 'category' THEN 2 WHEN 'brand' THEN 3 ELSE 4 END,
-           pr.updated_at DESC,pr.created_at DESC,pr.id DESC LIMIT 1),p.selling_price)) AS effective_selling_price,
- MAX(COALESCE(p.cost_price,0),COALESCE((SELECT CASE
-  WHEN pr.markup_type='fixed' THEN COALESCE(p.cost_price,0)+pr.markup_value
-  WHEN pr.markup_type='percent' THEN (CAST(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0) AS INTEGER)+CASE WHEN COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)>CAST(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0) AS INTEGER) THEN 1 ELSE 0 END)
-  WHEN pr.markup_type='manual' THEN pr.markup_value ELSE p.selling_price END
-  FROM price_rules pr
-  WHERE (pr.scope='product' AND pr.scope_id=p.id)
-     OR (pr.scope='category' AND pr.scope_id=p.category_id)
-     OR (pr.scope='brand' AND lower(pr.scope_id)=lower(COALESCE(p.brand,'')))
-     OR pr.scope='default'
-  ORDER BY CASE pr.scope WHEN 'product' THEN 1 WHEN 'category' THEN 2 WHEN 'brand' THEN 3 ELSE 4 END,
-           pr.updated_at DESC,pr.created_at DESC,pr.id DESC LIMIT 1),p.selling_price))-COALESCE(p.cost_price,0) AS effective_margin
- FROM products p ORDER BY p.created_at DESC LIMIT ? OFFSET ?`).bind(limit,offset).all();return c.json({items:rows.results,limit,offset});}const select=resource==='users'?'id,username,email,phone,name,level,status,upline_id,created_at,updated_at':'*';const rows=await c.env.DB.prepare(`SELECT ${select} FROM ${resource} ORDER BY created_at DESC LIMIT ? OFFSET ?`).bind(limit,offset).all();return c.json({items:rows.results,limit,offset});});}
-app.post('/api/products',async c=>{const b=await c.req.json<any>(),cost=Number(b.cost_price),selling=Number(b.selling_price);if(!b.name||!b.category_id||!Number.isSafeInteger(cost)||!Number.isSafeInteger(selling)||cost<0||selling<cost)return c.json({error:'Nama, kategori, dan harga wajib berupa bilangan bulat; harga jual tidak boleh di bawah harga modal'},400);const id=crypto.randomUUID(),now=new Date().toISOString();await c.env.DB.prepare('INSERT INTO products(id,provider_sku,name,category_id,brand,cost_price,selling_price,pricing_mode,status,product_type,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,b.provider_sku||null,b.name,b.category_id,b.brand||null,cost,selling,b.pricing_mode==='manual'?'manual':'automatic',b.status==='inactive'?'inactive':'active',b.product_type||'prepaid',now,now).run();await audit(c,'product.create','product',id);return c.json({id},201);});
-app.patch('/api/products/:id',async c=>{const id=c.req.param('id'),b=await c.req.json<any>();const allowed=['name','brand','cost_price','selling_price','status','pricing_mode','category_id'];const sets=allowed.filter(k=>b[k]!==undefined);if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);if(b.status!==undefined&&!['active','inactive'].includes(b.status))return c.json({error:'Status produk tidak valid'},400);if(sets.some(k=>['cost_price','selling_price'].includes(k)&&(!Number.isSafeInteger(Number(b[k]))||Number(b[k])<0)))return c.json({error:'Harga harus bilangan bulat non-negatif'},400);const current=await c.env.DB.prepare('SELECT cost_price,selling_price FROM products WHERE id=?').bind(id).first<any>();if(!current)return c.json({error:'Produk tidak ditemukan'},404);const nextCost=sets.includes('cost_price')?Number(b.cost_price):Number(current.cost_price),nextSelling=sets.includes('selling_price')?Number(b.selling_price):Number(current.selling_price);if(nextSelling<nextCost)return c.json({error:'Harga jual tidak boleh di bawah harga modal'},400);await c.env.DB.prepare(`UPDATE products SET ${sets.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...sets.map(k=>b[k]),new Date().toISOString(),id).run();await audit(c,'product.update','product',id,{fields:sets});return c.json({ok:true});});
-app.post('/api/wallet/adjust',async c=>{const b=await c.req.json<any>(),amount=Math.trunc(Number(b.amount));if(!b.user_id||!Number.isSafeInteger(amount)||amount<=0||!['credit','debit'].includes(b.direction)||typeof b.reason!=='string'||b.reason.trim().length<5)return c.json({error:'user_id, nominal bukan nol, dan alasan minimal 5 karakter wajib diisi'},400);const id=crypto.randomUUID(),now=new Date().toISOString(),delta=b.direction==='debit'?-Math.abs(amount):Math.abs(amount);const result=await c.env.DB.batch([c.env.DB.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=? AND (? >= 0 OR balance >= ?)').bind(delta,now,b.user_id,delta,Math.abs(delta)),c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,?,?,?,?,? WHERE changes()=1').bind(id,b.user_id,delta,delta>0?'credit':'debit','admin_adjustment',id,b.reason.trim(),now)]);if(!result[0].meta.changes)return c.json({error:'Wallet tidak ditemukan atau saldo tidak cukup'},409);await audit(c,'wallet.adjust','user',b.user_id,{amount:delta,reason:b.reason});return c.json({ok:true,ledger_id:id});});
-app.post('/api/deposits/:id/decision',async c=>{const id=c.req.param('id'),b=await c.req.json<any>();if(!['approved','rejected'].includes(b.decision))return c.json({error:'Keputusan tidak valid'},400);const dep=await c.env.DB.prepare('SELECT * FROM deposits WHERE id=?').bind(id).first<any>();if(!dep||dep.status!=='pending')return c.json({error:'Deposit tidak ditemukan atau sudah diproses'},409);const now=new Date().toISOString();if(b.decision==='approved'){const ledger=crypto.randomUUID();const results=await c.env.DB.batch([c.env.DB.prepare('UPDATE deposits SET status="approved",admin_note=?,reviewed_at=?,updated_at=? WHERE id=? AND status="pending"').bind(b.note||null,now,now,id),c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) SELECT ?,?,?,? WHERE changes()=1 ON CONFLICT(user_id) DO UPDATE SET balance=wallets.balance+excluded.balance,updated_at=excluded.updated_at').bind(crypto.randomUUID(),dep.user_id,dep.amount,now),c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,"credit","deposit",?,?,? WHERE changes()=1').bind(ledger,dep.user_id,dep.amount,id,'Deposit disetujui',now)]);if(!results[0].meta.changes||!results[1].meta.changes||!results[2].meta.changes)return c.json({error:'Gagal memproses deposit; periksa wallet pengguna'},409);}else{await c.env.DB.prepare('UPDATE deposits SET status="rejected",admin_note=?,reviewed_at=? WHERE id=? AND status="pending"').bind(b.note||null,now,id).run();}await audit(c,`deposit.${b.decision}`,'deposit',id);return c.json({ok:true});});
-app.post('/api/provider/digiflazz/transaction',async c=>c.json({error:'Endpoint Otomax dinonaktifkan. Gunakan integrasi Digiflazz API resmi.'},410));
-app.get('/api/provider/digiflazz/callback',async c=>{const q=c.req.query();const required=['serverid','clientid','statuscode','kp','msisdn','sn','msg'];if(required.some(k=>q[k]===undefined))return c.text('INVALID',400);const sourceIp=c.req.header('CF-Connecting-IP')||'';const allowed=(c.env.DIGIFLAZZ_CALLBACK_IPS||'').split(',').map(x=>x.trim()).filter(Boolean);if(!allowed.length)return c.text('CALLBACK NOT CONFIGURED',503);if(!allowed.includes(sourceIp))return c.text('FORBIDDEN SOURCE',403);if(c.env.CALLBACK_SHARED_SECRET&&c.req.header('X-Callback-Secret')!==c.env.CALLBACK_SHARED_SECRET)return c.text('UNAUTHORIZED',401);const tx=await c.env.DB.prepare('SELECT * FROM transactions WHERE provider_ref=? OR id=?').bind(q.clientid,q.clientid).first<any>();if(!tx)return c.text('UNKNOWN TRANSACTION',404);const status=q.statuscode==='1'?'success':q.statuscode==='2'?'failed':'pending';const inserted=await c.env.DB.prepare('INSERT OR IGNORE INTO provider_callbacks(id,serverid,clientid,statuscode,kp,msisdn,sn,msg,payload,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),q.serverid,q.clientid,q.statuscode,q.kp,q.msisdn,q.sn,q.msg,JSON.stringify(q),new Date().toISOString()).run();if(!inserted.meta.changes)return c.text('OK');if(status!=='pending'&&tx.status==='pending'){const changed=await c.env.DB.prepare('UPDATE transactions SET status=?,provider_serverid=?,serial_number=?,provider_message=?,updated_at=? WHERE id=? AND status="pending"').bind(status,q.serverid,q.sn,q.msg,new Date().toISOString(),tx.id).run();if(changed.meta.changes){await c.env.DB.prepare('INSERT INTO transaction_status_history(id,transaction_id,old_status,new_status,source,note,created_at) VALUES(?,? ,"pending",?,"provider_callback",?,?)').bind(crypto.randomUUID(),tx.id,status,String(q.msg).slice(0,500),new Date().toISOString()).run();if(status==='failed'){const ref=crypto.randomUUID();await c.env.DB.batch([c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM wallet_ledger WHERE reference_type="transaction_refund" AND reference_id=?) ON CONFLICT(user_id) DO UPDATE SET balance=wallets.balance+excluded.balance,updated_at=excluded.updated_at').bind(crypto.randomUUID(),tx.user_id,tx.selling_price,new Date().toISOString(),tx.id),c.env.DB.prepare('INSERT OR IGNORE INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,? ,"credit","transaction_refund",?,?,? WHERE changes()=1').bind(ref,tx.user_id,tx.selling_price,tx.id,'Refund transaksi gagal',new Date().toISOString())]);}else if(status==='success'){await c.env.DB.prepare('INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at) SELECT ?,u.upline_id,CAST(?*COALESCE(rl.commission_rate,0)/100 AS INTEGER),"approved",? FROM users u LEFT JOIN reseller_levels rl ON rl.name=(SELECT level FROM users WHERE id=u.upline_id) WHERE u.id=? AND u.upline_id IS NOT NULL').bind(crypto.randomUUID(),tx.profit,new Date().toISOString(),tx.user_id).run();}}}return c.text('OK');});
-function md5(input:string){
- const bytes=new TextEncoder().encode(input),len=bytes.length,words:number[]=[];for(let i=0;i<len;i++)words[i>>2]=(words[i>>2]||0)|(bytes[i]<<(i%4)*8);words[len>>2]=(words[len>>2]||0)|(0x80<<(len%4)*8);words[(((len+8)>>6)<<4)+14]=len*8;
- let a0=0x67452301|0,b0=0xefcdab89|0,c0=0x98badcfe|0,d0=0x10325476|0;const shifts=[7,12,17,22,5,9,14,20,4,11,16,23,6,10,15,21],K=Array.from({length:64},(_,i)=>Math.floor(Math.abs(Math.sin(i+1))*4294967296)|0);
- for(let offset=0;offset<words.length;offset+=16){let A=a0,B=b0,C=c0,D=d0;for(let i=0;i<64;i++){let F,g,s;if(i<16){F=(B&C)|(~B&D);g=i;s=shifts[i%4];}else if(i<32){F=(D&B)|(~D&C);g=(5*i+1)%16;s=shifts[4+i%4];}else if(i<48){F=B^C^D;g=(3*i+5)%16;s=shifts[8+i%4];}else{F=C^(B|~D);g=(7*i)%16;s=shifts[12+i%4];}const x=(A+F+K[i]+(words[offset+g]||0))|0;const rot=(x<<s)|(x>>>(32-s));A=D;D=C;C=B;B=(B+rot)|0;}a0=(a0+A)|0;b0=(b0+B)|0;c0=(c0+C)|0;d0=(d0+D)|0;}
- return [a0,b0,c0,d0].map(v=>[0,8,16,24].map(n=>((v>>>n)&255).toString(16).padStart(2,'0')).join('')).join('');
-}
-app.post('/api/provider/digiflazz/sync',async c=>{
- const b=await c.req.json<any>(),mode='development',credentials=await getDigiflazzApiConfig(c.env.DB,c.env.SESSION_SECRET),username=credentials.username,apiKey=credentials.developmentKey;
- if(!username||!apiKey)return c.json({error:'Simpan Username dan Development Key Digiflazz terlebih dahulu.'},503);
- const id=crypto.randomUUID(),started=new Date().toISOString();await c.env.DB.prepare('INSERT INTO sync_logs(id,provider,mode,status,started_at,summary) VALUES(?,?,?,?,?,?)').bind(id,'digiflazz-price-list',mode,'running',started,'Memulai sinkronisasi katalog resmi Buyer Price List').run();
- try{
-  const payload={cmd:b.product_type==='postpaid'?'pasca':'prepaid',username,sign:md5(username+apiKey+'pricelist'),...(b.code?{code:String(b.code)}:{}),...(b.category?{category:String(b.category)}:{}),...(b.brand?{brand:String(b.brand)}:{})};
-  const upstream=await fetch('https://api.digiflazz.com/v1/price-list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const raw=await upstream.text();let parsed:any;try{parsed=JSON.parse(raw);}catch{throw new Error(`Respons katalog bukan JSON (HTTP ${upstream.status})`);}if(!upstream.ok||!Array.isArray(parsed.data))throw new Error(String(parsed.message||parsed.error||`Katalog gagal HTTP ${upstream.status}`));
-  const data=parsed.data,allowed=data.filter((x:any)=>x&&x.buyer_sku_code&&x.product_name&&Number.isFinite(Number(x.price)));const categoryCache=new Map<string,string>();let created=0,updated=0,disabled=0,failed=0;const now=new Date().toISOString();
-  for(const item of allowed){try{const cat=String(item.category||'Lainnya').trim().slice(0,80),slug=cat.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,70)||'lainnya';let catId=categoryCache.get(cat);if(!catId){const old=await c.env.DB.prepare('SELECT id FROM categories WHERE name=? OR slug=?').bind(cat,slug).first<any>();catId=old?.id||crypto.randomUUID();if(!old)await c.env.DB.prepare('INSERT INTO categories(id,name,slug,sort_order,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').bind(catId,cat,slug,0,'active',now,now).run();categoryCache.set(cat,catId!);}
-    const sku=String(item.buyer_sku_code).slice(0,100),cost=Math.max(0,Math.round(Number(item.price))),active=item.buyer_product_status===true&&item.seller_product_status===true?1:0;const old=await c.env.DB.prepare('SELECT id,pricing_mode,selling_price,cost_price FROM products WHERE provider_sku=?').bind(sku).first<any>();const autoRule=await c.env.DB.prepare('SELECT markup_type,markup_value FROM price_rules WHERE scope="default" ORDER BY updated_at DESC LIMIT 1').first<any>();let autoPrice=cost;if(autoRule){if(autoRule.markup_type==='fixed')autoPrice=cost+Number(autoRule.markup_value);else if(autoRule.markup_type==='percent')autoPrice=Math.ceil(cost*(1+Number(autoRule.markup_value)/100));else if(autoRule.markup_type==='manual')autoPrice=Number(autoRule.markup_value);}if(!Number.isSafeInteger(autoPrice)||autoPrice<cost)autoPrice=cost;
-    const productId=old?.id||crypto.randomUUID();await c.env.DB.prepare(`INSERT INTO products(id,provider_sku,name,category_id,brand,cost_price,selling_price,pricing_mode,status,product_type,last_synced_at,created_at,updated_at,provider_active,provider_stock,provider_unlimited_stock,provider_description) VALUES(?,?,?,?,?,?,?,'automatic',?,?,?,?,?,?,?,?,?) ON CONFLICT(provider_sku) DO UPDATE SET name=excluded.name,category_id=excluded.category_id,brand=excluded.brand,cost_price=excluded.cost_price,selling_price=CASE WHEN products.pricing_mode='manual' THEN products.selling_price ELSE excluded.selling_price END,status=CASE WHEN excluded.provider_active=0 THEN 'inactive' WHEN products.provider_active=0 AND excluded.provider_active=1 THEN 'active' ELSE products.status END,product_type=excluded.product_type,last_synced_at=excluded.last_synced_at,updated_at=excluded.updated_at,provider_active=excluded.provider_active,provider_stock=excluded.provider_stock,provider_unlimited_stock=excluded.provider_unlimited_stock,provider_description=excluded.provider_description`).bind(productId,sku,String(item.product_name).slice(0,180),catId,String(item.brand||'').slice(0,100),cost,autoPrice,active?'active':'inactive',b.product_type==='postpaid'?'postpaid':'prepaid',now,now,now,active,item.unlimited_stock===true?null:Number(item.stock||0),item.unlimited_stock===true?1:0,String(item.desc||'').slice(0,1000)).run();if(old){updated++;if(!active)disabled++;if(old.cost_price!==cost)await c.env.DB.prepare("INSERT INTO price_history(id,product_id,old_price,new_price,source,created_at,price_kind) VALUES(?,?,?,?,?,?,'cost')").bind(crypto.randomUUID(),productId,old.cost_price,cost,'provider_cost_sync',now).run();if(old.pricing_mode!=='manual'&&old.selling_price!==autoPrice)await c.env.DB.prepare("INSERT INTO price_history(id,product_id,old_price,new_price,source,created_at,price_kind) VALUES(?,?,?,?,?,?,'selling')").bind(crypto.randomUUID(),productId,old.selling_price,autoPrice,'automatic_margin_recalculation',now).run();}else created++;
-   }catch(e){failed++;}}
-  const summary={received:data.length,valid:allowed.length,created,updated,disabled,failed};await c.env.DB.prepare('UPDATE sync_logs SET status=?,finished_at=?,summary=? WHERE id=?').bind(failed?'partial':'success',new Date().toISOString(),JSON.stringify(summary),id).run();await audit(c,'provider.catalog_sync','provider',id,summary);return c.json({ok:true,sync_id:id,...summary});
- }catch(e){const message=e instanceof Error?e.message:'Sinkronisasi gagal';await c.env.DB.prepare('UPDATE sync_logs SET status="failed",finished_at=?,summary=? WHERE id=?').bind(new Date().toISOString(),message.slice(0,1000),id).run();return c.json({error:message,sync_id:id},502);}
-});
-app.get('/api/provider/digiflazz/sync-logs',async c=>{const rows=await c.env.DB.prepare('SELECT * FROM sync_logs ORDER BY created_at DESC LIMIT 50').all();return c.json({items:rows.results});});
 
+app.get('/api/auth/me', auth, c => {
+  c.header('Cache-Control', 'no-store');
+  return c.json({ admin: c.get('admin') });
+});
+
+app.use('/api/*',async(c,next)=>{const path=new URL(c.req.url).pathname;if(path.startsWith('/api/member/')||path.startsWith('/api/public/'))return next();if(['/api/auth/login','/api/auth/logout','/api/auth/bootstrap','/api/provider/digiflazz/webhook'].includes(path))return next();const response=await auth(c,async()=>{});if(response instanceof Response)return response;const admin=c.get('admin');if(admin?.role!=='Super Admin'){let permission='dashboard.read';if(path.startsWith('/api/products')||path.startsWith('/api/categories')||path.startsWith('/api/pricing')||path.startsWith('/api/promotions'))permission='products.manage';else if(path.startsWith('/api/users')||path.startsWith('/api/verification'))permission='users.manage';else if(path.startsWith('/api/transactions')||path.startsWith('/api/admin/test-transactions'))permission='transactions.manage';else if(path.startsWith('/api/deposits')||path.startsWith('/api/bank-accounts'))permission='deposits.manage';else if(path.startsWith('/api/wallet')||path.startsWith('/api/commissions'))permission='wallet.manage';else if(path.startsWith('/api/provider'))permission='provider.manage';else if(path.startsWith('/api/support'))permission='support.manage';else if(path.startsWith('/api/reports')||path.startsWith('/api/audit'))permission='reports.read';if(!admin?.permissions?.includes(permission))return c.json({error:'Tidak memiliki izin untuk fitur ini'},403);}return next();});
+app.get('/api/admin-management',async c=>{
+ const actor=c.get('admin');
+ if(actor?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengelola akun admin'},403);
+ const [admins,roles]=await Promise.all([
+  c.env.DB.prepare('SELECT a.id,a.username,a.email,a.display_name,a.status,a.last_login_at,a.created_at,r.id role_id,r.name role_name FROM admins a LEFT JOIN admin_roles ar ON ar.admin_id=a.id LEFT JOIN roles r ON r.id=ar.role_id ORDER BY a.created_at DESC').all<any>(),
+  c.env.DB.prepare('SELECT id,name,description FROM roles ORDER BY name').all<any>()
+ ]);
+ return c.json({admins:admins.results||[],roles:roles.results||[]});
+});
+app.post('/api/admin-management',async c=>{
+ const actor=c.get('admin');
+ if(actor?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat membuat akun admin'},403);
+ const body=await c.req.json<any>();
+ const username=String(body.username||'').trim(),displayName=String(body.display_name||'').trim(),email=String(body.email||'').trim().toLowerCase(),password=String(body.password||''),roleId=String(body.role_id||'');
+ if(!/^[a-zA-Z0-9_.-]{3,40}$/.test(username)||displayName.length<2||displayName.length>80||password.length<12||!roleId)return c.json({error:'Username, nama, role wajib diisi dan password minimal 12 karakter'},400);
+ const role=await c.env.DB.prepare('SELECT id,name FROM roles WHERE id=?').bind(roleId).first<any>();
+ if(!role)return c.json({error:'Role tidak ditemukan'},400);
+ const id=crypto.randomUUID(),now=new Date().toISOString(),hash=await hashPassword(password);
+ try{
+  await c.env.DB.batch([
+   c.env.DB.prepare('INSERT INTO admins(id,username,email,display_name,password_hash,status,created_at) VALUES(?,?,?,?,?,?,?)').bind(id,username,email||null,displayName,hash,'active',now),
+   c.env.DB.prepare('INSERT INTO admin_roles(admin_id,role_id) VALUES(?,?)').bind(id,roleId)
+  ]);
+ }catch(e){return c.json({error:'Gagal membuat admin. Pastikan username dan email belum digunakan.'},409);}
+ await audit(c,'admin.created','admin',id,{username,role:role.name});
+ return c.json({ok:true,id},201);
+});
+app.patch('/api/admin-management/:id',async c=>{
+ const actor=c.get('admin'),id=c.req.param('id');
+ if(actor?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengubah role atau status admin'},403);
+ if(id===actor.id)return c.json({error:'Gunakan akun Super Admin lain untuk mengubah role atau status akun ini'},400);
+ const body=await c.req.json<any>();
+ const target=await c.env.DB.prepare('SELECT a.id,a.status,r.id role_id,r.name role_name FROM admins a LEFT JOIN admin_roles ar ON ar.admin_id=a.id LEFT JOIN roles r ON r.id=ar.role_id WHERE a.id=?').bind(id).first<any>();
+ if(!target)return c.json({error:'Admin tidak ditemukan'},404);
+ const statements:any[]=[];
+ let nextRole=target.role_name,nextStatus=target.status;
+ if(body.role_id!==undefined){
+  const role=await c.env.DB.prepare('SELECT id,name FROM roles WHERE id=?').bind(String(body.role_id)).first<any>();
+  if(!role)return c.json({error:'Role tidak ditemukan'},400);
+  nextRole=role.name;
+  if(target.role_name==='Super Admin'&&nextRole!=='Super Admin'&&target.status==='active'){
+   const count=await c.env.DB.prepare("SELECT COUNT(*) n FROM admins a JOIN admin_roles ar ON ar.admin_id=a.id JOIN roles r ON r.id=ar.role_id WHERE a.status='active' AND r.name='Super Admin'").first<any>();
+   if(Number(count?.n||0)<=1)return c.json({error:'Tidak dapat menurunkan satu-satunya Super Admin aktif'},409);
+  }
+  statements.push(c.env.DB.prepare('DELETE FROM admin_roles WHERE admin_id=?').bind(id));
+  statements.push(c.env.DB.prepare('INSERT INTO admin_roles(admin_id,role_id) VALUES(?,?)').bind(id,String(body.role_id)));
+ }
+ if(body.status!==undefined){
+  if(!['active','inactive','blocked'].includes(body.status))return c.json({error:'Status admin tidak valid'},400);
+  nextStatus=body.status;
+  if(target.role_name==='Super Admin'&&nextStatus!=='active'&&target.status==='active'){
+   const count=await c.env.DB.prepare("SELECT COUNT(*) n FROM admins a JOIN admin_roles ar ON ar.admin_id=a.id JOIN roles r ON r.id=ar.role_id WHERE a.status='active' AND r.name='Super Admin'").first<any>();
+   if(Number(count?.n||0)<=1)return c.json({error:'Tidak dapat menonaktifkan satu-satunya Super Admin aktif'},409);
+  }
+  statements.push(c.env.DB.prepare('UPDATE admins SET status=? WHERE id=?').bind(nextStatus,id));
+ }
+ if(!statements.length)return c.json({error:'Tidak ada perubahan yang diminta'},400);
+ await c.env.DB.batch(statements);
+ await audit(c,'admin.updated','admin',id,{role:nextRole,status:nextStatus});
+ return c.json({ok:true});
+});
+
+app.get('/api/dashboard',async c=>{const db=c.env.DB;const [users,products,tx,deposits,balances,depositTotal,commissionTotal,activity,chart]=await Promise.all([db.prepare('SELECT COUNT(*) total,SUM(CASE WHEN status="active" THEN 1 ELSE 0 END) active,SUM(CASE WHEN level="agen" THEN 1 ELSE 0 END) agents,SUM(CASE WHEN level="reseller" THEN 1 ELSE 0 END) resellers FROM users').first<any>(),db.prepare('SELECT COUNT(*) total FROM products WHERE status="active"').first<any>(),db.prepare('SELECT COUNT(*) total,SUM(CASE WHEN status="success" THEN 1 ELSE 0 END) success,SUM(CASE WHEN status="pending" THEN 1 ELSE 0 END) pending,SUM(CASE WHEN status="failed" THEN 1 ELSE 0 END) failed,COALESCE(SUM(CASE WHEN status="success" THEN selling_price ELSE 0 END),0) revenue,COALESCE(SUM(CASE WHEN status="success" THEN profit ELSE 0 END),0) profit FROM transactions WHERE date(created_at)=date("now")').first<any>(),db.prepare('SELECT COUNT(*) pending,COALESCE(SUM(CASE WHEN status="approved" THEN amount ELSE 0 END),0) approved_total FROM deposits WHERE date(created_at)>=date("now","-30 days")').first<any>(),db.prepare('SELECT COALESCE(SUM(balance),0) total FROM wallets').first<any>(),db.prepare('SELECT COALESCE(SUM(amount),0) total FROM deposits WHERE status="approved"').first<any>(),db.prepare('SELECT COALESCE(SUM(amount),0) total FROM commissions WHERE status="approved"').first<any>(),db.prepare('SELECT id,action,admin_id,created_at FROM admin_logs ORDER BY created_at DESC LIMIT 8').all<any>(),db.prepare('SELECT date(created_at) day,COUNT(*) total,SUM(CASE WHEN status="success" THEN 1 ELSE 0 END) success FROM transactions WHERE date(created_at)>=date("now","-6 days") GROUP BY date(created_at) ORDER BY day').all<any>()]);return c.json({users:users?.total||0,active_users:users?.active||0,agents:users?.agents||0,resellers:users?.resellers||0,products:products?.total||0,transactions_today:tx?.total||0,success_today:tx?.success||0,pending_today:tx?.pending||0,failed_today:tx?.failed||0,deposits_pending:deposits?.pending||0,total_wallet_balance:balances?.total||0,total_deposits:depositTotal?.total||0,total_commissions:commissionTotal?.total||0,revenue_today:tx?.revenue||0,profit_today:tx?.profit||0,recent_activity:activity.results,transactions_by_day:chart.results});});
+const resources=['products','users','categories','deposits','transactions'];
+for(const resource of resources){
+ app.get('/api/'+resource,async c=>{
+  const limit=Math.min(100,Math.max(1,Number(c.req.query('limit')||50)));
+  const offset=Math.max(0,Number(c.req.query('offset')||0));
+  if(resource==='transactions'){
+   const status=String(c.req.query('status')||'').trim();
+   const from=String(c.req.query('from')||'').trim();
+   const to=String(c.req.query('to')||'').trim();
+   if(status&&!['pending','success','failed'].includes(status))return c.json({error:'Filter status transaksi tidak valid'},400);
+   if((from&&!/^\d{4}-\d{2}-\d{2}$/.test(from))||(to&&!/^\d{4}-\d{2}-\d{2}$/.test(to)))return c.json({error:'Format tanggal harus YYYY-MM-DD'},400);
+   if(from&&to&&from>to)return c.json({error:'Tanggal awal tidak boleh melewati tanggal akhir'},400);
+   const where:string[]=[];
+   const args:any[]=[];
+   if(status){where.push('t.status=?');args.push(status);}
+   if(from){where.push('date(t.created_at)>=date(?)');args.push(from);}
+   if(to){where.push('date(t.created_at)<=date(?)');args.push(to);}
+   const clause=where.length?' WHERE '+where.join(' AND '):'';
+   const [rows,total]=await Promise.all([
+    c.env.DB.prepare('SELECT t.id,t.user_id,u.username,p.name product_name,p.brand,p.provider_sku,t.provider_ref,t.destination,t.cost_price,t.selling_price,t.profit,t.status,t.serial_number,t.provider_message,t.created_at,t.updated_at FROM transactions t JOIN users u ON u.id=t.user_id JOIN products p ON p.id=t.product_id'+clause+' ORDER BY t.created_at DESC LIMIT ? OFFSET ?').bind(...args,limit,offset).all(),
+    c.env.DB.prepare('SELECT COUNT(*) total FROM transactions t'+clause).bind(...args).first<any>()
+   ]);
+   return c.json({items:rows.results,total:Number(total?.total||0),limit,offset,filters:{status,from,to}});
+  }
+  if(resource==='products'){
+   // Include provider-inactive SKUs so admins can see why they are unavailable.
+   // Health is joined by provider SKU; manual products remain visible as unknown.
+   const rows=await c.env.DB.prepare(`WITH effective_prices AS (
+    SELECT p.id,
+     MAX(COALESCE(p.cost_price,0),COALESCE((
+      SELECT CASE
+       WHEN pr.markup_type='fixed' THEN COALESCE(p.cost_price,0)+pr.markup_value
+       WHEN pr.markup_type='percent' THEN (
+        CAST(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0) AS INTEGER)
+        + CASE WHEN COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)>CAST(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0) AS INTEGER) THEN 1 ELSE 0 END
+       )
+       WHEN pr.markup_type='manual' THEN pr.markup_value
+       ELSE p.selling_price
+      END
+      FROM price_rules pr
+      WHERE (pr.scope='product' AND pr.scope_id=p.id)
+         OR (pr.scope='category' AND pr.scope_id=p.category_id)
+         OR (pr.scope='brand' AND lower(pr.scope_id)=lower(COALESCE(p.brand,'')))
+         OR pr.scope='default'
+      ORDER BY CASE pr.scope WHEN 'product' THEN 1 WHEN 'category' THEN 2 WHEN 'brand' THEN 3 ELSE 4 END,
+       pr.updated_at DESC,pr.created_at DESC,pr.id DESC LIMIT 1
+     ),p.selling_price)) AS effective_selling_price
+    FROM products p
+   )
+   SELECT p.*,h.status AS availability_status,h.message AS availability_message,
+    h.checked_at AS availability_checked_at,h.stock AS availability_stock,
+    ep.effective_selling_price,
+    ep.effective_selling_price-COALESCE(p.cost_price,0) AS effective_margin
+   FROM products p
+   LEFT JOIN provider_product_health h ON h.provider_sku=p.provider_sku
+   LEFT JOIN effective_prices ep ON ep.id=p.id
+   ORDER BY p.created_at DESC LIMIT ? OFFSET ?`).bind(limit,offset).all();
+   return c.json({items:rows.results,limit,offset});
+  }
+  const select=resource==='users'?'u.id,u.username,u.email,u.phone,u.name,u.level,u.status,u.upline_id,u.created_at,u.updated_at,COALESCE(w.balance,0) balance':'*';
+  const source=resource==='users'?'users u LEFT JOIN wallets w ON w.user_id=u.id':resource;
+  const rows=await c.env.DB.prepare('SELECT '+select+' FROM '+source+' ORDER BY created_at DESC LIMIT ? OFFSET ?').bind(limit,offset).all();
+  return c.json({items:rows.results,limit,offset});
+ });
+}
+app.patch('/api/categories/:id',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),allowed=['name','slug','icon','sort_order','status'],sets=allowed.filter(k=>b[k]!==undefined);if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);if(b.name!==undefined&&(typeof b.name!=='string'||!b.name.trim()||b.name.trim().length>80))return c.json({error:'Nama kategori wajib diisi (maksimal 80 karakter)'},400);if(b.slug!==undefined&&(typeof b.slug!=='string'||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(b.slug)))return c.json({error:'Slug hanya boleh huruf kecil, angka, dan tanda hubung'},400);if(b.sort_order!==undefined&&(!Number.isSafeInteger(Number(b.sort_order))||Number(b.sort_order)<0))return c.json({error:'Urutan kategori tidak valid'},400);if(b.status!==undefined&&!['active','inactive'].includes(b.status))return c.json({error:'Status kategori tidak valid'},400);const exists=await c.env.DB.prepare('SELECT id FROM categories WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Kategori tidak ditemukan'},404);try{await c.env.DB.prepare(`UPDATE categories SET ${sets.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...sets.map(k=>k==='name'?String(b[k]).trim():k==='icon'?(b[k]||null):k==='sort_order'?Number(b[k]):b[k]),new Date().toISOString(),id).run();}catch{return c.json({error:'Nama atau slug kategori sudah digunakan'},409);}await audit(c,'category.update','category',id,{fields:sets});return c.json({ok:true});});
+app.patch('/api/users/:id',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),allowed=['name','email','phone','level','status'],sets=allowed.filter(k=>b[k]!==undefined);if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);if(b.name!==undefined&&(typeof b.name!=='string'||!b.name.trim()||b.name.trim().length>100))return c.json({error:'Nama member wajib diisi (maksimal 100 karakter)'},400);if(b.email!==undefined&&b.email!==null&&b.email!==''&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(b.email)))return c.json({error:'Format email tidak valid'},400);if(b.level!==undefined&&!['user','reseller','agen'].includes(b.level))return c.json({error:'Level member tidak valid'},400);if(b.status!==undefined&&!['active','inactive','blocked'].includes(b.status))return c.json({error:'Status member tidak valid'},400);const exists=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Member tidak ditemukan'},404);try{await c.env.DB.prepare(`UPDATE users SET ${sets.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...sets.map(k=>k==='name'?String(b[k]).trim():k==='email'?(b[k]||null):b[k]),new Date().toISOString(),id).run();}catch{return c.json({error:'Email sudah digunakan member lain'},409);}await audit(c,'user.update','user',id,{fields:sets});return c.json({ok:true});});
+app.post('/api/users/:id/password',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),password=String(b.password||'');if(password.length<8||password.length>128)return c.json({error:'Password baru minimal 8 dan maksimal 128 karakter'},400);const exists=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Member tidak ditemukan'},404);const hash=await hashPassword(password);await c.env.DB.prepare('UPDATE users SET password_hash=?,updated_at=? WHERE id=?').bind(hash,new Date().toISOString(),id).run();await audit(c,'user.password_reset','user',id);return c.json({ok:true});});
+app.patch('/api/products/bulk-status',async c=>{
+ const b=await c.req.json<any>(),status=String(b.status||'');
+ if(!['active','inactive'].includes(status))return c.json({error:'Status massal tidak valid'},400);
+ const now=new Date().toISOString();
+ const result=await c.env.DB.prepare('UPDATE products SET status=?,updated_at=? WHERE provider_active=1 OR provider_sku IS NULL').bind(status,now).run();
+ await audit(c,'product.bulk_status','products',status,{status,affected:Number(result.meta.changes||0)});
+ return c.json({ok:true,status,affected:Number(result.meta.changes||0)});
+});
+app.delete('/api/products',async c=>{
+ const protectedRow=await c.env.DB.prepare('SELECT COUNT(*) total FROM products p WHERE EXISTS(SELECT 1 FROM transactions t WHERE t.product_id=p.id)').first<any>();
+ const totalRow=await c.env.DB.prepare('SELECT COUNT(*) total FROM products').first<any>();
+ const protectedCount=Number(protectedRow?.total||0),total=Number(totalRow?.total||0);
+ await c.env.DB.prepare('DELETE FROM user_prices WHERE product_id IN (SELECT p.id FROM products p WHERE NOT EXISTS(SELECT 1 FROM transactions t WHERE t.product_id=p.id))').run();
+ const result=await c.env.DB.prepare('DELETE FROM products WHERE NOT EXISTS(SELECT 1 FROM transactions t WHERE t.product_id=products.id)').run();
+ const deleted=Number(result.meta.changes||0);
+ await audit(c,'product.bulk_delete','products','all',{deleted,protected:protectedCount});
+ return c.json({ok:true,deleted,protected:protectedCount,total});
+});
+app.post('/api/products',async c=>{const b=await c.req.json<any>();const cost=Number(b.cost_price),selling=Number(b.selling_price);if(!b.name||!b.category_id||!Number.isSafeInteger(cost)||!Number.isSafeInteger(selling)||cost<0||selling<cost)return c.json({error:'Nama, kategori, dan harga wajib berupa bilangan bulat; harga jual tidak boleh di bawah harga modal'},400);const id=crypto.randomUUID(),now=new Date().toISOString();await c.env.DB.prepare('INSERT INTO products(id,provider_sku,name,category_id,brand,cost_price,selling_price,pricing_mode,status,product_type,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,b.provider_sku||null,b.name,b.category_id,b.brand||null,cost,selling,b.pricing_mode==='manual'?'manual':'automatic',b.status==='inactive'?'inactive':'active',b.product_type||'prepaid',now,now).run();await audit(c,'product.create','product',id);return c.json({id},201);});
+app.delete('/api/products/:id',async c=>{
+ const id=c.req.param('id');
+ const product=await c.env.DB.prepare('SELECT id,name FROM products WHERE id=?').bind(id).first<any>();
+ if(!product)return c.json({error:'Produk tidak ditemukan'},404);
+ const used=await c.env.DB.prepare('SELECT COUNT(*) total FROM transactions WHERE product_id=?').bind(id).first<any>();
+ if(Number(used?.total||0)>0)return c.json({error:'Produk memiliki riwayat transaksi dan tidak dapat dihapus permanen. Nonaktifkan produk untuk menyembunyikannya.'},409);
+ await c.env.DB.prepare('DELETE FROM user_prices WHERE product_id=?').bind(id).run();
+ await c.env.DB.prepare('DELETE FROM products WHERE id=?').bind(id).run();
+ await audit(c,'product.delete','product',id,{name:String(product.name||'')});
+ return c.json({ok:true});
+});
+app.patch('/api/products/:id',async c=>{const id=c.req.param('id'),b=await c.req.json<any>();const allowed=['name','brand','cost_price','selling_price','status','pricing_mode','category_id'];const sets=allowed.filter(k=>b[k]!==undefined);if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);if(b.status!==undefined&&!['active','inactive'].includes(b.status))return c.json({error:'Status produk tidak valid'},400);if(sets.some(k=>['cost_price','selling_price'].includes(k)&&(!Number.isSafeInteger(Number(b[k]))||Number(b[k])<0)))return c.json({error:'Harga harus bilangan bulat non-negatif'},400);const current=await c.env.DB.prepare('SELECT cost_price,selling_price FROM products WHERE id=?').bind(id).first<any>();if(!current)return c.json({error:'Produk tidak ditemukan'},404);const nextCost=sets.includes('cost_price')?Number(b.cost_price):Number(current.cost_price),nextSelling=sets.includes('selling_price')?Number(b.selling_price):Number(current.selling_price);if(nextSelling<nextCost)return c.json({error:'Harga jual tidak boleh di bawah harga modal'},400);await c.env.DB.prepare(`UPDATE products SET ${sets.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...sets.map(k=>b[k]),new Date().toISOString(),id).run();await audit(c,'product.update','product',id,{fields:sets});return c.json({ok:true});});
+app.get('/api/wallets',async c=>{const search=String(c.req.query('search')||'').trim().slice(0,100),limit=Math.min(100,Math.max(1,Number(c.req.query('limit')||50))),offset=Math.max(0,Number(c.req.query('offset')||0)),term='%'+search+'%';const rows=await c.env.DB.prepare('SELECT u.id,u.username,u.name,u.email,u.phone,u.level,u.status,COALESCE(w.balance,0) balance FROM users u LEFT JOIN wallets w ON w.user_id=u.id WHERE (? = \'\' OR u.username LIKE ? OR u.email LIKE ? OR u.phone LIKE ? OR u.name LIKE ?) ORDER BY u.created_at DESC LIMIT ? OFFSET ?').bind(search,term,term,term,term,limit,offset).all<any>();return c.json({items:rows.results||[],limit,offset,search});});
+app.post('/api/wallet/adjust',async c=>{const b=await c.req.json<any>(),userId=String(b.user_id||''),amount=Math.trunc(Number(b.amount)),reason=typeof b.reason==='string'?b.reason.trim():'';if(!userId||!Number.isSafeInteger(amount)||amount<=0||!['credit','debit'].includes(b.direction)||reason.length<5||reason.length>180)return c.json({error:'Member, nominal positif, jenis perubahan, dan alasan 5-180 karakter wajib diisi'},400);const member=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(userId).first();if(!member)return c.json({error:'Member tidak ditemukan'},404);const id=crypto.randomUUID(),now=new Date().toISOString(),delta=b.direction==='debit'?-amount:amount;let result;if(b.direction==='credit'){result=await c.env.DB.batch([c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET balance=wallets.balance+excluded.balance,updated_at=excluded.updated_at').bind(crypto.randomUUID(),userId,amount,now),c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) VALUES(?,?,?,\'credit\',\'admin_adjustment\',?,?,?)').bind(id,userId,amount,id,reason,now)]);}else{result=await c.env.DB.batch([c.env.DB.prepare('UPDATE wallets SET balance=balance-?,updated_at=? WHERE user_id=? AND balance>=?').bind(amount,now,userId,amount),c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,? ,\'debit\',\'admin_adjustment\',?,?,? WHERE changes()=1').bind(id,userId,amount,id,reason,now)]);if(!result[0].meta.changes)return c.json({error:'Saldo member tidak mencukupi untuk dikurangi'},409);}await audit(c,'wallet.adjust','user',userId,{amount:delta,reason,direction:b.direction});const wallet=await c.env.DB.prepare('SELECT balance FROM wallets WHERE user_id=?').bind(userId).first<any>();return c.json({ok:true,ledger_id:id,balance:Number(wallet?.balance||0)});});
+app.post('/api/deposits/:id/decision',async c=>{const id=c.req.param('id'),b=await c.req.json<any>();if(!['approved','rejected'].includes(b.decision))return c.json({error:'Keputusan tidak valid'},400);const dep=await c.env.DB.prepare('SELECT * FROM deposits WHERE id=?').bind(id).first<any>();if(!dep||dep.status!=='pending')return c.json({error:'Deposit tidak ditemukan atau sudah diproses'},409);if(dep.expires_at&&Date.parse(dep.expires_at)<=Date.now())return c.json({error:'Kode deposit sudah kedaluwarsa. Jangan setujui transfer ini.'},409);const now=new Date().toISOString();if(b.decision==='approved'){const ledger=crypto.randomUUID();const results=await c.env.DB.batch([c.env.DB.prepare('UPDATE deposits SET status="approved",admin_note=?,reviewed_at=?,updated_at=? WHERE id=? AND status="pending"').bind(b.note||null,now,now,id),c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) SELECT ?,?,?,? WHERE changes()=1 ON CONFLICT(user_id) DO UPDATE SET balance=wallets.balance+excluded.balance,updated_at=excluded.updated_at').bind(crypto.randomUUID(),dep.user_id,dep.amount,now),c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,"credit","deposit",?,?,? WHERE changes()=1').bind(ledger,dep.user_id,dep.amount,id,'Deposit disetujui',now)]);if(!results[0].meta.changes||!results[1].meta.changes||!results[2].meta.changes)return c.json({error:'Gagal memproses deposit; periksa wallet pengguna'},409);}else{await c.env.DB.prepare('UPDATE deposits SET status="rejected",admin_note=?,reviewed_at=? WHERE id=? AND status="pending"').bind(b.note||null,now,id).run();}await audit(c,`deposit.${b.decision}`,'deposit',id);try{const title=b.decision==='approved'?'Deposit berhasil diterima':'Deposit ditolak';const body=b.decision==='approved'?'Deposit sebesar '+new Intl.NumberFormat('id-ID').format(Number(dep.amount))+' berhasil masuk ke saldo NcPulsa.':'Permintaan deposit Anda ditolak.'+(b.note?' Catatan: '+String(b.note).slice(0,180):'');await notifyMember(c.env,dep.user_id,title,body,{event:'deposit_'+b.decision,deposit_id:id,status:b.decision});}catch(error){console.error('DEPOSIT_DECISION_NOTIFICATION_ERROR',error instanceof Error?error.message:String(error));}return c.json({ok:true});});
+// Persistent price rules: one active rule for each scope/target.
+app.get('/api/pricing/rules',async c=>{
+ const rows=await c.env.DB.prepare("SELECT id,scope,scope_id,level,markup_type,markup_value,created_at,updated_at FROM price_rules ORDER BY CASE scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END,updated_at DESC").all<any>();
+ return c.json({items:rows.results||[]});
+});
+app.post('/api/pricing/rules',async c=>{
+ const b=await c.req.json<any>();
+ const scope=String(b.scope||''),type=String(b.markup_type||''),value=Number(b.markup_value);
+ if(!['default','level','product','category','brand'].includes(scope))return c.json({error:'Pilihan cakupan aturan tidak valid'},400);
+ if(!['fixed','percent','manual'].includes(type))return c.json({error:'Jenis harga tidak valid'},400);
+ if(!Number.isSafeInteger(value)||value<0||value>1000000000)return c.json({error:'Nilai harus angka bulat dari 0 sampai 1.000.000.000'},400);
+ const level=scope==='level'?String(b.level||'').trim().toLowerCase():'';
+ const scopeId=['product','category','brand'].includes(scope)?String(b.scope_id||'').trim():'';
+ if(scope==='level'&&!level)return c.json({error:'Nama level wajib diisi'},400);
+ if(['product','category','brand'].includes(scope)&&!scopeId)return c.json({error:'ID atau nama target wajib diisi'},400);
+ if(scope==='product'){
+  const found=await c.env.DB.prepare('SELECT id FROM products WHERE id=?').bind(scopeId).first();
+  if(!found)return c.json({error:'ID produk tidak ditemukan'},404);
+ }
+ if(scope==='category'){
+  const found=await c.env.DB.prepare('SELECT id FROM categories WHERE id=?').bind(scopeId).first();
+  if(!found)return c.json({error:'ID kategori tidak ditemukan'},404);
+ }
+ const id=crypto.randomUUID(),now=new Date().toISOString();
+ const remove=scope==='default'
+  ?c.env.DB.prepare("DELETE FROM price_rules WHERE scope='default'")
+  :scope==='level'
+   ?c.env.DB.prepare("DELETE FROM price_rules WHERE scope='level' AND level=?").bind(level)
+   :c.env.DB.prepare("DELETE FROM price_rules WHERE scope=? AND scope_id=?").bind(scope,scopeId);
+ await c.env.DB.batch([remove,c.env.DB.prepare('INSERT INTO price_rules(id,scope,scope_id,level,markup_type,markup_value,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').bind(id,scope,scopeId||null,level||null,type,value,now,now)]);
+ await audit(c,'pricing.rule_saved','price_rule',id,{scope,scope_id:scopeId||null,level:level||null,markup_type:type,markup_value:value});
+ return c.json({ok:true,id});
+});
 // --- Pricing engine: explicit priority user > level > product/category/brand > default.
 async function quotePrice(db:D1Database,userId:string,productId:string){
  const row=await db.prepare(`SELECT p.*,u.level FROM products p JOIN users u ON u.id=? WHERE p.id=? AND p.status='active' AND u.status='active'`).bind(userId,productId).first<any>();
  if(!row)throw new Error('Produk atau pengguna tidak aktif/tidak ditemukan');
  const custom=await db.prepare('SELECT selling_price FROM user_prices WHERE user_id=? AND product_id=?').bind(userId,productId).first<any>();
- if(custom&&Number.isSafeInteger(Number(custom.selling_price))&&Number(custom.selling_price)>=Number(row.cost_price))return {cost_price:Number(row.cost_price),selling_price:Number(custom.selling_price),source:'user_override',product:row};
- const rule=await db.prepare(`SELECT * FROM price_rules WHERE (scope='level' AND lower(level)=lower(?)) OR (scope='product' AND scope_id=?) OR (scope='category' AND scope_id=?) OR (scope='brand' AND lower(scope_id)=lower(?)) OR scope='default' ORDER BY CASE scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END,updated_at DESC,created_at DESC,id DESC LIMIT 1`).bind(row.level,productId,row.category_id,row.brand||'').first<any>();
+ if(custom){const customPrice=Number(custom.selling_price);if(Number.isSafeInteger(customPrice)&&customPrice>=Number(row.cost_price))return {cost_price:Number(row.cost_price),selling_price:customPrice,source:'user_override',product:row};}
+ const rule=await db.prepare(`SELECT * FROM price_rules WHERE (scope='level' AND level=?) OR (scope='product' AND scope_id=?) OR (scope='category' AND scope_id=?) OR (scope='brand' AND scope_id=?) OR scope='default' ORDER BY CASE scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END LIMIT 1`).bind(row.level,productId,row.category_id,row.brand||'').first<any>();
  let price=Number(row.selling_price);
  if(rule){if(rule.markup_type==='fixed')price=Number(row.cost_price)+Number(rule.markup_value);else if(rule.markup_type==='percent')price=Math.ceil(Number(row.cost_price)*(1+Number(rule.markup_value)/100));else if(rule.markup_type==='manual')price=Number(rule.markup_value);}else if(row.pricing_mode==='manual'){price=Number(row.selling_price);}
- if(!Number.isSafeInteger(price)||price<Number(row.cost_price))throw new Error('Aturan harga menghasilkan harga tidak valid');
+ if(!Number.isSafeInteger(price))throw new Error('Aturan harga menghasilkan harga tidak valid');
+ // Never sell below provider cost: invalid legacy markup is safely clamped to break-even.
+ price=Math.max(Number(row.cost_price),price);
  return {cost_price:Number(row.cost_price),selling_price:price,source:rule?`rule_${rule.scope}`:row.pricing_mode==='manual'?'manual_product':'product_default',product:row};
 }
 app.get('/api/pricing/quote',async c=>{try{const q=await quotePrice(c.env.DB,String(c.req.query('user_id')||''),String(c.req.query('product_id')||''));return c.json({cost_price:q.cost_price,selling_price:q.selling_price,profit:q.selling_price-q.cost_price,source:q.source});}catch(e){return c.json({error:e instanceof Error?e.message:'Harga gagal dihitung'},400);}});
-app.put('/api/pricing/user/:userId/:productId',async c=>{const b=await c.req.json<any>(),price=Number(b.selling_price);if(!Number.isSafeInteger(price)||price<0)return c.json({error:'Harga jual harus bilangan bulat non-negatif'},400);const {userId,productId}=c.req.param();const product=await c.env.DB.prepare('SELECT cost_price FROM products WHERE id=?').bind(productId).first<any>();if(!product)return c.json({error:'Produk tidak ditemukan'},404);if(price<Number(product.cost_price))return c.json({error:'Harga khusus member tidak boleh di bawah harga modal'},400);const user=await c.env.DB.prepare('SELECT id FROM users WHERE id=? AND status="active"').bind(userId).first<any>();if(!user)return c.json({error:'Member aktif tidak ditemukan'},404);const old=await c.env.DB.prepare('SELECT selling_price FROM user_prices WHERE user_id=? AND product_id=?').bind(userId,productId).first<any>();const now=new Date().toISOString();await c.env.DB.batch([c.env.DB.prepare('INSERT INTO user_prices(id,user_id,product_id,selling_price,created_at,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,product_id) DO UPDATE SET selling_price=excluded.selling_price,updated_at=excluded.updated_at').bind(crypto.randomUUID(),userId,productId,price,now,now),c.env.DB.prepare('INSERT INTO price_history(id,product_id,user_id,old_price,new_price,source,changed_by,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),productId,userId,old?.selling_price??null,price,'user_override',c.get('admin').id,now)]);await audit(c,'pricing.user_override','product',productId,{user_id:userId,price});return c.json({ok:true});});
+app.put('/api/pricing/user/:userId/:productId',async c=>{const b=await c.req.json<any>(),price=Number(b.selling_price);if(!Number.isSafeInteger(price)||price<0)return c.json({error:'Harga jual harus bilangan bulat non-negatif'},400);const {userId,productId}=c.req.param();const product=await c.env.DB.prepare('SELECT cost_price FROM products WHERE id=?').bind(productId).first<any>();if(!product)return c.json({error:'Produk tidak ditemukan'},404);if(price<Number(product.cost_price))return c.json({error:'Harga khusus member tidak boleh di bawah harga modal'},400);const user=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(userId).first<any>();if(!user)return c.json({error:'Member tidak ditemukan'},404);const old=await c.env.DB.prepare('SELECT selling_price FROM user_prices WHERE user_id=? AND product_id=?').bind(userId,productId).first<any>();const now=new Date().toISOString();await c.env.DB.batch([c.env.DB.prepare('INSERT INTO user_prices(id,user_id,product_id,selling_price,created_at,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,product_id) DO UPDATE SET selling_price=excluded.selling_price,updated_at=excluded.updated_at').bind(crypto.randomUUID(),userId,productId,price,now,now),c.env.DB.prepare('INSERT INTO price_history(id,product_id,user_id,old_price,new_price,source,changed_by,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),productId,userId,old?.selling_price??null,price,'user_override',c.get('admin').id,now)]);await audit(c,'pricing.user_override','product',productId,{user_id:userId,price});return c.json({ok:true});});
 app.post('/api/transactions/create',async c=>c.json({error:'Pembelian belum diaktifkan. Integrasi API sedang diuji tanpa transaksi.'},503));
 app.post('/api/deposits',async c=>{const b=await c.req.json<any>(),amount=Math.trunc(Number(b.amount)),userId=String(b.user_id||'');if(!userId||!Number.isSafeInteger(amount)||amount<1000||amount>100000000)return c.json({error:'Nominal deposit minimal Rp1.000 dan maksimal Rp100.000.000'},400);const user=await c.env.DB.prepare('SELECT id FROM users WHERE id=? AND status="active"').bind(userId).first();if(!user)return c.json({error:'Pengguna tidak aktif/tidak ditemukan'},404);const id=crypto.randomUUID(),now=new Date().toISOString(),ref=`DEP-${Date.now()}-${crypto.randomUUID().slice(0,6).toUpperCase()}`;await c.env.DB.prepare('INSERT INTO deposits(id,user_id,amount,method,reference_code,status,created_at,updated_at) VALUES(?,?,?,?,?,"pending",?,?)').bind(id,userId,amount,'bank_transfer',ref,now,now).run();await audit(c,'deposit.created','deposit',id,{amount,user_id:userId});return c.json({id,reference_code:ref,amount,status:'pending'},201);});
 app.get('/api/deposits/:id/proof',async c=>{const files=c.env.FILES;if(!files)return c.json({error:'Penyimpanan bukti belum dikonfigurasi'},503);const dep=await c.env.DB.prepare('SELECT proof_key FROM deposits WHERE id=?').bind(c.req.param('id')).first<any>();if(!dep?.proof_key)return c.json({error:'Bukti deposit tidak ditemukan'},404);const obj=await files.get(dep.proof_key);if(!obj)return c.json({error:'File bukti sudah tidak tersedia'},404);const headers=new Headers();obj.writeHttpMetadata(headers);headers.set('Cache-Control','private, no-store');headers.set('Content-Disposition','inline');return new Response(obj.body,{headers});});
 app.post('/api/deposits/:id/proof',async c=>{const files=c.env.FILES;if(!files)return c.json({error:'Penyimpanan bukti belum dikonfigurasi'},503);const dep=await c.env.DB.prepare('SELECT id,status FROM deposits WHERE id=?').bind(c.req.param('id')).first<any>();if(!dep||dep.status!=='pending')return c.json({error:'Deposit tidak ditemukan atau sudah diproses'},404);const form=await c.req.formData(),file=form.get('file');if(!(file instanceof File))return c.json({error:'File bukti wajib diunggah'},400);if(file.size>5*1024*1024)return c.json({error:'Ukuran maksimal 5 MB'},413);const allowed=['image/jpeg','image/png','application/pdf'];if(!allowed.includes(file.type))return c.json({error:'Format bukti harus JPG, PNG, atau PDF'},415);const bytes=new Uint8Array(await file.arrayBuffer());const validMagic=file.type==='image/png'?bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4e&&bytes[3]===0x47:file.type==='image/jpeg'?bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff:bytes[0]===0x25&&bytes[1]===0x50&&bytes[2]===0x44&&bytes[3]===0x46;if(!validMagic)return c.json({error:'Isi file tidak sesuai dengan tipe dokumen'},415);const key=`deposit-proofs/${dep.id}/${crypto.randomUUID()}.${file.type==='image/png'?'png':file.type==='application/pdf'?'pdf':'jpg'}`;await files.put(key,bytes,{httpMetadata:{contentType:file.type,cacheControl:'private, no-store'},customMetadata:{depositId:dep.id}});await c.env.DB.prepare('UPDATE deposits SET proof_key=?,updated_at=? WHERE id=? AND status="pending"').bind(key,new Date().toISOString(),dep.id).run();await audit(c,'deposit.proof_uploaded','deposit',dep.id);return c.json({ok:true,proof_uploaded:true});});
 app.get('/api/wallet/:userId/ledger',async c=>{const rows=await c.env.DB.prepare('SELECT id,amount,direction,reference_type,reference_id,description,created_at FROM wallet_ledger WHERE user_id=? ORDER BY created_at DESC LIMIT 100').bind(c.req.param('userId')).all();return c.json({items:rows.results});});
+// --- Reseller & commission administration.
+app.get('/api/commissions',async c=>{
+ const limit=Math.min(200,Math.max(1,Number(c.req.query('limit')||100)));
+ const [commissions,withdrawals,levels,resellers,totals]=await Promise.all([
+  c.env.DB.prepare('SELECT cm.id,cm.user_id,u.username,u.name user_name,u.level user_level,cm.transaction_id,t.provider_ref,t.destination,p.name product_name,cm.amount,cm.status,cm.created_at FROM commissions cm JOIN users u ON u.id=cm.user_id LEFT JOIN transactions t ON t.id=cm.transaction_id LEFT JOIN products p ON p.id=t.product_id ORDER BY cm.created_at DESC LIMIT ?').bind(limit).all<any>(),
+  c.env.DB.prepare('SELECT w.id,w.user_id,u.username,u.name user_name,u.phone,w.amount,w.status,w.admin_note,w.created_at,w.reviewed_at FROM commission_withdrawals w JOIN users u ON u.id=w.user_id ORDER BY CASE w.status WHEN "pending" THEN 0 WHEN "approved" THEN 1 ELSE 2 END,w.created_at DESC LIMIT ?').bind(limit).all<any>(),
+  c.env.DB.prepare('SELECT id,name,rank,commission_rate,created_at FROM reseller_levels ORDER BY rank,name').all<any>(),
+  c.env.DB.prepare('SELECT u.id,u.username,u.name,u.phone,u.level,u.status,u.upline_id,u.created_at,(SELECT COUNT(*) FROM users d WHERE d.upline_id=u.id) downline_count,(SELECT COALESCE(SUM(cm.amount),0) FROM commissions cm WHERE cm.user_id=u.id AND cm.status="approved") commission_total,(SELECT COALESCE(SUM(w.amount),0) FROM commission_withdrawals w WHERE w.user_id=u.id AND w.status<>"rejected") withdrawal_total FROM users u WHERE u.level IN ("reseller","agen") ORDER BY u.created_at DESC LIMIT ?').bind(limit).all<any>(),
+  c.env.DB.prepare('SELECT COUNT(*) total,COALESCE(SUM(CASE WHEN status="approved" THEN amount ELSE 0 END),0) approved_amount,COALESCE(SUM(CASE WHEN status="pending" THEN amount ELSE 0 END),0) pending_amount,(SELECT COUNT(*) FROM users WHERE level IN ("reseller","agen")) reseller_count FROM commissions').first<any>()
+ ]);
+ return c.json({summary:{commission_count:Number(totals?.total||0),approved_amount:Number(totals?.approved_amount||0),pending_amount:Number(totals?.pending_amount||0),reseller_count:Number(totals?.reseller_count||0),withdrawal_pending:(withdrawals.results||[]).filter((x:any)=>x.status==='pending').length},items:commissions.results||[],withdrawals:withdrawals.results||[],levels:levels.results||[],resellers:resellers.results||[],limit});
+});
+app.post('/api/commissions/levels',async c=>{
+ const b=await c.req.json<any>(),name=String(b.name||'').trim().toLowerCase(),rate=Number(b.commission_rate),rank=Number(b.rank??(name==='agen'?2:1));
+ if(!['reseller','agen'].includes(name)||!Number.isFinite(rate)||rate<0||rate>100||!Number.isSafeInteger(rank)||rank<0)return c.json({error:'Level harus reseller/agen, komisi 0–100%, dan rank bilangan bulat non-negatif'},400);
+ const id=crypto.randomUUID();
+ try{await c.env.DB.prepare('INSERT INTO reseller_levels(id,name,rank,commission_rate,created_at) VALUES(?,?,?,?,?)').bind(id,name,rank,rate,new Date().toISOString()).run();}
+ catch{return c.json({error:'Aturan level sudah ada atau gagal disimpan'},409);}
+ await audit(c,'commission.level.create','reseller_level',id,{name,commission_rate:rate,rank});
+ return c.json({ok:true,id},201);
+});
+app.patch('/api/commissions/levels/:id',async c=>{
+ const id=c.req.param('id'),b=await c.req.json<any>(),sets:string[]=[],args:any[]=[];
+ if(b.commission_rate!==undefined){const rate=Number(b.commission_rate);if(!Number.isFinite(rate)||rate<0||rate>100)return c.json({error:'Komisi harus antara 0 sampai 100 persen'},400);sets.push('commission_rate=?');args.push(rate);}
+ if(b.rank!==undefined){const rank=Number(b.rank);if(!Number.isSafeInteger(rank)||rank<0)return c.json({error:'Rank harus bilangan bulat non-negatif'},400);sets.push('rank=?');args.push(rank);}
+ if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);
+ const exists=await c.env.DB.prepare('SELECT id,name FROM reseller_levels WHERE id=?').bind(id).first<any>();
+ if(!exists)return c.json({error:'Aturan level reseller tidak ditemukan'},404);
+ await c.env.DB.prepare('UPDATE reseller_levels SET '+sets.join(',')+' WHERE id=?').bind(...args,id).run();
+ await audit(c,'commission.level.update','reseller_level',id,{fields:sets.map(x=>x.split('=')[0])});
+ return c.json({ok:true});
+});
 app.post('/api/commissions/withdrawals',async c=>{const b=await c.req.json<any>(),amount=Math.trunc(Number(b.amount));if(!b.user_id||!Number.isSafeInteger(amount)||amount<=0)return c.json({error:'user_id dan nominal penarikan wajib valid'},400);const id=crypto.randomUUID(),now=new Date().toISOString();const created=await c.env.DB.prepare('INSERT INTO commission_withdrawals(id,user_id,amount,status,created_at) SELECT ?,?,?,"pending",? WHERE ? <= (SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status="approved") - (SELECT COALESCE(SUM(amount),0) FROM commission_withdrawals WHERE user_id=? AND status<>"rejected")').bind(id,b.user_id,amount,now,amount,b.user_id,b.user_id).run();if(!created.meta.changes)return c.json({error:'Komisi tersedia tidak mencukupi atau permintaan tidak dapat dibuat'},409);return c.json({id,status:'pending'},201);});
 app.post('/api/commissions/withdrawals/:id/decision',async c=>{const b=await c.req.json<any>();if(!['approved','rejected','paid'].includes(b.decision))return c.json({error:'Keputusan tidak valid'},400);const now=new Date().toISOString(),requiredStatus=b.decision==='paid'?'approved':'pending',r=await c.env.DB.prepare('UPDATE commission_withdrawals SET status=?,admin_note=?,reviewed_at=? WHERE id=? AND status=?').bind(b.decision,b.note||null,now,c.req.param('id'),requiredStatus).run();if(!r.meta.changes)return c.json({error:'Permintaan tidak ditemukan atau telah diproses'},409);await audit(c,`commission.withdrawal.${b.decision}`,'commission_withdrawal',c.req.param('id'));return c.json({ok:true});});
+app.get('/api/promotions',async c=>{
+ const rows=await c.env.DB.prepare("SELECT id,title,message,channel,status,created_at FROM notifications WHERE user_id IS NULL AND channel='push_broadcast' ORDER BY created_at DESC LIMIT 50").all<any>();
+ return c.json({items:rows.results||[]});
+});
+app.post('/api/promotions/notify',async c=>{
+ const b=await c.req.json<any>().catch(()=>({}));
+ const title=String(b.title||'').trim(),message=String(b.message||'').trim(),imageUrl=String(b.image_url||'').trim();
+ if(title.length<1||title.length>80)return c.json({error:'Judul wajib diisi (maksimal 80 karakter).'},400);
+ if(message.length<1||message.length>500)return c.json({error:'Isi notifikasi wajib diisi (maksimal 500 karakter).'},400);
+ if(imageUrl){
+  if(imageUrl.length>2048)return c.json({error:'URL gambar terlalu panjang.'},400);
+  try{const url=new URL(imageUrl);if(url.protocol!=='https:'||url.username||url.password)return c.json({error:'URL gambar harus berupa tautan HTTPS publik.'},400);}
+  catch{return c.json({error:'URL gambar tidak valid.'},400);}
+ }
+ let result:{total:number;sent:number};
+ try{result=await sendBroadcastPush(c.env,title,message,imageUrl||undefined);}
+ catch(error){return c.json({error:error instanceof Error?error.message:'Gagal mengirim notifikasi Firebase.'},503);}
+ const now=new Date().toISOString(),id=crypto.randomUUID();
+ await c.env.DB.prepare('INSERT INTO notifications(id,user_id,title,message,channel,status,created_at) VALUES(?,NULL,?,?,?, ?,?)')
+  .bind(id,title,message,'push_broadcast',result.sent>0?'sent':'failed',now).run();
+ await audit(c,'promotion.push_broadcast','notification',id,{total:result.total,sent:result.sent,image_attached:!!imageUrl});
+ return c.json({ok:result.sent>0,total:result.total,sent:result.sent,failed:result.total-result.sent,id});
+});
 app.post('/api/promotions/validate',async c=>{const b=await c.req.json<any>(),code=String(b.code||'').trim().toUpperCase(),amount=Math.trunc(Number(b.amount));if(!code||!Number.isSafeInteger(amount)||amount<0)return c.json({error:'Kode dan nominal transaksi wajib valid'},400);const p=await c.env.DB.prepare('SELECT * FROM promotions WHERE code=? AND status="active"').bind(code).first<any>();if(!p)return c.json({valid:false,reason:'Voucher tidak ditemukan/aktif'});const now=new Date().toISOString();if(p.starts_at&&p.starts_at>now||p.ends_at&&p.ends_at<now)return c.json({valid:false,reason:'Voucher di luar masa berlaku'});if(amount<Number(p.min_transaction))return c.json({valid:false,reason:'Minimum transaksi belum terpenuhi'});if(p.max_uses!==null&&Number(p.used_count)>=Number(p.max_uses))return c.json({valid:false,reason:'Kuota voucher habis'});const discount=p.kind==='percent'?Math.min(amount,Math.floor(amount*Number(p.amount)/100)):Math.min(amount,Number(p.amount));return c.json({valid:true,code,discount_amount:discount,payable:amount-discount});});
 app.get('/api/reports/summary',async c=>{const from=c.req.query('from')||'1970-01-01',to=c.req.query('to')||'9999-12-31';const [tx,dep,comm,users,top]=await Promise.all([c.env.DB.prepare('SELECT status,COUNT(*) count,COALESCE(SUM(selling_price),0) sales,COALESCE(SUM(profit),0) profit FROM transactions WHERE date(created_at) BETWEEN date(?) AND date(?) GROUP BY status').bind(from,to).all(),c.env.DB.prepare('SELECT status,COUNT(*) count,COALESCE(SUM(amount),0) amount FROM deposits WHERE date(created_at) BETWEEN date(?) AND date(?) GROUP BY status').bind(from,to).all(),c.env.DB.prepare('SELECT status,COALESCE(SUM(amount),0) amount,COUNT(*) count FROM commissions WHERE date(created_at) BETWEEN date(?) AND date(?) GROUP BY status').bind(from,to).all(),c.env.DB.prepare('SELECT level,COUNT(*) count FROM users GROUP BY level').all(),c.env.DB.prepare('SELECT p.name,COUNT(*) sold,SUM(t.selling_price) revenue FROM transactions t JOIN products p ON p.id=t.product_id WHERE t.status="success" AND date(t.created_at) BETWEEN date(?) AND date(?) GROUP BY p.id ORDER BY sold DESC LIMIT 10').bind(from,to).all()]);return c.json({period:{from,to},transactions:tx.results,deposits:dep.results,commissions:comm.results,users:users.results,best_sellers:top.results});});
 app.get('/api/reports/transactions.csv',async c=>{const from=c.req.query('from')||'1970-01-01',to=c.req.query('to')||'9999-12-31';const rows=await c.env.DB.prepare('SELECT t.id,t.provider_ref,u.username,p.name product,t.destination,t.cost_price,t.selling_price,t.profit,t.status,t.serial_number,t.created_at FROM transactions t JOIN users u ON u.id=t.user_id JOIN products p ON p.id=t.product_id WHERE date(t.created_at) BETWEEN date(?) AND date(?) ORDER BY t.created_at DESC LIMIT 10000').bind(from,to).all<any>();const cols=['id','provider_ref','username','product','destination','cost_price','selling_price','profit','status','serial_number','created_at'];const csv=[cols.join(','),...rows.results.map((r:any)=>cols.map(k=>'"'+String(r[k]??'').replaceAll('"','""')+'"').join(','))].join('\r\n');c.header('Content-Type','text/csv; charset=utf-8');c.header('Content-Disposition','attachment; filename="ncpulsa-transactions.csv"');return c.body('\uFEFF'+csv);});
-app.post('/api/support/tickets/:id/reply',async c=>{const b=await c.req.json<any>(),msg=String(b.message||'').trim();if(msg.length<1||msg.length>5000)return c.json({error:'Pesan wajib 1-5000 karakter'},400);const ticket=await c.env.DB.prepare('SELECT id FROM support_tickets WHERE id=?').bind(c.req.param('id')).first();if(!ticket)return c.json({error:'Tiket tidak ditemukan'},404);const id=crypto.randomUUID(),now=new Date().toISOString();await c.env.DB.batch([c.env.DB.prepare('INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,"admin",?,?,?)').bind(id,c.req.param('id'),c.get('admin').id,msg,now),c.env.DB.prepare('UPDATE support_tickets SET status="processing",updated_at=? WHERE id=?').bind(now,c.req.param('id'))]);await audit(c,'support.reply','ticket',c.req.param('id'));return c.json({id},201);});
+
+app.get('/api/support/ai-settings',async c=>{
+ const row=await c.env.DB.prepare("SELECT config_json FROM provider_settings WHERE provider='gemini-ai' AND mode='support'").first<any>();
+ let config:any={};try{config=row?.config_json?JSON.parse(row.config_json):{};}catch{}
+ return c.json({configured:!!config.api_key_encrypted,enabled:!!config.enabled,model:'gemini-3.8-flash',fallback_model:'gemini-3.5-flash-lite'});
+});
+app.put('/api/support/ai-settings',async c=>{
+ if(c.get('admin')?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengatur API AI'},403);
+ const body=await c.req.json<any>().catch(()=>({}));
+ const key=String(body.api_key||'').trim();
+ if(key&&(key.length<20||key.length>500))return c.json({error:'API key Gemini tidak valid.'},400);
+ const existing=await c.env.DB.prepare("SELECT config_json FROM provider_settings WHERE provider='gemini-ai' AND mode='support'").first<any>();
+ let config:any={};try{config=existing?.config_json?JSON.parse(existing.config_json):{};}catch{}
+ if(key)config.api_key_encrypted=await encryptSecret(key,c.env.SESSION_SECRET);
+ if(typeof body.enabled==='boolean')config.enabled=body.enabled;
+ if(!config.api_key_encrypted&&config.enabled)return c.json({error:'Masukkan API key Gemini terlebih dahulu.'},400);
+ const now=new Date().toISOString();
+ await c.env.DB.prepare("INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at")
+ .bind(crypto.randomUUID(),'gemini-ai','support',JSON.stringify(config),now).run();
+ await audit(c,'support.ai_settings.update','provider','gemini-ai',{enabled:!!config.enabled,key_updated:!!key});
+ return c.json({ok:true,configured:!!config.api_key_encrypted,enabled:!!config.enabled});
+});
+app.post('/api/support/ai-settings/test',async c=>{
+ if(c.get('admin')?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat menguji koneksi AI'},403);
+ const row=await c.env.DB.prepare("SELECT config_json FROM provider_settings WHERE provider='gemini-ai' AND mode='support'").first<any>();
+ let config:any={};try{config=row?.config_json?JSON.parse(row.config_json):{};}catch{}
+ if(!config.api_key_encrypted)return c.json({error:'API key Gemini belum disimpan.'},400);
+ try{
+  const key=await decryptSecret(String(config.api_key_encrypted),c.env.SESSION_SECRET);
+  const result=await generateGeminiContent(key,{contents:[{role:'user',parts:[{text:'Balas hanya: OK'}]}],generationConfig:{maxOutputTokens:8}});
+  if(!result.ok)return c.json({error:result.error,status:result.status},502);
+  return c.json({ok:true,message:'Koneksi berhasil menggunakan '+result.model+'.',model:result.model});
+ }catch{return c.json({error:'Tidak dapat menghubungi Gemini. Periksa API key dan koneksi.'},502);}
+});
+app.get('/api/support/tickets',async c=>{
+ const limit=Math.min(100,Math.max(1,Number(c.req.query('limit')||50)));
+ const status=String(c.req.query('status')||'').trim();
+ const rows=await c.env.DB.prepare(`
+  SELECT t.id,t.user_id,t.subject,t.status,t.created_at,t.updated_at,
+   u.username,u.name,u.phone,u.email,
+   (SELECT m.message FROM support_messages m WHERE m.ticket_id=t.id ORDER BY m.created_at DESC LIMIT 1) last_message,
+   (SELECT m.created_at FROM support_messages m WHERE m.ticket_id=t.id ORDER BY m.created_at DESC LIMIT 1) last_message_at
+  FROM support_tickets t JOIN users u ON u.id=t.user_id
+  WHERE (?='' OR t.status=?)
+  ORDER BY CASE WHEN t.status='new' THEN 0 WHEN t.status='processing' THEN 1 ELSE 2 END,t.updated_at DESC
+  LIMIT ?
+ `).bind(status,status,limit).all();
+ return c.json({items:rows.results||[]});
+});
+app.post('/api/support/tickets/:id/reply',async c=>{const b=await c.req.json<any>(),msg=String(b.message||'').trim();if(msg.length<1||msg.length>5000)return c.json({error:'Pesan wajib 1-5000 karakter'},400);const ticket=await c.env.DB.prepare('SELECT id,user_id,status FROM support_tickets WHERE id=?').bind(c.req.param('id')).first<any>();if(!ticket)return c.json({error:'Tiket tidak ditemukan'},404);if(ticket.status==='closed'||ticket.status==='resolved')return c.json({error:'Percakapan sudah selesai. Buat chat baru untuk melanjutkan.'},409);const id=crypto.randomUUID(),now=new Date().toISOString();await c.env.DB.batch([c.env.DB.prepare('INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,\"admin\",?,?,?)').bind(id,c.req.param('id'),c.get('admin').id,msg,now),c.env.DB.prepare('UPDATE support_tickets SET status=\"processing\",updated_at=? WHERE id=? AND status NOT IN (\"closed\",\"resolved\")').bind(now,c.req.param('id'))]);await audit(c,'support.reply','ticket',c.req.param('id'));try{await notifyMember(c.env,ticket.user_id,'Balasan Admin NcPulsa',msg.slice(0,180),{event:'support_reply',ticket_id:c.req.param('id'),sender_type:'admin'});}catch(error){console.error('SUPPORT_REPLY_PUSH_ERROR',error instanceof Error?error.message:String(error));}return c.json({id},201);});
+app.post('/api/support/tickets/:id/close',async c=>{const id=c.req.param('id');const ticket=await c.env.DB.prepare('SELECT id,status FROM support_tickets WHERE id=?').bind(id).first<any>();if(!ticket)return c.json({error:'Percakapan tidak ditemukan.'},404);if(ticket.status==='closed')return c.json({ok:true,status:'closed',messages_deleted:true});const now=new Date().toISOString();await c.env.DB.batch([c.env.DB.prepare("UPDATE support_tickets SET status='closed',updated_at=? WHERE id=?").bind(now,id),c.env.DB.prepare('DELETE FROM support_messages WHERE ticket_id=?').bind(id)]);await audit(c,'support.close','ticket',id,{messages_deleted:true});return c.json({ok:true,status:'closed',messages_deleted:true});});
 app.get('/api/support/tickets/:id/messages',async c=>{const rows=await c.env.DB.prepare('SELECT id,sender_type,sender_id,message,attachment_key,created_at FROM support_messages WHERE ticket_id=? ORDER BY created_at ASC').bind(c.req.param('id')).all();return c.json({items:rows.results});});
 app.get('/api/audit',async c=>{const limit=Math.min(200,Math.max(1,Number(c.req.query('limit')||50)));const rows=await c.env.DB.prepare('SELECT l.id,l.action,l.entity,l.entity_id,l.details,l.ip,l.created_at,a.username admin FROM admin_logs l LEFT JOIN admins a ON a.id=l.admin_id ORDER BY l.created_at DESC LIMIT ?').bind(limit).all();return c.json({items:rows.results});});
 // Strict POST callback: secret is mandatory; callbacks are deduplicated and state changes are conditional.
-app.post('/api/provider/digiflazz/callback-v2',async c=>{if(!c.env.CALLBACK_SHARED_SECRET||c.req.header('X-Callback-Secret')!==c.env.CALLBACK_SHARED_SECRET)return c.json({error:'Callback tidak terautentikasi'},401);const b=await c.req.json<any>();const fields=['serverid','clientid','statuscode','kp','msisdn','sn','msg'];if(fields.some(k=>b[k]===undefined))return c.json({error:'Payload callback tidak lengkap'},400);const tx=await c.env.DB.prepare('SELECT * FROM transactions WHERE provider_ref=?').bind(String(b.clientid)).first<any>();if(!tx)return c.json({error:'Transaksi tidak ditemukan'},404);const status=String(b.statuscode)==='1'?'success':String(b.statuscode)==='2'?'failed':'pending';const now=new Date().toISOString();const callbackId=crypto.randomUUID();const insert=await c.env.DB.prepare('INSERT OR IGNORE INTO provider_callbacks(id,serverid,clientid,statuscode,kp,msisdn,sn,msg,payload,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(callbackId,String(b.serverid),String(b.clientid),String(b.statuscode),String(b.kp),String(b.msisdn),String(b.sn),String(b.msg),JSON.stringify(b).slice(0,8000),now).run();if(!insert.meta.changes)return c.json({ok:true,duplicate:true});if(tx.status!=='pending'||status==='pending')return c.json({ok:true,status:tx.status});
- const statements=[c.env.DB.prepare('UPDATE transactions SET status=?,provider_serverid=?,serial_number=?,provider_message=?,updated_at=? WHERE id=? AND status="pending"').bind(status,String(b.serverid),String(b.sn),String(b.msg),now,tx.id),c.env.DB.prepare('INSERT INTO transaction_status_history(id,transaction_id,old_status,new_status,source,note,created_at) SELECT ?,?,"pending",?,"provider_callback",?,?,? WHERE changes()=1').bind(crypto.randomUUID(),tx.id,status,String(b.msg).slice(0,500),now),c.env.DB.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=? AND ?="failed" AND EXISTS(SELECT 1 FROM transactions WHERE id=? AND status="failed") AND NOT EXISTS(SELECT 1 FROM wallet_ledger WHERE reference_type="transaction_refund" AND reference_id=?)').bind(tx.selling_price,now,tx.user_id,status,tx.id,tx.id),c.env.DB.prepare('INSERT OR IGNORE INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,"credit","transaction_refund",?,"Refund transaksi gagal",? WHERE changes()=1').bind(crypto.randomUUID(),tx.user_id,tx.selling_price,tx.id,now),c.env.DB.prepare('INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at) SELECT ?,u.upline_id,?,CAST(?*COALESCE(rl.commission_rate,0)/100 AS INTEGER),"approved",? FROM users u LEFT JOIN reseller_levels rl ON rl.name=(SELECT level FROM users WHERE id=u.upline_id) WHERE u.id=? AND u.upline_id IS NOT NULL AND ?="success" AND EXISTS(SELECT 1 FROM transactions WHERE id=? AND status="success") AND NOT EXISTS(SELECT 1 FROM commissions WHERE transaction_id=? AND user_id=u.upline_id)').bind(crypto.randomUUID(),tx.id,tx.profit,now,tx.user_id,status,tx.id,tx.id)];
- await c.env.DB.batch(statements);return c.json({ok:true,status});
-});
-
-
-app.get('/api/wallets',async c=>{const rows=await c.env.DB.prepare('SELECT w.user_id,u.username,u.name,u.level,w.balance,w.updated_at FROM wallets w JOIN users u ON u.id=w.user_id ORDER BY w.updated_at DESC LIMIT 500').all();return c.json({items:rows.results});});
-app.get('/api/commissions',async c=>{const rows=await c.env.DB.prepare('SELECT c.*,u.username,t.provider_ref FROM commissions c JOIN users u ON u.id=c.user_id JOIN transactions t ON t.id=c.transaction_id ORDER BY c.created_at DESC LIMIT 500').all();return c.json({items:rows.results});});
-app.get('/api/promotions',async c=>{const rows=await c.env.DB.prepare('SELECT * FROM promotions ORDER BY created_at DESC LIMIT 500').all();return c.json({items:rows.results});});
-app.get('/api/support/tickets',async c=>{const rows=await c.env.DB.prepare('SELECT t.*,u.username FROM support_tickets t JOIN users u ON u.id=t.user_id ORDER BY t.updated_at DESC LIMIT 500').all();return c.json({items:rows.results});});
-// Additional CRUD endpoints for core admin workflows.
-app.post('/api/users',async c=>{const b=await c.req.json<any>(),username=String(b.username||'').trim(),name=String(b.name||'').trim(),level=['user','agen','reseller'].includes(b.level)?b.level:'user';if(!/^[A-Za-z0-9_.-]{3,40}$/.test(username)||name.length<2)return c.json({error:'Username 3-40 karakter dan nama minimal 2 karakter wajib diisi'},400);const id=crypto.randomUUID(),walletId=crypto.randomUUID(),now=new Date().toISOString();try{await c.env.DB.batch([c.env.DB.prepare('INSERT INTO users(id,username,email,phone,name,level,status,upline_id,created_at,updated_at) VALUES(?,?,?,?,?,?,"active",?,?,?)').bind(id,username,b.email||null,b.phone||null,name,level,b.upline_id||null,now,now),c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,0,?)').bind(walletId,id,now)]);}catch{return c.json({error:'Username/email duplikat atau upline tidak valid'},409);}await audit(c,'user.created','user',id,{level});return c.json({id,username},201);});
-app.patch('/api/users/:id',async c=>{const b=await c.req.json<any>(),allowed=['name','email','phone','level','status','upline_id'],keys=allowed.filter(k=>b[k]!==undefined);if(!keys.length)return c.json({error:'Tidak ada perubahan'},400);if(b.level!==undefined&&!['user','agen','reseller'].includes(b.level))return c.json({error:'Level tidak valid'},400);if(b.status!==undefined&&!['active','inactive','blocked'].includes(b.status))return c.json({error:'Status tidak valid'},400);const r=await c.env.DB.prepare(`UPDATE users SET ${keys.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...keys.map(k=>b[k]),new Date().toISOString(),c.req.param('id')).run();if(!r.meta.changes)return c.json({error:'Pengguna tidak ditemukan'},404);await audit(c,'user.updated','user',c.req.param('id'),{fields:keys});return c.json({ok:true});});
-app.post('/api/categories',async c=>{const b=await c.req.json<any>(),name=String(b.name||'').trim();if(name.length<2||name.length>80)return c.json({error:'Nama kategori 2-80 karakter'},400);const id=crypto.randomUUID(),now=new Date().toISOString(),slug=String(b.slug||name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')).slice(0,80);try{await c.env.DB.prepare('INSERT INTO categories(id,name,slug,icon,sort_order,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').bind(id,name,slug,b.icon||null,Number(b.sort_order||0),'active',now,now).run();}catch{return c.json({error:'Nama atau slug kategori sudah digunakan'},409);}await audit(c,'category.created','category',id);return c.json({id},201);});
-app.patch('/api/categories/:id',async c=>{const b=await c.req.json<any>(),allowed=['name','slug','icon','sort_order','status'],keys=allowed.filter(k=>b[k]!==undefined);if(!keys.length)return c.json({error:'Tidak ada perubahan'},400);if(b.status!==undefined&&!['active','inactive'].includes(b.status))return c.json({error:'Status tidak valid'},400);const r=await c.env.DB.prepare(`UPDATE categories SET ${keys.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...keys.map(k=>b[k]),new Date().toISOString(),c.req.param('id')).run();if(!r.meta.changes)return c.json({error:'Kategori tidak ditemukan'},404);await audit(c,'category.updated','category',c.req.param('id'),{fields:keys});return c.json({ok:true});});
-app.delete('/api/products/:id',async c=>{const r=await c.env.DB.prepare('UPDATE products SET status="inactive",updated_at=? WHERE id=?').bind(new Date().toISOString(),c.req.param('id')).run();if(!r.meta.changes)return c.json({error:'Produk tidak ditemukan'},404);await audit(c,'product.archived','product',c.req.param('id'));return c.json({ok:true,archived:true});});
-app.post('/api/pricing/rules',async c=>{const b=await c.req.json<any>(),scope=String(b.scope||''),type=String(b.markup_type||''),value=Number(b.markup_value);if(!['default','level','category','brand','product'].includes(scope)||!['fixed','percent','manual'].includes(type)||!Number.isSafeInteger(value)||value<0||value>1000000000)return c.json({error:'Aturan harga tidak valid. Nilai harus bilangan bulat non-negatif.'},400);if(type==='percent'&&value>500)return c.json({error:'Persentase maksimal 500%'},400);const level=scope==='level'?String(b.level||'').trim().toLowerCase():'';const scopeId=['product','category','brand'].includes(scope)?String(b.scope_id||'').trim():'';if(scope==='level'&&!level)return c.json({error:'Nama level wajib diisi.'},400);if(['product','category','brand'].includes(scope)&&!scopeId)return c.json({error:'ID produk, kategori, atau nama brand wajib diisi.'},400);const id=crypto.randomUUID(),now=new Date().toISOString();const remove=scope==='default'?c.env.DB.prepare("DELETE FROM price_rules WHERE scope='default'"):scope==='level'?c.env.DB.prepare("DELETE FROM price_rules WHERE scope='level' AND lower(level)=?").bind(level):scope==='brand'?c.env.DB.prepare("DELETE FROM price_rules WHERE scope='brand' AND lower(scope_id)=lower(?)").bind(scopeId):c.env.DB.prepare("DELETE FROM price_rules WHERE scope=? AND scope_id=?").bind(scope,scopeId);await c.env.DB.batch([remove,c.env.DB.prepare('INSERT INTO price_rules(id,scope,scope_id,level,markup_type,markup_value,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').bind(id,scope,scopeId||null,level||null,type,value,now,now)]);await audit(c,'pricing.rule_saved','price_rule',id,{scope,scope_id:scopeId||null,level:level||null,markup_type:type,markup_value:value});return c.json({ok:true,id});});
-app.get('/api/pricing/rules',async c=>{const rows=await c.env.DB.prepare('SELECT * FROM price_rules ORDER BY updated_at DESC').all();return c.json({items:rows.results});});
-app.delete('/api/pricing/rules/:id',async c=>{const r=await c.env.DB.prepare('DELETE FROM price_rules WHERE id=?').bind(c.req.param('id')).run();if(!r.meta.changes)return c.json({error:'Aturan tidak ditemukan'},404);await audit(c,'pricing.rule_deleted','price_rule',c.req.param('id'));return c.json({ok:true});});
-app.post('/api/promotions',async c=>{const b=await c.req.json<any>(),code=String(b.code||'').trim().toUpperCase();if(!/^[A-Z0-9_-]{3,32}$/.test(code)||!['fixed','percent'].includes(b.kind)||!Number.isSafeInteger(Number(b.amount))||Number(b.amount)<=0)return c.json({error:'Kode, jenis, dan nominal promo tidak valid'},400);const id=crypto.randomUUID();try{await c.env.DB.prepare('INSERT INTO promotions(id,code,kind,amount,min_transaction,max_uses,starts_at,ends_at,status,description,product_ids_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,code,b.kind,Number(b.amount),Math.max(0,Number(b.min_transaction||0)),b.max_uses?Number(b.max_uses):null,b.starts_at||null,b.ends_at||null,'active',b.description||null,JSON.stringify(b.product_ids||[]),new Date().toISOString()).run();}catch{return c.json({error:'Kode promo sudah digunakan atau data tidak valid'},409);}await audit(c,'promotion.created','promotion',id);return c.json({id,code},201);});
-app.patch('/api/support/tickets/:id/status',async c=>{const b=await c.req.json<any>();if(!['new','processing','completed'].includes(b.status))return c.json({error:'Status tiket tidak valid'},400);const r=await c.env.DB.prepare('UPDATE support_tickets SET status=?,updated_at=? WHERE id=?').bind(b.status,new Date().toISOString(),c.req.param('id')).run();if(!r.meta.changes)return c.json({error:'Tiket tidak ditemukan'},404);await audit(c,'support.status_changed','ticket',c.req.param('id'),{status:b.status});return c.json({ok:true});});
-
-app.route('/api/member',memberRoutes);
-app.route('/api/provider/digiflazz',digiflazzRoutes);
+app.route('/api/member',memberRoutes);app.route('/api/member/auth',memberEmailRoutes);app.route('/api/email',emailRoutes);app.route('/api/whatsapp',whatsappRoutes);app.route('/api/whatsapp-cs',whatsappCsRoutes);app.route('/api/drive',googleDriveRoutes);app.route('/api/member/verification',memberVerificationRoutes);app.route('/api/verification',adminVerificationRoutes);app.route('/api/admin/test-transactions',adminTestRoutes);
+app.route('/api/bank-accounts',bankAccountsRoutes);
+app.route('/api/transactions',transactionAdminRoutes);app.route('/api/provider/digiflazz',digiflazzAdminRoutes);app.route('/api/provider/digiflazz',digiflazzRoutes);app.route('/api/provider/catalog',catalogRoutes);
 app.notFound(c=>c.json({error:'Endpoint tidak ditemukan'},404));app.onError((e,c)=>{console.error('API error',e);return c.json({error:'Terjadi kesalahan internal'},500)});
-export default {fetch:app.fetch,async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){ctx.waitUntil(env.DB.prepare('DELETE FROM login_attempts WHERE created_at < datetime("now","-2 days")').run());}};
+async function cleanupOperationalHistory(env:Env):Promise<void>{
+ // Financial source records are deliberately retained until a verified external archive exists.
+ const now=Date.now(),cutoff=(days:number)=>new Date(now-days*24*60*60*1000).toISOString();
+ // datetime() normalizes both ISO timestamps and SQLite CURRENT_TIMESTAMP values.
+ const purge=(table:string,days:number)=>env.DB.prepare('DELETE FROM '+table+' WHERE rowid IN (SELECT rowid FROM '+table+' WHERE datetime(created_at) < datetime(?) ORDER BY datetime(created_at) ASC LIMIT 500)').bind(cutoff(days));
+ await env.DB.batch([
+  purge('provider_request_logs',30),purge('transaction_logs',30),purge('sync_logs',30),
+  env.DB.prepare('DELETE FROM provider_product_health_runs WHERE rowid IN (SELECT rowid FROM provider_product_health_runs WHERE datetime(started_at) < datetime(\'now\',\'-30 days\') ORDER BY datetime(started_at) ASC LIMIT 500)'),
+  env.DB.prepare('DELETE FROM provider_price_list_locks WHERE rowid IN (SELECT rowid FROM provider_price_list_locks WHERE datetime(started_at) < datetime(\'now\',\'-30 days\') ORDER BY datetime(started_at) ASC LIMIT 500)'),
+  purge('notifications',90),purge('provider_callbacks',90),purge('admin_logs',180),
+  env.DB.prepare('DELETE FROM login_attempts WHERE rowid IN (SELECT rowid FROM login_attempts WHERE datetime(created_at) < datetime(\'now\',\'-2 days\') ORDER BY datetime(created_at) ASC LIMIT 500)')
+ ]);
+}
+async function cleanupSupportHistory(env:Env):Promise<void>{
+ const cutoff=new Date(Date.now()-30*24*60*60*1000).toISOString();
+ // Bound each run so busy support tables cannot monopolize a scheduled invocation.
+ await env.DB.batch([
+  env.DB.prepare('DELETE FROM support_messages WHERE rowid IN (SELECT rowid FROM support_messages WHERE datetime(created_at) < datetime(?) ORDER BY datetime(created_at) ASC LIMIT 500)').bind(cutoff),
+  env.DB.prepare('DELETE FROM support_tickets WHERE rowid IN (SELECT rowid FROM support_tickets WHERE datetime(updated_at) < datetime(?) ORDER BY datetime(updated_at) ASC LIMIT 500)').bind(cutoff)
+ ]);
+}
+export default {
+ fetch: app.fetch,
+ async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
+  // Pending transaction reconciliation remains on its existing schedule.
+  // Catalogue health writes are throttled to every six hours instead of every five minutes.
+  // History cleanup runs once daily, avoiding repeated DELETE batches throughout the day.
+  const tasks: Promise<unknown>[] = [reconcilePendingDigiflazzTransactions(env)];
+  if (event.cron === '*/5 * * * *') {
+   const scheduledAt = new Date(event.scheduledTime);
+   const hour = scheduledAt.getUTCHours();
+   const minute = scheduledAt.getUTCMinutes();
+
+   if (minute === 0 && hour % 6 === 0) {
+    tasks.push(refreshDigiflazzProductHealth(env));
+   }
+
+   if (minute === 0 && hour === 3) {
+    tasks.push(cleanupSupportHistory(env), cleanupOperationalHistory(env));
+   }
+  }
+  ctx.waitUntil(Promise.all(tasks));
+ }
+};

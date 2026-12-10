@@ -14,10 +14,13 @@
     "db:migrate:local": "wrangler d1 migrations apply ncpulsa-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply ncpulsa-db --remote",
     "deploy:api": "wrangler deploy --config backend/wrangler.toml",
-    "deploy:web": "npm run build -w frontend && wrangler pages deploy frontend/dist --project-name ncpulsa-admin",
+    "deploy:web": "npm run build -w frontend && wrangler pages deploy frontend/dist --project-name ncpulsa-admin-panel",
     "test:sql": "python3 tests/sqlite_workflows_test.py"
   },
   "devDependencies": {
     "wrangler": "^4.45.0"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }

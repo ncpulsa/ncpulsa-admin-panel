@@ -1,0 +1,30 @@
+name: Android Baseline Guard
+
+on:
+  pull_request:
+    paths:
+      - "android-member/app/build.gradle.kts"
+      - "android-member/BASELINE.json"
+      - "scripts/verify-android-baseline.py"
+      - ".github/workflows/android-baseline-guard.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-baseline:
+    name: Verify approved Android baseline
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Check package and version progression
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+        run: python scripts/verify-android-baseline.py

@@ -7,3 +7,6 @@ frontend/dist/
 !.env.example
 .DS_Store
 coverage/
+
+# Hosting secrets (never commit the live relay configuration)
+hosting/relay-config.php

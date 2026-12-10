@@ -1,0 +1,45 @@
+name: NcPulsa Worker verification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "database/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/verify-worker.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "database/**"
+      - "package.json"
+      - "package-lock.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ncpulsa-worker-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+      - name: Upgrade npm to 11.6.0
+        run: npm install --global npm@11.6.0
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Frontend build
+        run: npm run build -w frontend
+      - name: Backend typecheck
+        run: npm run typecheck -w backend
+      - name: Backend tests
+        run: npm run test -w backend

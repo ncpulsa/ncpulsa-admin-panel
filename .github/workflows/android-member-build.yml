@@ -1,0 +1,199 @@
+name: Android Member Build
+# PR validates the debug build without signing secrets; trusted push/manual runs build the signed release APK.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "android-member/**"
+      - "backend/**"
+      - ".github/workflows/android-member-build.yml"
+  push:
+    branches:
+      - "main"
+      - "feature/ncpulsa-android-member"
+      - "feature/member-live-chat-customer-service"
+      - "feat/v0.5.33-pln-click-forgot-password-logout"
+    paths:
+      - "android-member/**"
+      - "backend/**"
+      - ".github/workflows/android-member-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  android-apks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools build-tools;35.0.0
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Validate package, baseline, and exact app version
+        id: app_version
+        working-directory: android-member
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          gradle = Path("app/build.gradle.kts").read_text(encoding="utf-8")
+          baseline = json.loads(Path("BASELINE.json").read_text(encoding="utf-8"))
+
+          def exactly_one(pattern, label):
+              values = re.findall(pattern, gradle, flags=re.MULTILINE)
+              if len(values) != 1:
+                  raise SystemExit(f"::error::{label} must appear exactly once in Gradle; found {len(values)}")
+              return values[0]
+
+          package_name = exactly_one(r'^[ \t]*applicationId[ \t]*=[ \t]*"([^"]+)"[ \t]*$', "applicationId")
+          version_name = exactly_one(r'^[ \t]*versionName[ \t]*=[ \t]*"([^"]+)"[ \t]*$', "versionName")
+          version_code = int(exactly_one(r'^[ \t]*versionCode[ \t]*=[ \t]*([0-9]+)[ \t]*$', "versionCode"))
+
+          if package_name != "id.ncpulsa.member" or package_name != baseline["package_name"]:
+              raise SystemExit(f"::error::Unexpected Android package: {package_name}")
+          if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", version_name):
+              raise SystemExit(f"::error::Invalid versionName: {version_name}")
+
+          current_name = tuple(int(part) for part in version_name.split("."))
+          baseline_name = tuple(int(part) for part in baseline["version_name"].split("."))
+          baseline_code = int(baseline["version_code"])
+          if version_code <= baseline_code or current_name <= baseline_name:
+              raise SystemExit(
+                  f"::error::Version must exceed approved baseline "
+                  f"{baseline['version_name']} ({baseline_code}); found {version_name} ({version_code})"
+              )
+
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:
+              stream.write(f"version_code={version_code}\n")
+              stream.write(f"version_name={version_name}\n")
+              stream.write(f"source_sha={os.environ['SOURCE_SHA']}\n")
+          print(f"Validated package={package_name}, version={version_name} ({version_code}), source={os.environ['SOURCE_SHA']}")
+          PY
+      - name: Build debug APK
+        working-directory: android-member
+        run: gradle clean assembleDebug --no-build-cache --stacktrace
+      - name: Verify debug APK package and version
+        working-directory: android-member
+        env:
+          EXPECTED_VERSION_CODE: ${{ steps.app_version.outputs.version_code }}
+          EXPECTED_VERSION_NAME: ${{ steps.app_version.outputs.version_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          test -f "$APK"
+          "$AAPT" dump badging "$APK" | tee /tmp/ncpulsa-debug-badging.txt
+          grep -Fq "package: name='id.ncpulsa.member' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'" /tmp/ncpulsa-debug-badging.txt
+          echo "Android debug APK package/version verified."
+          echo "Source SHA: ${{ steps.app_version.outputs.source_sha }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Package: id.ncpulsa.member" >> "$GITHUB_STEP_SUMMARY"
+          echo "Version: ${{ steps.app_version.outputs.version_name }} (${{ steps.app_version.outputs.version_code }})" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ncpulsa-member-debug-v${{ steps.app_version.outputs.version_name }}-code${{ steps.app_version.outputs.version_code }}-${{ steps.app_version.outputs.source_sha }}
+          path: android-member/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 3
+      - name: Restore permanent release keystore
+        if: github.event_name != 'pull_request'
+        working-directory: android-member
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_KEYSTORE_BASE64" || { echo "::error::Missing RELEASE_KEYSTORE_BASE64 repository secret"; exit 1; }
+          mkdir -p app/keystore
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > app/keystore/ncpulsa-release.jks
+          test -s app/keystore/ncpulsa-release.jks
+          echo "RELEASE_STORE_FILE=keystore/ncpulsa-release.jks" >> "$GITHUB_ENV"
+      - name: Build signed release APK
+        if: github.event_name != 'pull_request'
+        working-directory: android-member
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_KEYSTORE_PASSWORD"
+          test -n "$RELEASE_KEY_ALIAS"
+          test -n "$RELEASE_KEY_PASSWORD"
+          gradle assembleRelease --no-build-cache --stacktrace
+      - name: Verify release APK signature and package
+        if: github.event_name != 'pull_request'
+        working-directory: android-member
+        env:
+          EXPECTED_VERSION_CODE: ${{ steps.app_version.outputs.version_code }}
+          EXPECTED_VERSION_NAME: ${{ steps.app_version.outputs.version_name }}
+          EXPECTED_RELEASE_SHA1: d9d20236da3a5fa2f62fc2ae245ab52c66a45a45
+          EXPECTED_RELEASE_SHA256: 6650a490289cf7ef157c6a6247b2a713b31c24a8082ea24bbf3ce9ac1a7486da
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -f "$APK"
+          "$APKSIGNER" verify --verbose "$APK"
+          "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/ncpulsa-release-certs.txt
+          "$AAPT" dump badging "$APK" | tee /tmp/ncpulsa-release-badging.txt
+          {
+            echo "NcPulsa Release certificate fingerprints"
+            grep -E 'Signer #1 certificate SHA-1|Signer #1 certificate SHA-256' /tmp/ncpulsa-release-certs.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -Fq "package: name='id.ncpulsa.member' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'" /tmp/ncpulsa-release-badging.txt
+          ACTUAL_SHA1="$(awk -F': ' '/Signer #1 certificate SHA-1 digest:/ {print tolower($2); exit}' /tmp/ncpulsa-release-certs.txt)"
+          ACTUAL_SHA256="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print tolower($2); exit}' /tmp/ncpulsa-release-certs.txt)"
+          test "$ACTUAL_SHA1" = "$EXPECTED_RELEASE_SHA1" || { echo "::error::Release SHA-1 mismatch. Refusing to publish APK."; exit 1; }
+          test "$ACTUAL_SHA256" = "$EXPECTED_RELEASE_SHA256" || { echo "::error::Release SHA-256 mismatch. Refusing to publish APK."; exit 1; }
+          echo "Permanent NcPulsa release certificate verified."
+      - name: Upload signed release APK
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ncpulsa-member-release-v${{ steps.app_version.outputs.version_name }}-code${{ steps.app_version.outputs.version_code }}-${{ steps.app_version.outputs.source_sha }}
+          path: android-member/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  backend-typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install locked workspace dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Type-check backend
+        run: npm run typecheck --workspace backend
+      - name: Test backend
+        run: npm run test --workspace backend

@@ -1,291 +1,298 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
-import { audit, decryptSecret } from './security';
+import { getDigiflazzCredentials, verifyDigiflazzWebhook, logDigiflazzRequest, extractDigiflazzPostpaidCustomerName } from './digiflazz-service';
+import { settleTransaction } from './transaction-settlement';
+import { decryptSecret } from './security';
+import { markDigiflazzProductFailure } from './product-health';
 
-type Vars = { admin: any };
-const router = new Hono<{ Bindings: Env; Variables: Vars }>();
-const BASE = 'https://api.digiflazz.com/v1';
+export const MAX_WEBHOOK_BODY_BYTES = 64 * 1024;
 
-async function credentials(db: D1Database, secret: string) {
-  const row = await db.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?')
-    .bind('digiflazz', 'api_credentials').first<any>();
-  let cfg: any = {};
-  try { cfg = JSON.parse(String(row?.config_json || '{}')); } catch {}
-  const username = typeof cfg.username === 'string' ? cfg.username.trim() : '';
-  const key = cfg.developmentKeyEncrypted ? await decryptSecret(String(cfg.developmentKeyEncrypted), secret) : '';
-  return { username, key };
-}
-
-function md5(input: string) {
-  const bytes = new TextEncoder().encode(input), len = bytes.length, words: number[] = [];
-  for (let i = 0; i < len; i++) words[i >> 2] = (words[i >> 2] || 0) | (bytes[i] << ((i % 4) * 8));
-  words[len >> 2] = (words[len >> 2] || 0) | (0x80 << ((len % 4) * 8));
-  words[(((len + 8) >> 6) << 4) + 14] = len * 8;
-  let a0 = 0x67452301 | 0, b0 = 0xefcdab89 | 0, c0 = 0x98badcfe | 0, d0 = 0x10325476 | 0;
-  const shifts = [7,12,17,22,5,9,14,20,4,11,16,23,6,10,15,21];
-  const K = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0);
-  for (let offset = 0; offset < words.length; offset += 16) {
-    let A = a0, B = b0, C = c0, D = d0;
-    for (let i = 0; i < 64; i++) {
-      let F: number, g: number, s: number;
-      if (i < 16) { F = (B & C) | (~B & D); g = i; s = shifts[i % 4]; }
-      else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; s = shifts[4 + i % 4]; }
-      else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; s = shifts[8 + i % 4]; }
-      else { F = C ^ (B | ~D); g = (7 * i) % 16; s = shifts[12 + i % 4]; }
-      const x = (A + F + K[i] + (words[offset + g] || 0)) | 0;
-      const rot = (x << s) | (x >>> (32 - s));
-      A = D; D = C; C = B; B = (B + rot) | 0;
-    }
-    a0 = (a0 + A) | 0; b0 = (b0 + B) | 0; c0 = (c0 + C) | 0; d0 = (d0 + D) | 0;
-  }
-  return [a0,b0,c0,d0].map(v => [0,8,16,24].map(n => ((v >>> n) & 255).toString(16).padStart(2,'0')).join('')).join('');
-}
-
-function safeRef(value: unknown) {
-  const ref = String(value || '').trim();
-  return /^[A-Za-z0-9._-]{3,50}$/.test(ref) ? ref : '';
-}
-function validText(value: unknown, max = 120) {
-  const text = String(value ?? '').trim();
-  return text.length > 0 && text.length <= max ? text : '';
-}
-async function logRequest(c: any, ref: string, status: number, raw: string, started: number, mode = 'development') {
-  await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
-    .bind(crypto.randomUUID(), 'digiflazz-api', mode, ref.slice(0,120), status, raw.slice(0,8000), Date.now() - started, new Date().toISOString()).run();
-}
-async function send(c: any, endpoint: string, payload: any, ref: string) {
-  const started = Date.now();
-  let response: Response, raw = '';
+export async function readWebhookBody(request: Request): Promise<string | null> {
+  const reader = request.body?.getReader();
+  if (!reader) return '';
+  const chunks: Uint8Array[] = [];
+  let total = 0;
   try {
-    response = await fetch(BASE + endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    raw = await response.text();
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Network error';
-    await logRequest(c, ref, 0, JSON.stringify({ error: message }), started);
-    return { ok: false, status: 502, data: null, error: 'Tidak dapat menghubungi Digiflazz', detail: message };
-  }
-  let parsed: any = null;
-  try { parsed = JSON.parse(raw); } catch {}
-  await logRequest(c, ref, response.status, raw, started);
-  if (!response.ok || !parsed || parsed.data === undefined) {
-    return { ok: false, status: 502, data: parsed?.data ?? null, error: String(parsed?.data?.message || parsed?.message || 'Respons Digiflazz tidak valid'), upstreamStatus: response.status, rc: parsed?.data?.rc || parsed?.rc || null };
-  }
-  return { ok: true, status: response.status, data: parsed.data, error: null, rc: parsed.data?.rc || null };
-}
-async function ready(c: any): Promise<{ error: string | null; cfg: { username: string; key: string } | null }> {
-  const cfg = await credentials(c.env.DB, c.env.SESSION_SECRET);
-  if (!cfg.username || !cfg.key) return { error: 'Username dan Development Key Digiflazz belum disimpan.', cfg: null };
-  return { error: null, cfg };
-}
-function sign(cfg: { username: string; key: string }, suffix: string) {
-  return md5(cfg.username + cfg.key + suffix);
-}
-async function prior(c: any, ref: string) {
-  return await c.env.DB.prepare('SELECT created_at,response_body FROM provider_request_logs WHERE provider=? AND request_ref=? ORDER BY created_at DESC LIMIT 1')
-    .bind('digiflazz-api', ref).first();
-}
-async function duplicateGuard(c: any, ref: string) {
-  const old = await prior(c, ref);
-  if (!old) return null;
-  return c.json({ error: 'Ref ID sudah pernah digunakan. Gunakan ID transaksi baru agar tidak terjadi transaksi ganda.', ref_id: ref }, 409);
-}
-
-router.get('/outbound-ip', async c => {
-  try {
-    // api4.ipify.org is IPv4-only, so this tests an IPv4 outbound path specifically.
-    const upstream = await fetch('https://api4.ipify.org?format=json', { headers: { Accept: 'application/json' } });
-    if (!upstream.ok) return c.json({ ok: false, error: 'Layanan pemeriksaan IPv4 tidak merespons.', family: 4 }, 502);
-    const data: any = await upstream.json();
-    const ip = String(data?.ip || '').trim();
-    const parts = ip.split('.');
-    const validIPv4 = parts.length === 4 && parts.every(part => /^\\d{1,3}$/.test(part) && Number(part) >= 0 && Number(part) <= 255);
-    if (!validIPv4) return c.json({ ok: false, error: 'Worker belum mendapatkan alamat IPv4 outbound.', family: 4 }, 502);
-    c.header('Cache-Control', 'no-store');
-    return c.json({ ok: true, ip, family: 4, static: false, note: 'IPv4 yang terlihat saat pemeriksaan ini. Cloudflare Workers tidak menjamin IP ini tetap untuk koneksi berikutnya.' });
-  } catch {
-    return c.json({ ok: false, error: 'Gagal memeriksa jalur IPv4 keluar Worker.', family: 4 }, 502);
-  }
-});
-
-router.post('/balance', async c => {
-  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
-  const { cfg } = r;
-  const result = await send(c, '/cek-saldo', { cmd: 'deposit', username: cfg.username, sign: sign(cfg, 'depo') }, 'balance');
-  if (!result.ok) return c.json({ ok: false, error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
-  await audit(c, 'provider.digiflazz.balance_checked', 'provider', 'digiflazz', { mode: 'development' });
-  return c.json({ ok: true, mode: 'development', deposit: result.data.deposit, message: result.data.message || 'Saldo berhasil dibaca', rc: result.rc });
-});
-
-router.post('/price-list', async c => {
-  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
-  const b = await c.req.json().catch(() => ({}));
-  const type = b.product_type === 'postpaid' ? 'pasca' : 'prepaid';
-  const payload: any = { cmd: type, username: r.cfg.username, sign: sign(r.cfg, 'pricelist') };
-  for (const key of ['code','category','brand','type']) {
-    if (b[key] !== undefined && b[key] !== '') {
-      const value = validText(b[key], 100);
-      if (!value) return c.json({ error: 'Filter ' + key + ' tidak valid' }, 400);
-      payload[key] = value;
-    }
-  }
-  const result = await send(c, '/price-list', payload, 'price-list:' + type + ':' + (payload.code || payload.category || payload.brand || 'all'));
-  if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
-  if (!Array.isArray(result.data)) return c.json({ error: 'Format daftar harga tidak sesuai dokumentasi Digiflazz' }, 502);
-  return c.json({ ok: true, product_type: type, count: result.data.length, items: result.data });
-});
-
-router.post('/prepaid', async c => {
-  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
-  const b = await c.req.json().catch(() => ({}));
-  const sku = validText(b.buyer_sku_code, 100), customer = validText(b.customer_no, 100), ref = safeRef(b.ref_id);
-  if (!sku || !customer || !ref) return c.json({ error: 'Kode produk, nomor tujuan, dan Ref ID valid wajib diisi.' }, 400);
-  const dup = await duplicateGuard(c, ref); if (dup) return dup;
-  const payload = { username: r.cfg.username, buyer_sku_code: sku, customer_no: customer, ref_id: ref, sign: sign(r.cfg, ref), testing: true };
-  const result = await send(c, '/transaction', payload, ref);
-  if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
-  await audit(c, 'provider.digiflazz.prepaid_submitted', 'provider', ref, { sku, mode: 'development', status: result.data?.status });
-  return c.json({ ok: true, mode: 'development', data: result.data });
-});
-
-router.post('/prepaid/status', async c => {
-  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
-  const b = await c.req.json().catch(() => ({})), ref = safeRef(b.ref_id);
-  if (!ref) return c.json({ error: 'Ref ID tidak valid.' }, 400);
-  const old = await prior(c, ref);
-  if (!old) return c.json({ error: 'Ref ID tidak ditemukan di riwayat NcPulsa.' }, 404);
-  const age = Date.now() - new Date(old.created_at).getTime();
-  if (age > 90 * 86400000) return c.json({ error: 'Cek status prabayar lebih dari 90 hari dapat membuat transaksi baru. Permintaan dibatalkan.' }, 410);
-  if (age < 60000) return c.json({ error: 'Tunggu minimal 1 menit sebelum cek status transaksi yang sama.' }, 429);
-  let previous: any = {}; try { previous = JSON.parse(String(old.response_body || '{}')); } catch {}
-  const sku = validText(b.buyer_sku_code || previous?.request?.buyer_sku_code, 100);
-  const customer = validText(b.customer_no || previous?.request?.customer_no, 100);
-  if (!sku || !customer) return c.json({ error: 'Data SKU/nomor untuk pengecekan tidak tersedia. Periksa transaksi.' }, 400);
-  const result = await send(c, '/transaction', { username: r.cfg.username, buyer_sku_code: sku, customer_no: customer, ref_id: ref, sign: sign(r.cfg, ref), testing: true }, ref);
-  if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
-  return c.json({ ok: true, mode: 'development', data: result.data });
-});
-
-router.post('/postpaid/inquiry', async c => {
-  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
-  const b = await c.req.json().catch(() => ({}));
-  const sku = validText(b.buyer_sku_code, 100), customer = validText(b.customer_no, 120), ref = safeRef(b.ref_id);
-  if (!sku || !customer || !ref) return c.json({ error: 'Kode produk, nomor pelanggan, dan Ref ID valid wajib diisi.' }, 400);
-  const dup = await duplicateGuard(c, 'inq:' + ref); if (dup) return dup;
-  const payload = { commands: 'inq-pasca', username: r.cfg.username, buyer_sku_code: sku, customer_no: customer, ref_id: ref, sign: sign(r.cfg, ref), testing: true };
-  const result = await send(c, '/transaction', payload, 'inq:' + ref);
-  if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
-  return c.json({ ok: true, mode: 'development', data: result.data });
-});
-
-router.post('/postpaid/pay', async c => {
-  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
-  const b = await c.req.json().catch(() => ({}));
-  const sku = validText(b.buyer_sku_code, 100), customer = validText(b.customer_no, 120), ref = safeRef(b.ref_id);
-  if (!sku || !customer || !ref) return c.json({ error: 'Kode produk, nomor pelanggan, dan Ref ID valid wajib diisi.' }, 400);
-  const inquiry = await prior(c, 'inq:' + ref);
-  if (!inquiry) return c.json({ error: 'Tagihan belum dicek di NcPulsa. Lakukan inquiry dahulu.' }, 409);
-  let inquiryResponse: any = {}; try { inquiryResponse = JSON.parse(String(inquiry.response_body || '{}')); } catch {}
-  const inquiryData = inquiryResponse?.data;
-  if (!inquiryData || !['sukses','success'].includes(String(inquiryData.status || '').toLowerCase())) return c.json({ error: 'Inquiry belum berstatus sukses. Jangan bayar sebelum data tagihan valid.', inquiry_status: inquiryData?.status || 'unknown' }, 409);
-  const age = Date.now() - new Date(inquiry.created_at).getTime();
-  if (age > 24 * 60 * 60 * 1000 || new Date(inquiry.created_at).toDateString() !== new Date().toDateString())
-    return c.json({ error: 'Tagihan hanya dapat dibayar pada tanggal yang sama dengan tanggal inquiry. Silakan cek tagihan ulang.' }, 409);
-  const dup = await duplicateGuard(c, 'pay:' + ref); if (dup) return dup;
-  const payload = { commands: 'pay-pasca', username: r.cfg.username, buyer_sku_code: sku, customer_no: customer, ref_id: ref, sign: sign(r.cfg, ref), testing: true };
-  const result = await send(c, '/transaction', payload, 'pay:' + ref);
-  if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
-  await audit(c, 'provider.digiflazz.postpaid_paid', 'provider', ref, { mode: 'development', status: result.data?.status });
-  return c.json({ ok: true, mode: 'development', data: result.data });
-});
-
-router.post('/postpaid/status', async c => {
-  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
-  const b = await c.req.json().catch(() => ({}));
-  const sku = validText(b.buyer_sku_code, 100), customer = validText(b.customer_no, 120), ref = safeRef(b.ref_id);
-  if (!sku || !customer || !ref) return c.json({ error: 'Kode produk, nomor pelanggan, dan Ref ID wajib diisi.' }, 400);
-  const old = await prior(c, 'pay:' + ref);
-  if (!old) return c.json({ error: 'Pembayaran dengan Ref ID tersebut tidak ditemukan.' }, 404);
-  const age = Date.now() - new Date(old.created_at).getTime();
-  if (age > 90 * 86400000) return c.json({ error: 'Cek status pascabayar lebih dari 90 hari tidak tersedia.' }, 410);
-  if (age < 60000) return c.json({ error: 'Tunggu minimal 1 menit sebelum cek status transaksi yang sama.' }, 429);
-  const result = await send(c, '/transaction', { commands: 'status-pasca', username: r.cfg.username, buyer_sku_code: sku, customer_no: customer, ref_id: ref, sign: sign(r.cfg, ref), testing: true }, 'status:' + ref);
-  if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
-  return c.json({ ok: true, mode: 'development', data: result.data });
-});
-
-router.post('/deposit', async c => {
-  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
-  const b = await c.req.json().catch(() => ({}));
-  const amount = Math.trunc(Number(b.amount)), bank = validText(b.bank, 40), owner = validText(b.owner_name, 100), ref = safeRef(b.ref_id);
-  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000000 || !bank || !owner || !ref)
-    return c.json({ error: 'Nominal deposit (minimal Rp10.000), bank, nama pemilik, dan Ref ID wajib valid.' }, 400);
-  const dup = await duplicateGuard(c, 'deposit:' + ref); if (dup) return dup;
-  const result = await send(c, '/deposit', { username: r.cfg.username, amount, Bank: bank, owner_name: owner, sign: sign(r.cfg, 'deposit') }, 'deposit:' + ref);
-  if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
-  await audit(c, 'provider.digiflazz.deposit_ticket_created', 'provider', ref, { amount, bank });
-  return c.json({ ok: true, mode: 'development', data: result.data });
-});
-
-router.get('/logs', async c => {
-  const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || 30)));
-  const rows = await c.env.DB.prepare('SELECT id,mode,request_ref,http_status,response_body,duration_ms,created_at FROM provider_request_logs WHERE provider=? ORDER BY created_at DESC LIMIT ?')
-    .bind('digiflazz-api', limit).all();
-  return c.json({ items: rows.results });
-});
-
-async function hmacSha1Hex(body: string, secret: string) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
-  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body)));
-  return Array.from(sig, b => b.toString(16).padStart(2, '0')).join('');
-}
-router.post('/webhook', async c => {
-  const secret = c.env.CALLBACK_SHARED_SECRET;
-  if (!secret) return c.json({ error: 'Webhook secret belum dikonfigurasi.' }, 503);
-  const raw = await c.req.text();
-  const supplied = c.req.header('X-Hub-Signature') || '';
-  const expected = 'sha1=' + await hmacSha1Hex(raw, secret);
-  if (supplied.length !== expected.length)
-    return c.json({ error: 'Signature webhook tidak valid.' }, 401);
-  const a = new TextEncoder().encode(supplied), b = new TextEncoder().encode(expected);
-  let diff = 0; for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
-  if (diff !== 0) return c.json({ error: 'Signature webhook tidak valid.' }, 401);
-  let body: any; try { body = JSON.parse(raw); } catch { return c.json({ error: 'Payload webhook bukan JSON.' }, 400); }
-  if (body?.data?.ref_id) {
-    const data = body.data, ref = String(data.ref_id), statusText = String(data.status || '').toLowerCase();
-    const status = statusText === 'sukses' ? 'success' : statusText === 'gagal' ? 'failed' : 'pending';
-    const event = c.req.header('X-Digiflazz-Event') || 'unknown';
-    await c.env.DB.prepare('INSERT OR IGNORE INTO provider_callbacks(id,serverid,clientid,statuscode,kp,msisdn,sn,msg,payload,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
-      .bind(crypto.randomUUID(), 'digiflazz-api', ref, event + ':' + status, String(data.buyer_sku_code || ''), String(data.customer_no || ''), String(data.sn || ''), String(data.message || ''), raw.slice(0,8000), new Date().toISOString()).run();
-    const tx = await c.env.DB.prepare('SELECT * FROM transactions WHERE provider_ref=?').bind(ref).first();
-    if (tx && tx.status === 'pending' && status !== 'pending') {
-      const now = new Date().toISOString();
-      const changed = await c.env.DB.prepare('UPDATE transactions SET status=?,serial_number=?,provider_message=?,updated_at=? WHERE id=? AND status="pending"')
-        .bind(status, String(data.sn || ''), String(data.message || ''), now, tx.id).run();
-      if (changed.meta.changes) {
-        await c.env.DB.prepare('INSERT INTO transaction_status_history(id,transaction_id,old_status,new_status,source,note,created_at) VALUES(?,?,"pending",?,"digiflazz_webhook",?,?)')
-          .bind(crypto.randomUUID(), tx.id, status, String(data.message || '').slice(0,500), now).run();
-        if (status === 'failed') {
-          const refunded = await c.env.DB.prepare('SELECT id FROM wallet_ledger WHERE reference_type=? AND reference_id=?').bind('transaction_refund', tx.id).first();
-          if (!refunded) {
-            await c.env.DB.batch([
-              c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET balance=wallets.balance+excluded.balance,updated_at=excluded.updated_at')
-                .bind(crypto.randomUUID(), tx.user_id, tx.selling_price, now),
-              c.env.DB.prepare('INSERT OR IGNORE INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) VALUES(?,?,?,"credit","transaction_refund",?,"Refund transaksi Digiflazz gagal",?)')
-                .bind(crypto.randomUUID(), tx.user_id, tx.selling_price, tx.id, now)
-            ]);
-          }
-        } else if (status === 'success') {
-          await c.env.DB.prepare('INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at) SELECT ?,u.upline_id,CAST(?*COALESCE(rl.commission_rate,0)/100 AS INTEGER),"approved",? FROM users u LEFT JOIN reseller_levels rl ON rl.name=(SELECT level FROM users WHERE id=u.upline_id) WHERE u.id=? AND u.upline_id IS NOT NULL')
-            .bind(crypto.randomUUID(), tx.profit, now, tx.user_id).run();
-        }
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_WEBHOOK_BODY_BYTES) {
+        await reader.cancel();
+        return null;
       }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+
+const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
+
+function equalSecret(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function classifyWebhook(data: any): 'success' | 'failed' | 'pending' | 'unknown' {
+  const status = String(data?.status || '').trim().toLowerCase();
+  const rc = String(data?.rc || '').trim();
+  // Prefer the explicit status. Do not let an inconsistent rc=00 override Pending/Gagal.
+  if (status === 'sukses' || status === 'success') return 'success';
+  if (status === 'gagal' || status === 'failed') return 'failed';
+  if (status === 'pending' || status === 'proses' || status === 'process') return 'pending';
+  // Use response code only when status is absent.
+  if (!status && rc === '00') return 'success';
+  if (!status && rc === '02') return 'failed';
+  if (!status && rc === '03') return 'pending';
+  return 'unknown';
+}
+
+router.post('/webhook', async c => {
+  // Store only minimal diagnostic metadata. Never persist the raw callback body:
+  // it contains customer numbers and other transaction data.
+  const declaredLength = Number(c.req.header('Content-Length') || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_WEBHOOK_BODY_BYTES)
+    return c.text('PAYLOAD TOO LARGE', 413);
+  let raw: string | null;
+  try { raw = await readWebhookBody(c.req.raw); }
+  catch { return c.text('INVALID BODY ENCODING', 400); }
+  if (raw === null) return c.text('PAYLOAD TOO LARGE', 413);
+  const event = String(c.req.header('X-Digiflazz-Event') || '').trim().toLowerCase();
+  const userAgent = String(c.req.header('User-Agent') || '').trim().slice(0, 120);
+  const signature = c.req.header('X-Hub-Signature') || '';
+  const receivedAt = new Date().toISOString();
+  const contentType = String(c.req.header('Content-Type') || '').slice(0, 100);
+  const contentLength = Number(c.req.header('Content-Length') || 0) || raw.length;
+  let payload: any = null;
+  try { payload = JSON.parse(raw); } catch {
+    await logDigiflazzRequest(c.env.DB, 'webhook:invalid-json', 400, JSON.stringify({
+      type: 'webhook_diagnostic', result: 'rejected', reason: 'invalid_json',
+      event: event || null, userAgent, signaturePresent: Boolean(signature),
+      receivedAt, contentType, bodyBytes: raw.length, contentLength
+    }), 0).catch(() => undefined);
+    return c.text('INVALID JSON', 400);
+  }
+
+  // Log receipt before authentication and transaction lookup. This is deliberately
+  // metadata-only: never persist raw JSON, customer_no, phone, SN, signature, or secret.
+  const data = payload?.data && typeof payload.data === 'object' ? payload.data : null;
+  const refId = String(data?.ref_id || '').trim().slice(0, 128);
+  const providerStatus = String(data?.status || '').trim().slice(0, 40);
+  const rc = String(data?.rc || '').trim().slice(0, 20);
+  const receiptMeta = {
+    type: 'webhook_diagnostic', result: 'received', reason: 'callback_received_unverified',
+    receivedAt, event: event || null, userAgent, signaturePresent: Boolean(signature),
+    signatureFormatValid: /^(?:sha1=)?[a-f0-9]{40}$/i.test(signature.trim()),
+    contentType, bodyBytes: raw.length, contentLength,
+    payloadIsObject: !!payload && typeof payload === 'object' && !Array.isArray(payload),
+    dataPresent: Boolean(data), refId: refId || null,
+    providerStatus: providerStatus || null, rc: rc || null,
+    classifiedStatus: data ? classifyWebhook(data) : 'unknown',
+    skuPresent: Boolean(data?.buyer_sku_code), customerNoPresent: Boolean(data?.customer_no),
+    serialNumberPresent: Boolean(data?.sn)
+  };
+  await logDigiflazzRequest(c.env.DB, 'webhook:received:' + (refId || 'unknown') + ':' + (event || 'no-event'), 100, JSON.stringify(receiptMeta), 0)
+    .catch(error => console.error('DIGIFLAZZ_WEBHOOK_RECEIPT_LOG_ERROR', error instanceof Error ? error.message : String(error)));
+
+  const secretRow = await c.env.DB.prepare("SELECT webhook_secret_encrypted FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>().catch(() => null);
+  let secret = '';
+  if (secretRow?.webhook_secret_encrypted) {
+    try { secret = await decryptSecret(String(secretRow.webhook_secret_encrypted), c.env.SESSION_SECRET); }
+    catch {
+      await logDigiflazzRequest(c.env.DB, 'webhook:secret-error', 503, JSON.stringify({
+        type: 'webhook_diagnostic', result: 'rejected', reason: 'secret_decryption_failed',
+        event: event || null, userAgent, signaturePresent: Boolean(signature)
+      }), 0).catch(() => undefined);
+      return c.text('WEBHOOK SECRET DECRYPTION FAILED', 503);
+    }
+  } else {
+    secret = String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '');
+  }
+  if (!secret) {
+    await logDigiflazzRequest(c.env.DB, 'webhook:not-configured', 503, JSON.stringify({
+      type: 'webhook_diagnostic', result: 'rejected', reason: 'secret_not_configured',
+      event: event || null, userAgent, signaturePresent: Boolean(signature)
+    }), 0).catch(() => undefined);
+    return c.text('WEBHOOK NOT CONFIGURED', 503);
+  }
+
+  // Digiflazz ping is a separate setup handshake; never record the echoed secret.
+  if (payload && typeof payload === 'object' && payload.sed && payload.hook_id && payload.hook) {
+    const hook = payload.hook;
+    const expectedUrl = new URL('/api/provider/digiflazz/webhook', c.req.url).toString();
+    const idRow = await c.env.DB.prepare("SELECT webhook_id FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>();
+    const expectedId = String(idRow?.webhook_id || '');
+    const pingValid =
+      !!expectedId && String(payload.hook_id) === expectedId &&
+      equalSecret(String(hook.secret || ''), secret) &&
+      String(hook.url || '').replace(/\/$/, '') === expectedUrl.replace(/\/$/, '') &&
+      String(hook.type || '').toLowerCase() === 'application/json' &&
+      Number(hook.status) === 1 &&
+      String(payload.sed).length >= 4;
+    await logDigiflazzRequest(c.env.DB, 'webhook:ping', pingValid ? 200 : 401, JSON.stringify({
+      type: 'webhook_diagnostic', result: pingValid ? 'accepted' : 'rejected',
+      reason: pingValid ? 'ping_valid' : 'ping_validation_failed'
+    }), 0).catch(() => undefined);
+    return pingValid ? c.text('OK', 200) : c.text('INVALID WEBHOOK PING', 401);
+  }
+
+  const safeRef = refId || 'unknown';
+  const isPostpaid = userAgent.toLowerCase().startsWith('digiflazz-pasca-hookshot');
+  const isPrepaid = userAgent.toLowerCase().startsWith('digiflazz-hookshot') && !isPostpaid;
+  const diagnostic = async (httpStatus: number, result: string, reason: string, extra: Record<string, unknown> = {}) => {
+    await logDigiflazzRequest(c.env.DB, 'webhook:' + safeRef + ':' + (event || 'no-event'), httpStatus, JSON.stringify({
+      type: 'webhook_diagnostic', result, reason,
+      event: event || null, userAgent, signaturePresent: Boolean(signature),
+      receivedAt, contentType, bodyBytes: raw.length,
+      refId: refId || null, providerStatus: providerStatus || null, rc: rc || null,
+      classifiedStatus: data ? classifyWebhook(data) : 'unknown',
+      productType: isPostpaid ? 'postpaid' : isPrepaid ? 'prepaid' : 'unknown',
+      ...extra
+    }), 0).catch(error => console.error('DIGIFLAZZ_WEBHOOK_LOG_ERROR', error instanceof Error ? error.message : String(error)));
+  };
+
+  const signatureValid = await verifyDigiflazzWebhook(raw, signature, secret);
+  if (!signatureValid) {
+    await diagnostic(401, 'rejected', 'invalid_or_missing_signature');
+    return c.text('UNAUTHORIZED', 401);
+  }
+
+  if (!['create', 'update'].includes(event)) {
+    await diagnostic(400, 'rejected', 'unsupported_event');
+    return c.text('UNSUPPORTED EVENT', 400);
+  }
+  if (!isPostpaid && !isPrepaid) {
+    await diagnostic(400, 'rejected', 'unsupported_user_agent');
+    return c.text('UNSUPPORTED USER-AGENT', 400);
+  }
+  if (!data) {
+    await diagnostic(400, 'rejected', 'missing_data_object');
+    return c.text('INVALID PAYLOAD', 400);
+  }
+  const sku = String(data.buyer_sku_code || '').trim();
+  const customerNo = String(data.customer_no || '').trim();
+  if (!refId || !sku || !customerNo) {
+    await diagnostic(400, 'rejected', 'missing_transaction_fields', { skuPresent: Boolean(sku), customerNoPresent: Boolean(customerNo) });
+    return c.text('MISSING TRANSACTION FIELDS', 400);
+  }
+
+  let tx: any = null;
+  try {
+    tx = isPostpaid
+      ? await c.env.DB.prepare(`SELECT t.id,t.status,t.destination,p.provider_sku,pi.id AS postpaid_inquiry_id
+          FROM postpaid_inquiries pi
+          JOIN transactions t ON t.id=pi.paid_transaction_id
+          JOIN products p ON p.id=t.product_id
+          WHERE pi.inquiry_ref=? AND t.provider_mode='production' AND p.product_type='postpaid'`)
+          .bind(refId).first<any>()
+      : await c.env.DB.prepare(`SELECT t.id,t.status,t.destination,p.provider_sku
+          FROM transactions t JOIN products p ON p.id=t.product_id
+          WHERE t.provider_ref=? AND t.provider_mode='production' AND p.product_type='prepaid'`)
+          .bind(refId).first<any>();
+  } catch (error) {
+    await diagnostic(500, 'error', 'transaction_lookup_failed', {
+      error: error instanceof Error ? error.message.slice(0, 240) : 'unknown_error'
+    });
+    return c.text('TRANSACTION LOOKUP FAILED', 500);
+  }
+
+  if (!tx) {
+    await diagnostic(404, 'rejected', 'transaction_not_found');
+    return c.text('UNKNOWN TRANSACTION', 404);
+  }
+  const storedProductSku = String(tx.provider_sku || '').trim();
+  // SKU codes are case-insensitive identifiers; normalize both sides before comparing.
+  const normalizedCallbackSku = sku.toUpperCase();
+  const normalizedStoredProductSku = storedProductSku.toUpperCase();
+  if (normalizedStoredProductSku !== normalizedCallbackSku || String(tx.destination) !== customerNo) {
+    // SKU values are safe product identifiers; never log customerNo or the raw payload.
+    // Include both sides of the comparison so an operator can identify whether the
+    // callback SKU differs from the product SKU linked to this transaction.
+    await diagnostic(409, 'rejected', 'transaction_data_mismatch', {
+      skuMatches: normalizedStoredProductSku === normalizedCallbackSku,
+      callbackSku: sku.slice(0, 100) || null,
+      storedProductSku: storedProductSku.slice(0, 100) || null,
+      customerNoMatches: String(tx.destination) === customerNo
+    });
+    return c.text('TRANSACTION MISMATCH', 409);
+  }
+
+  const status = classifyWebhook(data);
+  if (status === 'unknown' || status === 'pending') {
+    await diagnostic(200, 'accepted', status === 'pending' ? 'provider_still_pending' : 'provider_status_unrecognized', {
+      classifiedStatus: status, transactionStatus: String(tx.status)
+    });
+    return c.text('OK', 200);
+  }
+
+  if (status === 'failed') {
+    try {
+      await markDigiflazzProductFailure(c.env.DB, sku, rc);
+    } catch (healthError) {
+      console.error('DIGIFLAZZ_WEBHOOK_PRODUCT_HEALTH_ERROR', healthError instanceof Error ? healthError.message : String(healthError));
     }
   }
-  return c.json({ ok: true });
+
+  if (isPostpaid && status === 'success' && tx.postpaid_inquiry_id) {
+    const customerName = extractDigiflazzPostpaidCustomerName(raw);
+    if (customerName) {
+      await c.env.DB.prepare('UPDATE postpaid_inquiries SET customer_name=?,updated_at=? WHERE id=? AND paid_transaction_id=?')
+        .bind(customerName, new Date().toISOString(), tx.postpaid_inquiry_id, tx.id).run();
+    }
+  }
+
+  let settled = false;
+  if (String(tx.status).toLowerCase() === 'pending') {
+    try {
+      settled = await settleTransaction(
+        c.env.DB, String(tx.id), status,
+        data.sn ? String(data.sn) : null,
+        String(data.message || data.status || 'Status diterima melalui webhook Digiflazz'),
+        'digiflazz_webhook', c.env
+      );
+    } catch (error) {
+      await diagnostic(500, 'error', 'settlement_failed', {
+        classifiedStatus: status,
+        error: error instanceof Error ? error.message.slice(0, 240) : 'unknown_error'
+      });
+      return c.text('SETTLEMENT FAILED', 500);
+    }
+  }
+  await diagnostic(200, 'accepted', settled ? 'transaction_settled' : 'duplicate_or_already_settled', {
+    classifiedStatus: status, transactionStatusBeforeCallback: String(tx.status), settlementChanged: settled
+  });
+  return c.text('OK', 200);
+});
+router.get('/webhook/status', async c => {
+  const cfg = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
+  const secretRow = await c.env.DB.prepare("SELECT webhook_secret_encrypted FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>().catch(() => null);
+  const secretConfigured = Boolean(secretRow?.webhook_secret_encrypted) || String(c.env.DIGIFLAZZ_WEBHOOK_SECRET || '').length > 0;
+  const idRow = await c.env.DB.prepare("SELECT webhook_id FROM provider_runtime_settings WHERE provider='digiflazz'").first<any>().catch(() => null);
+  const webhookId = String(idRow?.webhook_id || '');
+  const webhookIdConfigured = webhookId.length >= 4;
+  return c.json({
+    ok: true,
+    provider: 'Digiflazz Buyer API',
+    endpoint: new URL('/api/provider/digiflazz/webhook', c.req.url).toString(),
+    credentialsConfigured: cfg.configured,
+    webhookSecretConfigured: secretConfigured,
+    webhookIdConfigured,
+    webhookId: webhookId || null,
+    ready: cfg.configured && secretConfigured && webhookIdConfigured,
+    authentication: {
+      ping: 'echoed secret + hook URL + application/json + active status',
+      transaction: 'HMAC-SHA1 over raw request body using X-Hub-Signature'
+    },
+    note: 'ID dan Secret HMAC-SHA1 dapat diatur dari panel NcPulsa. Secret disimpan terenkripsi di D1.'
+  });
 });
 
 export default router;
