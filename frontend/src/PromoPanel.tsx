@@ -7,10 +7,18 @@ export default function PromoPanel({request}:Props){
  const [form,setForm]=useState({title:'',message:'',image_url:''});
  const [items,setItems]=useState<HistoryItem[]>([]);
  const [busy,setBusy]=useState(false);
+ const [deletingId,setDeletingId]=useState<string|null>(null);
  const [notice,setNotice]=useState('');
  const [error,setError]=useState('');
  async function load(){const result=await request('/api/promotions');setItems(result.items||[]);}
  useEffect(()=>{load().catch(e=>setError(e.message||'Gagal memuat riwayat notifikasi.'));},[]);
+ async function remove(item:HistoryItem){
+  if(!window.confirm('Hapus riwayat notifikasi "'+item.title+'"? Pengumuman ini juga tidak akan tampil lagi pada teks berjalan di beranda APK.'))return;
+  setDeletingId(item.id);setError('');setNotice('');
+  try{await request('/api/promotions/'+encodeURIComponent(item.id),{method:'DELETE'});setNotice('Riwayat notifikasi berhasil dihapus.');await load();}
+  catch(e:any){setError(e.message||'Gagal menghapus riwayat notifikasi.');}
+  finally{setDeletingId(null);}
+ }
  async function send(){
   if(!form.title.trim()||!form.message.trim()){setError('Judul dan isi notifikasi wajib diisi.');return;}
   if(form.image_url.trim()&&!/^https:\/\//i.test(form.image_url.trim())){setError('URL gambar harus diawali https://');return;}
@@ -37,6 +45,6 @@ export default function PromoPanel({request}:Props){
   <button className="primary" disabled={busy||!form.title.trim()||!form.message.trim()} onClick={send}>{busy?'Mengirim…':'Kirim Notifikasi'}</button>
   <hr/>
   <div className="panel-head"><h3>Riwayat notifikasi</h3><button className="mini-action" onClick={()=>load().catch(e=>setError(e.message))}>Muat ulang</button></div>
-  {!items.length?<p className="muted">Belum ada notifikasi yang dikirim.</p>:<div className="table-wrap"><table><thead><tr><th>Judul</th><th>Pesan</th><th>Status</th><th>Waktu</th></tr></thead><tbody>{items.map(item=><tr key={item.id}><td>{item.title}</td><td>{item.message}</td><td>{item.status==='sent'?'Terkirim':item.status==='failed'?'Gagal':'Diproses'}</td><td>{new Date(item.created_at).toLocaleString('id-ID')}</td></tr>)}</tbody></table></div>}
+  {!items.length?<p className="muted">Belum ada notifikasi yang dikirim.</p>:<div className="table-wrap"><table><thead><tr><th>Judul</th><th>Pesan</th><th>Status</th><th>Waktu</th><th>Aksi</th></tr></thead><tbody>{items.map(item=><tr key={item.id}><td>{item.title}</td><td>{item.message}</td><td>{item.status==='sent'?'Terkirim':item.status==='failed'?'Gagal':'Diproses'}</td><td>{new Date(item.created_at).toLocaleString('id-ID')}</td><td><button className="mini-action reject" disabled={deletingId!==null} onClick={()=>remove(item)}>{deletingId===item.id?'Menghapus…':'Hapus'}</button></td></tr>)}</tbody></table></div>}
  </div>;
 }
