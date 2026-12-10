@@ -649,18 +649,33 @@ routes.get('/products', async c => {
 
 function digiflazzPostpaidCustomerName(raw: string): string | null {
   try {
-    const json = JSON.parse(raw);
-    const data = json?.data || json;
-    const candidates = [
-      data?.customer_name, data?.customerName,
-      data?.desc?.customer_name, data?.desc?.customerName,
-      json?.customer_name, json?.customerName
-    ];
-    for (const value of candidates) {
-      if (typeof value === 'string') {
-        const name = value.trim().slice(0, 200);
-        // Keep the full name already stored from a successful payment; never replace it with a masked inquiry/status name.
-        if (name && !/[*•]/.test(name) && !/x{2,}/i.test(name) && !/^\.+$/.test(name)) return name;
+    const root = JSON.parse(raw);
+    const queue: Array<{ value: any; depth: number }> = [{ value: root, depth: 0 }];
+    const visited = new Set<any>();
+    const candidateKeys = ['customer_name', 'customerName', 'subscriber_name', 'subscriberName', 'nama_pelanggan', 'nama', 'name'];
+    const nestedKeys = ['data', 'result', 'response', 'desc', 'customer', 'subscriber', 'bill', 'details', 'detail'];
+    let inspected = 0;
+    while (queue.length && inspected < 80) {
+      const current = queue.shift()!;
+      const value = current.value;
+      if (!value || typeof value !== 'object' || visited.has(value) || current.depth > 5) continue;
+      visited.add(value);
+      inspected++;
+      if (Array.isArray(value)) {
+        for (const item of value) queue.push({ value: item, depth: current.depth + 1 });
+        continue;
+      }
+      for (const key of candidateKeys) {
+        const candidate = value[key];
+        if (typeof candidate !== 'string') continue;
+        const name = candidate.trim().replace(/\s+/g, ' ').slice(0, 200);
+        const masked = !name || /[*•●·…?]/.test(name) || /\.{2,}/.test(name) ||
+          /(?:^|\s)x{2,}(?:$|\s)/i.test(name);
+        if (!masked && /[A-Za-zÀ-ÿ]/.test(name)) return name;
+      }
+      for (const key of nestedKeys) {
+        if (value[key] && typeof value[key] === 'object')
+          queue.push({ value: value[key], depth: current.depth + 1 });
       }
     }
   } catch {}
@@ -1347,7 +1362,7 @@ routes.post('/postpaid/transactions/:id/check', async c => {
     }
     const confirmedCustomerName = digiflazzPostpaidCustomerName(response.raw);
     if (confirmedCustomerName) {
-      await c.env.DB.prepare('UPDATE postpaid_inquiries SET customer_name=?,updated_at=? WHERE paid_transaction_id=? AND user_id=?')
+      await c.env.DB.prepare('UPDATE postpaid_inquiries SET customer_name=COALESCE(?,customer_name),updated_at=? WHERE paid_transaction_id=? AND user_id=?')
         .bind(confirmedCustomerName, new Date().toISOString(), tx.id, member.id).run();
     }
     if (parsed.status === 'success' || parsed.status === 'failed')
