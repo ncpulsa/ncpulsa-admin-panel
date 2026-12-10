@@ -85,7 +85,7 @@ routes.get('/products', async c => {
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
   const rows = await c.env.DB.prepare(`SELECT p.id,p.name,p.brand,
    MAX(COALESCE(p.cost_price,0),COALESCE(
-     (SELECT up.selling_price FROM user_prices up WHERE up.user_id=? AND up.product_id=p.id),
+     (SELECT up.selling_price FROM user_prices up WHERE up.user_id=? AND up.product_id=p.id AND up.selling_price>=p.cost_price),
      (SELECT CASE
        WHEN pr.markup_type='fixed' THEN COALESCE(p.cost_price,0)+pr.markup_value
        WHEN pr.markup_type='percent' THEN -CAST(-(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)) AS INTEGER)
