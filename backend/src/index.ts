@@ -131,7 +131,7 @@ app.get('/api/dashboard',async c=>{const db=c.env.DB;const [users,products,tx,de
 const resources=['products','users','categories','deposits','transactions'];for(const resource of resources){app.get(`/api/${resource}`,async c=>{const limit=Math.min(100,Math.max(1,Number(c.req.query('limit')||50))),offset=Math.max(0,Number(c.req.query('offset')||0));if(resource==='products'){const rows=await c.env.DB.prepare(`SELECT p.*,
  MAX(COALESCE(p.cost_price,0),COALESCE((SELECT CASE
   WHEN pr.markup_type='fixed' THEN COALESCE(p.cost_price,0)+pr.markup_value
-  WHEN pr.markup_type='percent' THEN -CAST(-(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)) AS INTEGER)
+  WHEN pr.markup_type='percent' THEN (CAST(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0) AS INTEGER)+CASE WHEN COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)>CAST(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0) AS INTEGER) THEN 1 ELSE 0 END)
   WHEN pr.markup_type='manual' THEN pr.markup_value ELSE p.selling_price END
   FROM price_rules pr
   WHERE (pr.scope='product' AND pr.scope_id=p.id)
@@ -142,12 +142,12 @@ const resources=['products','users','categories','deposits','transactions'];for(
            pr.updated_at DESC,pr.created_at DESC,pr.id DESC LIMIT 1),p.selling_price)) AS effective_selling_price,
  MAX(COALESCE(p.cost_price,0),COALESCE((SELECT CASE
   WHEN pr.markup_type='fixed' THEN COALESCE(p.cost_price,0)+pr.markup_value
-  WHEN pr.markup_type='percent' THEN -CAST(-(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)) AS INTEGER)
+  WHEN pr.markup_type='percent' THEN (CAST(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0) AS INTEGER)+CASE WHEN COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)>CAST(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0) AS INTEGER) THEN 1 ELSE 0 END)
   WHEN pr.markup_type='manual' THEN pr.markup_value ELSE p.selling_price END
   FROM price_rules pr
   WHERE (pr.scope='product' AND pr.scope_id=p.id)
      OR (pr.scope='category' AND pr.scope_id=p.category_id)
-     OR (pr.scope='brand' AND pr.scope_id=COALESCE(p.brand,''))
+     OR (pr.scope='brand' AND lower(pr.scope_id)=lower(COALESCE(p.brand,'')))
      OR pr.scope='default'
   ORDER BY CASE pr.scope WHEN 'product' THEN 1 WHEN 'category' THEN 2 WHEN 'brand' THEN 3 ELSE 4 END,
            pr.updated_at DESC,pr.created_at DESC,pr.id DESC LIMIT 1),p.selling_price))-COALESCE(p.cost_price,0) AS effective_margin
