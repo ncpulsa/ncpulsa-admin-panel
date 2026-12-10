@@ -185,7 +185,43 @@ for(const resource of resources){
   if(resource==='products'){
    // Include provider-inactive SKUs so admins can see why they are unavailable.
    // Health is joined by provider SKU; manual products remain visible as unknown.
-   const rows=await c.env.DB.prepare(`SELECT p.*,h.status AS availability_status,h.message AS availability_message,h.checked_at AS availability_checked_at,h.stock AS availability_stock FROM products p LEFT JOIN provider_product_health h ON h.provider_sku=p.provider_sku ORDER BY p.created_at DESC LIMIT ? OFFSET ?`).bind(limit,offset).all();
+   const rows=await c.env.DB.prepare(`SELECT p.*,
+    MAX(COALESCE(p.cost_price,0),COALESCE((
+      SELECT CASE
+        WHEN pr.markup_type='fixed' THEN COALESCE(p.cost_price,0)+pr.markup_value
+        WHEN pr.markup_type='percent' THEN -CAST(-(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)) AS INTEGER)
+        WHEN pr.markup_type='manual' THEN pr.markup_value
+        ELSE p.selling_price
+      END
+      FROM price_rules pr
+      WHERE (pr.scope='product' AND pr.scope_id=p.id)
+         OR (pr.scope='category' AND pr.scope_id=p.category_id)
+         OR (pr.scope='brand' AND lower(pr.scope_id)=lower(COALESCE(p.brand,'')))
+         OR pr.scope='default'
+      ORDER BY CASE pr.scope WHEN 'product' THEN 1 WHEN 'category' THEN 2 WHEN 'brand' THEN 3 ELSE 4 END,
+               pr.updated_at DESC,pr.created_at DESC,pr.id DESC
+      LIMIT 1
+    ),p.selling_price)) AS effective_selling_price,
+    MAX(COALESCE(p.cost_price,0),COALESCE((
+      SELECT CASE
+        WHEN pr.markup_type='fixed' THEN COALESCE(p.cost_price,0)+pr.markup_value
+        WHEN pr.markup_type='percent' THEN -CAST(-(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)) AS INTEGER)
+        WHEN pr.markup_type='manual' THEN pr.markup_value
+        ELSE p.selling_price
+      END
+      FROM price_rules pr
+      WHERE (pr.scope='product' AND pr.scope_id=p.id)
+         OR (pr.scope='category' AND pr.scope_id=p.category_id)
+         OR (pr.scope='brand' AND lower(pr.scope_id)=lower(COALESCE(p.brand,'')))
+         OR pr.scope='default'
+      ORDER BY CASE pr.scope WHEN 'product' THEN 1 WHEN 'category' THEN 2 WHEN 'brand' THEN 3 ELSE 4 END,
+               pr.updated_at DESC,pr.created_at DESC,pr.id DESC
+      LIMIT 1
+    ),p.selling_price))-COALESCE(p.cost_price,0) AS effective_margin,
+    h.status AS availability_status,h.message AS availability_message,
+    h.checked_at AS availability_checked_at,h.stock AS availability_stock
+    FROM products p LEFT JOIN provider_product_health h ON h.provider_sku=p.provider_sku
+    ORDER BY p.created_at DESC LIMIT ? OFFSET ?`).bind(limit,offset).all();
    return c.json({items:rows.results,limit,offset});
   }
   const select=resource==='users'?'u.id,u.username,u.email,u.phone,u.name,u.level,u.status,u.upline_id,u.created_at,u.updated_at,COALESCE(w.balance,0) balance':'*';
