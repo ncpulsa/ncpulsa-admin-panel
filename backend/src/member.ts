@@ -83,7 +83,27 @@ routes.get('/dashboard', async c => {
 routes.get('/products', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const rows = await c.env.DB.prepare('SELECT p.id,p.name,p.brand,p.selling_price,p.product_type,c.name category,c.slug category_slug FROM products p JOIN categories c ON c.id=p.category_id WHERE p.status="active" AND c.status="active" ORDER BY c.sort_order,p.name LIMIT 500').all();
+  const rows = await c.env.DB.prepare(`SELECT p.id,p.name,p.brand,
+   MAX(COALESCE(p.cost_price,0),COALESCE(
+     (SELECT up.selling_price FROM user_prices up WHERE up.user_id=? AND up.product_id=p.id),
+     (SELECT CASE
+       WHEN pr.markup_type='fixed' THEN COALESCE(p.cost_price,0)+pr.markup_value
+       WHEN pr.markup_type='percent' THEN -CAST(-(COALESCE(p.cost_price,0)*(1+pr.markup_value/100.0)) AS INTEGER)
+       WHEN pr.markup_type='manual' THEN pr.markup_value
+       ELSE p.selling_price END
+      FROM price_rules pr
+      WHERE (pr.scope='level' AND lower(pr.level)=lower(?))
+         OR (pr.scope='product' AND pr.scope_id=p.id)
+         OR (pr.scope='category' AND pr.scope_id=p.category_id)
+         OR (pr.scope='brand' AND lower(pr.scope_id)=lower(COALESCE(p.brand,'')))
+         OR pr.scope='default'
+      ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END,
+               pr.updated_at DESC,pr.created_at DESC,pr.id DESC LIMIT 1),
+     p.selling_price)) AS selling_price,
+   p.product_type,c.name category,c.slug category_slug
+   FROM products p JOIN categories c ON c.id=p.category_id
+   WHERE p.status='active' AND c.status='active'
+   ORDER BY c.sort_order,p.name LIMIT 500`).bind(member.id,member.level||'user').all();
   return c.json({ items: rows.results });
 });
 
