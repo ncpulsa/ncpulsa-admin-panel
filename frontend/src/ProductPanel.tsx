@@ -21,7 +21,7 @@ const rupiah = (value: unknown) => 'Rp ' + Number(value || 0).toLocaleString('id
 
 type Product = {
   id: string; provider_sku?: string; name: string; category_id: string; brand?: string;
-  cost_price: number; selling_price: number; pricing_mode: string; status: string;
+  cost_price: number; selling_price: number; effective_selling_price?: number; effective_margin?: number; pricing_mode: string; status: string;
   product_type: string; requires_identity_verification?: number; last_synced_at?: string; provider_active?: number;
   availability_status?: 'normal' | 'gangguan' | 'stok_habis' | 'tidak_diketahui' | null;
   availability_message?: string | null; availability_checked_at?: string | null; availability_stock?: number | null;
@@ -226,8 +226,8 @@ export default function ProductPanel() {
                 <td>{p.brand || '—'}</td>
                 <td>{p.product_type === 'postpaid' ? 'Pascabayar' : 'Prabayar'}{Number(p.requires_identity_verification || 0) === 1 && <small style={{ display: 'block' }}>Khusus Premium</small>}</td>
                 <td>{rupiah(p.cost_price)}</td>
-                <td>{rupiah(p.selling_price)}<small style={{ display: 'block' }}>{p.pricing_mode === 'manual' ? 'Manual' : 'Otomatis'}</small></td>
-                <td>{rupiah(Number(p.selling_price) - Number(p.cost_price))}</td>
+                <td>{rupiah(p.effective_selling_price ?? p.selling_price)}<small style={{ display: 'block' }}>{p.pricing_mode === 'manual' ? 'Manual' : 'Efektif dari aturan harga'}</small></td>
+                <td>{rupiah(p.effective_margin ?? (Number(p.selling_price) - Number(p.cost_price)))}</td>
                 <td><span className={`pill ${healthClass(p.availability_status)}`}>{healthLabel(p.availability_status)}</span><small style={{ display: 'block' }}>{p.availability_checked_at ? 'Dicek ' + new Date(p.availability_checked_at).toLocaleString('id-ID') : 'Belum ada pemeriksaan'}</small>{p.availability_message && <small style={{ display: 'block' }}>{p.availability_message}</small>}</td>
                 <td><span className="pill">{p.status === 'active' ? 'Aktif' : 'Nonaktif'}</span></td>
                 <td><div className="heading-actions product-row-actions"><button className="mini-action" disabled={bulkBusy} onClick={() => openEdit(p)}>Edit</button><button className="mini-action" disabled={bulkBusy} onClick={() => toggleProductStatus(p)}>{p.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button><button className="mini-action" disabled={bulkBusy} onClick={() => deleteProduct(p)}>Hapus</button></div></td>
@@ -244,8 +244,8 @@ export default function ProductPanel() {
                 <div className="product-card-meta"><span>{categoryNames.get(p.category_id) || 'Tanpa kategori'}</span><span>{p.product_type === 'postpaid' ? 'Pascabayar' : 'Prabayar'}</span><span>Kondisi: {healthLabel(p.availability_status)}</span>{p.brand && <span>{p.brand}</span>}</div>
                 <div className="product-card-prices">
                   <div><small>Harga modal</small><b>{rupiah(p.cost_price)}</b></div>
-                  <div><small>Harga jual</small><b>{rupiah(p.selling_price)}</b></div>
-                  <div><small>Margin</small><b>{rupiah(Number(p.selling_price) - Number(p.cost_price))}</b></div>
+                  <div><small>Harga jual</small><b>{rupiah(p.effective_selling_price ?? p.selling_price)}</b></div>
+                  <div><small>Margin</small><b>{rupiah(p.effective_margin ?? (Number(p.selling_price) - Number(p.cost_price)))}</b></div>
                 </div>
                 <div className="product-card-actions">
                   <button className="mini-action" disabled={bulkBusy} onClick={() => openEdit(p)}>Edit</button>
