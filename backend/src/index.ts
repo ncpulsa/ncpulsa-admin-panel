@@ -7,6 +7,7 @@ import emailRoutes, { memberEmailRoutes } from './email';
 import identitySecurityRoutes from './identity-security';
 import whatsappRoutes from './whatsapp';import googleDriveRoutes from './google-drive';
 import {refreshDigiflazzProductHealth} from './product-health';
+import {cleanupExpiredTransactionHistory} from './history-cleanup';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token' ,'X-Callback-Secret','X-Hub-Signature']}));
 app.use('/api/*',async(c,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(c.req.method)){const path=new URL(c.req.url).pathname,origin=c.req.header('Origin');const externalCallback=path==='/api/auth/bootstrap'||path==='/api/provider/digiflazz/webhook';if(path.startsWith('/api/member/'))return next();if(!externalCallback&&!isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS))return c.json({error:'Origin tidak diizinkan atau tidak tersedia'},403);}await next();});
@@ -245,9 +246,14 @@ app.delete('/api/products',async c=>{
  const protectedRow=await c.env.DB.prepare('SELECT COUNT(*) total FROM products p WHERE EXISTS(SELECT 1 FROM transactions t WHERE t.product_id=p.id)').first<any>();
  const totalRow=await c.env.DB.prepare('SELECT COUNT(*) total FROM products').first<any>();
  const protectedCount=Number(protectedRow?.total||0),total=Number(totalRow?.total||0);
- await c.env.DB.prepare('DELETE FROM user_prices WHERE product_id IN (SELECT p.id FROM products p WHERE NOT EXISTS(SELECT 1 FROM transactions t WHERE t.product_id=p.id))').run();
- const result=await c.env.DB.prepare('DELETE FROM products WHERE NOT EXISTS(SELECT 1 FROM transactions t WHERE t.product_id=products.id)').run();
- const deleted=Number(result.meta.changes||0);
+ const eligible="product_id IN (SELECT p.id FROM products p WHERE NOT EXISTS(SELECT 1 FROM transactions t WHERE t.product_id=p.id))";
+ await c.env.DB.batch([
+  c.env.DB.prepare('DELETE FROM user_prices WHERE '+eligible),
+  c.env.DB.prepare('DELETE FROM price_history WHERE '+eligible),
+  c.env.DB.prepare('DELETE FROM products WHERE NOT EXISTS(SELECT 1 FROM transactions t WHERE t.product_id=products.id)')
+ ]);
+ const remaining=await c.env.DB.prepare('SELECT COUNT(*) total FROM products').first<any>();
+ const deleted=Math.max(0,total-Number(remaining?.total||0));
  await audit(c,'product.bulk_delete','products','all',{deleted,protected:protectedCount});
  return c.json({ok:true,deleted,protected:protectedCount,total});
 });
@@ -258,8 +264,11 @@ app.delete('/api/products/:id',async c=>{
  if(!product)return c.json({error:'Produk tidak ditemukan'},404);
  const used=await c.env.DB.prepare('SELECT COUNT(*) total FROM transactions WHERE product_id=?').bind(id).first<any>();
  if(Number(used?.total||0)>0)return c.json({error:'Produk memiliki riwayat transaksi dan tidak dapat dihapus permanen. Nonaktifkan produk untuk menyembunyikannya.'},409);
- await c.env.DB.prepare('DELETE FROM user_prices WHERE product_id=?').bind(id).run();
- await c.env.DB.prepare('DELETE FROM products WHERE id=?').bind(id).run();
+ await c.env.DB.batch([
+  c.env.DB.prepare('DELETE FROM user_prices WHERE product_id=?').bind(id),
+  c.env.DB.prepare('DELETE FROM price_history WHERE product_id=?').bind(id),
+  c.env.DB.prepare('DELETE FROM products WHERE id=?').bind(id)
+ ]);
  await audit(c,'product.delete','product',id,{name:String(product.name||'')});
  return c.json({ok:true});
 });
@@ -503,7 +512,6 @@ app.route('/api/bank-accounts',bankAccountsRoutes);
 app.route('/api/transactions',transactionAdminRoutes);app.route('/api/provider/digiflazz',digiflazzAdminRoutes);app.route('/api/provider/digiflazz',digiflazzRoutes);app.route('/api/provider/catalog',catalogRoutes);
 app.notFound(c=>c.json({error:'Endpoint tidak ditemukan'},404));app.onError((e,c)=>{console.error('API error',e);return c.json({error:'Terjadi kesalahan internal'},500)});
 async function cleanupOperationalHistory(env:Env):Promise<void>{
- // Financial source records are deliberately retained until a verified external archive exists.
  const now=Date.now(),cutoff=(days:number)=>new Date(now-days*24*60*60*1000).toISOString();
  // datetime() normalizes both ISO timestamps and SQLite CURRENT_TIMESTAMP values.
  const purge=(table:string,days:number)=>env.DB.prepare('DELETE FROM '+table+' WHERE rowid IN (SELECT rowid FROM '+table+' WHERE datetime(created_at) < datetime(?) ORDER BY datetime(created_at) ASC LIMIT 500)').bind(cutoff(days));
@@ -514,6 +522,9 @@ async function cleanupOperationalHistory(env:Env):Promise<void>{
   purge('notifications',90),purge('provider_callbacks',90),purge('admin_logs',180),
   env.DB.prepare('DELETE FROM login_attempts WHERE rowid IN (SELECT rowid FROM login_attempts WHERE datetime(created_at) < datetime(\'now\',\'-2 days\') ORDER BY datetime(created_at) ASC LIMIT 500)')
  ]);
+ // Delete terminal transactions only after their dependent history has been removed.
+ // Wallet ledger entries and wallet balances are intentionally retained.
+ await cleanupExpiredTransactionHistory(env);
 }
 async function cleanupSupportHistory(env:Env):Promise<void>{
  const cutoff=new Date(Date.now()-30*24*60*60*1000).toISOString();
