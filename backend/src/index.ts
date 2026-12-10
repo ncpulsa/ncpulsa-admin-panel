@@ -136,7 +136,7 @@ const resources=['products','users','categories','deposits','transactions'];for(
   FROM price_rules pr
   WHERE (pr.scope='product' AND pr.scope_id=p.id)
      OR (pr.scope='category' AND pr.scope_id=p.category_id)
-     OR (pr.scope='brand' AND pr.scope_id=COALESCE(p.brand,''))
+     OR (pr.scope='brand' AND lower(pr.scope_id)=lower(COALESCE(p.brand,'')))
      OR pr.scope='default'
   ORDER BY CASE pr.scope WHEN 'product' THEN 1 WHEN 'category' THEN 2 WHEN 'brand' THEN 3 ELSE 4 END,
            pr.updated_at DESC,pr.created_at DESC,pr.id DESC LIMIT 1),p.selling_price)) AS effective_selling_price,
