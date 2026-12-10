@@ -56,6 +56,14 @@ describe('Digiflazz Buyer API postpaid parser', () => {
       .toBeNull();
     expect(extractDigiflazzPostpaidCustomerName(JSON.stringify({data:{name:'N***A'}})))
       .toBeNull();
+    expect(extractDigiflazzPostpaidCustomerName(JSON.stringify({data:{result:{customer:{name:'NAMA DARI STATUS'}}}})))
+      .toBe('NAMA DARI STATUS');
+    expect(extractDigiflazzPostpaidCustomerName(JSON.stringify({data:{desc:{customer_name:'A•••• B'}}})))
+      .toBeNull();
+    expect(parseDigiflazzInquiry(200, JSON.stringify({data:{
+      status:'Sukses',rc:'00',customer_name:'***',admin:100,price:1100,selling_price:1200,
+      desc:{detail:[{nilai_tagihan:'1100'}]}
+    }})).customerName).toBeNull();
   });
 });
 

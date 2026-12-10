@@ -1071,7 +1071,7 @@ routes.post('/postpaid/inquiries/:id/check', async c => {
   const customerAmount = parsed.status === 'success' && parsed.totalAmount !== null
     ? parsed.totalAmount + markup : null;
   const expiresAt = parsed.status === 'success' ? jakartaDayExpiry(new Date()) : null;
-  await c.env.DB.prepare(`UPDATE postpaid_inquiries SET status=?,customer_name=?,bill_amount=?,admin_fee=?,total_amount=?,provider_cost=?,customer_amount=?,provider_message=?,bill_period=?,tariff=?,raw_response=?,expires_at=?,updated_at=?
+  await c.env.DB.prepare(`UPDATE postpaid_inquiries SET status=?,customer_name=COALESCE(?,customer_name),bill_amount=?,admin_fee=?,total_amount=?,provider_cost=?,customer_amount=?,provider_message=?,bill_period=?,tariff=?,raw_response=?,expires_at=?,updated_at=?
     WHERE id=? AND user_id=? AND status IN ('pending','unknown') AND paid_transaction_id IS NULL`)
     .bind(parsed.status, parsed.customerName, parsed.billAmount, parsed.adminFee, parsed.totalAmount,
       parsed.providerCost, customerAmount, parsed.message, parsed.billPeriod, parsed.tariff,
