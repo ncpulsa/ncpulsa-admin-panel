@@ -250,6 +250,7 @@ app.delete('/api/products',async c=>{
  await c.env.DB.batch([
   c.env.DB.prepare('DELETE FROM user_prices WHERE '+eligible),
   c.env.DB.prepare('DELETE FROM price_history WHERE '+eligible),
+  c.env.DB.prepare("DELETE FROM price_rules WHERE scope='product' AND scope_id IN (SELECT p.id FROM products p WHERE NOT EXISTS(SELECT 1 FROM transactions t WHERE t.product_id=p.id))"),
   c.env.DB.prepare('DELETE FROM products WHERE NOT EXISTS(SELECT 1 FROM transactions t WHERE t.product_id=products.id)')
  ]);
  const remaining=await c.env.DB.prepare('SELECT COUNT(*) total FROM products').first<any>();
@@ -267,6 +268,7 @@ app.delete('/api/products/:id',async c=>{
  await c.env.DB.batch([
   c.env.DB.prepare('DELETE FROM user_prices WHERE product_id=?').bind(id),
   c.env.DB.prepare('DELETE FROM price_history WHERE product_id=?').bind(id),
+  c.env.DB.prepare("DELETE FROM price_rules WHERE scope='product' AND scope_id=?").bind(id),
   c.env.DB.prepare('DELETE FROM products WHERE id=?').bind(id)
  ]);
  await audit(c,'product.delete','product',id,{name:String(product.name||'')});
