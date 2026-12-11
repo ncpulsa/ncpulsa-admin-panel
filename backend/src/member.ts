@@ -258,7 +258,7 @@ const submitIdentityVerification = async (c: any) => {
   const apkContract = c.req.path.endsWith('/verification/submit');
   let body: any;
   try { body = await c.req.json(); } catch { return c.json({ error: 'Data pengajuan tidak valid.' }, 400); }
-  const ktpName = String(body?.ktp_name || '').trim().replace(/\\s+/g, ' ');
+  const ktpName = String(body?.ktp_name || '').trim().replace(/\s+/g, ' ');
   if (apkContract && body?.privacy_consent !== true) return c.json({ error: 'Persetujuan pemrosesan dokumen wajib diberikan sebelum mengirim.' }, 400);
   if (apkContract && (ktpName.length < 2 || ktpName.length > 100)) return c.json({ error: 'Nama lengkap sesuai KTP wajib diisi (2–100 karakter).' }, 400);
 
@@ -308,7 +308,7 @@ const submitIdentityVerification = async (c: any) => {
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
   const [nikEncrypted, ktpNameEncrypted] = apkContract
-    ? await Promise.all([encryptSecret(String(body?.nik).replace(/\\D/g, ''), c.env.SESSION_SECRET), encryptSecret(ktpName, c.env.SESSION_SECRET)])
+    ? await Promise.all([encryptSecret(String(body?.nik).replace(/\D/g, ''), c.env.SESSION_SECRET), encryptSecret(ktpName, c.env.SESSION_SECRET)])
     : [null, null];
   const ocr = apkContract ? await runKtpOcr(c.env, { bytes: ktpBytes, mime: 'image/jpeg' }) : { status: 'not_requested', confidence: null };
   const privacyConsentAt = apkContract ? now : null;
