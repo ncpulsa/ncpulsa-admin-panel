@@ -9,8 +9,8 @@ export function normalizeCustomerServiceNumber(value: unknown): string {
     throw new Error('Nomor WhatsApp hanya boleh berisi angka dan pemisah umum.');
   }
   const number = raw.replace(/[\s()+.\-]/g, '');
-  if (!/^\d{8,15}$/.test(number)) {
-    throw new Error('Nomor WhatsApp harus 8–15 digit dengan kode negara.');
+  if (!/^62[0-9]{8,13}$/.test(number)) {
+    throw new Error('Nomor WhatsApp harus menggunakan kode negara Indonesia 62 dan total 10–15 digit.');
   }
   return number;
 }
