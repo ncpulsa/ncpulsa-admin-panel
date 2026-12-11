@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
-import { hashPassword, verifyPassword, createSession, readSession, refreshSession, decryptSecret, hashIdentityNIK } from './security';
+import { hashPassword, verifyPassword, createSession, readSession, refreshSession, decryptSecret, encryptSecret, hashIdentityNIK } from './security';
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus, requestDigiflazzPlnInquiry } from './digiflazz-service';
 import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
 import { notifyMember } from './firebase-push';
@@ -52,6 +52,40 @@ async function maybeGeminiSupportReply(env:Env,ticketId:string):Promise<void>{
   ]);
   await notifyMember(env,ticketOwner.user_id,'Balasan Admin NcPulsa',result.text.slice(0,180),{event:'support_reply',ticket_id:ticketId,sender_type:'ai'});
  }catch(error){console.error('GEMINI_SUPPORT_EXCEPTION',error instanceof Error?error.message:String(error));}
+}
+
+async function runKtpOcr(env: Env, image: { bytes: Uint8Array; mime: string }): Promise<{ status: string; confidence: number | null }> {
+  try {
+    const row = await env.DB.prepare("SELECT config_json FROM provider_settings WHERE provider='gemini-ai' AND mode='support'").first<{config_json:string}>();
+    const config = row?.config_json ? JSON.parse(row.config_json) : null;
+    if (!config?.enabled || !config?.api_key_encrypted) return { status: 'manual_required', confidence: null };
+    const apiKey = await decryptSecret(String(config.api_key_encrypted), env.SESSION_SECRET);
+    let binary = '';
+    for (let offset = 0; offset < image.bytes.length; offset += 0x8000) {
+      binary += String.fromCharCode(...image.bytes.subarray(offset, Math.min(offset + 0x8000, image.bytes.length)));
+    }
+    const result = await generateGeminiContent(apiKey, {
+      contents: [{ role: 'user', parts: [
+        { text: 'Baca kartu KTP Indonesia pada gambar ini. Ambil hanya NIK 16 digit dan nama pemilik persis seperti tercetak. Jangan menebak karakter yang tidak terbaca. Balas JSON saja: {"nik":"16 digit atau string kosong","name":"nama atau string kosong","confidence":angka 0 sampai 1}. Jika gambar bukan KTP atau tidak terbaca, gunakan string kosong dan confidence 0.' },
+        { inline_data: { mime_type: image.mime, data: btoa(binary) } }
+      ] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 120 }
+    });
+    if (!result.ok) return { status: 'manual_required', confidence: null };
+    const match = result.text.match(/\{[\s\S]*\}/);
+    if (!match) return { status: 'manual_required', confidence: null };
+    const parsed = JSON.parse(match[0]) as Record<string, unknown>;
+    const nik = String(parsed.nik || '').replace(/\D/g, '');
+    const name = String(parsed.name || '').trim().replace(/\s+/g, ' ');
+    const confidence = Math.max(0, Math.min(1, Number(parsed.confidence) || 0));
+    return {
+      status: /^\d{16}$/.test(nik) && name.length >= 2 && name.length <= 100 && confidence >= 0.65 ? 'completed' : 'manual_required',
+      confidence
+    };
+  } catch (error) {
+    console.error('KTP_OCR_FAILED', error instanceof Error ? error.message : String(error));
+    return { status: 'manual_required', confidence: null };
+  }
 }
 
 type Member = { id: string; username: string; name: string; phone: string | null; email: string | null; level: string; status: string };
@@ -218,11 +252,15 @@ routes.get('/auth/me', async c => {
 
 
 // Submit a KTP + selfie capture. Raw NIK is HMACed immediately and never persisted.
-routes.post('/identity-verification', async c => {
+const submitIdentityVerification = async (c: any) => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const apkContract = c.req.path.endsWith('/verification/submit');
   let body: any;
   try { body = await c.req.json(); } catch { return c.json({ error: 'Data pengajuan tidak valid.' }, 400); }
+  const ktpName = String(body?.ktp_name || '').trim().replace(/\\s+/g, ' ');
+  if (apkContract && body?.privacy_consent !== true) return c.json({ error: 'Persetujuan pemrosesan dokumen wajib diberikan sebelum mengirim.' }, 400);
+  if (apkContract && (ktpName.length < 2 || ktpName.length > 100)) return c.json({ error: 'Nama lengkap sesuai KTP wajib diisi (2–100 karakter).' }, 400);
 
   const decodeJpeg = (value: unknown): Uint8Array | null => {
     const raw = String(value || '').trim();
@@ -269,20 +307,31 @@ routes.post('/identity-verification', async c => {
   let selfieFileId = '';
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
+  const [nikEncrypted, ktpNameEncrypted] = apkContract
+    ? await Promise.all([encryptSecret(String(body?.nik).replace(/\\D/g, ''), c.env.SESSION_SECRET), encryptSecret(ktpName, c.env.SESSION_SECRET)])
+    : [null, null];
+  const ocr = apkContract ? await runKtpOcr(c.env, { bytes: ktpBytes, mime: 'image/jpeg' }) : { status: 'not_requested', confidence: null };
+  const privacyConsentAt = apkContract ? now : null;
   try {
     const suffix = crypto.randomUUID();
     ktpFileId = await uploadPrivateDriveFile(c.env, 'ktp_' + suffix + '.jpg', 'image/jpeg', ktpBytes);
     selfieFileId = await uploadPrivateDriveFile(c.env, 'selfie_' + suffix + '.jpg', 'image/jpeg', selfieBytes);
     await c.env.DB.prepare(`INSERT INTO member_identity_verifications
-      (id,user_id,nik_hash,nik_last4,status,capture_object_key,selfie_object_key,storage_provider,submitted_at,reviewed_at,reviewed_by,review_note,created_at,updated_at)
-      VALUES(?,?,?,?,'pending',?,?,'google_drive',?,NULL,NULL,NULL,?,?)
+      (id,user_id,nik_hash,nik_last4,nik_encrypted,ktp_name_encrypted,ocr_status,ocr_confidence,privacy_consent_at,status,capture_object_key,selfie_object_key,storage_provider,submitted_at,reviewed_at,reviewed_by,review_note,created_at,updated_at)
+      VALUES(?,?,?,?,?,?,?,?,?,'pending',?,?,'google_drive',?,NULL,NULL,NULL,?,?)
       ON CONFLICT(user_id) DO UPDATE SET
-        nik_hash=excluded.nik_hash,nik_last4=excluded.nik_last4,status='pending',
-        capture_object_key=excluded.capture_object_key,selfie_object_key=excluded.selfie_object_key,
+        nik_hash=excluded.nik_hash,nik_last4=excluded.nik_last4,
+        nik_encrypted=COALESCE(excluded.nik_encrypted,member_identity_verifications.nik_encrypted),
+        ktp_name_encrypted=COALESCE(excluded.ktp_name_encrypted,member_identity_verifications.ktp_name_encrypted),
+        ocr_status=COALESCE(excluded.ocr_status,member_identity_verifications.ocr_status),
+        ocr_confidence=COALESCE(excluded.ocr_confidence,member_identity_verifications.ocr_confidence),
+        privacy_consent_at=COALESCE(excluded.privacy_consent_at,member_identity_verifications.privacy_consent_at),
+        status='pending',capture_object_key=excluded.capture_object_key,selfie_object_key=excluded.selfie_object_key,
         storage_provider='google_drive',submitted_at=excluded.submitted_at,
         reviewed_at=NULL,reviewed_by=NULL,review_note=NULL,updated_at=excluded.updated_at
       WHERE member_identity_verifications.status='rejected'`)
-      .bind(id, member.id, hashed.hash, hashed.last4, ktpFileId, selfieFileId, now, now, now).run();
+      .bind(id, member.id, hashed.hash, hashed.last4, nikEncrypted, ktpNameEncrypted, ocr.status, ocr.confidence, privacyConsentAt,
+        ktpFileId, selfieFileId, now, now, now).run();
 
     if (existing) {
       await deletePrivateDriveFile(c.env, existing.capture_object_key).catch(() => {});
@@ -294,19 +343,37 @@ routes.post('/identity-verification', async c => {
     console.error('IDENTITY_SUBMISSION_FAILED', error instanceof Error ? error.message : 'unknown');
     return c.json({ error: 'Pengiriman foto ke Google Drive gagal. Pastikan Google Drive sudah terhubung di Admin NcPulsa, lalu coba kembali.' }, 503);
   }
-  return c.json({ status: 'pending', message: 'Foto KTP dan selfie berhasil disimpan ke Google Drive dan pengajuan menunggu pemeriksaan admin.' });
-});
+  return c.json({ ok: true, status: 'pending', ocr_status: ocr.status, message: 'Foto KTP dan selfie berhasil disimpan ke Google Drive dan pengajuan menunggu pemeriksaan admin.' }, 201);
+};
+routes.post('/identity-verification', submitIdentityVerification);
+routes.post('/verification/submit', submitIdentityVerification);
 
-// Status verifikasi identitas terpisah dari level reseller/agen.
-routes.get('/identity-verification', async c => {
+// Keep the legacy identity route while exposing the exact APK 0.6.69 response contract.
+async function readIdentityVerification(c: any, apkContract: boolean) {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const row = await c.env.DB.prepare('SELECT status,nik_last4,submitted_at,reviewed_at,review_note FROM member_identity_verifications WHERE user_id=?')
-    .bind(member.id).first<any>();
+  c.header('Cache-Control', 'private, no-store, max-age=0');
+  const row = await c.env.DB.prepare(
+    'SELECT status,nik_last4,nik_encrypted,ktp_name_encrypted,ocr_status,ocr_confidence,privacy_consent_at,submitted_at,reviewed_at,review_note FROM member_identity_verifications WHERE user_id=?'
+  ).bind(member.id).first<any>();
+  if (apkContract) {
+    const [nik, ktpName] = await Promise.all([
+      row?.nik_encrypted ? decryptSecret(String(row.nik_encrypted), c.env.SESSION_SECRET).catch(() => null) : null,
+      row?.ktp_name_encrypted ? decryptSecret(String(row.ktp_name_encrypted), c.env.SESSION_SECRET).catch(() => null) : null
+    ]);
+    return c.json({ verification: row ? {
+      nik, ktp_name: ktpName, ocr_status: row.ocr_status || 'manual_required',
+      ocr_confidence: row.ocr_confidence ?? null, status: row.status,
+      admin_note: row.review_note || null, submitted_at: row.submitted_at || null,
+      reviewed_at: row.reviewed_at || null, privacy_consent_at: row.privacy_consent_at || null
+    } : null });
+  }
   return c.json({ status: row?.status || 'not_submitted', premium: row?.status === 'approved',
     nik_last4: row?.nik_last4 || null, submitted_at: row?.submitted_at || null,
     reviewed_at: row?.reviewed_at || null, review_note: row?.review_note || null });
-});
+}
+routes.get('/identity-verification', c => readIdentityVerification(c, false));
+routes.get('/verification/status', c => readIdentityVerification(c, true));
 
 async function memberReferralCode(db: D1Database, memberId: string): Promise<string> {
   const current = await db.prepare('SELECT referral_code FROM users WHERE id=?').bind(memberId).first<{ referral_code: string | null }>();
