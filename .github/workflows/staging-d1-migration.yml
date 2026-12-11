@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   migrate-staging:
-    if: github.ref == 'refs/heads/feature/whatsapp-cs-standalone'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: staging
     timeout-minutes: 15
