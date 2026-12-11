@@ -28,7 +28,7 @@ export default function IdentityVerificationPanel({ request }: Props) {
     try {
       const query = new URLSearchParams({ limit: '100' });
       if (filter) query.set('status', filter);
-      const result = await request('/api/identity-verifications?' + query.toString());
+      const result = await request('/api/verification/list?status=' + encodeURIComponent(filter || 'all') + '&limit=100');
       setItems(result.items || []);
     } catch (error: any) {
       setMessage(error.message || 'Gagal memuat verifikasi identitas.');
@@ -48,7 +48,7 @@ export default function IdentityVerificationPanel({ request }: Props) {
     setMessage('');
     try {
       const blob = await request(
-        '/api/identity-verifications/' + encodeURIComponent(row.id) + '/photo/' + kind
+        '/api/verification/' + encodeURIComponent(row.id) + '/file/' + kind
       );
       if (!(blob instanceof Blob) || !blob.type.startsWith('image/')) {
         throw new Error('Respons dokumen bukan gambar yang valid.');
@@ -77,9 +77,9 @@ export default function IdentityVerificationPanel({ request }: Props) {
     setBusy(true);
     setMessage('');
     try {
-      await request('/api/identity-verifications/' + encodeURIComponent(row.id) + '/decision', {
-        method: 'PATCH',
-        body: JSON.stringify({ decision, note: note || '' })
+      await request('/api/verification/' + encodeURIComponent(row.id) + '/decision', {
+        method: 'POST',
+        body: JSON.stringify({ status: decision, note: note || '' })
       });
       setMessage(decision === 'approved' ? 'Verifikasi berhasil disetujui.' : 'Verifikasi berhasil ditolak.');
       await load();
