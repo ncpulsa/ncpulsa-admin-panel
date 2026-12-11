@@ -44,6 +44,27 @@ jobs:
             echo "::error::STAGING_D1_DATABASE_ID is not a valid UUID."
             exit 1
           fi
+          if ! [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-fA-F-]{36}$ ]]; then
+            echo "::error::CLOUDFLARE_ACCOUNT_ID is not a valid UUID."
+            exit 1
+          fi
+          # Verify the UUID really belongs to the dedicated staging database.
+          # A different non-production D1 database must not be accepted by accident.
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$STAGING_D1_DATABASE_ID" \
+            -o /tmp/ncpulsa-staging-d1.json
+          node --input-type=commonjs -e '
+            const fs = require("node:fs");
+            const payload = JSON.parse(fs.readFileSync("/tmp/ncpulsa-staging-d1.json", "utf8"));
+            const db = payload.result || {};
+            const uuid = db.uuid || db.id || "";
+            if (payload.success !== true || uuid.toLowerCase() !== process.env.STAGING_D1_DATABASE_ID.toLowerCase() || db.name !== "ncpulsa-db-staging") {
+              console.error("::error::Cloudflare D1 verification failed: configured ID must identify ncpulsa-db-staging.");
+              process.exit(1);
+            }
+            console.log("Verified dedicated staging D1 database identity.");
+          '
           cp backend/wrangler.staging.toml backend/wrangler.staging.generated.toml
           sed -i "s/__STAGING_D1_DATABASE_ID__/$STAGING_D1_DATABASE_ID/g" backend/wrangler.staging.generated.toml
           ! grep -q "__STAGING_D1_DATABASE_ID__" backend/wrangler.staging.generated.toml
