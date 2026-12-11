@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
-import { getDigiflazzCredentials, verifyDigiflazzWebhook, logDigiflazzRequest } from './digiflazz-service';
+import { getDigiflazzCredentials, verifyDigiflazzWebhook, logDigiflazzRequest, extractDigiflazzPostpaidCustomerName } from './digiflazz-service';
 import { settleTransaction } from './transaction-settlement';
 import { decryptSecret } from './security';
 import { markDigiflazzProductFailure } from './product-health';
@@ -187,7 +187,7 @@ router.post('/webhook', async c => {
   let tx: any = null;
   try {
     tx = isPostpaid
-      ? await c.env.DB.prepare(`SELECT t.id,t.status,t.destination,p.provider_sku
+      ? await c.env.DB.prepare(`SELECT t.id,t.status,t.destination,p.provider_sku,pi.id AS postpaid_inquiry_id
           FROM postpaid_inquiries pi
           JOIN transactions t ON t.id=pi.paid_transaction_id
           JOIN products p ON p.id=t.product_id
@@ -238,6 +238,18 @@ router.post('/webhook', async c => {
       await markDigiflazzProductFailure(c.env.DB, sku, rc);
     } catch (healthError) {
       console.error('DIGIFLAZZ_WEBHOOK_PRODUCT_HEALTH_ERROR', healthError instanceof Error ? healthError.message : String(healthError));
+    }
+  }
+
+  // A successful postpaid callback may contain the full subscriber name.
+  // Only replace the inquiry name when the callback supplies an unmasked value;
+  // never overwrite a stored name with a masked/empty provider value.
+  if (isPostpaid && status === 'success' && tx.postpaid_inquiry_id) {
+    const confirmedCustomerName = extractDigiflazzPostpaidCustomerName(raw);
+    if (confirmedCustomerName) {
+      await c.env.DB.prepare(
+        'UPDATE postpaid_inquiries SET customer_name=?,updated_at=? WHERE id=? AND paid_transaction_id=?'
+      ).bind(confirmedCustomerName, new Date().toISOString(), String(tx.postpaid_inquiry_id), String(tx.id)).run();
     }
   }
 
