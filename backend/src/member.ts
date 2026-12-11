@@ -310,7 +310,7 @@ const submitIdentityVerification = async (c: Context<{ Bindings: Env }>) => {
   const [nikEncrypted, ktpNameEncrypted] = apkContract
     ? await Promise.all([encryptSecret(String(body?.nik).replace(/\D/g, ''), c.env.SESSION_SECRET), encryptSecret(ktpName, c.env.SESSION_SECRET)])
     : [null, null];
-  const ocr = apkContract ? await runKtpOcr(c.env, { bytes: ktpBytes, mime: 'image/jpeg' }) : { status: 'not_requested', confidence: null };
+  const ocr = apkContract ? await runKtpOcr(c.env, { bytes: ktpBytes, mime: 'image/jpeg' }) : { status: null as string | null, confidence: null as number | null };
   const privacyConsentAt = apkContract ? now : null;
   try {
     const suffix = crypto.randomUUID();
@@ -324,7 +324,7 @@ const submitIdentityVerification = async (c: Context<{ Bindings: Env }>) => {
         nik_encrypted=COALESCE(excluded.nik_encrypted,member_identity_verifications.nik_encrypted),
         ktp_name_encrypted=COALESCE(excluded.ktp_name_encrypted,member_identity_verifications.ktp_name_encrypted),
         ocr_status=COALESCE(excluded.ocr_status,member_identity_verifications.ocr_status),
-        ocr_confidence=COALESCE(excluded.ocr_confidence,member_identity_verifications.ocr_confidence),
+        ocr_confidence=CASE WHEN excluded.privacy_consent_at IS NOT NULL THEN excluded.ocr_confidence ELSE member_identity_verifications.ocr_confidence END,
         privacy_consent_at=COALESCE(excluded.privacy_consent_at,member_identity_verifications.privacy_consent_at),
         status='pending',capture_object_key=excluded.capture_object_key,selfie_object_key=excluded.selfie_object_key,
         storage_provider='google_drive',submitted_at=excluded.submitted_at,
