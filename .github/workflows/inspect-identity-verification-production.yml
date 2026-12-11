@@ -1,4 +1,4 @@
-name: Inspect NcPulsa identity verification database (read only)
+name: Inspect NcPulsa identity verification database (read only) # production safety check
 
 on:
   workflow_dispatch:
