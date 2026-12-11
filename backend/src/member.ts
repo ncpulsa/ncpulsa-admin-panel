@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import type { Env } from './types';
 import { hashPassword, verifyPassword, createSession, readSession, refreshSession, decryptSecret, encryptSecret, hashIdentityNIK } from './security';
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus, requestDigiflazzPlnInquiry } from './digiflazz-service';
@@ -252,7 +252,7 @@ routes.get('/auth/me', async c => {
 
 
 // Submit a KTP + selfie capture. Raw NIK is HMACed immediately and never persisted.
-const submitIdentityVerification = async (c: any) => {
+const submitIdentityVerification = async (c: Context<{ Bindings: Env }>) => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
   const apkContract = c.req.path.endsWith('/verification/submit');
@@ -349,7 +349,7 @@ routes.post('/identity-verification', submitIdentityVerification);
 routes.post('/verification/submit', submitIdentityVerification);
 
 // Keep the legacy identity route while exposing the exact APK 0.6.69 response contract.
-async function readIdentityVerification(c: any, apkContract: boolean) {
+async function readIdentityVerification(c: Context<{ Bindings: Env }>, apkContract: boolean) {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
   c.header('Cache-Control', 'private, no-store, max-age=0');
