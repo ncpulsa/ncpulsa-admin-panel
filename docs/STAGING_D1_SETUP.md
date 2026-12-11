@@ -28,10 +28,10 @@ Do not put production secrets or the production D1 ID in these settings.
 
 ## 3. Run the staging migration
 
-On branch `feature/whatsapp-cs-standalone`, open Actions -> NcPulsa staging D1 migration -> Run workflow.
+After PR #18 is approved and merged into `main`, open Actions -> NcPulsa staging D1 migration -> Run workflow. GitHub requires a `workflow_dispatch` workflow to exist on the default branch before it can be manually dispatched. The workflow job is deliberately restricted to `main` and still targets staging D1 only.
 
 The workflow:
-- Runs only when manually dispatched from the named feature branch.
+- Runs only when manually dispatched from `main` after the workflow has reached the default branch.
 - Fails closed if any staging setting is missing.
 - Explicitly rejects the production D1 UUID.
 - Uses a staging-only Wrangler config with database name `ncpulsa-db-staging`.
