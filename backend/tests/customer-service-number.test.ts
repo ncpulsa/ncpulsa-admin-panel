@@ -9,8 +9,8 @@ describe('Customer Service WhatsApp number validation',()=>{
     expect(normalizeCustomerServiceNumber('+62 821-6262-7474')).toBe('6282162627474');
     expect(normalizeCustomerServiceNumber('(62) 821.6262.7474')).toBe('6282162627474');
   });
-  it('rejects letters, empty values, and numbers outside 8–15 digits',()=>{
-    for(const value of ['', '62821ABC7474', '1234567', '1234567890123456']){
+  it('rejects local-format numbers, letters, empty values, and numbers outside the APK 62 format',()=>{
+    for(const value of ['', '081262627474', '+62821ABC7474', '1234567', '1234567890123456', '6281234567']){
       expect(()=>normalizeCustomerServiceNumber(value)).toThrow();
     }
   });
