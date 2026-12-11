@@ -9,8 +9,17 @@ export function normalizeCustomerServiceNumber(value: unknown): string {
     throw new Error('Nomor WhatsApp hanya boleh berisi angka dan pemisah umum.');
   }
   const number = raw.replace(/[\s()+.\-]/g, '');
-  if (!/^62[0-9]{8,13}$/.test(number)) {
-    throw new Error('Nomor WhatsApp harus menggunakan kode negara Indonesia 62 dan total 10–15 digit.');
+  if (!/^\d{8,15}$/.test(number)) {
+    throw new Error('Nomor WhatsApp harus 8–15 digit dengan kode negara.');
   }
   return number;
+}
+
+/** True only for the public phone format consumed by Android 0.6.69 (192). */
+export function isApkCompatibleCustomerServiceNumber(value: unknown): boolean {
+  try {
+    return /^62[0-9]{8,13}$/.test(normalizeCustomerServiceNumber(value));
+  } catch {
+    return false;
+  }
 }
