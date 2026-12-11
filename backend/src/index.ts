@@ -8,6 +8,7 @@ import identitySecurityRoutes from './identity-security';
 import whatsappRoutes from './whatsapp';import googleDriveRoutes from './google-drive';
 import {refreshDigiflazzProductHealth} from './product-health';
 import {cleanupExpiredTransactionHistory} from './history-cleanup';
+import {normalizeCustomerServiceNumber} from './customer-service-number';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token' ,'X-Callback-Secret','X-Hub-Signature']}));
 app.use('/api/*',async(c,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(c.req.method)){const path=new URL(c.req.url).pathname,origin=c.req.header('Origin');const externalCallback=path==='/api/auth/bootstrap'||path==='/api/provider/digiflazz/webhook';if(path.startsWith('/api/member/'))return next();if(!externalCallback&&!isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS))return c.json({error:'Origin tidak diizinkan atau tidak tersedia'},403);}await next();});
@@ -457,8 +458,9 @@ app.get('/api/customer-service/number',async c=>{
 app.put('/api/customer-service/number',async c=>{
  if(c.get('admin')?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengubah nomor Customer Service.'},403);
  const body=await c.req.json<any>().catch(()=>({}));
- const number=String(body.whatsapp_number||'').replace(/[\\s()+.-]/g,'');
- if(!/^\\d{8,15}$/.test(number))return c.json({error:'Nomor WhatsApp harus 8–15 digit dengan kode negara, tanpa tanda +.'},400);
+ let number:string;
+ try{number=normalizeCustomerServiceNumber(body.whatsapp_number);}
+ catch{return c.json({error:'Nomor WhatsApp harus 8–15 digit dengan kode negara, tanpa tanda +.'},400);}
  const now=new Date().toISOString();
  await c.env.DB.prepare("INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at")
  .bind(crypto.randomUUID(),'ncpulsa-customer-service','public',JSON.stringify({whatsapp_number:number}),now).run();
