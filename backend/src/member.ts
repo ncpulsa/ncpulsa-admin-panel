@@ -54,7 +54,7 @@ async function maybeGeminiSupportReply(env:Env,ticketId:string):Promise<void>{
  }catch(error){console.error('GEMINI_SUPPORT_EXCEPTION',error instanceof Error?error.message:String(error));}
 }
 
-async function runKtpOcr(env: Env, image: { bytes: Uint8Array; mime: string }): Promise<{ status: string; confidence: number | null }> {
+async function runKtpOcr(env: Env, image: { bytes: Uint8Array; mime: string }, expected: { nik: string; name: string }): Promise<{ status: string; confidence: number | null }> {
   try {
     const row = await env.DB.prepare("SELECT config_json FROM provider_settings WHERE provider='gemini-ai' AND mode='support'").first<{config_json:string}>();
     const config = row?.config_json ? JSON.parse(row.config_json) : null;
@@ -78,8 +78,13 @@ async function runKtpOcr(env: Env, image: { bytes: Uint8Array; mime: string }): 
     const nik = String(parsed.nik || '').replace(/\D/g, '');
     const name = String(parsed.name || '').trim().replace(/\s+/g, ' ');
     const confidence = Math.max(0, Math.min(1, Number(parsed.confidence) || 0));
+    const expectedNik = expected.nik.replace(/\D/g, '');
+    const normalizeName = (value: string) => value.normalize('NFKC').toLocaleUpperCase('id-ID').replace(/[^A-Z0-9]/g, '');
+    const matchesSubmittedData = nik === expectedNik && normalizeName(name) === normalizeName(expected.name);
     return {
-      status: /^\d{16}$/.test(nik) && name.length >= 2 && name.length <= 100 && confidence >= 0.65 ? 'completed' : 'manual_required',
+      // "completed" means OCR agrees with the member-entered values, not merely
+      // that Gemini found some plausible NIK/name in the image.
+      status: /^\d{16}$/.test(nik) && name.length >= 2 && name.length <= 100 && confidence >= 0.65 && matchesSubmittedData ? 'completed' : 'manual_required',
       confidence
     };
   } catch (error) {
@@ -251,7 +256,7 @@ routes.get('/auth/me', async c => {
 });
 
 
-// Submit a KTP + selfie capture. Raw NIK is HMACed immediately and never persisted.
+// Submit a KTP + selfie capture. NIK is HMACed for uniqueness and encrypted at rest for the APK contract.
 const submitIdentityVerification = async (c: Context<{ Bindings: Env }>) => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
@@ -310,7 +315,7 @@ const submitIdentityVerification = async (c: Context<{ Bindings: Env }>) => {
   const [nikEncrypted, ktpNameEncrypted] = apkContract
     ? await Promise.all([encryptSecret(String(body?.nik).replace(/\D/g, ''), c.env.SESSION_SECRET), encryptSecret(ktpName, c.env.SESSION_SECRET)])
     : [null, null];
-  const ocr = apkContract ? await runKtpOcr(c.env, { bytes: ktpBytes, mime: 'image/jpeg' }) : { status: null as string | null, confidence: null as number | null };
+  const ocr = apkContract ? await runKtpOcr(c.env, { bytes: ktpBytes, mime: 'image/jpeg' }, { nik: String(body?.nik || ''), name: ktpName }) : { status: null as string | null, confidence: null as number | null };
   const privacyConsentAt = apkContract ? now : null;
   try {
     const suffix = crypto.randomUUID();
