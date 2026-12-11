@@ -1,3 +1,4 @@
+import { evaluateKtpOcrMatch } from './ktp-ocr-validation';
 import { Hono, type Context } from 'hono';
 import type { Env } from './types';
 import { hashPassword, verifyPassword, createSession, readSession, refreshSession, decryptSecret, encryptSecret, hashIdentityNIK } from './security';
@@ -75,18 +76,8 @@ async function runKtpOcr(env: Env, image: { bytes: Uint8Array; mime: string }, e
     const match = result.text.match(/\{[\s\S]*\}/);
     if (!match) return { status: 'manual_required', confidence: null };
     const parsed = JSON.parse(match[0]) as Record<string, unknown>;
-    const nik = String(parsed.nik || '').replace(/\D/g, '');
-    const name = String(parsed.name || '').trim().replace(/\s+/g, ' ');
-    const confidence = Math.max(0, Math.min(1, Number(parsed.confidence) || 0));
-    const expectedNik = expected.nik.replace(/\D/g, '');
-    const normalizeName = (value: string) => value.normalize('NFKC').toLocaleUpperCase('id-ID').replace(/[^A-Z0-9]/g, '');
-    const matchesSubmittedData = nik === expectedNik && normalizeName(name) === normalizeName(expected.name);
-    return {
-      // "completed" means OCR agrees with the member-entered values, not merely
-      // that Gemini found some plausible NIK/name in the image.
-      status: /^\d{16}$/.test(nik) && name.length >= 2 && name.length <= 100 && confidence >= 0.65 && matchesSubmittedData ? 'completed' : 'manual_required',
-      confidence
-    };
+    // "completed" means OCR agrees with member-entered values.
+    return evaluateKtpOcrMatch(parsed, expected);
   } catch (error) {
     console.error('KTP_OCR_FAILED', error instanceof Error ? error.message : String(error));
     return { status: 'manual_required', confidence: null };
