@@ -54,7 +54,7 @@ app.get('/api/public/whatsapp-cs',async c=>{
  let config:any={};try{config=row?.config_json?JSON.parse(row.config_json):{};}catch{}
  let phoneNumber='';
  try{phoneNumber=normalizeCustomerServiceNumber(config.whatsapp_number);}catch{phoneNumber='';}
- const configured=/^62[0-9]{8,13}$/.test(phoneNumber);
+ const configured=isApkCompatibleCustomerServiceNumber(phoneNumber);
  c.header('Cache-Control','no-store, max-age=0');
  return c.json({configured,phone_number:configured?phoneNumber:''});
 });
@@ -478,7 +478,8 @@ app.put('/api/customer-service/number',async c=>{
  const body=await c.req.json<any>().catch(()=>({}));
  let number:string;
  try{number=normalizeCustomerServiceNumber(body.whatsapp_number);}
- catch{return c.json({error:'Nomor WhatsApp harus menggunakan kode negara Indonesia 62 dan total 10–15 digit.'},400);}
+ catch{return c.json({error:'Nomor WhatsApp tidak valid.'},400);}
+ if(!isApkCompatibleCustomerServiceNumber(number))return c.json({error:'Nomor WhatsApp harus menggunakan kode negara Indonesia 62 dan total 10–15 digit agar sesuai APK 0.6.69 (192).'},400);
  const now=new Date().toISOString();
  await c.env.DB.prepare("INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at")
  .bind(crypto.randomUUID(),'ncpulsa-customer-service','public',JSON.stringify({whatsapp_number:number}),now).run();
