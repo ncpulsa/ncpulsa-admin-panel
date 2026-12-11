@@ -3,7 +3,8 @@ import { CheckCircle2, ExternalLink, RefreshCw, ShieldCheck, XCircle } from 'luc
 
 type Props = { request: (path: string, options?: RequestInit) => Promise<any> };
 type Verification = {
-  id: string; user_id: string; nik_last4: string | null;
+  id: string; user_id: string; nik_last4: string | null; nik: string | null; ktp_name: string | null;
+  ocr_status: string | null; ocr_confidence: number | null; privacy_consent_at: string | null;
   status: 'pending' | 'approved' | 'rejected';
   submitted_at: string | null; reviewed_at: string | null; review_note: string | null;
   username: string; name: string | null; phone: string | null; email: string | null; reviewer: string | null;
@@ -131,7 +132,10 @@ export default function IdentityVerificationPanel({ request }: Props) {
             </div>
 
             <div className="form-grid">
-              <div><small>NIK</small><b style={{ display: 'block' }}>•••• •••• •••• {row.nik_last4 || '—'}</b></div>
+              <div><small>NIK (data terenkripsi)</small><b style={{ display: 'block' }}>{row.nik || ('•••• •••• •••• ' + (row.nik_last4 || '—'))}</b></div>
+              <div><small>Nama sesuai KTP</small><b style={{ display: 'block' }}>{row.ktp_name || 'Belum tersedia pada pengajuan lama'}</b></div>
+              <div><small>Status OCR Gemini</small><b style={{ display: 'block' }}>{row.ocr_status || 'Tidak tersedia'}{row.ocr_confidence !== null && row.ocr_confidence !== undefined ? ' · ' + Math.round(row.ocr_confidence * 100) + '%' : ''}</b></div>
+              <div><small>Persetujuan privasi</small><b style={{ display: 'block' }}>{stamp(row.privacy_consent_at)}</b></div>
               <div><small>Diajukan</small><b style={{ display: 'block' }}>{stamp(row.submitted_at)}</b></div>
               <div><small>Ditinjau</small><b style={{ display: 'block' }}>{stamp(row.reviewed_at)}</b></div>
               <div><small>Petugas</small><b style={{ display: 'block' }}>{row.reviewer || '—'}</b></div>
