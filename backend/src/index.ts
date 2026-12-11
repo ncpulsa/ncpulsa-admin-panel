@@ -8,7 +8,7 @@ import identitySecurityRoutes from './identity-security';
 import whatsappRoutes from './whatsapp';import googleDriveRoutes from './google-drive';
 import {refreshDigiflazzProductHealth} from './product-health';
 import {cleanupExpiredTransactionHistory} from './history-cleanup';
-import {normalizeCustomerServiceNumber} from './customer-service-number';
+import {normalizeCustomerServiceNumber,isApkCompatibleCustomerServiceNumber} from './customer-service-number';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token' ,'X-Callback-Secret','X-Hub-Signature']}));
 app.use('/api/*',async(c,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(c.req.method)){const path=new URL(c.req.url).pathname,origin=c.req.header('Origin');const externalCallback=path==='/api/auth/bootstrap'||path==='/api/provider/digiflazz/webhook';if(path.startsWith('/api/member/'))return next();if(!externalCallback&&!isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS))return c.json({error:'Origin tidak diizinkan atau tidak tersedia'},403);}await next();});
@@ -48,6 +48,15 @@ app.get('/api/public/catalog',async c=>{
  ]);
  c.header('Cache-Control','public, max-age=30, s-maxage=60');
  return c.json({items:rows.results||[],total:Number(total?.total||0),limit,offset,categories:categories.results||[],updated_at:new Date().toISOString()});
+});
+app.get('/api/public/whatsapp-cs',async c=>{
+ const row=await c.env.DB.prepare("SELECT config_json FROM provider_settings WHERE provider='ncpulsa-customer-service' AND mode='public'").first<any>();
+ let config:any={};try{config=row?.config_json?JSON.parse(row.config_json):{};}catch{}
+ let phoneNumber='';
+ try{phoneNumber=normalizeCustomerServiceNumber(config.whatsapp_number);}catch{phoneNumber='';}
+ const configured=isApkCompatibleCustomerServiceNumber(phoneNumber);
+ c.header('Cache-Control','no-store, max-age=0');
+ return c.json({configured,phone_number:configured?phoneNumber:''});
 });
 app.post('/api/auth/bootstrap',async c=>{
  let stage='check_secret';
@@ -96,7 +105,7 @@ app.get('/api/auth/me', auth, c => {
   return c.json({ admin: c.get('admin') });
 });
 
-app.use('/api/*',async(c,next)=>{const path=new URL(c.req.url).pathname;if(path.startsWith('/api/member/'))return next();if(['/api/auth/login','/api/auth/logout','/api/auth/bootstrap','/api/provider/digiflazz/webhook'].includes(path))return next();const response=await auth(c,async()=>{});if(response instanceof Response)return response;const admin=c.get('admin');if(admin?.role!=='Super Admin'){let permission='dashboard.read';if(path.startsWith('/api/products')||path.startsWith('/api/categories')||path.startsWith('/api/pricing')||path.startsWith('/api/promotions'))permission='products.manage';else if(path.startsWith('/api/users')||path.startsWith('/api/identity-verifications'))permission='users.manage';else if(path.startsWith('/api/transactions')||path.startsWith('/api/admin/test-transactions'))permission='transactions.manage';else if(path.startsWith('/api/deposits')||path.startsWith('/api/bank-accounts'))permission='deposits.manage';else if(path.startsWith('/api/wallet')||path.startsWith('/api/commissions'))permission='wallet.manage';else if(path.startsWith('/api/provider'))permission='provider.manage';else if(path.startsWith('/api/support'))permission='support.manage';else if(path.startsWith('/api/reports')||path.startsWith('/api/audit'))permission='reports.read';if(!admin?.permissions?.includes(permission))return c.json({error:'Tidak memiliki izin untuk fitur ini'},403);}return next();});
+app.use('/api/*',async(c,next)=>{const path=new URL(c.req.url).pathname;if(path.startsWith('/api/member/'))return next();if(['/api/auth/login','/api/auth/logout','/api/auth/bootstrap','/api/provider/digiflazz/webhook','/api/public/whatsapp-cs'].includes(path))return next();const response=await auth(c,async()=>{});if(response instanceof Response)return response;const admin=c.get('admin');if(admin?.role!=='Super Admin'){let permission='dashboard.read';if(path.startsWith('/api/products')||path.startsWith('/api/categories')||path.startsWith('/api/pricing')||path.startsWith('/api/promotions'))permission='products.manage';else if(path.startsWith('/api/users')||path.startsWith('/api/identity-verifications'))permission='users.manage';else if(path.startsWith('/api/transactions')||path.startsWith('/api/admin/test-transactions'))permission='transactions.manage';else if(path.startsWith('/api/deposits')||path.startsWith('/api/bank-accounts'))permission='deposits.manage';else if(path.startsWith('/api/wallet')||path.startsWith('/api/commissions'))permission='wallet.manage';else if(path.startsWith('/api/provider'))permission='provider.manage';else if(path.startsWith('/api/support'))permission='support.manage';else if(path.startsWith('/api/reports')||path.startsWith('/api/audit'))permission='reports.read';if(!admin?.permissions?.includes(permission))return c.json({error:'Tidak memiliki izin untuk fitur ini'},403);}return next();});
 app.get('/api/admin-management',async c=>{
  const actor=c.get('admin');
  if(actor?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengelola akun admin'},403);
@@ -280,11 +289,20 @@ app.get('/api/identity-verifications',async c=>{
  const limit=Math.min(100,Math.max(1,Number(c.req.query('limit')||50)));
  const status=String(c.req.query('status')||'').trim();
  if(status&&!['pending','approved','rejected'].includes(status))return c.json({error:'Filter status tidak valid'},400);
- const rows=await c.env.DB.prepare(`SELECT v.id,v.user_id,v.nik_last4,v.status,v.submitted_at,v.reviewed_at,v.review_note,u.username,u.name,u.phone,u.email,a.username reviewer
+ const rows=await c.env.DB.prepare(`SELECT v.id,v.user_id,v.nik_last4,v.nik_encrypted,v.ktp_name_encrypted,v.ocr_status,v.ocr_confidence,v.privacy_consent_at,v.status,v.submitted_at,v.reviewed_at,v.review_note,u.username,u.name,u.phone,u.email,a.username reviewer
   FROM member_identity_verifications v JOIN users u ON u.id=v.user_id LEFT JOIN admins a ON a.id=v.reviewed_by
   WHERE (?='' OR v.status=?) ORDER BY CASE v.status WHEN 'pending' THEN 0 WHEN 'rejected' THEN 1 ELSE 2 END,v.submitted_at DESC LIMIT ?`)
   .bind(status,status,limit).all<any>();
- return c.json({items:rows.results||[]});
+ const items=await Promise.all((rows.results||[]).map(async(row:any)=>{
+  const [nik,ktp_name]=await Promise.all([
+   row.nik_encrypted?decryptSecret(String(row.nik_encrypted),c.env.SESSION_SECRET).catch(()=>null):null,
+   row.ktp_name_encrypted?decryptSecret(String(row.ktp_name_encrypted),c.env.SESSION_SECRET).catch(()=>null):null
+  ]);
+  const item={...row,nik,ktp_name};
+  delete item.nik_encrypted;delete item.ktp_name_encrypted;
+  return item;
+ }));
+ return c.json({items});
 });
 app.get('/api/identity-verifications/:id/photo/:kind',async c=>{
  const id=c.req.param('id'),kind=c.req.param('kind');
@@ -460,7 +478,8 @@ app.put('/api/customer-service/number',async c=>{
  const body=await c.req.json<any>().catch(()=>({}));
  let number:string;
  try{number=normalizeCustomerServiceNumber(body.whatsapp_number);}
- catch{return c.json({error:'Nomor WhatsApp harus 8–15 digit dengan kode negara, tanpa tanda +.'},400);}
+ catch{return c.json({error:'Nomor WhatsApp tidak valid.'},400);}
+ if(!isApkCompatibleCustomerServiceNumber(number))return c.json({error:'Nomor WhatsApp harus menggunakan kode negara Indonesia 62 dan total 10–15 digit agar sesuai APK 0.6.69 (192).'},400);
  const now=new Date().toISOString();
  await c.env.DB.prepare("INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at")
  .bind(crypto.randomUUID(),'ncpulsa-customer-service','public',JSON.stringify({whatsapp_number:number}),now).run();

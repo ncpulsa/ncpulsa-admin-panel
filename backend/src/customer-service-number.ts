@@ -14,3 +14,12 @@ export function normalizeCustomerServiceNumber(value: unknown): string {
   }
   return number;
 }
+
+/** True only for the public phone format consumed by Android 0.6.69 (192). */
+export function isApkCompatibleCustomerServiceNumber(value: unknown): boolean {
+  try {
+    return /^62[0-9]{8,13}$/.test(normalizeCustomerServiceNumber(value));
+  } catch {
+    return false;
+  }
+}

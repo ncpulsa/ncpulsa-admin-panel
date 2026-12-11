@@ -1,0 +1,13 @@
+# Staging-only D1 migration config.
+# The workflow injects STAGING_D1_DATABASE_ID into a temporary copy.
+# Never replace this placeholder with the production database ID.
+name = "ncpulsa-api-staging"
+main = "src/index.ts"
+compatibility_date = "2026-11-22"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ncpulsa-db-staging"
+database_id = "__STAGING_D1_DATABASE_ID__"
+migrations_dir = "../database/migrations"
