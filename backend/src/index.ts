@@ -8,7 +8,7 @@ import identitySecurityRoutes from './identity-security';
 import whatsappRoutes from './whatsapp';import googleDriveRoutes from './google-drive';
 import {refreshDigiflazzProductHealth} from './product-health';
 import {cleanupExpiredTransactionHistory} from './history-cleanup';
-import {normalizeCustomerServiceNumber} from './customer-service-number';
+import {normalizeCustomerServiceNumber,isApkCompatibleCustomerServiceNumber} from './customer-service-number';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token' ,'X-Callback-Secret','X-Hub-Signature']}));
 app.use('/api/*',async(c,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(c.req.method)){const path=new URL(c.req.url).pathname,origin=c.req.header('Origin');const externalCallback=path==='/api/auth/bootstrap'||path==='/api/provider/digiflazz/webhook';if(path.startsWith('/api/member/'))return next();if(!externalCallback&&!isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS))return c.json({error:'Origin tidak diizinkan atau tidak tersedia'},403);}await next();});
