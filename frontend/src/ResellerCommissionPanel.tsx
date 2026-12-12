@@ -12,41 +12,41 @@ export default function ResellerCommissionPanel({ request }: Props) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [amounts, setAmounts] = useState({ user: '0', agen: '0', reseller: '0' });
 
   async function refresh() {
     setLoading(true); setError('');
-    try { setData(await request('/api/commissions?limit=200')); }
-    catch (e: any) { setError(e.message || 'Gagal memuat data reseller dan komisi.'); }
+    try {
+      const next = await request('/api/commissions?limit=200');
+      setData(next);
+      setAmounts({
+        user: String(next?.commission_settings?.user ?? 0),
+        agen: String(next?.commission_settings?.agen ?? 0),
+        reseller: String(next?.commission_settings?.reseller ?? 0)
+      });
+    } catch (e: any) { setError(e.message || 'Gagal memuat data reseller dan komisi.'); }
     finally { setLoading(false); }
   }
   useEffect(() => { refresh(); }, []);
 
-  async function saveRate(level: Row, rate: string) {
-    const value = Number(rate);
-    if (!Number.isFinite(value) || value < 0 || value > 100) { setError('Komisi harus antara 0 sampai 100%.'); return; }
-    setSaving(level.id); setError(''); setMessage('');
+  async function saveAmounts() {
+    const values = {
+      user: Number(amounts.user),
+      agen: Number(amounts.agen),
+      reseller: Number(amounts.reseller)
+    };
+    if (Object.values(values).some(value => !Number.isSafeInteger(value) || value < 0 || value > 1000000000)) {
+      setError('Nominal komisi harus berupa bilangan bulat non-negatif.');
+      return;
+    }
+    setSaving('settings'); setError(''); setMessage('');
     try {
-      await request('/api/commissions/levels/' + encodeURIComponent(level.id), {
-        method: 'PATCH', body: JSON.stringify({ commission_rate: value })
+      await request('/api/commissions/settings', {
+        method: 'PUT', body: JSON.stringify(values)
       });
-      setMessage('Aturan komisi ' + level.name + ' berhasil disimpan.');
+      setMessage('Nominal komisi tetap berhasil disimpan.');
       await refresh();
-    } catch (e: any) { setError(e.message || 'Gagal menyimpan aturan komisi.'); }
-    finally { setSaving(null); }
-  }
-
-  async function createDefaults() {
-    setSaving('defaults'); setError(''); setMessage('');
-    try {
-      const existing = new Set((data?.levels || []).map((x: Row) => x.name));
-      for (const name of ['reseller', 'agen']) {
-        if (!existing.has(name)) await request('/api/commissions/levels', {
-          method: 'POST', body: JSON.stringify({ name, rank: name === 'reseller' ? 1 : 2, commission_rate: 0 })
-        });
-      }
-      setMessage('Aturan level standar dibuat dengan komisi 0%. Silakan atur persentase sesuai kebijakan bisnis.');
-      await refresh();
-    } catch (e: any) { setError(e.message || 'Gagal membuat aturan level.'); }
+    } catch (e: any) { setError(e.message || 'Gagal menyimpan nominal komisi.'); }
     finally { setSaving(null); }
   }
 
@@ -75,11 +75,32 @@ export default function ResellerCommissionPanel({ request }: Props) {
       <div className="stat"><div className="stat-top"><span>Reseller & agen</span><Users size={17}/></div><strong>{summary.reseller_count ?? 0}</strong><small>Member level reseller/agen</small></div>
     </div>
     <div className="panel" style={{ marginTop: 18 }}>
-      <div className="panel-head"><div><h3>Aturan komisi per level</h3><p className="muted tiny">Persentase dihitung dari profit transaksi downline yang berhasil. Perubahan berlaku untuk transaksi yang diselesaikan setelah aturan diperbarui.</p></div><button className="mini-action" onClick={refresh} disabled={loading}><RefreshCw size={14}/> Muat ulang</button></div>
-      {data?.levels?.length ? <div className="table-wrap"><table><thead><tr><th>Level</th><th>Rank</th><th>Komisi (%)</th><th>Aksi</th></tr></thead><tbody>{data.levels.map((level: Row) => <LevelRow key={level.id} level={level} saving={saving === level.id} onSave={rate => saveRate(level, rate)}/>)}</tbody></table></div> : <div className="empty"><p>Belum ada aturan komisi reseller.</p><button className="primary" disabled={saving === 'defaults'} onClick={createDefaults}>{saving === 'defaults' ? 'Membuat…' : 'Buat aturan reseller & agen (0%)'}</button></div>}
+      <div className="panel-head">
+        <div>
+          <h3>Nominal komisi per transaksi sukses</h3>
+          <p className="muted tiny">Atur nominal tetap untuk setiap level. Komisi hanya diberikan jika transaksi downline sukses dengan pembelian minimal Rp5.000. Penukaran ke saldo utama dapat dilakukan berulang mulai Rp500.</p>
+        </div>
+        <button className="mini-action" onClick={refresh} disabled={loading}><RefreshCw size={14}/> Muat ulang</button>
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead><tr><th>Level penerima komisi</th><th>Nominal per transaksi sukses</th></tr></thead>
+          <tbody>
+            {(['user', 'agen', 'reseller'] as const).map(level => (
+              <tr key={level}>
+                <td><b>{level === 'user' ? 'User' : level === 'agen' ? 'Agen' : 'Reseller'}</b></td>
+                <td><div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 260 }}><span>Rp</span><input aria-label={'Nominal komisi ' + level} type="number" min="0" step="1" value={amounts[level]} onChange={e => setAmounts(current => ({ ...current, [level]: e.target.value }))}/></div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="heading-actions" style={{ marginTop: 12 }}>
+        <button className="primary" disabled={saving === 'settings'} onClick={saveAmounts}><Save size={14}/> {saving === 'settings' ? 'Menyimpan…' : 'Simpan nominal komisi'}</button>
+      </div>
     </div>
     <div className="panel" style={{ marginTop: 18 }}>
-      <div className="panel-head"><div><h3>Jaringan reseller</h3><p className="muted tiny">Ringkasan member yang memiliki level reseller atau agen.</p></div><span className="pill">{data?.resellers?.length || 0} member</span></div>
+      <div className="panel-head"><div><h3>Jaringan reseller</h3><p className="muted tiny">Member User, Agen, atau Reseller yang memiliki downline referral.</p></div><span className="pill">{data?.resellers?.length || 0} member</span></div>
       <input style={{ maxWidth: 360, marginBottom: 12 }} placeholder="Cari reseller, username, atau nomor HP…" value={search} onChange={e => setSearch(e.target.value)}/>
       {loading ? <div className="center">Memuat data…</div> : <Rows rows={filter(data?.resellers || [])} columns={[['username','Username'],['name','Nama'],['phone','Nomor HP'],['level','Level'],['downline_count','Downline'],['commission_total','Komisi disetujui']]} moneyColumns={['commission_total']}/>}
     </div>
@@ -88,7 +109,7 @@ export default function ResellerCommissionPanel({ request }: Props) {
       <Rows rows={filter(data?.items || [])} columns={[['created_at','Tanggal'],['username','Reseller'],['user_level','Level'],['provider_ref','Ref transaksi'],['product_name','Produk'],['amount','Nominal'],['status','Status']]} moneyColumns={['amount']}/>
     </div>
     <div className="panel" style={{ marginTop: 18 }}>
-      <div className="panel-head"><div><h3>Penarikan komisi</h3><p className="muted tiny">Setujui, tolak, atau tandai penarikan yang sudah dibayarkan.</p></div><span className="pill">{data?.withdrawals?.filter((x: Row) => x.status === 'pending').length || 0} menunggu</span></div>
+      <div className="panel-head"><div><h3>Riwayat penukaran komisi</h3><p className="muted tiny">Penukaran baru langsung masuk ke wallet member. Pengajuan lama tetap dapat diproses admin seperti biasa.</p></div><span className="pill">{data?.withdrawals?.filter((x: Row) => x.status === 'pending').length || 0} menunggu</span></div>
       <Rows rows={filter(data?.withdrawals || [])} columns={[['created_at','Tanggal'],['username','Reseller'],['phone','Nomor HP'],['amount','Nominal'],['status','Status'],['admin_note','Catatan']]} moneyColumns={['amount']} actions={(row: Row) => <div className="heading-actions" style={{ gap: 6, flexWrap: 'wrap' }}>
         {row.status === 'pending' && <><button className="mini-action approve" disabled={!!saving} onClick={() => decideWithdrawal(row,'approved')}>Setujui</button><button className="mini-action reject" disabled={!!saving} onClick={() => decideWithdrawal(row,'rejected')}>Tolak</button></>}
         {row.status === 'approved' && <button className="mini-action approve" disabled={!!saving} onClick={() => decideWithdrawal(row,'paid')}>Tandai dibayar</button>}
@@ -97,12 +118,6 @@ export default function ResellerCommissionPanel({ request }: Props) {
     {error && <div className="alert error" style={{ marginTop: 14 }}>{error}</div>}
     {message && <div className="alert success" style={{ marginTop: 14 }}>{message}</div>}
   </div>;
-}
-
-function LevelRow({ level, saving, onSave }: { level: Row; saving: boolean; onSave: (rate: string) => void }) {
-  const [rate, setRate] = useState(String(level.commission_rate ?? 0));
-  useEffect(() => setRate(String(level.commission_rate ?? 0)), [level.commission_rate]);
-  return <tr><td><b>{level.name}</b></td><td>{level.rank}</td><td><input aria-label={'Komisi ' + level.name} type="number" min="0" max="100" step="0.01" value={rate} onChange={e => setRate(e.target.value)} style={{ maxWidth: 110 }}/></td><td><button className="mini-action" disabled={saving} onClick={() => onSave(rate)}><Save size={14}/> Simpan</button></td></tr>;
 }
 
 function Rows({ rows, columns, moneyColumns = [], actions }: { rows: Row[]; columns: [string,string][]; moneyColumns?: string[]; actions?: (row: Row) => React.ReactNode }) {
