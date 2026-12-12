@@ -1,0 +1,66 @@
+name: NcPulsa production D1 migration
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "I confirm this workflow may update the production ncpulsa-db database"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ncpulsa-production-d1-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: inputs.confirm_production == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout current reviewed main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Upgrade npm to 11.6.0
+        run: npm install --global npm@11.6.0
+      - name: Install Wrangler
+        run: npm install --no-audit --no-fund
+
+      - name: Record verified existing migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "INSERT OR IGNORE INTO d1_migrations(name) SELECT '0001_initial.sql' WHERE (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('roles','permissions','role_permissions','admins','admin_roles','users','categories','products','price_rules','user_prices','reseller_levels','reseller_network','wallets','wallet_ledger','deposits','payment_transactions','transactions','transaction_logs','provider_callbacks','provider_settings','provider_request_logs','sync_logs','commissions','promotions','notifications','support_tickets','support_messages','admin_logs','login_attempts')) = 29;"
+          npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "INSERT OR IGNORE INTO d1_migrations(name) SELECT '0002_business_workflows.sql' WHERE (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('roles','permissions','role_permissions','admins','admin_roles','users','categories','products','price_rules','user_prices','reseller_levels','reseller_network','wallets','wallet_ledger','deposits','payment_transactions','transactions','transaction_logs','provider_callbacks','provider_settings','provider_request_logs','sync_logs','commissions','promotions','notifications','support_tickets','support_messages','admin_logs','login_attempts','promotion_redemptions','commission_withdrawals','price_history','transaction_status_history','scheduled_jobs')) = 34 AND (SELECT COUNT(*) FROM pragma_table_info('transactions') WHERE name IN ('idempotency_key','provider_mode','initiated_by_admin_id')) = 3 AND (SELECT COUNT(*) FROM pragma_table_info('deposits') WHERE name IN ('reference_code','updated_at')) = 2 AND (SELECT COUNT(*) FROM pragma_table_info('promotions') WHERE name IN ('description','product_ids_json')) = 2 AND (SELECT COUNT(*) FROM pragma_table_info('products') WHERE name IN ('provider_active','provider_stock','provider_unlimited_stock','provider_description')) = 4 AND (SELECT COUNT(*) FROM pragma_table_info('price_history') WHERE name='price_kind') = 1 AND (SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN ('idx_transactions_idempotency','idx_deposits_reference','idx_support_tickets_status','idx_commissions_user_status')) = 4 AND (SELECT COUNT(*) FROM pragma_table_info('deposits') WHERE name IN ('base_amount','unique_code','expires_at')) = 0;"
+          npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "SELECT id, name, applied_at FROM d1_migrations ORDER BY id;"
+
+      - name: Apply remaining production D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler d1 migrations apply ncpulsa-db --remote --config backend/wrangler.toml
+
+      - name: Verify member deposit migration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "PRAGMA table_info(deposits);"
+          npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "PRAGMA table_info(bank_accounts);"
+          npx wrangler d1 execute ncpulsa-db --remote --config backend/wrangler.toml --command "SELECT id, name, applied_at FROM d1_migrations ORDER BY id;"
