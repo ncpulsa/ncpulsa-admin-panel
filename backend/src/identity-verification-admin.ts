@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Env } from './types';
 import { auth, audit, decryptSecret, isAllowedAppOrigin } from './security';
 import { downloadPrivateDriveFile } from './google-drive';
+import { notifyMember } from './firebase-push';
 
 const routes = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 routes.use('*', auth);
@@ -96,6 +97,27 @@ routes.post('/:id/decision', async c => {
   ).bind(status, now, c.get('admin').id, note || null, now, id).run();
   if (!updated.meta.changes) return c.json({ error: 'Pengajuan tidak ditemukan atau sudah diperiksa admin lain.' }, 409);
   await audit(c, 'identity_verification.' + status, 'member_identity_verification', id, { nik_last4_only: true, has_note: !!note });
+  // Push is best-effort: notification/storage failures must never undo a completed identity decision.
+  try {
+    const target = await c.env.DB.prepare(
+      "SELECT user_id FROM member_identity_verifications WHERE id=?"
+    ).bind(id).first<{ user_id: string }>();
+    if (target?.user_id) {
+      const title = status === 'approved'
+        ? 'Verifikasi identitas disetujui'
+        : 'Verifikasi identitas perlu diperbaiki';
+      const message = status === 'approved'
+        ? 'Verifikasi identitas Anda telah disetujui.'
+        : 'Verifikasi identitas Anda ditolak. Catatan admin: ' + (note || 'Silakan hubungi Customer Service.');
+      await notifyMember(c.env, target.user_id, title, message, {
+        event: 'identity_verification',
+        status,
+        verification_id: id
+      });
+    }
+  } catch (error) {
+    console.error('IDENTITY_VERIFICATION_PUSH_NON_FATAL', error instanceof Error ? error.message : String(error));
+  }
   return c.json({ ok: true, status, message: status === 'approved' ? 'Verifikasi identitas disetujui.' : 'Verifikasi identitas ditolak.' });
 });
 
