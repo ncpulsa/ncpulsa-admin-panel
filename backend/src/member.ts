@@ -459,7 +459,7 @@ routes.post('/referral/exchange', async c => {
     c.env.DB.prepare(`INSERT OR IGNORE INTO commission_withdrawals(id,user_id,amount,status,created_at,reviewed_at)
       SELECT ?,?,?,\"paid\",?,? WHERE ? <=
         (SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status=\"approved\") -
-        (SELECT COALESCE(SUM(w.amount),0) FROM commission_withdrawals w WHERE w.user_id=? AND w.status=\\"paid\\" AND EXISTS(SELECT 1 FROM wallet_ledger wl WHERE wl.reference_type=\\"commission_exchange\\" AND wl.reference_id=w.id)),0) FROM commission_withdrawals WHERE user_id=? AND status<>\"rejected\")
+        (SELECT COALESCE(SUM(w.amount),0) FROM commission_withdrawals w WHERE w.user_id=? AND w.status=\"paid\" AND EXISTS(SELECT 1 FROM wallet_ledger wl WHERE wl.reference_type=\"commission_exchange\" AND wl.reference_id=w.id))
       AND ? >= ? AND EXISTS(SELECT 1 FROM wallets WHERE user_id=?)`)
       .bind(requestId, member.id, amount, now, now, amount, member.id, member.id, amount, REFERRAL_MIN_EXCHANGE, member.id),
     c.env.DB.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=? AND changes()=1')
