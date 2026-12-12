@@ -197,4 +197,73 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM transactions WHERE id='tx-retain'").fetchone()[0],1)
         self.assertEqual(self.db.execute("SELECT paid_transaction_id FROM postpaid_inquiries WHERE id='inq-retain'").fetchone()[0],'tx-retain')
 
+
+    def test_fixed_referral_commission_requires_success_and_minimum_purchase(self):
+        now='2026-12-12T00:03:00.000Z'
+        self.db.execute(
+            "INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?)",
+            ('referral-commission-fixed-amounts','referral_commission','fixed_amounts','{"user":1000,"agen":2000,"reseller":3000}',now)
+        )
+        for txid, price in [('tx-referral-ok',5000),('tx-referral-small',4999)]:
+            self.db.execute(
+                "INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (txid,'u1','p1','ref-'+txid,'08123456789',price-1000,price,1000,'success',now,now)
+            )
+            self.db.execute(
+                "INSERT INTO transaction_status_history(id,transaction_id,old_status,new_status,source,note,created_at) VALUES(?,?,'pending','success','digiflazz_webhook','test',?)",
+                ('history-'+txid,txid,now)
+            )
+        sql = """INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at)
+                 SELECT ?,u.upline_id,t.id,?,'approved',? FROM transactions t JOIN users u ON u.id=t.user_id
+                 WHERE t.id=? AND t.status='success' AND t.selling_price>=? AND u.upline_id IS NOT NULL
+                   AND ? > 0 AND EXISTS(SELECT 1 FROM transaction_status_history h
+                     WHERE h.transaction_id=t.id AND h.new_status='success' AND h.created_at=?)"""
+        args=('commission-ok','u2',2000,now,'tx-referral-ok',5000,2000,now)
+        self.db.execute(sql,('commission-ok',2000,now,'tx-referral-ok',5000,2000,now))
+        self.db.execute(sql,('commission-duplicate',2000,now,'tx-referral-ok',5000,2000,now))
+        self.db.execute(sql,('commission-small',2000,now,'tx-referral-small',5000,2000,now))
+        self.assertEqual(self.db.execute("SELECT amount FROM commissions WHERE transaction_id='tx-referral-ok'").fetchone()[0],2000)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM commissions WHERE transaction_id='tx-referral-ok'").fetchone()[0],1)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM commissions WHERE transaction_id='tx-referral-small'").fetchone()[0],0)
+
+    def test_referral_wallet_exchange_minimum_repeated_and_idempotent(self):
+        now='2026-12-12T00:04:00.000Z'
+        self.db.execute("INSERT INTO wallets(id,user_id,balance,updated_at) VALUES('wallet-u2','u2',1000,?)",(now,))
+        self.db.execute(
+            "INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at) VALUES('tx-commission-u2','u1','p1','ref-commission-u2','08123456789',9000,10000,1000,'success',?,?)",
+            (now,now)
+        )
+        self.db.execute(
+            "INSERT INTO commissions(id,user_id,transaction_id,amount,status,created_at) VALUES('commission-u2','u2','tx-commission-u2',1500,'approved',?)",
+            (now,)
+        )
+        insert_exchange = """INSERT OR IGNORE INTO commission_withdrawals(id,user_id,amount,status,created_at,reviewed_at)
+          SELECT ?,?,?, 'paid',?,? WHERE ? <=
+            (SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status='approved') -
+            (SELECT COALESCE(SUM(amount),0) FROM commission_withdrawals WHERE user_id=? AND status<>'rejected')
+          AND ? >= 500 AND EXISTS(SELECT 1 FROM wallets WHERE user_id=?)"""
+        def exchange(request_id, amount):
+            self.db.execute(insert_exchange,(request_id,'u2',amount,now,now,amount,'u2','u2',amount,'u2'))
+            self.db.execute("UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=? AND changes()=1",(amount,now,'u2'))
+            self.db.execute(
+                """INSERT OR IGNORE INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at)
+                   SELECT ?,?,?,'credit','commission_exchange',?,'Penukaran komisi referral ke saldo utama',? WHERE changes()=1""",
+                ('ledger-'+request_id,'u2',amount,request_id,now)
+            )
+        first_id='11111111-1111-4111-8111-111111111111'
+        second_id='22222222-2222-4222-8222-222222222222'
+        exchange(first_id,500)
+        exchange(first_id,500)  # Retry with the same request ID must not credit twice.
+        exchange(second_id,500) # A second, separate exchange is allowed.
+        exchange('33333333-3333-4333-8333-333333333333',501) # Insufficient remaining commission.
+        exchange('44444444-4444-4444-8444-444444444444',499) # Below the minimum exchange.
+        self.assertEqual(self.db.execute("SELECT balance FROM wallets WHERE user_id='u2'").fetchone()[0],2000)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM commission_withdrawals WHERE user_id='u2' AND status='paid'").fetchone()[0],2)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM wallet_ledger WHERE reference_type='commission_exchange'").fetchone()[0],2)
+        self.assertEqual(self.db.execute(
+            "SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id='u2' AND status='approved'"
+        ).fetchone()[0] - self.db.execute(
+            "SELECT COALESCE(SUM(amount),0) FROM commission_withdrawals WHERE user_id='u2' AND status<>'rejected'"
+        ).fetchone()[0],500)
+
 if __name__=='__main__': unittest.main(verbosity=2)
