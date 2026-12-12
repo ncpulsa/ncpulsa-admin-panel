@@ -156,24 +156,41 @@ export default function AdminManagementPanel({ kind, request }: Props) {
       <div className="form-grid"><label>Nominal (Rp)<input type="number" min="1" step="1" inputMode="numeric" value={balanceAmount} onChange={e => setBalanceAmount(e.target.value)} placeholder="Contoh: 50000" /></label><label>Alasan perubahan saldo<input value={balanceReason} onChange={e => setBalanceReason(e.target.value)} placeholder="Contoh: Penyesuaian saldo manual" maxLength={180}/></label></div>
       <button className="primary" disabled={balanceSaving || !balanceAmount || Number(balanceAmount) <= 0 || balanceReason.trim().length < 5} onClick={saveBalance}>{balanceSaving ? 'Memproses…' : balanceDirection === 'credit' ? 'Konfirmasi Tambah Saldo' : 'Konfirmasi Kurangi Saldo'}</button>
     </div>}
-    {editing && <div className="panel" style={{ marginTop: 18 }}>
-      <div className="panel-head"><h3>{isCategory ? 'Edit Kategori' : 'Edit Member'}</h3><button className="mini-action" onClick={() => setEditing(null)}>Tutup</button></div>
-      <div className="form-grid">
-        {isCategory ? <>
-          <label>Nama kategori<input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}/></label>
-          <label>Slug<input value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value })}/></label>
-          <label>Ikon<input value={form.icon} onChange={e => setForm({ ...form, icon: e.target.value })}/></label>
-          <label>Urutan<input type="number" min="0" value={form.sort_order} onChange={e => setForm({ ...form, sort_order: e.target.value })}/></label>
-        </> : <>
-          <label>Nama member<input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}/></label>
-          <label>Email<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })}/></label>
-          <label>Nomor HP<input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })}/></label>
-          <label>Level<select value={form.level} onChange={e => setForm({ ...form, level: e.target.value })}><option value="user">User</option><option value="reseller">Reseller</option><option value="agen">Agen</option></select></label>
-        </>}
-        <label>Status<select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option>{!isCategory && <option value="blocked">Diblokir</option>}</select></label>
-      </div>
-      <button className="primary" disabled={saving || (isCategory && (!form.name.trim() || !form.slug.trim()))} onClick={save}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button>
-    </div>}
+    {editing && (isCategory
+      ? <div className="panel" style={{ marginTop: 18 }}>
+          <div className="panel-head"><h3>Edit Kategori</h3><button className="mini-action" onClick={() => setEditing(null)}>Tutup</button></div>
+          <div className="form-grid">
+            <label>Nama kategori<input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}/></label>
+            <label>Slug<input value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value })}/></label>
+            <label>Ikon<input value={form.icon} onChange={e => setForm({ ...form, icon: e.target.value })}/></label>
+            <label>Urutan<input type="number" min="0" value={form.sort_order} onChange={e => setForm({ ...form, sort_order: e.target.value })}/></label>
+            <label>Status<select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
+          </div>
+          <button className="primary" disabled={saving || !form.name.trim() || !form.slug.trim()} onClick={save}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button>
+        </div>
+      : <div
+          role="presentation"
+          onMouseDown={event => { if (event.target === event.currentTarget && !saving) setEditing(null); }}
+          style={{ position: 'fixed', inset: 0, zIndex: 1300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, background: 'rgba(8, 18, 34, .68)', backdropFilter: 'blur(3px)' }}
+        >
+          <section role="dialog" aria-modal="true" aria-labelledby="member-edit-title" className="panel" style={{ width: 'min(560px, calc(100vw - 32px))', maxHeight: 'min(88dvh, 680px)', overflowY: 'auto', margin: 0, padding: 22, border: '1px solid #d5e1f1', borderRadius: 14, boxShadow: '0 24px 80px rgba(0,0,0,.32)', background: '#fff' }}>
+            <div className="panel-head" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div><h3 id="member-edit-title">Edit Member</h3><p className="muted tiny">Perbarui informasi akun member.</p></div>
+              <button type="button" className="mini-action" onClick={() => setEditing(null)} disabled={saving}>Tutup</button>
+            </div>
+            <div className="form-grid">
+              <label>Nama member<input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}/></label>
+              <label>Email<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })}/></label>
+              <label>Nomor HP<input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })}/></label>
+              <label>Level<select value={form.level} onChange={e => setForm({ ...form, level: e.target.value })}><option value="user">User</option><option value="reseller">Reseller</option><option value="agen">Agen</option></select></label>
+              <label>Status<select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option><option value="blocked">Diblokir</option></select></label>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
+              <button type="button" className="mini-action" onClick={() => setEditing(null)} disabled={saving}>Batal</button>
+              <button type="button" className="primary" disabled={saving} onClick={save}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button>
+            </div>
+          </section>
+        </div>)}
     {passwordTarget && <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-head"><h3>Ganti Password · {passwordTarget.username}</h3><button className="mini-action" onClick={() => setPasswordTarget(null)}>Tutup</button></div>
       <label>Password baru<input type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Minimal 8 karakter"/></label>
