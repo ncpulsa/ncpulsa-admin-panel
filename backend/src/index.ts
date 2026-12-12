@@ -246,7 +246,7 @@ for(const resource of resources){
    const args:any[]=status==='all'?[depositLimit,depositOffset]:[status,depositLimit,depositOffset];
    const [rows,summary]=await Promise.all([
     c.env.DB.prepare(`SELECT d.id,d.user_id,COALESCE(NULLIF(u.name,''),u.username) username,d.amount,d.status,d.expires_at,d.created_at,d.updated_at,d.admin_note,CASE WHEN d.proof_key IS NOT NULL AND d.proof_key<>'' THEN 1 ELSE 0 END has_proof FROM deposits d JOIN users u ON u.id=d.user_id ${where} ORDER BY CASE d.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 WHEN 'rejected' THEN 2 ELSE 3 END,d.created_at DESC LIMIT ? OFFSET ?`).bind(...args).all<any>(),
-    c.env.DB.prepare("SELECT COUNT(*) total,COALESCE(SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END),0) pending,COALESCE(SUM(CASE WHEN status='approved' THEN 1 ELSE 0 END),0) approved,COALESCE(SUM(CASE WHEN status='rejected' THEN 1 ELSE 0 END),0) rejected,COALESCE(SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END),0) expired FROM deposits").first<any>()
+    c.env.DB.prepare("SELECT COUNT(*) total,COALESCE(SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END),0) pending,COALESCE(SUM(CASE WHEN status='approved' THEN 1 ELSE 0 END),0) approved,COALESCE(SUM(CASE WHEN status='rejected' THEN 1 ELSE 0 END),0) rejected,COALESCE(SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END),0) cancelled FROM deposits").first<any>()
    ]);
    return c.json({items:rows.results||[],summary:{total:Number(summary?.total||0),pending:Number(summary?.pending||0),approved:Number(summary?.approved||0),rejected:Number(summary?.rejected||0),cancelled:Number(summary?.cancelled||0)},status,limit:depositLimit,offset:depositOffset});
   }
