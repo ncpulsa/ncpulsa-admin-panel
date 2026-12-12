@@ -72,7 +72,7 @@ export default function ResellerCommissionPanel({ request }: Props) {
       <div className="stat"><div className="stat-top"><span>Total komisi tercatat</span><Activity size={17}/></div><strong>{summary.commission_count ?? 0}</strong><small>Semua status</small></div>
       <div className="stat"><div className="stat-top"><span>Komisi disetujui</span><Wallet size={17}/></div><strong>{rupiah(summary.approved_amount)}</strong><small>Belum dikurangi penarikan</small></div>
       <div className="stat"><div className="stat-top"><span>Komisi menunggu</span><Activity size={17}/></div><strong>{rupiah(summary.pending_amount)}</strong><small>Status pending</small></div>
-      <div className="stat"><div className="stat-top"><span>Reseller & agen</span><Users size={17}/></div><strong>{summary.reseller_count ?? 0}</strong><small>Member level reseller/agen</small></div>
+      <div className="stat"><div className="stat-top"><span>Penerima komisi</span><Users size={17}/></div><strong>{summary.reseller_count ?? 0}</strong><small>Member dengan downline referral</small></div>
     </div>
     <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-head">
@@ -100,17 +100,17 @@ export default function ResellerCommissionPanel({ request }: Props) {
       </div>
     </div>
     <div className="panel" style={{ marginTop: 18 }}>
-      <div className="panel-head"><div><h3>Jaringan reseller</h3><p className="muted tiny">Member User, Agen, atau Reseller yang memiliki downline referral.</p></div><span className="pill">{data?.resellers?.length || 0} member</span></div>
+      <div className="panel-head"><div><h3>Jaringan referral</h3><p className="muted tiny">Member User, Agen, atau Reseller yang memiliki downline referral.</p></div><span className="pill">{data?.resellers?.length || 0} member</span></div>
       <input style={{ maxWidth: 360, marginBottom: 12 }} placeholder="Cari reseller, username, atau nomor HP…" value={search} onChange={e => setSearch(e.target.value)}/>
       {loading ? <div className="center">Memuat data…</div> : <Rows rows={filter(data?.resellers || [])} columns={[['username','Username'],['name','Nama'],['phone','Nomor HP'],['level','Level'],['downline_count','Downline'],['commission_total','Komisi disetujui']]} moneyColumns={['commission_total']}/>}
     </div>
     <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-head"><div><h3>Riwayat komisi</h3><p className="muted tiny">Komisi yang tercatat dari transaksi sukses.</p></div><span className="pill">{data?.items?.length || 0} data</span></div>
-      <Rows rows={filter(data?.items || [])} columns={[['created_at','Tanggal'],['username','Reseller'],['user_level','Level'],['provider_ref','Ref transaksi'],['product_name','Produk'],['amount','Nominal'],['status','Status']]} moneyColumns={['amount']}/>
+      <Rows rows={filter(data?.items || [])} columns={[['created_at','Tanggal'],['username','Penerima'],['user_level','Level'],['provider_ref','Ref transaksi'],['product_name','Produk'],['amount','Nominal'],['status','Status']]} moneyColumns={['amount']}/>
     </div>
     <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-head"><div><h3>Riwayat penukaran komisi</h3><p className="muted tiny">Penukaran baru langsung masuk ke wallet member. Pengajuan lama tetap dapat diproses admin seperti biasa.</p></div><span className="pill">{data?.withdrawals?.filter((x: Row) => x.status === 'pending').length || 0} menunggu</span></div>
-      <Rows rows={filter(data?.withdrawals || [])} columns={[['created_at','Tanggal'],['username','Reseller'],['phone','Nomor HP'],['amount','Nominal'],['status','Status'],['admin_note','Catatan']]} moneyColumns={['amount']} actions={(row: Row) => <div className="heading-actions" style={{ gap: 6, flexWrap: 'wrap' }}>
+      <Rows rows={filter(data?.withdrawals || [])} columns={[['created_at','Tanggal'],['username','Member'],['phone','Nomor HP'],['amount','Nominal'],['status','Status'],['admin_note','Catatan']]} moneyColumns={['amount']} actions={(row: Row) => <div className="heading-actions" style={{ gap: 6, flexWrap: 'wrap' }}>
         {row.status === 'pending' && <><button className="mini-action approve" disabled={!!saving} onClick={() => decideWithdrawal(row,'approved')}>Setujui</button><button className="mini-action reject" disabled={!!saving} onClick={() => decideWithdrawal(row,'rejected')}>Tolak</button></>}
         {row.status === 'approved' && <button className="mini-action approve" disabled={!!saving} onClick={() => decideWithdrawal(row,'paid')}>Tandai dibayar</button>}
       </div>}/>
