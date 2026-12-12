@@ -10,6 +10,10 @@ export async function cleanupExpiredTransactionHistory(env: Env): Promise<void> 
   const expired = `SELECT id FROM transactions
     WHERE status IN ('success', 'failed')
       AND datetime(created_at) < datetime(?)
+      AND NOT EXISTS (
+        SELECT 1 FROM postpaid_inquiries pi
+        WHERE pi.paid_transaction_id = transactions.id
+      )
     ORDER BY datetime(created_at) ASC
     LIMIT 500`;
 
