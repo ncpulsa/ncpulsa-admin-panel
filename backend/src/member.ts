@@ -1,5 +1,6 @@
 import { evaluateKtpOcrMatch } from './ktp-ocr-validation';
 import { Hono, type Context } from 'hono';
+import { REFERRAL_MIN_EXCHANGE, REFERRAL_MIN_PURCHASE } from './referral-commission';
 import type { Env } from './types';
 import { hashPassword, verifyPassword, createSession, readSession, refreshSession, decryptSecret, encryptSecret, hashIdentityNIK } from './security';
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus, requestDigiflazzPlnInquiry } from './digiflazz-service';
@@ -408,12 +409,16 @@ routes.get('/referral', async c => {
     commission_total: commissionTotal,
     withdrawal_total: withdrawalTotal,
     available_commission: Math.max(0, commissionTotal - withdrawalTotal),
+    minimum_exchange: REFERRAL_MIN_EXCHANGE,
+    minimum_purchase: REFERRAL_MIN_PURCHASE,
+    exchange_destination: 'wallet',
     downlines: downlines.results || [],
     commissions: commissionRows.results || [],
     withdrawals: withdrawals.results || []
   });
 });
 
+// Keep the previous manual-withdrawal endpoint compatible with already-installed APK versions.
 routes.post('/referral/withdrawals', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
@@ -421,10 +426,73 @@ routes.post('/referral/withdrawals', async c => {
   const amount = Math.trunc(Number(body.amount));
   if (!Number.isSafeInteger(amount) || amount < 10000) return c.json({ error: 'Minimal penarikan komisi Rp10.000.' }, 400);
   const id = crypto.randomUUID(), now = new Date().toISOString();
-  const created = await c.env.DB.prepare('INSERT INTO commission_withdrawals(id,user_id,amount,status,created_at) SELECT ?,?,?,"pending",? WHERE ? <= (SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status="approved") - (SELECT COALESCE(SUM(amount),0) FROM commission_withdrawals WHERE user_id=? AND status<>"rejected")')
+  const created = await c.env.DB.prepare('INSERT INTO commission_withdrawals(id,user_id,amount,status,created_at) SELECT ?,?,?,\"pending\",? WHERE ? <= (SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status=\"approved\") - (SELECT COALESCE(SUM(amount),0) FROM commission_withdrawals WHERE user_id=? AND status<>\"rejected\")')
     .bind(id, member.id, amount, now, amount, member.id, member.id).run();
   if (!created.meta.changes) return c.json({ error: 'Saldo komisi tidak mencukupi atau permintaan tidak dapat dibuat.' }, 409);
   return c.json({ id, status: 'pending' }, 201);
+});
+
+// New member clients use this idempotent endpoint to exchange commission directly into the main wallet.
+routes.post('/referral/exchange', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const body = await c.req.json<any>().catch(() => ({}));
+  const amount = Math.trunc(Number(body.amount));
+  const suppliedRequestId = String(body.request_id || '').trim();
+  const requestId = suppliedRequestId || crypto.randomUUID();
+  if (suppliedRequestId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedRequestId)) {
+    return c.json({ error: 'ID penukaran tidak valid. Silakan coba kembali.' }, 400);
+  }
+  if (!Number.isSafeInteger(amount) || amount < REFERRAL_MIN_EXCHANGE) {
+    return c.json({ error: 'Minimal penukaran komisi Rp500.' }, 400);
+  }
+
+  const existing = await c.env.DB.prepare(
+    'SELECT id,user_id,amount,status FROM commission_withdrawals WHERE id=?'
+  ).bind(requestId).first<any>();
+  if (existing) {
+    const ledger = await c.env.DB.prepare(
+      'SELECT id FROM wallet_ledger WHERE reference_type=? AND reference_id=?'
+    ).bind('commission_exchange', requestId).first<any>();
+    if (existing.user_id === member.id && Number(existing.amount) === amount && existing.status === 'paid' && ledger) {
+      const wallet = await c.env.DB.prepare('SELECT balance FROM wallets WHERE user_id=?').bind(member.id).first<any>();
+      return c.json({ id: requestId, status: 'paid', amount, wallet_balance: Number(wallet?.balance || 0), duplicate: true });
+    }
+    return c.json({ error: 'ID penukaran sudah digunakan untuk permintaan lain.' }, 409);
+  }
+
+  const now = new Date().toISOString();
+  await c.env.DB.batch([
+    c.env.DB.prepare(`INSERT OR IGNORE INTO commission_withdrawals(id,user_id,amount,status,created_at,reviewed_at)
+      SELECT ?,?,?,\"paid\",?,? WHERE ? <=
+        (SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status=\"approved\") -
+        (SELECT COALESCE(SUM(amount),0) FROM commission_withdrawals WHERE user_id=? AND status<>\"rejected\")
+      AND ? >= ? AND EXISTS(SELECT 1 FROM wallets WHERE user_id=?)`)
+      .bind(requestId, member.id, amount, now, now, amount, member.id, member.id, amount, REFERRAL_MIN_EXCHANGE, member.id),
+    c.env.DB.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=? AND changes()=1')
+      .bind(amount, now, member.id),
+    c.env.DB.prepare(`INSERT OR IGNORE INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at)
+      SELECT ?,?,?,"credit","commission_exchange",?,"Penukaran komisi referral ke saldo utama",? WHERE changes()=1`)
+      .bind(crypto.randomUUID(), member.id, amount, requestId, now)
+  ]);
+
+  const exchange = await c.env.DB.prepare(
+    'SELECT id,user_id,amount,status FROM commission_withdrawals WHERE id=?'
+  ).bind(requestId).first<any>();
+  const ledger = await c.env.DB.prepare(
+    'SELECT id FROM wallet_ledger WHERE reference_type=? AND reference_id=?'
+  ).bind('commission_exchange', requestId).first<any>();
+  if (!exchange || exchange.user_id !== member.id || Number(exchange.amount) !== amount || exchange.status !== 'paid' || !ledger) {
+    return c.json({ error: 'Saldo komisi tidak mencukupi atau penukaran gagal diproses.' }, 409);
+  }
+  const wallet = await c.env.DB.prepare('SELECT balance FROM wallets WHERE user_id=?').bind(member.id).first<any>();
+  return c.json({
+    id: requestId,
+    status: 'paid',
+    amount,
+    wallet_balance: Number(wallet?.balance || 0),
+    message: 'Komisi berhasil ditukar dan masuk ke saldo utama.'
+  }, 201);
 });
 
 routes.get('/pricing-settings', async c => {

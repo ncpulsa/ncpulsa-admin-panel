@@ -92,8 +92,8 @@ object NcPulsaApi {
 
     suspend fun referral(token: String) = request("/api/member/referral", token = token)
 
-    suspend fun requestCommissionWithdrawal(token: String, amount: Long) =
-        request("/api/member/referral/withdrawals", "POST", JSONObject().put("amount", amount), token)
+    suspend fun requestCommissionWithdrawal(token: String, amount: Long, requestId: String) =
+        request("/api/member/referral/exchange", "POST", JSONObject().put("amount", amount).put("request_id", requestId), token)
 
     suspend fun dashboard(token: String) = request("/api/member/dashboard", token = token)
 

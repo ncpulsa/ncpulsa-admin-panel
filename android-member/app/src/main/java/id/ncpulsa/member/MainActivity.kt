@@ -4463,6 +4463,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
+    var exchangeRequestId by remember { mutableStateOf<String?>(null) }
     var submitting by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
@@ -4481,6 +4482,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
     val commissions = data?.optJSONArray("commissions")
     val withdrawals = data?.optJSONArray("withdrawals")
     val available = data?.optLong("available_commission", 0L) ?: 0L
+    val minimumExchange = data?.optLong("minimum_exchange", 500L) ?: 500L
     val commissionTotal = data?.optLong("commission_total", 0L) ?: 0L
     val downlineCount = data?.optLong("downline_count", 0L) ?: 0L
 
@@ -4490,7 +4492,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
     fun referralStatus(value: String): String = when (value.lowercase()) {
         "approved" -> "Disetujui"
         "pending" -> "Menunggu"
-        "paid" -> "Dibayar"
+        "paid" -> "Berhasil ditukar"
         "rejected" -> "Ditolak"
         else -> value.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }.ifBlank { "Diproses" }
     }
@@ -4516,7 +4518,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            val tabLabels = listOf("Referral & Komisi", "Riwayat Komisi", "Riwayat Pencairan")
+            val tabLabels = listOf("Referral & Komisi", "Riwayat Komisi", "Riwayat Penukaran")
             tabLabels.forEachIndexed { index, label ->
                 val selected = selectedReferralTab == index
                 val tabModifier = Modifier.weight(1f).heightIn(min = 52.dp)
@@ -4561,7 +4563,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                 when (selectedReferralTab) {
                     0 -> {
                         Text(
-                            "Ajak pengguna bergabung menggunakan kode referral Anda. Komisi mengikuti transaksi yang memenuhi ketentuan.",
+                            "Komisi diberikan dari transaksi downline yang sukses dengan pembelian minimal Rp5.000.",
                             color = muted, fontSize = 12.sp
                         )
                         Card(
@@ -4609,15 +4611,16 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                         ) {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("SALDO BISA DICAIRKAN", color = Color(0xFF47735A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("SALDO KOMISI TERSEDIA", color = Color(0xFF47735A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text(rupiah(available), color = Color(0xFF167A45), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
 
-                        Text("AJUKAN PENCAIRAN", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("TUKAR KE SALDO UTAMA", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("Minimal Rp500. Penukaran dapat dilakukan berkali-kali selama saldo komisi mencukupi.", color = muted, fontSize = 11.sp)
                         OutlinedTextField(
                             value = amountText,
-                            onValueChange = { amountText = it.filter(Char::isDigit).take(12) },
+                            onValueChange = { amountText = it.filter(Char::isDigit).take(12); exchangeRequestId = null },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             label = { Text("Nominal", maxLines = 1, softWrap = false) },
@@ -4630,9 +4633,11 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                                     submitting = true
                                     message = ""
                                     try {
-                                        NcPulsaApi.requestCommissionWithdrawal(token, amount)
+                                        val requestId = exchangeRequestId ?: java.util.UUID.randomUUID().toString().also { exchangeRequestId = it }
+                                        NcPulsaApi.requestCommissionWithdrawal(token, amount, requestId)
+                                        exchangeRequestId = null
                                         amountText = ""
-                                        message = "Permintaan pencairan berhasil dikirim dan menunggu pemeriksaan admin."
+                                        message = "Komisi berhasil ditukar dan masuk ke saldo utama."
                                         refresh++
                                         selectedReferralTab = 2
                                     } catch (e: Exception) {
@@ -4642,13 +4647,13 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                                     }
                                 }
                             },
-                            enabled = !submitting && (amountText.toLongOrNull() ?: 0L) >= 10000L &&
+                            enabled = !submitting && (amountText.toLongOrNull() ?: 0L) >= minimumExchange &&
                                 (amountText.toLongOrNull() ?: 0L) <= available,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = teal)
                         ) {
                             if (submitting) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                            else Text("Cairkan Komisi")
+                            else Text("Tukar ke Saldo")
                         }
                         if (message.isNotBlank()) {
                             Text(message, color = if (message.contains("berhasil")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 11.sp)
@@ -4700,7 +4705,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                         }
                     }
                     else -> {
-                        Text("Daftar pengajuan dan pencairan komisi Anda.", color = muted, fontSize = 12.sp)
+                        Text("Riwayat penukaran komisi ke saldo utama dan pengajuan lama Anda.", color = muted, fontSize = 12.sp)
                         if (withdrawals == null || withdrawals.length() == 0) {
                             Text("Belum ada pengajuan pencairan.", color = muted, fontSize = 12.sp)
                         } else {
@@ -4720,7 +4725,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                                 ) {
                                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Pencairan komisi", color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Penukaran komisi", color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                             Text(rupiah(item.optLong("amount")), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                         }
                                         Text(referralDate(item.optString("created_at")), color = muted, fontSize = 10.sp)

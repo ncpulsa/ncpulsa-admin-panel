@@ -403,14 +403,27 @@ app.get('/api/wallet/:userId/ledger',async c=>{const rows=await c.env.DB.prepare
 // --- Reseller & commission administration.
 app.get('/api/commissions',async c=>{
  const limit=Math.min(200,Math.max(1,Number(c.req.query('limit')||100)));
- const [commissions,withdrawals,levels,resellers,totals]=await Promise.all([
+ const [commissions,withdrawals,levels,resellers,totals,commissionSettingsRow]=await Promise.all([
   c.env.DB.prepare('SELECT cm.id,cm.user_id,u.username,u.name user_name,u.level user_level,cm.transaction_id,t.provider_ref,t.destination,p.name product_name,cm.amount,cm.status,cm.created_at FROM commissions cm JOIN users u ON u.id=cm.user_id LEFT JOIN transactions t ON t.id=cm.transaction_id LEFT JOIN products p ON p.id=t.product_id ORDER BY cm.created_at DESC LIMIT ?').bind(limit).all<any>(),
   c.env.DB.prepare('SELECT w.id,w.user_id,u.username,u.name user_name,u.phone,w.amount,w.status,w.admin_note,w.created_at,w.reviewed_at FROM commission_withdrawals w JOIN users u ON u.id=w.user_id ORDER BY CASE w.status WHEN "pending" THEN 0 WHEN "approved" THEN 1 ELSE 2 END,w.created_at DESC LIMIT ?').bind(limit).all<any>(),
   c.env.DB.prepare('SELECT id,name,rank,commission_rate,created_at FROM reseller_levels ORDER BY rank,name').all<any>(),
-  c.env.DB.prepare('SELECT u.id,u.username,u.name,u.phone,u.level,u.status,u.upline_id,u.created_at,(SELECT COUNT(*) FROM users d WHERE d.upline_id=u.id) downline_count,(SELECT COALESCE(SUM(cm.amount),0) FROM commissions cm WHERE cm.user_id=u.id AND cm.status="approved") commission_total,(SELECT COALESCE(SUM(w.amount),0) FROM commission_withdrawals w WHERE w.user_id=u.id AND w.status<>"rejected") withdrawal_total FROM users u WHERE u.level IN ("reseller","agen") ORDER BY u.created_at DESC LIMIT ?').bind(limit).all<any>(),
-  c.env.DB.prepare('SELECT COUNT(*) total,COALESCE(SUM(CASE WHEN status="approved" THEN amount ELSE 0 END),0) approved_amount,COALESCE(SUM(CASE WHEN status="pending" THEN amount ELSE 0 END),0) pending_amount,(SELECT COUNT(*) FROM users WHERE level IN ("reseller","agen")) reseller_count FROM commissions').first<any>()
+  c.env.DB.prepare('SELECT u.id,u.username,u.name,u.phone,u.level,u.status,u.upline_id,u.created_at,(SELECT COUNT(*) FROM users d WHERE d.upline_id=u.id) downline_count,(SELECT COALESCE(SUM(cm.amount),0) FROM commissions cm WHERE cm.user_id=u.id AND cm.status="approved") commission_total,(SELECT COALESCE(SUM(w.amount),0) FROM commission_withdrawals w WHERE w.user_id=u.id AND w.status<>"rejected") withdrawal_total FROM users u WHERE u.level IN ("reseller","agen","user") AND EXISTS(SELECT 1 FROM users d WHERE d.upline_id=u.id) ORDER BY u.created_at DESC LIMIT ?').bind(limit).all<any>(),
+  c.env.DB.prepare('SELECT COUNT(*) total,COALESCE(SUM(CASE WHEN status="approved" THEN amount ELSE 0 END),0) approved_amount,COALESCE(SUM(CASE WHEN status="pending" THEN amount ELSE 0 END),0) pending_amount,(SELECT COUNT(DISTINCT upline_id) FROM users WHERE upline_id IS NOT NULL) reseller_count FROM commissions').first<any>(),
+  c.env.DB.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?').bind('referral_commission','fixed_amounts').first<any>()
  ]);
- return c.json({summary:{commission_count:Number(totals?.total||0),approved_amount:Number(totals?.approved_amount||0),pending_amount:Number(totals?.pending_amount||0),reseller_count:Number(totals?.reseller_count||0),withdrawal_pending:(withdrawals.results||[]).filter((x:any)=>x.status==='pending').length},items:commissions.results||[],withdrawals:withdrawals.results||[],levels:levels.results||[],resellers:resellers.results||[],limit});
+ let commissionSettings={user:0,agen:0,reseller:0};
+ try{const parsed=JSON.parse(String(commissionSettingsRow?.config_json||'{}'));for(const key of ['user','agen','reseller']){const value=Number(parsed?.[key]??0);commissionSettings[key as keyof typeof commissionSettings]=Number.isSafeInteger(value)&&value>=0?value:0;}}catch{}
+ return c.json({summary:{commission_count:Number(totals?.total||0),approved_amount:Number(totals?.approved_amount||0),pending_amount:Number(totals?.pending_amount||0),reseller_count:Number(totals?.reseller_count||0),withdrawal_pending:(withdrawals.results||[]).filter((x:any)=>x.status==='pending').length},items:commissions.results||[],withdrawals:withdrawals.results||[],levels:levels.results||[],resellers:resellers.results||[],commission_settings:commissionSettings,minimum_purchase:5000,minimum_exchange:500,limit});
+});
+app.put('/api/commissions/settings',async c=>{
+ const b=await c.req.json<any>().catch(()=>({}));
+ const amounts={user:Number(b.user),agen:Number(b.agen),reseller:Number(b.reseller)};
+ if(Object.values(amounts).some(value=>!Number.isSafeInteger(value)||value<0||value>1000000000))return c.json({error:'Nominal komisi setiap level harus bilangan bulat antara Rp0 dan Rp1.000.000.000.'},400);
+ const now=new Date().toISOString();
+ await c.env.DB.prepare('INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at')
+  .bind('referral-commission-fixed-amounts','referral_commission','fixed_amounts',JSON.stringify(amounts),now).run();
+ await audit(c,'commission.fixed_amounts.updated','referral_commission','fixed_amounts',amounts);
+ return c.json({ok:true,commission_settings:amounts,minimum_purchase:5000,minimum_exchange:500});
 });
 app.post('/api/commissions/levels',async c=>{
  const b=await c.req.json<any>(),name=String(b.name||'').trim().toLowerCase(),rate=Number(b.commission_rate),rank=Number(b.rank??(name==='agen'?2:1));
