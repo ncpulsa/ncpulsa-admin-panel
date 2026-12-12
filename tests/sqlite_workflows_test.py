@@ -161,4 +161,40 @@ class WorkflowTests(unittest.TestCase):
         row=self.db.execute("SELECT status,read_at FROM notifications WHERE id='n1'").fetchone()
         self.assertEqual(row,('queued',now))
 
+
+    def test_product_delete_protects_postpaid_inquiry_references(self):
+        now='2026-11-22T00:10:00.000Z'
+        self.db.execute(
+            "INSERT INTO postpaid_inquiries(id,user_id,product_id,provider_sku,destination,idempotency_key,inquiry_ref,status,created_at,updated_at) VALUES('inq-product','u1','p1','SKU1','123456','idem-inq','ref-inq','success',?,?)",
+            (now,now)
+        )
+        protected = self.db.execute(
+            "SELECT COUNT(*) FROM products p WHERE EXISTS(SELECT 1 FROM transactions t WHERE t.product_id=p.id) OR EXISTS(SELECT 1 FROM postpaid_inquiries pi WHERE pi.product_id=p.id)"
+        ).fetchone()[0]
+        self.assertEqual(protected,1)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM products WHERE id='p1'").fetchone()[0],1)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM postpaid_inquiries WHERE id='inq-product'").fetchone()[0],1)
+
+    def test_retention_excludes_transactions_referenced_by_paid_inquiry(self):
+        now='2026-11-22T00:10:00.000Z'
+        old='2026-07-01T00:00:00.000Z'
+        self.db.execute(
+            "INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at) VALUES('tx-retain','u1','p1','ref-retain','08123456789',9000,10000,1000,'success',?,?)",
+            (old,old)
+        )
+        self.db.execute(
+            "INSERT INTO postpaid_inquiries(id,user_id,product_id,provider_sku,destination,idempotency_key,inquiry_ref,status,paid_transaction_id,created_at,updated_at) VALUES('inq-retain','u1','p1','SKU1','123456','idem-retain','ref-retain-inq','paid','tx-retain',?,?)",
+            (now,now)
+        )
+        expired = self.db.execute(
+            """SELECT id FROM transactions t WHERE status IN ('success','failed')
+               AND datetime(created_at)<datetime(?)
+               AND NOT EXISTS(SELECT 1 FROM postpaid_inquiries pi WHERE pi.paid_transaction_id=t.id)
+               ORDER BY datetime(created_at) LIMIT 500""",
+            ('2026-10-01T00:00:00.000Z',)
+        ).fetchall()
+        self.assertEqual(expired,[])
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM transactions WHERE id='tx-retain'").fetchone()[0],1)
+        self.assertEqual(self.db.execute("SELECT paid_transaction_id FROM postpaid_inquiries WHERE id='inq-retain'").fetchone()[0],'tx-retain')
+
 if __name__=='__main__': unittest.main(verbosity=2)
