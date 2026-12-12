@@ -467,8 +467,8 @@ routes.post('/referral/exchange', async c => {
       SELECT ?,?,?,\"paid\",?,? WHERE ? <=
         (SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status=\"approved\") -
         (SELECT COALESCE(SUM(amount),0) FROM commission_withdrawals WHERE user_id=? AND status<>\"rejected\")
-      AND EXISTS(SELECT 1 FROM wallets WHERE user_id=?)`)
-      .bind(requestId, member.id, amount, now, now, amount, member.id, member.id, member.id),
+      AND ? >= ? AND EXISTS(SELECT 1 FROM wallets WHERE user_id=?)`)
+      .bind(requestId, member.id, amount, now, now, amount, member.id, member.id, amount, REFERRAL_MIN_EXCHANGE, member.id),
     c.env.DB.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=? AND changes()=1')
       .bind(amount, now, member.id),
     c.env.DB.prepare(`INSERT OR IGNORE INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at)
