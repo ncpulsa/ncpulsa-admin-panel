@@ -395,41 +395,34 @@ async function memberReferralCode(db: D1Database, memberId: string): Promise<str
 routes.get('/referral', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const [downlines, totals, withdrawals, commissionRows] = await Promise.all([
+  const [downlines, totals, exchanges, commissionRows] = await Promise.all([
     c.env.DB.prepare('SELECT id,username,name,level,created_at FROM users WHERE upline_id=? ORDER BY created_at DESC LIMIT 100').bind(member.id).all<any>(),
-    c.env.DB.prepare('SELECT (SELECT COUNT(*) FROM users WHERE upline_id=?) downline_count,(SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status="approved") commission_total,(SELECT COALESCE(SUM(amount),0) FROM commission_withdrawals WHERE user_id=? AND status<>"rejected") withdrawal_total').bind(member.id,member.id,member.id).first<any>(),
-    c.env.DB.prepare('SELECT id,amount,status,admin_note,created_at,reviewed_at FROM commission_withdrawals WHERE user_id=? ORDER BY created_at DESC LIMIT 30').bind(member.id).all<any>(),
+    c.env.DB.prepare('SELECT (SELECT COUNT(*) FROM users WHERE upline_id=?) downline_count,(SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status="approved") commission_total,(SELECT COALESCE(SUM(w.amount),0) FROM commission_withdrawals w WHERE w.user_id=? AND w.status="paid" AND EXISTS(SELECT 1 FROM wallet_ledger wl WHERE wl.reference_type="commission_exchange" AND wl.reference_id=w.id)) exchange_total').bind(member.id,member.id,member.id).first<any>(),
+    c.env.DB.prepare('SELECT w.id,w.amount,w.status,w.created_at FROM commission_withdrawals w WHERE w.user_id=? AND w.status="paid" AND EXISTS(SELECT 1 FROM wallet_ledger wl WHERE wl.reference_type="commission_exchange" AND wl.reference_id=w.id) ORDER BY w.created_at DESC LIMIT 30').bind(member.id).all<any>(),
     c.env.DB.prepare('SELECT cm.id,cm.amount,cm.status,cm.created_at,t.destination,p.name product_name FROM commissions cm LEFT JOIN transactions t ON t.id=cm.transaction_id LEFT JOIN products p ON p.id=t.product_id WHERE cm.user_id=? ORDER BY cm.created_at DESC LIMIT 30').bind(member.id).all<any>()
   ]);
   const commissionTotal = Number(totals?.commission_total || 0);
-  const withdrawalTotal = Number(totals?.withdrawal_total || 0);
+  const exchangeTotal = Number(totals?.exchange_total || 0);
   return c.json({
     code: await memberReferralCode(c.env.DB, member.id),
     downline_count: Number(totals?.downline_count || 0),
     commission_total: commissionTotal,
-    withdrawal_total: withdrawalTotal,
-    available_commission: Math.max(0, commissionTotal - withdrawalTotal),
+    exchange_total: exchangeTotal,
+    available_commission: Math.max(0, commissionTotal - exchangeTotal),
     minimum_exchange: REFERRAL_MIN_EXCHANGE,
     minimum_purchase: REFERRAL_MIN_PURCHASE,
     exchange_destination: 'wallet',
     downlines: downlines.results || [],
     commissions: commissionRows.results || [],
-    withdrawals: withdrawals.results || []
+    withdrawals: exchanges.results || []
   });
 });
 
-// Keep the previous manual-withdrawal endpoint compatible with already-installed APK versions.
+// Manual commission withdrawals are retired. Historical rows remain archived and untouched.
 routes.post('/referral/withdrawals', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const body = await c.req.json<any>().catch(() => ({}));
-  const amount = Math.trunc(Number(body.amount));
-  if (!Number.isSafeInteger(amount) || amount < 10000) return c.json({ error: 'Minimal penarikan komisi Rp10.000.' }, 400);
-  const id = crypto.randomUUID(), now = new Date().toISOString();
-  const created = await c.env.DB.prepare('INSERT INTO commission_withdrawals(id,user_id,amount,status,created_at) SELECT ?,?,?,\"pending\",? WHERE ? <= (SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status=\"approved\") - (SELECT COALESCE(SUM(amount),0) FROM commission_withdrawals WHERE user_id=? AND status<>\"rejected\")')
-    .bind(id, member.id, amount, now, amount, member.id, member.id).run();
-  if (!created.meta.changes) return c.json({ error: 'Saldo komisi tidak mencukupi atau permintaan tidak dapat dibuat.' }, 409);
-  return c.json({ id, status: 'pending' }, 201);
+  return c.json({ error: 'Penarikan manual komisi sudah tidak digunakan. Gunakan penukaran langsung ke saldo utama.' }, 410);
 });
 
 // New member clients use this idempotent endpoint to exchange commission directly into the main wallet.
@@ -466,7 +459,7 @@ routes.post('/referral/exchange', async c => {
     c.env.DB.prepare(`INSERT OR IGNORE INTO commission_withdrawals(id,user_id,amount,status,created_at,reviewed_at)
       SELECT ?,?,?,\"paid\",?,? WHERE ? <=
         (SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status=\"approved\") -
-        (SELECT COALESCE(SUM(amount),0) FROM commission_withdrawals WHERE user_id=? AND status<>\"rejected\")
+        (SELECT COALESCE(SUM(w.amount),0) FROM commission_withdrawals w WHERE w.user_id=? AND w.status=\\"paid\\" AND EXISTS(SELECT 1 FROM wallet_ledger wl WHERE wl.reference_type=\\"commission_exchange\\" AND wl.reference_id=w.id)),0) FROM commission_withdrawals WHERE user_id=? AND status<>\"rejected\")
       AND ? >= ? AND EXISTS(SELECT 1 FROM wallets WHERE user_id=?)`)
       .bind(requestId, member.id, amount, now, now, amount, member.id, member.id, amount, REFERRAL_MIN_EXCHANGE, member.id),
     c.env.DB.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=? AND changes()=1')
