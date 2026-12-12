@@ -235,3 +235,31 @@ export async function audit(
 export function jsonError(message: string, status = 400) {
   return Response.json({ error: message }, { status });
 }
+
+/**
+ * Check an exact HTTPS origin against the configured admin app origin allowlist.
+ * Kept separate from the Worker entrypoint helper so admin-only routes can enforce
+ * the same origin policy without importing the entrypoint module.
+ */
+function isExactHttpsOrigin(value: string | undefined): boolean {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:'
+      && parsed.origin === value
+      && parsed.username === ''
+      && parsed.password === '';
+  } catch {
+    return false;
+  }
+}
+
+export function isAllowedAppOrigin(origin: string | undefined, configuredOrigin: string, additionalOrigins = ''): boolean {
+  if (!isExactHttpsOrigin(origin)) return false;
+  if (isExactHttpsOrigin(configuredOrigin) && origin === configuredOrigin) return true;
+  return additionalOrigins
+    .split(',')
+    .map(value => value.trim())
+    .filter(isExactHttpsOrigin)
+    .some(value => value === origin);
+}
