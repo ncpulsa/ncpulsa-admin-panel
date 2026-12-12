@@ -142,7 +142,7 @@ export default function ProductPanel() {
   }
 
   async function deleteProduct(product: Product) {
-    if (!window.confirm('Hapus produk "' + product.name + '" secara permanen? Produk dengan riwayat transaksi akan ditolak penghapusannya.')) return;
+    if (!window.confirm('Hapus produk "' + product.name + '" secara permanen? Produk yang masih memiliki transaksi atau inquiry pascabayar akan dipertahankan.')) return;
     setBulkBusy(true); setMessage('');
     try {
       await request('/api/products/' + encodeURIComponent(product.id), { method: 'DELETE' });
@@ -152,12 +152,12 @@ export default function ProductPanel() {
   }
 
   async function deleteAllProducts() {
-    if (!window.confirm('PERINGATAN: Hapus SEMUA produk dari database panel? Produk yang memiliki riwayat transaksi akan dipertahankan agar histori tetap aman. Tindakan ini tidak dapat dibatalkan.')) return;
+    if (!window.confirm('PERINGATAN: Hapus SEMUA produk dari database panel? Produk yang memiliki riwayat transaksi atau inquiry pascabayar akan dipertahankan agar histori tetap aman. Tindakan ini tidak dapat dibatalkan.')) return;
     setBulkBusy(true); setMessage('');
     try {
       const result = await request('/api/products', { method: 'DELETE' });
       await refresh();
-      setMessage('Hapus semua selesai: ' + Number(result.deleted || 0) + ' produk dihapus; ' + Number(result.protected || 0) + ' produk dipertahankan karena memiliki riwayat transaksi.');
+      setMessage('Hapus semua selesai: ' + Number(result.deleted || 0) + ' produk dihapus; ' + Number(result.protected || 0) + ' produk dipertahankan karena masih memiliki transaksi atau inquiry pascabayar.');
     } catch (e: any) { setMessage(e.message); }
     finally { setBulkBusy(false); }
   }
