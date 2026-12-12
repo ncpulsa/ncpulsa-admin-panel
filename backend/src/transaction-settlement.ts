@@ -1,4 +1,5 @@
 import { sendTransactionPush } from './firebase-push';
+import { fixedReferralCommissionAmount, parseFixedReferralCommissionAmounts, REFERRAL_MIN_PURCHASE } from './referral-commission';
 
 function jakartaDay(date: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
@@ -21,6 +22,21 @@ export async function settleTransaction(
   env?: import('./types').Env
 ): Promise<boolean> {
   const now = new Date().toISOString();
+  let commissionAmount = 0;
+  if (status === 'success') {
+    const referralContext = await db.prepare(
+      'SELECT referrer.level referrer_level,t.selling_price FROM transactions t JOIN users owner ON owner.id=t.user_id LEFT JOIN users referrer ON referrer.id=owner.upline_id WHERE t.id=? AND owner.upline_id IS NOT NULL'
+    ).bind(transactionId).first<{ referrer_level: string | null; selling_price: number }>();
+    const settingsRow = await db.prepare(
+      'SELECT config_json FROM provider_settings WHERE provider=? AND mode=?'
+    ).bind('referral_commission', 'fixed_amounts').first<{ config_json: string | null }>();
+    const amounts = parseFixedReferralCommissionAmounts(settingsRow?.config_json || null);
+    commissionAmount = fixedReferralCommissionAmount(
+      referralContext?.referrer_level,
+      Number(referralContext?.selling_price || 0),
+      amounts
+    );
+  }
   const result = await db.batch([
     db.prepare('UPDATE transactions SET status=?,serial_number=?,provider_message=?,updated_at=? WHERE id=? AND status="pending"')
       .bind(status, serialNumber, message.slice(0, 1000), now, transactionId),
@@ -34,8 +50,8 @@ export async function settleTransaction(
       .bind(transactionId, now, transactionId, status, transactionId, now, transactionId),
     db.prepare('INSERT OR IGNORE INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,user_id,selling_price,"credit","transaction_refund",?,"Refund transaksi provider gagal",? FROM transactions WHERE id=? AND status="failed" AND updated_at=? AND NOT EXISTS(SELECT 1 FROM wallet_ledger WHERE reference_type="transaction_refund" AND reference_id=?) AND changes()=1')
       .bind(crypto.randomUUID(), transactionId, now, transactionId, now, transactionId),
-    db.prepare('INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at) SELECT ?,u.upline_id,t.id,CAST(t.profit*COALESCE(rl.commission_rate,0)/100 AS INTEGER),"approved",? FROM transactions t JOIN users u ON u.id=t.user_id LEFT JOIN reseller_levels rl ON rl.name=(SELECT level FROM users WHERE id=u.upline_id) WHERE t.id=? AND t.status="success" AND u.upline_id IS NOT NULL')
-      .bind(crypto.randomUUID(), now, transactionId)
+    db.prepare('INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at) SELECT ?,u.upline_id,t.id,?,"approved",? FROM transactions t JOIN users u ON u.id=t.user_id WHERE t.id=? AND t.status="success" AND t.selling_price>=? AND u.upline_id IS NOT NULL AND ? > 0 AND EXISTS(SELECT 1 FROM transaction_status_history h WHERE h.transaction_id=t.id AND h.new_status="success" AND h.created_at=?)')
+      .bind(crypto.randomUUID(), commissionAmount, now, transactionId, REFERRAL_MIN_PURCHASE, commissionAmount, now)
   ]);
   const changed = Number(result[0]?.meta?.changes || 0) === 1;
   if (changed && env) {
