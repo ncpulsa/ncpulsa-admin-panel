@@ -236,9 +236,10 @@ for(const resource of resources){
     ORDER BY p.created_at DESC LIMIT ? OFFSET ?`).bind(limit,offset).all();
    return c.json({items:rows.results,limit,offset});
   }
-  const select=resource==='users'?'u.id,u.username,u.email,u.phone,u.name,u.level,u.status,u.upline_id,u.created_at,u.updated_at,COALESCE(w.balance,0) balance':'*';
-  const source=resource==='users'?'users u LEFT JOIN wallets w ON w.user_id=u.id':resource;
-  const rows=await c.env.DB.prepare('SELECT '+select+' FROM '+source+' ORDER BY created_at DESC LIMIT ? OFFSET ?').bind(limit,offset).all();
+  const select=resource==='users'?'u.id,u.username,u.email,u.phone,u.name,u.level,u.status,u.upline_id,u.created_at,u.updated_at,COALESCE(w.balance,0) balance':resource==='deposits'?'d.*,u.username':'*';
+  const source=resource==='users'?'users u LEFT JOIN wallets w ON w.user_id=u.id':resource==='deposits'?'deposits d LEFT JOIN users u ON u.id=d.user_id':resource;
+  const orderBy=resource==='deposits'?'d.created_at':'created_at';
+  const rows=await c.env.DB.prepare('SELECT '+select+' FROM '+source+' ORDER BY '+orderBy+' DESC LIMIT ? OFFSET ?').bind(limit,offset).all();
   return c.json({items:rows.results,limit,offset});
  });
 }
