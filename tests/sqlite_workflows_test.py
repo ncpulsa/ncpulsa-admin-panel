@@ -218,7 +218,6 @@ class WorkflowTests(unittest.TestCase):
                  WHERE t.id=? AND t.status='success' AND t.selling_price>=? AND u.upline_id IS NOT NULL
                    AND ? > 0 AND EXISTS(SELECT 1 FROM transaction_status_history h
                      WHERE h.transaction_id=t.id AND h.new_status='success' AND h.created_at=?)"""
-        args=('commission-ok','u2',2000,now,'tx-referral-ok',5000,2000,now)
         self.db.execute(sql,('commission-ok',2000,now,'tx-referral-ok',5000,2000,now))
         self.db.execute(sql,('commission-duplicate',2000,now,'tx-referral-ok',5000,2000,now))
         self.db.execute(sql,('commission-small',2000,now,'tx-referral-small',5000,2000,now))
