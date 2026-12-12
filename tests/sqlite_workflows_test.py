@@ -236,10 +236,21 @@ class WorkflowTests(unittest.TestCase):
             "INSERT INTO commissions(id,user_id,transaction_id,amount,status,created_at) VALUES('commission-u2','u2','tx-commission-u2',1500,'approved',?)",
             (now,)
         )
+        # Legacy manual requests remain archived and must not reduce the new referral balance.
+        self.db.execute(
+            "INSERT INTO commission_withdrawals(id,user_id,amount,status,created_at) VALUES('legacy-pending','u2',700,'pending',?)",
+            (now,)
+        )
+        self.db.execute(
+            "INSERT INTO commission_withdrawals(id,user_id,amount,status,created_at) VALUES('legacy-approved','u2',200,'approved',?)",
+            (now,)
+        )
         insert_exchange = """INSERT OR IGNORE INTO commission_withdrawals(id,user_id,amount,status,created_at,reviewed_at)
           SELECT ?,?,?, 'paid',?,? WHERE ? <=
             (SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status='approved') -
-            (SELECT COALESCE(SUM(amount),0) FROM commission_withdrawals WHERE user_id=? AND status<>'rejected')
+            (SELECT COALESCE(SUM(w.amount),0) FROM commission_withdrawals w
+              WHERE w.user_id=? AND w.status='paid'
+              AND EXISTS(SELECT 1 FROM wallet_ledger wl WHERE wl.reference_type='commission_exchange' AND wl.reference_id=w.id))
           AND ? >= 500 AND EXISTS(SELECT 1 FROM wallets WHERE user_id=?)"""
         def exchange(request_id, amount):
             self.db.execute(insert_exchange,(request_id,'u2',amount,now,now,amount,'u2','u2',amount,'u2'))
@@ -262,7 +273,12 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.db.execute(
             "SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id='u2' AND status='approved'"
         ).fetchone()[0] - self.db.execute(
-            "SELECT COALESCE(SUM(amount),0) FROM commission_withdrawals WHERE user_id='u2' AND status<>'rejected'"
+            """SELECT COALESCE(SUM(w.amount),0) FROM commission_withdrawals w
+               WHERE w.user_id='u2' AND w.status='paid'
+               AND EXISTS(SELECT 1 FROM wallet_ledger wl WHERE wl.reference_type='commission_exchange' AND wl.reference_id=w.id)"""
         ).fetchone()[0],500)
+        self.assertEqual(self.db.execute(
+            "SELECT COUNT(*) FROM commission_withdrawals WHERE user_id='u2' AND id LIKE 'legacy-%'"
+        ).fetchone()[0],2)
 
 if __name__=='__main__': unittest.main(verbosity=2)

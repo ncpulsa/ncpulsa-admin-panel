@@ -50,21 +50,6 @@ export default function ResellerCommissionPanel({ request }: Props) {
     finally { setSaving(null); }
   }
 
-  async function decideWithdrawal(row: Row, decision: 'approved' | 'rejected' | 'paid') {
-    const label = decision === 'approved' ? 'setujui' : decision === 'rejected' ? 'tolak' : 'tandai sudah dibayar';
-    const note = window.prompt('Catatan admin (opsional) untuk ' + label + ' penarikan ' + rupiah(row.amount) + ':');
-    if (note === null) return;
-    setSaving(row.id); setError(''); setMessage('');
-    try {
-      await request('/api/commissions/withdrawals/' + encodeURIComponent(row.id) + '/decision', {
-        method: 'POST', body: JSON.stringify({ decision, note })
-      });
-      setMessage('Penarikan berhasil diperbarui: ' + (decision === 'paid' ? 'dibayar' : decision === 'approved' ? 'disetujui' : 'ditolak') + '.');
-      await refresh();
-    } catch (e: any) { setError(e.message || 'Gagal memproses penarikan.'); }
-    finally { setSaving(null); }
-  }
-
   const filter = (rows: Row[]) => (rows || []).filter(row => JSON.stringify(row).toLowerCase().includes(search.toLowerCase()));
   const summary = data?.summary || {};
   return <div>
@@ -109,11 +94,8 @@ export default function ResellerCommissionPanel({ request }: Props) {
       <Rows rows={filter(data?.items || [])} columns={[['created_at','Tanggal'],['username','Penerima'],['user_level','Level'],['provider_ref','Ref transaksi'],['product_name','Produk'],['amount','Nominal'],['status','Status']]} moneyColumns={['amount']}/>
     </div>
     <div className="panel" style={{ marginTop: 18 }}>
-      <div className="panel-head"><div><h3>Riwayat penukaran komisi</h3><p className="muted tiny">Penukaran baru langsung masuk ke wallet member. Pengajuan lama tetap dapat diproses admin seperti biasa.</p></div><span className="pill">{data?.withdrawals?.filter((x: Row) => x.status === 'pending').length || 0} menunggu</span></div>
-      <Rows rows={filter(data?.withdrawals || [])} columns={[['created_at','Tanggal'],['username','Member'],['phone','Nomor HP'],['amount','Nominal'],['status','Status'],['admin_note','Catatan']]} moneyColumns={['amount']} actions={(row: Row) => <div className="heading-actions" style={{ gap: 6, flexWrap: 'wrap' }}>
-        {row.status === 'pending' && <><button className="mini-action approve" disabled={!!saving} onClick={() => decideWithdrawal(row,'approved')}>Setujui</button><button className="mini-action reject" disabled={!!saving} onClick={() => decideWithdrawal(row,'rejected')}>Tolak</button></>}
-        {row.status === 'approved' && <button className="mini-action approve" disabled={!!saving} onClick={() => decideWithdrawal(row,'paid')}>Tandai dibayar</button>}
-      </div>}/>
+      <div className="panel-head"><div><h3>Riwayat penukaran ke saldo utama</h3><p className="muted tiny">Penukaran yang berhasil langsung dikreditkan ke wallet member. Tidak memerlukan persetujuan admin.</p></div><span className="pill">{data?.exchanges?.length || 0} penukaran</span></div>
+      <Rows rows={filter(data?.exchanges || [])} columns={ [['created_at','Tanggal'],['username','Member'],['phone','Nomor HP'],['amount','Nominal'],['status','Status']] } moneyColumns={['amount']}/>
     </div>
     {error && <div className="alert error" style={{ marginTop: 14 }}>{error}</div>}
     {message && <div className="alert success" style={{ marginTop: 14 }}>{message}</div>}
