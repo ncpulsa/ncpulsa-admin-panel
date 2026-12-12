@@ -418,7 +418,22 @@ routes.get('/referral', async c => {
   });
 });
 
+// Keep the previous manual-withdrawal endpoint compatible with already-installed APK versions.
 routes.post('/referral/withdrawals', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const body = await c.req.json<any>().catch(() => ({}));
+  const amount = Math.trunc(Number(body.amount));
+  if (!Number.isSafeInteger(amount) || amount < 10000) return c.json({ error: 'Minimal penarikan komisi Rp10.000.' }, 400);
+  const id = crypto.randomUUID(), now = new Date().toISOString();
+  const created = await c.env.DB.prepare('INSERT INTO commission_withdrawals(id,user_id,amount,status,created_at) SELECT ?,?,?,\"pending\",? WHERE ? <= (SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status=\"approved\") - (SELECT COALESCE(SUM(amount),0) FROM commission_withdrawals WHERE user_id=? AND status<>\"rejected\")')
+    .bind(id, member.id, amount, now, amount, member.id, member.id).run();
+  if (!created.meta.changes) return c.json({ error: 'Saldo komisi tidak mencukupi atau permintaan tidak dapat dibuat.' }, 409);
+  return c.json({ id, status: 'pending' }, 201);
+});
+
+// New member clients use this idempotent endpoint to exchange commission directly into the main wallet.
+routes.post('/referral/exchange', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
   const body = await c.req.json<any>().catch(() => ({}));
