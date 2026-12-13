@@ -437,6 +437,7 @@ app.get('/api/commissions',async c=>{
  return c.json({summary:{commission_count:Number(totals?.total||0),approved_amount:Number(totals?.approved_amount||0),pending_amount:Number(totals?.pending_amount||0),reseller_count:Number(totals?.reseller_count||0)},items:commissions.results||[],exchanges:exchanges.results||[],resellers:resellers.results||[],commission_settings:commissionSettings,minimum_purchase:5000,minimum_exchange:500,limit});
 });
 app.put('/api/commissions/settings',async c=>{
+ if(c.get('admin')?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengatur nominal komisi.'},403);
  const b=await c.req.json<any>().catch(()=>({}));
  const amounts={user:Number(b.user),agen:Number(b.agen),reseller:Number(b.reseller)};
  if(Object.values(amounts).some(value=>!Number.isSafeInteger(value)||value<0||value>1000000000))return c.json({error:'Nominal komisi setiap level harus bilangan bulat antara Rp0 dan Rp1.000.000.000.'},400);
