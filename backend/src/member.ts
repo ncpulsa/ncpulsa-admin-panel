@@ -397,7 +397,19 @@ routes.get('/referral', async c => {
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
   const [downlines, totals, exchanges, commissionRows] = await Promise.all([
     c.env.DB.prepare('SELECT id,username,name,level,created_at FROM users WHERE upline_id=? ORDER BY created_at DESC LIMIT 100').bind(member.id).all<any>(),
-    c.env.DB.prepare('SELECT (SELECT COUNT(*) FROM users WHERE upline_id=?) downline_count,(SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status="approved") commission_total,(SELECT COALESCE(SUM(w.amount),0) FROM commission_withdrawals w WHERE w.user_id=? AND w.status="paid" AND EXISTS(SELECT 1 FROM wallet_ledger wl WHERE wl.reference_type="commission_exchange" AND wl.reference_id=w.id)) exchange_total').bind(member.id,member.id,member.id).first<any>(),
+    c.env.DB.prepare(`SELECT
+      (SELECT COUNT(*) FROM users WHERE upline_id=?) downline_count,
+      (SELECT COALESCE(SUM(CASE WHEN cl.amount>0 THEN cl.amount ELSE 0 END),0) FROM commission_ledger cl WHERE cl.user_id=?)
+      + (SELECT COALESCE(SUM(cm.amount),0) FROM commissions cm
+         WHERE cm.user_id=? AND cm.status='approved'
+           AND NOT EXISTS (SELECT 1 FROM commission_ledger cl WHERE cl.user_id=cm.user_id AND cl.entry_type='earned' AND cl.reference_type='transaction' AND cl.reference_id=cm.transaction_id)
+        ) commission_total,
+      (SELECT COALESCE(-SUM(CASE WHEN cl.amount<0 THEN cl.amount ELSE 0 END),0) FROM commission_ledger cl WHERE cl.user_id=?)
+      + (SELECT COALESCE(SUM(w.amount),0) FROM commission_withdrawals w
+         WHERE w.user_id=? AND w.status='paid'
+           AND EXISTS(SELECT 1 FROM wallet_ledger wl WHERE wl.reference_type='commission_exchange' AND wl.reference_id=w.id)
+           AND NOT EXISTS(SELECT 1 FROM commission_ledger cl WHERE cl.idempotency_key='redeemed:'||w.id)
+        ) exchange_total`).bind(member.id,member.id,member.id,member.id,member.id).first<any>(),
     c.env.DB.prepare('SELECT w.id,w.amount,w.status,w.created_at FROM commission_withdrawals w WHERE w.user_id=? AND w.status="paid" AND EXISTS(SELECT 1 FROM wallet_ledger wl WHERE wl.reference_type="commission_exchange" AND wl.reference_id=w.id) ORDER BY w.created_at DESC LIMIT 30').bind(member.id).all<any>(),
     c.env.DB.prepare('SELECT cm.id,cm.amount,cm.status,cm.created_at,t.destination,p.name product_name FROM commissions cm LEFT JOIN transactions t ON t.id=cm.transaction_id LEFT JOIN products p ON p.id=t.product_id WHERE cm.user_id=? ORDER BY cm.created_at DESC LIMIT 30').bind(member.id).all<any>()
   ]);
@@ -457,16 +469,23 @@ routes.post('/referral/exchange', async c => {
   const now = new Date().toISOString();
   await c.env.DB.batch([
     c.env.DB.prepare(`INSERT OR IGNORE INTO commission_withdrawals(id,user_id,amount,status,created_at,reviewed_at)
-      SELECT ?,?,?,\"paid\",?,? WHERE ? <=
-        (SELECT COALESCE(SUM(amount),0) FROM commissions WHERE user_id=? AND status=\"approved\") -
-        (SELECT COALESCE(SUM(w.amount),0) FROM commission_withdrawals w WHERE w.user_id=? AND w.status=\"paid\" AND EXISTS(SELECT 1 FROM wallet_ledger wl WHERE wl.reference_type=\"commission_exchange\" AND wl.reference_id=w.id))
-      AND ? >= ? AND EXISTS(SELECT 1 FROM wallets WHERE user_id=?)`)
-      .bind(requestId, member.id, amount, now, now, amount, member.id, member.id, amount, REFERRAL_MIN_EXCHANGE, member.id),
+      SELECT ?,?,?,\"paid\",?,? WHERE ? <= (
+        COALESCE((SELECT SUM(cl.amount) FROM commission_ledger cl WHERE cl.user_id=?),0)
+        + COALESCE((SELECT SUM(cm.amount) FROM commissions cm WHERE cm.user_id=? AND cm.status='approved'
+          AND NOT EXISTS (SELECT 1 FROM commission_ledger cl WHERE cl.user_id=cm.user_id AND cl.entry_type='earned' AND cl.reference_type='transaction' AND cl.reference_id=cm.transaction_id)),0)
+        - COALESCE((SELECT SUM(w.amount) FROM commission_withdrawals w WHERE w.user_id=? AND w.status='paid'
+          AND EXISTS(SELECT 1 FROM wallet_ledger wl WHERE wl.reference_type='commission_exchange' AND wl.reference_id=w.id)
+          AND NOT EXISTS(SELECT 1 FROM commission_ledger cl WHERE cl.idempotency_key='redeemed:'||w.id)),0)
+      ) AND ? >= ? AND EXISTS(SELECT 1 FROM wallets WHERE user_id=?)`)
+      .bind(requestId, member.id, amount, now, now, amount, member.id, member.id, member.id, amount, REFERRAL_MIN_EXCHANGE, member.id),
     c.env.DB.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=? AND changes()=1')
       .bind(amount, now, member.id),
     c.env.DB.prepare(`INSERT OR IGNORE INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at)
       SELECT ?,?,?,"credit","commission_exchange",?,"Penukaran komisi referral ke saldo utama",? WHERE changes()=1`)
-      .bind(crypto.randomUUID(), member.id, amount, requestId, now)
+      .bind(crypto.randomUUID(), member.id, amount, requestId, now),
+    c.env.DB.prepare(`INSERT OR IGNORE INTO commission_ledger(id,user_id,entry_type,amount,reference_type,reference_id,idempotency_key,note,created_at)
+      SELECT ?,?,'redeemed',?,'commission_exchange',?,'redeemed:'||?,'Penukaran komisi ke saldo utama',? WHERE changes()=1`)
+      .bind(crypto.randomUUID(), member.id, -amount, requestId, requestId, now)
   ]);
 
   const exchange = await c.env.DB.prepare(
