@@ -10,6 +10,7 @@ import whatsappRoutes from './whatsapp';import googleDriveRoutes from './google-
 import {refreshDigiflazzProductHealth} from './product-health';
 import {cleanupExpiredTransactionHistory} from './history-cleanup';
 import {normalizeCustomerServiceNumber,isApkCompatibleCustomerServiceNumber} from './customer-service-number';
+import {DEFAULT_FIXED_REFERRAL_COMMISSION_AMOUNTS} from './referral-commission';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token' ,'X-Callback-Secret','X-Hub-Signature']}));
 app.use('/api/*',async(c,next)=>{if(['POST','PUT','PATCH','DELETE'].includes(c.req.method)){const path=new URL(c.req.url).pathname,origin=c.req.header('Origin');const externalCallback=path==='/api/auth/bootstrap'||path==='/api/provider/digiflazz/webhook';if(path.startsWith('/api/member/'))return next();if(!externalCallback&&!isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS))return c.json({error:'Origin tidak diizinkan atau tidak tersedia'},403);}await next();});
@@ -425,8 +426,8 @@ app.get('/api/commissions',async c=>{
   c.env.DB.prepare('SELECT COUNT(*) total,COALESCE(SUM(CASE WHEN status="approved" THEN amount ELSE 0 END),0) approved_amount,COALESCE(SUM(CASE WHEN status="pending" THEN amount ELSE 0 END),0) pending_amount,(SELECT COUNT(DISTINCT upline_id) FROM users WHERE upline_id IS NOT NULL) reseller_count FROM commissions').first<any>(),
   c.env.DB.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?').bind('referral_commission','fixed_amounts').first<any>()
  ]);
- let commissionSettings={user:0,agen:0,reseller:0};
- try{const parsed=JSON.parse(String(commissionSettingsRow?.config_json||'{}'));for(const key of ['user','agen','reseller']){const value=Number(parsed?.[key]??0);commissionSettings[key as keyof typeof commissionSettings]=Number.isSafeInteger(value)&&value>=0?value:0;}}catch{}
+ let commissionSettings={...DEFAULT_FIXED_REFERRAL_COMMISSION_AMOUNTS};
+ try{const parsed=JSON.parse(String(commissionSettingsRow?.config_json||'{}'));for(const key of ['user','agen','reseller'] as const){if(parsed?.[key]===undefined)continue;const value=Number(parsed[key]);commissionSettings[key]=Number.isSafeInteger(value)&&value>=0?value:DEFAULT_FIXED_REFERRAL_COMMISSION_AMOUNTS[key];}}catch{}
  return c.json({summary:{commission_count:Number(totals?.total||0),approved_amount:Number(totals?.approved_amount||0),pending_amount:Number(totals?.pending_amount||0),reseller_count:Number(totals?.reseller_count||0)},items:commissions.results||[],exchanges:exchanges.results||[],resellers:resellers.results||[],commission_settings:commissionSettings,minimum_purchase:5000,minimum_exchange:500,limit});
 });
 app.put('/api/commissions/settings',async c=>{
