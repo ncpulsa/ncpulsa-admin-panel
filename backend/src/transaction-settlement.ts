@@ -51,7 +51,13 @@ export async function settleTransaction(
     db.prepare('INSERT OR IGNORE INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,user_id,selling_price,"credit","transaction_refund",?,"Refund transaksi provider gagal",? FROM transactions WHERE id=? AND status="failed" AND updated_at=? AND NOT EXISTS(SELECT 1 FROM wallet_ledger WHERE reference_type="transaction_refund" AND reference_id=?) AND changes()=1')
       .bind(crypto.randomUUID(), transactionId, now, transactionId, now, transactionId),
     db.prepare('INSERT OR IGNORE INTO commissions(id,user_id,transaction_id,amount,status,created_at) SELECT ?,u.upline_id,t.id,?,"approved",? FROM transactions t JOIN users u ON u.id=t.user_id WHERE t.id=? AND t.status="success" AND t.selling_price>=? AND u.upline_id IS NOT NULL AND ? > 0 AND EXISTS(SELECT 1 FROM transaction_status_history h WHERE h.transaction_id=t.id AND h.new_status="success" AND h.created_at=?)')
-      .bind(crypto.randomUUID(), commissionAmount, now, transactionId, REFERRAL_MIN_PURCHASE, commissionAmount, now)
+      .bind(crypto.randomUUID(), commissionAmount, now, transactionId, REFERRAL_MIN_PURCHASE, commissionAmount, now),
+    db.prepare(`INSERT OR IGNORE INTO commission_ledger(id,user_id,entry_type,amount,reference_type,reference_id,idempotency_key,note,created_at)
+      SELECT ?,cm.user_id,'earned',cm.amount,'transaction',cm.transaction_id,
+        'earned:'||cm.transaction_id||':'||cm.user_id,'Komisi referral transaksi berhasil',?
+      FROM commissions cm JOIN transactions t ON t.id=cm.transaction_id
+      WHERE cm.transaction_id=? AND cm.status='approved' AND cm.amount>0 AND t.status='success' AND changes()=1`)
+      .bind(crypto.randomUUID(), now, transactionId)
   ]);
   const changed = Number(result[0]?.meta?.changes || 0) === 1;
   if (changed && env) {

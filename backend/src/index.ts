@@ -421,8 +421,15 @@ app.get('/api/commissions',async c=>{
  const [commissions,exchanges,resellers,totals,commissionSettingsRow]=await Promise.all([
   c.env.DB.prepare('SELECT cm.id,cm.user_id,u.username,u.name user_name,u.level user_level,cm.transaction_id,t.provider_ref,t.destination,p.name product_name,cm.amount,cm.status,cm.created_at FROM commissions cm JOIN users u ON u.id=cm.user_id LEFT JOIN transactions t ON t.id=cm.transaction_id LEFT JOIN products p ON p.id=t.product_id ORDER BY cm.created_at DESC LIMIT ?').bind(limit).all<any>(),
   c.env.DB.prepare('SELECT w.id,w.user_id,u.username,u.name user_name,u.phone,w.amount,w.status,w.created_at FROM commission_withdrawals w JOIN users u ON u.id=w.user_id WHERE w.status="paid" AND EXISTS(SELECT 1 FROM wallet_ledger wl WHERE wl.reference_type="commission_exchange" AND wl.reference_id=w.id) ORDER BY w.created_at DESC LIMIT ?').bind(limit).all<any>(),
-  c.env.DB.prepare('SELECT u.id,u.username,u.name,u.phone,u.level,u.status,u.upline_id,u.created_at,(SELECT COUNT(*) FROM users d WHERE d.upline_id=u.id) downline_count,(SELECT COALESCE(SUM(cm.amount),0) FROM commissions cm WHERE cm.user_id=u.id AND cm.status="approved") commission_total FROM users u WHERE u.level IN ("reseller","agen","user") AND EXISTS(SELECT 1 FROM users d WHERE d.upline_id=u.id) ORDER BY u.created_at DESC LIMIT ?').bind(limit).all<any>(),
-  c.env.DB.prepare('SELECT COUNT(*) total,COALESCE(SUM(CASE WHEN status="approved" THEN amount ELSE 0 END),0) approved_amount,COALESCE(SUM(CASE WHEN status="pending" THEN amount ELSE 0 END),0) pending_amount,(SELECT COUNT(DISTINCT upline_id) FROM users WHERE upline_id IS NOT NULL) reseller_count FROM commissions').first<any>(),
+  c.env.DB.prepare('SELECT u.id,u.username,u.name,u.phone,u.level,u.status,u.upline_id,u.created_at,(SELECT COUNT(*) FROM users d WHERE d.upline_id=u.id) downline_count,(SELECT COALESCE(SUM(CASE WHEN cl.amount>0 THEN cl.amount ELSE 0 END),0) FROM commission_ledger cl WHERE cl.user_id=u.id)+(SELECT COALESCE(SUM(cm.amount),0) FROM commissions cm WHERE cm.user_id=u.id AND cm.status="approved" AND NOT EXISTS(SELECT 1 FROM commission_ledger cl WHERE cl.user_id=cm.user_id AND cl.entry_type="earned" AND cl.reference_type="transaction" AND cl.reference_id=cm.transaction_id)) commission_total FROM users u WHERE u.level IN ("reseller","agen","user") AND EXISTS(SELECT 1 FROM users d WHERE d.upline_id=u.id) ORDER BY u.created_at DESC LIMIT ?').bind(limit).all<any>(),
+  c.env.DB.prepare(`SELECT
+    (SELECT COUNT(*) FROM commissions) total,
+    (SELECT COALESCE(SUM(CASE WHEN cl.amount>0 THEN cl.amount ELSE 0 END),0) FROM commission_ledger cl)
+      + (SELECT COALESCE(SUM(cm.amount),0) FROM commissions cm WHERE cm.status='approved'
+         AND NOT EXISTS(SELECT 1 FROM commission_ledger cl WHERE cl.user_id=cm.user_id AND cl.entry_type='earned' AND cl.reference_type='transaction' AND cl.reference_id=cm.transaction_id)
+        ) approved_amount,
+    (SELECT COALESCE(SUM(CASE WHEN status='pending' THEN amount ELSE 0 END),0) FROM commissions) pending_amount,
+    (SELECT COUNT(DISTINCT upline_id) FROM users WHERE upline_id IS NOT NULL) reseller_count`).first<any>(),
   c.env.DB.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?').bind('referral_commission','fixed_amounts').first<any>()
  ]);
  let commissionSettings={user:0,agen:0,reseller:0};
@@ -430,6 +437,7 @@ app.get('/api/commissions',async c=>{
  return c.json({summary:{commission_count:Number(totals?.total||0),approved_amount:Number(totals?.approved_amount||0),pending_amount:Number(totals?.pending_amount||0),reseller_count:Number(totals?.reseller_count||0)},items:commissions.results||[],exchanges:exchanges.results||[],resellers:resellers.results||[],commission_settings:commissionSettings,minimum_purchase:5000,minimum_exchange:500,limit});
 });
 app.put('/api/commissions/settings',async c=>{
+ if(c.get('admin')?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengatur nominal komisi.'},403);
  const b=await c.req.json<any>().catch(()=>({}));
  const amounts={user:Number(b.user),agen:Number(b.agen),reseller:Number(b.reseller)};
  if(Object.values(amounts).some(value=>!Number.isSafeInteger(value)||value<0||value>1000000000))return c.json({error:'Nominal komisi setiap level harus bilangan bulat antara Rp0 dan Rp1.000.000.000.'},400);
