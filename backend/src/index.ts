@@ -426,7 +426,7 @@ app.get('/api/commissions',async c=>{
   c.env.DB.prepare('SELECT COUNT(*) total,COALESCE(SUM(CASE WHEN status="approved" THEN amount ELSE 0 END),0) approved_amount,COALESCE(SUM(CASE WHEN status="pending" THEN amount ELSE 0 END),0) pending_amount,(SELECT COUNT(DISTINCT upline_id) FROM users WHERE upline_id IS NOT NULL) reseller_count FROM commissions').first<any>(),
   c.env.DB.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?').bind('referral_commission','fixed_amounts').first<any>()
  ]);
- let commissionSettings={...DEFAULT_FIXED_REFERRAL_COMMISSION_AMOUNTS};
+ let commissionSettings: { user: number; agen: number; reseller: number } = { ...DEFAULT_FIXED_REFERRAL_COMMISSION_AMOUNTS };
  try{const parsed=JSON.parse(String(commissionSettingsRow?.config_json||'{}'));for(const key of ['user','agen','reseller'] as const){if(parsed?.[key]===undefined)continue;const value=Number(parsed[key]);commissionSettings[key]=Number.isSafeInteger(value)&&value>=0?value:DEFAULT_FIXED_REFERRAL_COMMISSION_AMOUNTS[key];}}catch{}
  return c.json({summary:{commission_count:Number(totals?.total||0),approved_amount:Number(totals?.approved_amount||0),pending_amount:Number(totals?.pending_amount||0),reseller_count:Number(totals?.reseller_count||0)},items:commissions.results||[],exchanges:exchanges.results||[],resellers:resellers.results||[],commission_settings:commissionSettings,minimum_purchase:5000,minimum_exchange:500,limit});
 });
