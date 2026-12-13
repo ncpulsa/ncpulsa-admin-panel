@@ -1,5 +1,6 @@
 export const REFERRAL_MIN_PURCHASE = 5000;
 export const REFERRAL_MIN_EXCHANGE = 500;
+export const DEFAULT_FIXED_REFERRAL_COMMISSION_AMOUNTS = { user: 1, agen: 2, reseller: 3 } as const;
 
 export type FixedReferralCommissionAmounts = {
   user: number;
@@ -16,8 +17,9 @@ export function parseFixedReferralCommissionAmounts(value: unknown): FixedReferr
   }
   const source = parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : {};
   const amount = (level: typeof LEVELS[number]) => {
-    const candidate = Number(source[level] ?? 0);
-    return Number.isSafeInteger(candidate) && candidate >= 0 ? candidate : 0;
+    if (source[level] === undefined) return DEFAULT_FIXED_REFERRAL_COMMISSION_AMOUNTS[level];
+    const candidate = Number(source[level]);
+    return Number.isSafeInteger(candidate) && candidate >= 0 ? candidate : DEFAULT_FIXED_REFERRAL_COMMISSION_AMOUNTS[level];
   };
   return { user: amount('user'), agen: amount('agen'), reseller: amount('reseller') };
 }
