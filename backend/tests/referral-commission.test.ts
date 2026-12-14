@@ -27,12 +27,12 @@ describe('fixed referral commission rules', () => {
     expect(fixedReferralCommissionAmount('user', 10000.5, amounts)).toBe(0);
   });
 
-  it('normalizes stored settings and safely defaults missing or invalid values to zero', () => {
+  it('normalizes stored settings and defaults malformed settings to the standard amounts', () => {
     expect(parseFixedReferralCommissionAmounts('{"user":500,"agen":1250,"reseller":2500}'))
       .toEqual({ user: 500, agen: 1250, reseller: 2500 });
     expect(parseFixedReferralCommissionAmounts({ user: -1, agen: '1.5', reseller: 900 }))
       .toEqual({ user: 0, agen: 0, reseller: 900 });
-    expect(parseFixedReferralCommissionAmounts('{broken')).toEqual({ user: 0, agen: 0, reseller: 0 });
+    expect(parseFixedReferralCommissionAmounts('{broken')).toEqual({ user: 1, agen: 2, reseller: 3 });
   });
 
   it('sets the minimum exchange amount to Rp500', () => {
