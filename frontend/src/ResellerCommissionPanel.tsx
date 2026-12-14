@@ -12,7 +12,7 @@ export default function ResellerCommissionPanel({ request }: Props) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
-  const [amounts, setAmounts] = useState({ user: '0', agen: '0', reseller: '0' });
+  const [amounts, setAmounts] = useState({ user: '1', agen: '2', reseller: '3' });
 
   async function refresh() {
     setLoading(true); setError('');
@@ -20,9 +20,9 @@ export default function ResellerCommissionPanel({ request }: Props) {
       const next = await request('/api/commissions?limit=200');
       setData(next);
       setAmounts({
-        user: String(next?.commission_settings?.user ?? 0),
-        agen: String(next?.commission_settings?.agen ?? 0),
-        reseller: String(next?.commission_settings?.reseller ?? 0)
+        user: String(next?.commission_settings?.user ?? 1),
+        agen: String(next?.commission_settings?.agen ?? 2),
+        reseller: String(next?.commission_settings?.reseller ?? 3)
       });
     } catch (e: any) { setError(e.message || 'Gagal memuat data reseller dan komisi.'); }
     finally { setLoading(false); }

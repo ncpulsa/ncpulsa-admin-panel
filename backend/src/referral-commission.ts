@@ -8,6 +8,7 @@ export type FixedReferralCommissionAmounts = {
 };
 
 const LEVELS = ['user', 'agen', 'reseller'] as const;
+const DEFAULT_AMOUNTS: FixedReferralCommissionAmounts = { user: 1, agen: 2, reseller: 3 };
 
 export function parseFixedReferralCommissionAmounts(value: unknown): FixedReferralCommissionAmounts {
   let parsed = value;
@@ -16,7 +17,7 @@ export function parseFixedReferralCommissionAmounts(value: unknown): FixedReferr
   }
   const source = parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : {};
   const amount = (level: typeof LEVELS[number]) => {
-    const candidate = Number(source[level] ?? 0);
+    const candidate = Number(source[level] ?? DEFAULT_AMOUNTS[level]);
     return Number.isSafeInteger(candidate) && candidate >= 0 ? candidate : 0;
   };
   return { user: amount('user'), agen: amount('agen'), reseller: amount('reseller') };
