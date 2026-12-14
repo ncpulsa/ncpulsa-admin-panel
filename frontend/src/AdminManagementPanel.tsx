@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 type Props = { kind: 'categories' | 'members'; request: (path: string, options?: RequestInit) => Promise<any> };
 type Row = Record<string, any>;
@@ -168,7 +169,7 @@ export default function AdminManagementPanel({ kind, request }: Props) {
           </div>
           <button className="primary" disabled={saving || !form.name.trim() || !form.slug.trim()} onClick={save}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button>
         </div>
-      : <div
+      : createPortal(<div
           role="presentation"
           onMouseDown={event => { if (event.target === event.currentTarget && !saving) setEditing(null); }}
           style={{ position: 'fixed', inset: 0, zIndex: 1300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, background: 'rgba(8, 18, 34, .68)', backdropFilter: 'blur(3px)' }}
@@ -190,7 +191,7 @@ export default function AdminManagementPanel({ kind, request }: Props) {
               <button type="button" className="primary" disabled={saving} onClick={save}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button>
             </div>
           </section>
-        </div>)}
+        </div>, document.body))}
     {passwordTarget && <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-head"><h3>Ganti Password · {passwordTarget.username}</h3><button className="mini-action" onClick={() => setPasswordTarget(null)}>Tutup</button></div>
       <label>Password baru<input type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Minimal 8 karakter"/></label>
