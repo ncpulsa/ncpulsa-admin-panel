@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { createPortal } from 'react-dom';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
 async function request(path: string, options: RequestInit = {}) {
@@ -273,8 +274,7 @@ export default function ProductPanel() {
           <label>Harga jual<input type="number" min="0" value={editForm.selling_price} onChange={e => setEditForm({ ...editForm, selling_price: e.target.value })}/></label>
           <label>Mode harga<select value={editForm.pricing_mode} onChange={e => setEditForm({ ...editForm, pricing_mode: e.target.value })}><option value="automatic">Otomatis</option><option value="manual">Manual</option></select></label>
           <label>Status<select value={editForm.status} onChange={e => setEditForm({ ...editForm, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
-          <label className="checkbox-label"><input type="checkbox" checked={editForm.requires_identity_verification} onChange={e => setEditForm({ ...editForm, requires_identity_verification: e.target.checked })}/> Wajib verifikasi identitas sebelum membeli (e-wallet)</label>
-          <p className="muted tiny">Aktifkan hanya pada produk e-wallet yang harus dibeli setelah identitas member disetujui. Jika tidak dicentang, produk tidak memiliki syarat verifikasi tambahan.</p>
+          <label className="checkbox-label"><input type="checkbox" checked={editForm.requires_identity_verification} onChange={e => setEditForm({ ...editForm, requires_identity_verification: e.target.checked })}/> Wajib verifikasi identitas (khusus member Premium)</label>
         </div>
         <div className="product-modal-actions"><button className="secondary" disabled={saving} onClick={() => setEditing(null)}>Batal</button><button className="primary" disabled={saving || !editForm.name.trim()} onClick={saveEdit}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button></div>
       </section>
