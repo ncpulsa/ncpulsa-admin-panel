@@ -39,7 +39,7 @@ app.get('/api/public/catalog',async c=>{
         OR (pr.scope='category' AND pr.scope_id=p.category_id)
         OR (pr.scope='brand' AND pr.scope_id=p.brand)
         OR pr.scope='default'
-     ORDER BY CASE pr.scope WHEN 'product' THEN 1 WHEN 'category' THEN 2 WHEN 'brand' THEN 3 ELSE 4 END
+     ORDER BY CASE pr.scope WHEN 'product' THEN 1 WHEN 'category' THEN 2 WHEN 'brand' THEN 3 ELSE 4 END,pr.updated_at DESC,pr.created_at DESC,pr.id DESC
      LIMIT 1
    ),p.selling_price)) AS selling_price,
    p.product_type,p.requires_identity_verification,p.provider_stock,p.provider_unlimited_stock,cat.name category_name,cat.slug category_slug
@@ -210,7 +210,7 @@ for(const resource of resources){
          OR (pr.scope='category' AND pr.scope_id=p.category_id)
          OR (pr.scope='brand' AND lower(pr.scope_id)=lower(COALESCE(p.brand,'')))
          OR pr.scope='default'
-      ORDER BY CASE pr.scope WHEN 'product' THEN 1 WHEN 'category' THEN 2 WHEN 'brand' THEN 3 ELSE 4 END,
+      ORDER BY CASE pr.scope WHEN 'product' THEN 1 WHEN 'category' THEN 2 WHEN 'brand' THEN 3 ELSE 4 END,pr.updated_at DESC,pr.created_at DESC,pr.id DESC,
                pr.updated_at DESC,pr.created_at DESC,pr.id DESC
       LIMIT 1
     ),p.selling_price)) AS effective_selling_price,
@@ -226,7 +226,7 @@ for(const resource of resources){
          OR (pr.scope='category' AND pr.scope_id=p.category_id)
          OR (pr.scope='brand' AND lower(pr.scope_id)=lower(COALESCE(p.brand,'')))
          OR pr.scope='default'
-      ORDER BY CASE pr.scope WHEN 'product' THEN 1 WHEN 'category' THEN 2 WHEN 'brand' THEN 3 ELSE 4 END,
+      ORDER BY CASE pr.scope WHEN 'product' THEN 1 WHEN 'category' THEN 2 WHEN 'brand' THEN 3 ELSE 4 END,pr.updated_at DESC,pr.created_at DESC,pr.id DESC,
                pr.updated_at DESC,pr.created_at DESC,pr.id DESC
       LIMIT 1
     ),p.selling_price))-COALESCE(p.cost_price,0) AS effective_margin,
@@ -363,7 +363,7 @@ app.post('/api/wallet/adjust',async c=>{const b=await c.req.json<any>(),userId=S
 app.post('/api/deposits/:id/decision',async c=>{const id=c.req.param('id'),b=await c.req.json<any>();if(!['approved','rejected'].includes(b.decision))return c.json({error:'Keputusan tidak valid'},400);const dep=await c.env.DB.prepare('SELECT * FROM deposits WHERE id=?').bind(id).first<any>();if(!dep||dep.status!=='pending')return c.json({error:'Deposit tidak ditemukan atau sudah diproses'},409);if(dep.expires_at&&Date.parse(dep.expires_at)<=Date.now())return c.json({error:'Kode deposit sudah kedaluwarsa. Jangan setujui transfer ini.'},409);const now=new Date().toISOString();if(b.decision==='approved'){const ledger=crypto.randomUUID();const results=await c.env.DB.batch([c.env.DB.prepare('UPDATE deposits SET status="approved",admin_note=?,reviewed_at=?,updated_at=? WHERE id=? AND status="pending"').bind(b.note||null,now,now,id),c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) SELECT ?,?,?,? WHERE changes()=1 ON CONFLICT(user_id) DO UPDATE SET balance=wallets.balance+excluded.balance,updated_at=excluded.updated_at').bind(crypto.randomUUID(),dep.user_id,dep.amount,now),c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,"credit","deposit",?,?,? WHERE changes()=1').bind(ledger,dep.user_id,dep.amount,id,'Deposit disetujui',now)]);if(!results[0].meta.changes||!results[1].meta.changes||!results[2].meta.changes)return c.json({error:'Gagal memproses deposit; periksa wallet pengguna'},409);}else{await c.env.DB.prepare('UPDATE deposits SET status="rejected",admin_note=?,reviewed_at=? WHERE id=? AND status="pending"').bind(b.note||null,now,id).run();}await audit(c,`deposit.${b.decision}`,'deposit',id);try{const title=b.decision==='approved'?'Deposit berhasil diterima':'Deposit ditolak';const body=b.decision==='approved'?'Deposit sebesar '+new Intl.NumberFormat('id-ID').format(Number(dep.amount))+' berhasil masuk ke saldo NcPulsa.':'Permintaan deposit Anda ditolak.'+(b.note?' Catatan: '+String(b.note).slice(0,180):'');await notifyMember(c.env,dep.user_id,title,body,{event:'deposit_'+b.decision,deposit_id:id,status:b.decision});}catch(error){console.error('DEPOSIT_DECISION_NOTIFICATION_ERROR',error instanceof Error?error.message:String(error));}return c.json({ok:true});});
 // Persistent price rules: one active rule for each scope/target.
 app.get('/api/pricing/rules',async c=>{
- const rows=await c.env.DB.prepare("SELECT id,scope,scope_id,level,markup_type,markup_value,created_at,updated_at FROM price_rules ORDER BY CASE scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END,updated_at DESC").all<any>();
+ const rows=await c.env.DB.prepare("SELECT id,scope,scope_id,level,markup_type,markup_value,created_at,updated_at FROM price_rules ORDER BY CASE scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END,updated_at DESC,created_at DESC,id DESC").all<any>();
  return c.json({items:rows.results||[]});
 });
 app.post('/api/pricing/rules',async c=>{
@@ -371,7 +371,7 @@ app.post('/api/pricing/rules',async c=>{
  const scope=String(b.scope||''),type=String(b.markup_type||''),value=Number(b.markup_value);
  if(!['default','level','product','category','brand'].includes(scope))return c.json({error:'Pilihan cakupan aturan tidak valid'},400);
  if(!['fixed','percent','manual'].includes(type))return c.json({error:'Jenis harga tidak valid'},400);
- if(!Number.isSafeInteger(value)||value<0||value>1000000000)return c.json({error:'Nilai harus angka bulat dari 0 sampai 1.000.000.000'},400);
+ if(!Number.isSafeInteger(value)||value<0||value>1000000000||(type==='percent'&&value>500))return c.json({error:type==='percent'?'Persentase maksimal 500%':'Nilai harus angka bulat dari 0 sampai 1.000.000.000'},400);
  const level=scope==='level'?String(b.level||'').trim().toLowerCase():'';
  const scopeId=['product','category','brand'].includes(scope)?String(b.scope_id||'').trim():'';
  if(scope==='level'&&!level)return c.json({error:'Nama level wajib diisi'},400);
@@ -400,7 +400,7 @@ async function quotePrice(db:D1Database,userId:string,productId:string){
  if(!row)throw new Error('Produk atau pengguna tidak aktif/tidak ditemukan');
  const custom=await db.prepare('SELECT selling_price FROM user_prices WHERE user_id=? AND product_id=?').bind(userId,productId).first<any>();
  if(custom){const customPrice=Number(custom.selling_price);if(Number.isSafeInteger(customPrice)&&customPrice>=Number(row.cost_price))return {cost_price:Number(row.cost_price),selling_price:customPrice,source:'user_override',product:row};}
- const rule=await db.prepare(`SELECT * FROM price_rules WHERE (scope='level' AND level=?) OR (scope='product' AND scope_id=?) OR (scope='category' AND scope_id=?) OR (scope='brand' AND scope_id=?) OR scope='default' ORDER BY CASE scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END LIMIT 1`).bind(row.level,productId,row.category_id,row.brand||'').first<any>();
+ const rule=await db.prepare(`SELECT * FROM price_rules WHERE (scope='level' AND level=?) OR (scope='product' AND scope_id=?) OR (scope='category' AND scope_id=?) OR (scope='brand' AND scope_id=?) OR scope='default' ORDER BY CASE scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END,updated_at DESC,created_at DESC,id DESC LIMIT 1`).bind(row.level,productId,row.category_id,row.brand||'').first<any>();
  let price=Number(row.selling_price);
  if(rule){if(rule.markup_type==='fixed')price=Number(row.cost_price)+Number(rule.markup_value);else if(rule.markup_type==='percent')price=Math.ceil(Number(row.cost_price)*(1+Number(rule.markup_value)/100));else if(rule.markup_type==='manual')price=Number(rule.markup_value);}else if(row.pricing_mode==='manual'){price=Number(row.selling_price);}
  if(!Number.isSafeInteger(price))throw new Error('Aturan harga menghasilkan harga tidak valid');
