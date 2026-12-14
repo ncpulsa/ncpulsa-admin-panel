@@ -275,8 +275,6 @@ export default function ProductPanel() {
           <label>Status<select value={editForm.status} onChange={e => setEditForm({ ...editForm, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
         </div>
         <label className="identity-verification-toggle"><input type="checkbox" checked={editForm.requires_identity_verification} onChange={e => setEditForm({ ...editForm, requires_identity_verification: e.target.checked })}/><span><strong>Wajib verifikasi identitas</strong><small>Khusus member Premium — aktifkan agar produk e-wallet ini hanya dapat dibeli setelah identitas diverifikasi.</small></span></label>
-        <div className="product-modal-form">
-        </div>
         <div className="product-modal-actions"><button className="secondary" disabled={saving} onClick={() => setEditing(null)}>Batal</button><button className="primary" disabled={saving || !editForm.name.trim()} onClick={saveEdit}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button></div>
       </section>
     </div>, document.body)}
