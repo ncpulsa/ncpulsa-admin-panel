@@ -167,7 +167,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
         {isCategory ? <><td><b>{row.name}</b></td><td>{row.slug}</td><td>{row.icon || '—'}</td><td>{row.sort_order ?? 0}</td></> :
           <><td><b>{row.username}</b></td><td>{row.name}</td><td>{row.email || row.phone || '—'}</td><td>{row.level}</td><td><b>{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(row.balance || 0))}</b></td></>}
         {!isCategory && <td>
-          <span className="pill">{row.transaction_pin_locked_until && Date.parse(row.transaction_pin_locked_until) > Date.now() ? 'Terkunci' : row.transaction_pin_configured ? (row.transaction_pin_enabled ? 'Aktif' : 'Nonaktif') : 'Belum diatur'}</span>
+          <span className="pill">{(Number(row.transaction_pin_failed_attempts || 0) >= 5 || (row.transaction_pin_locked_until && Date.parse(row.transaction_pin_locked_until) > Date.now())) ? 'Terkunci' : row.transaction_pin_configured ? (row.transaction_pin_enabled ? 'Aktif' : 'Nonaktif') : 'Belum diatur'}</span>
           {row.transaction_pin_configured ? <small className="muted" style={{display:'block'}}>Gagal: {Number(row.transaction_pin_failed_attempts || 0)}/5</small> : null}
         </td>}
         <td><span className="pill">{row.status === 'active' ? 'Aktif' : row.status === 'blocked' ? 'Diblokir' : 'Nonaktif'}</span></td>
@@ -176,7 +176,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
           <button className="mini-action" onClick={() => toggleStatus(row)}>{row.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button>
           {!isCategory && <><button className="mini-action" onClick={() => openBalance(row, 'credit')}>Tambah Saldo</button><button className="mini-action" onClick={() => openBalance(row, 'debit')}>Kurangi Saldo</button><button className="mini-action" onClick={() => { setPasswordTarget(row); setNewPassword(''); }}>Ganti Password</button>
           {isSuperAdmin && row.transaction_pin_configured && <>
-            {row.transaction_pin_locked_until && Date.parse(row.transaction_pin_locked_until) > Date.now() && <button className="mini-action" disabled={pinSavingId === row.id} onClick={() => manageTransactionPin(row, 'unlock')}>{pinSavingId === row.id ? 'Memproses…' : 'Buka Kunci PIN'}</button>}
+            {(Number(row.transaction_pin_failed_attempts || 0) > 0 || row.transaction_pin_locked_until) && <button className="mini-action" disabled={pinSavingId === row.id} onClick={() => manageTransactionPin(row, 'unlock')}>{pinSavingId === row.id ? 'Memproses…' : 'Buka Kunci PIN'}</button>}
             <button className="mini-action" disabled={pinSavingId === row.id} onClick={() => manageTransactionPin(row, 'reset')}>{pinSavingId === row.id ? 'Memproses…' : 'Reset PIN & Biometrik'}</button>
           </>}
         </>}
