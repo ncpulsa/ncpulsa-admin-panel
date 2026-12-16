@@ -495,6 +495,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         finally { loading = false }
                     }
                 },
+                onWhatsAppCs = openWhatsAppCs,
                 onGoogleLogin = { firebaseIdToken ->
                     scope.launch {
                         loading = true
@@ -716,6 +717,7 @@ private fun AuthScreen(
     onLogin: (String, String) -> Unit,
     onRegister: (String, String, String, String, String, String) -> Unit,
     onGoogleLogin: (String) -> Unit,
+    onWhatsAppCs: () -> Unit,
     loading: Boolean,
     error: String
 ) {
@@ -905,6 +907,18 @@ private fun AuthScreen(
                     if (!registerMode) TextButton(onClick = { forgotMode = true; email = ""; recoveryMessage = "" }) { Text("Lupa password?") }
                     TextButton(onClick = { registerMode = !registerMode; termsAccepted = false }) {
                         Text(if (registerMode) "Sudah punya akun? Masuk" else "Belum punya akun? Daftar")
+                    }
+                    if (!registerMode) {
+                        OutlinedButton(
+                            onClick = onWhatsAppCs,
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFF25D366))
+                        ) {
+                            Icon(Icons.Default.Chat, contentDescription = null, tint = Color(0xFF128C4A))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Hubungi WhatsApp CS", color = Color(0xFF128C4A), fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
