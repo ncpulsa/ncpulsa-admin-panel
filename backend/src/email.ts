@@ -12,7 +12,7 @@ async function getMailSettings(env: Env): Promise<MailSettings | null> {
   return env.DB.prepare('SELECT bridge_url,smtp_user,smtp_password_encrypted,bridge_secret_encrypted FROM email_bridge_settings WHERE id=1').first<MailSettings>();
 }
 
-async function sendMail(env: Env, to: string, subject: string, text: string): Promise<void> {
+export async function sendMail(env: Env, to: string, subject: string, text: string): Promise<void> {
   const settings = await getMailSettings(env);
   if (!settings) throw new Error('MAIL_BRIDGE_NOT_CONFIGURED');
   const secret = await decryptSecret(settings.bridge_secret_encrypted, env.SESSION_SECRET);
