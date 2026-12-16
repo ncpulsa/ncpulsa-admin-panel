@@ -264,9 +264,21 @@ app.get('/api/users/:id/transaction-pin',async c=>{
  const id=c.req.param('id');
  const member=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first<any>();
  if(!member)return c.json({error:'Member tidak ditemukan'},404);
- const state=await c.env.DB.prepare('SELECT pin_hash,pin_enabled FROM member_transaction_security WHERE user_id=?').bind(id).first<any>();
+ const state=await c.env.DB.prepare('SELECT pin_hash,pin_enabled,locked_until FROM member_transaction_security WHERE user_id=?').bind(id).first<any>();
  c.header('Cache-Control','no-store');
- return c.json({configured:Boolean(state?.pin_hash),enabled:Number(state?.pin_enabled||0)===1});
+ return c.json({configured:Boolean(state?.pin_hash),enabled:Number(state?.pin_enabled||0)===1,locked:Boolean(state?.locked_until&&state.locked_until>new Date().toISOString())});
+});
+app.post('/api/users/:id/transaction-pin/unlock',async c=>{
+ const actor=c.get('admin');
+ if(actor?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat membuka kunci PIN member.'},403);
+ const id=c.req.param('id');
+ const state=await c.env.DB.prepare('SELECT pin_hash,locked_until FROM member_transaction_security WHERE user_id=?').bind(id).first<any>();
+ if(!state?.pin_hash)return c.json({error:'Member belum memiliki PIN transaksi.'},409);
+ if(!state.locked_until||state.locked_until<=new Date().toISOString())return c.json({error:'PIN member tidak sedang terkunci.'},409);
+ const now=new Date().toISOString();
+ await c.env.DB.prepare('UPDATE member_transaction_security SET failed_attempts=0,locked_until=NULL,updated_at=? WHERE user_id=?').bind(now,id).run();
+ await audit(c,'user.transaction_pin.unlocked','user',id,{pin_hash_preserved:true,pin_enabled_unchanged:true});
+ return c.json({ok:true,message:'Kunci PIN berhasil dibuka. PIN lama tetap berlaku.'});
 });
 app.post('/api/users/:id/transaction-pin/request-otp',async c=>{
  const actor=c.get('admin');
