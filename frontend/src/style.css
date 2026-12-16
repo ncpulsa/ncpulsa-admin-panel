@@ -663,3 +663,4 @@ button:disabled{color:#65748d}
 .product-modal-actions .secondary{background:#334155;color:#f8fafc;border:1px solid #475569;border-radius:9px;padding:10px 16px}
 .product-modal-actions .primary{padding:10px 16px}
 @media(max-width:560px){.product-modal{padding:17px}.product-modal-form{grid-template-columns:1fr}.product-modal-actions{flex-direction:column-reverse}.product-modal-actions button{width:100%}}
+.panel-version{display:flex;flex-direction:column;gap:4px;padding:11px 12px;margin:0 0 10px;border:1px solid #29445a;border-radius:10px;background:#102536;color:#9bb4c8}.panel-version span{font-size:9px;font-weight:800;letter-spacing:.12em;color:#72a9b5}.panel-version b{font-size:17px;line-height:1.2;color:#6ce4d2}.panel-version small{font-size:10px;color:#8299ad}
