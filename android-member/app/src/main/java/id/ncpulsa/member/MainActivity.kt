@@ -729,6 +729,9 @@ private fun AuthScreen(
 ) {
     val context = LocalContext.current
     var googleError by remember { mutableStateOf("") }
+    var registerMode by remember { mutableStateOf(false) }
+    var termsAccepted by remember { mutableStateOf(false) }
+    var phone by remember { mutableStateOf("") }
     val googleWebClientId = remember {
         val resourceId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
         if (resourceId != 0) context.getString(resourceId) else ""
@@ -786,14 +789,11 @@ private fun AuthScreen(
             googleError = "Google Sign-In tidak selesai (resultCode ${result.resultCode}). Coba pilih akun lagi."
         }
     }
-    var registerMode by remember { mutableStateOf(false) }
-    var termsAccepted by remember { mutableStateOf(false) }
     var showAuthTerms by remember { mutableStateOf(false) }
     var forgotMode by remember { mutableStateOf(false) }
     var resetStep by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var referralCode by remember { mutableStateOf("") }
