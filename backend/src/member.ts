@@ -192,7 +192,7 @@ routes.post('/transaction-pin/disable', async c => {
   const body=await c.req.json().catch(()=>({})) as Record<string,unknown>, otp=String(body.otp||'').trim();
   const state=await c.env.DB.prepare('SELECT pin_hash,pin_enabled FROM member_transaction_security WHERE user_id=?').bind(member.id).first<any>();
   if(!state?.pin_hash||Number(state.pin_enabled)!==1) return c.json({ok:true,enabled:false,message:'Perlindungan PIN transaksi sudah nonaktif.'});
-  if(!/^\\d{6}$/.test(otp)) return c.json({error:'Kode OTP salah atau kedaluwarsa.'},400);
+  if(!/^\d{6}$/.test(otp)) return c.json({error:'Kode OTP salah atau kedaluwarsa.'},400);
   const now=new Date().toISOString();
   const row=await c.env.DB.prepare("SELECT id,purpose,code_hash,expires_at,attempts FROM member_transaction_pin_otps WHERE user_id=? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1").bind(member.id).first<any>();
   if(!row||row.purpose!=='reset'||row.expires_at<=now||Number(row.attempts||0)>=5) return c.json({error:'Kode OTP salah atau kedaluwarsa. Minta kode baru.'},400);
