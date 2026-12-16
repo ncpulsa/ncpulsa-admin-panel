@@ -3,7 +3,7 @@ import {downloadPrivateDriveFile} from './google-drive';
 // Automatic order retries remain disabled; scheduled status reconciliation only checks the original Digiflazz ref_id.
 import {reconcilePendingDigiflazzTransactions} from './digiflazz-auto-recheck';
 import {generateGeminiContent} from './gemini-support';
-import emailRoutes, { memberEmailRoutes } from './email';
+import emailRoutes, { memberEmailRoutes, sendMail } from './email';
 import identitySecurityRoutes from './identity-security';
 import identityVerificationAdminRoutes from './identity-verification-admin';
 import whatsappRoutes from './whatsapp';import googleDriveRoutes from './google-drive';
@@ -258,6 +258,57 @@ for(const resource of resources){
  });
 }
 app.patch('/api/categories/:id',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),allowed=['name','slug','icon','sort_order','status'],sets=allowed.filter(k=>b[k]!==undefined);if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);if(b.name!==undefined&&(typeof b.name!=='string'||!b.name.trim()||b.name.trim().length>80))return c.json({error:'Nama kategori wajib diisi (maksimal 80 karakter)'},400);if(b.slug!==undefined&&(typeof b.slug!=='string'||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(b.slug)))return c.json({error:'Slug hanya boleh huruf kecil, angka, dan tanda hubung'},400);if(b.sort_order!==undefined&&(!Number.isSafeInteger(Number(b.sort_order))||Number(b.sort_order)<0))return c.json({error:'Urutan kategori tidak valid'},400);if(b.status!==undefined&&!['active','inactive'].includes(b.status))return c.json({error:'Status kategori tidak valid'},400);const exists=await c.env.DB.prepare('SELECT id FROM categories WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Kategori tidak ditemukan'},404);try{await c.env.DB.prepare(`UPDATE categories SET ${sets.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...sets.map(k=>k==='name'?String(b[k]).trim():k==='icon'?(b[k]||null):k==='sort_order'?Number(b[k]):b[k]),new Date().toISOString(),id).run();}catch{return c.json({error:'Nama atau slug kategori sudah digunakan'},409);}await audit(c,'category.update','category',id,{fields:sets});return c.json({ok:true});});
+app.get('/api/users/:id/transaction-pin',async c=>{
+ const actor=c.get('admin');
+ if(actor?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat melihat status PIN member.'},403);
+ const id=c.req.param('id');
+ const member=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first<any>();
+ if(!member)return c.json({error:'Member tidak ditemukan'},404);
+ const state=await c.env.DB.prepare('SELECT pin_hash,pin_enabled,locked_until FROM member_transaction_security WHERE user_id=?').bind(id).first<any>();
+ c.header('Cache-Control','no-store');
+ return c.json({configured:Boolean(state?.pin_hash),enabled:Number(state?.pin_enabled||0)===1,locked:Boolean(state?.locked_until&&state.locked_until>new Date().toISOString())});
+});
+app.post('/api/users/:id/transaction-pin/unlock',async c=>{
+ const actor=c.get('admin');
+ if(actor?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat membuka kunci PIN member.'},403);
+ const id=c.req.param('id');
+ const state=await c.env.DB.prepare('SELECT pin_hash,locked_until FROM member_transaction_security WHERE user_id=?').bind(id).first<any>();
+ if(!state?.pin_hash)return c.json({error:'Member belum memiliki PIN transaksi.'},409);
+ if(!state.locked_until||state.locked_until<=new Date().toISOString())return c.json({error:'PIN member tidak sedang terkunci.'},409);
+ const now=new Date().toISOString();
+ await c.env.DB.prepare('UPDATE member_transaction_security SET failed_attempts=0,locked_until=NULL,updated_at=? WHERE user_id=?').bind(now,id).run();
+ await audit(c,'user.transaction_pin.unlocked','user',id,{pin_hash_preserved:true,pin_enabled_unchanged:true});
+ return c.json({ok:true,message:'Kunci PIN berhasil dibuka. PIN lama tetap berlaku.'});
+});
+app.post('/api/users/:id/transaction-pin/request-otp',async c=>{
+ const actor=c.get('admin');
+ if(actor?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat meminta OTP PIN member.'},403);
+ const id=c.req.param('id');
+ const member=await c.env.DB.prepare("SELECT id,name,email FROM users WHERE id=? AND status='active'").bind(id).first<any>();
+ if(!member)return c.json({error:'Member tidak ditemukan atau akun tidak aktif.'},404);
+ const email=String(member.email||'').trim().toLowerCase();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return c.json({error:'Email member belum tersedia atau tidak valid. Perbarui email akun terlebih dahulu.'},400);
+ const now=new Date(),nowIso=now.toISOString(),since=new Date(now.getTime()-60*60*1000).toISOString(),rateKey='admin-transaction-pin-otp:'+id;
+ const attempts=await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>?').bind(rateKey,since).first<any>();
+ if(Number(attempts?.n||0)>=5)return c.json({error:'Terlalu banyak permintaan OTP untuk member ini. Coba lagi satu jam.'},429);
+ await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,0,?)').bind(rateKey,nowIso).run();
+ const security=await c.env.DB.prepare('SELECT pin_hash FROM member_transaction_security WHERE user_id=?').bind(id).first<any>();
+ const purpose=security?.pin_hash?'reset':'setup';
+ const otp=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0'),otpId=crypto.randomUUID(),expires=new Date(now.getTime()+10*60*1000).toISOString();
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(otpId+':'+otp+':'+c.env.SESSION_SECRET));
+ const codeHash=Array.from(new Uint8Array(digest)).map(v=>v.toString(16).padStart(2,'0')).join('');
+ await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE user_id=? AND used_at IS NULL').bind(nowIso,id).run();
+ await c.env.DB.prepare('INSERT INTO member_transaction_pin_otps(id,user_id,purpose,code_hash,expires_at,attempts,used_at,created_at) VALUES(?,?,?,?,?,0,NULL,?)').bind(otpId,id,purpose,codeHash,expires,nowIso).run();
+ try{
+  await sendMail(c.env,email,purpose==='reset'?'Kode Reset PIN Transaksi NcPulsa':'Kode Pengaturan PIN Transaksi NcPulsa','Halo '+String(member.name||'Member NcPulsa')+',\n\nAdmin NcPulsa meminta pengiriman kode untuk proses '+(purpose==='reset'?'reset':'pengaturan')+' PIN transaksi Anda.\n\nKode OTP Anda: '+otp+'\nKode berlaku 10 menit dan hanya dapat digunakan satu kali. Maksimal 5 percobaan.\n\nJika Anda tidak sedang mengatur PIN, abaikan email ini dan hubungi Customer Service.');
+ }catch(error){
+  console.error('ADMIN_TRANSACTION_PIN_OTP_MAIL_FAILED',error instanceof Error?error.message:String(error));
+  await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE id=? AND user_id=?').bind(new Date().toISOString(),otpId,id).run();
+  return c.json({error:'Email OTP belum dapat dikirim. Periksa pengaturan Email SMTP atau hubungi Customer Service.'},503);
+ }
+ await audit(c,'user.transaction_pin.otp_requested','user',id,{purpose});
+ return c.json({ok:true,purpose,message:'OTP berhasil dikirim ke email member yang terdaftar.'});
+});
 app.patch('/api/users/:id',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),allowed=['name','email','phone','level','status'],sets=allowed.filter(k=>b[k]!==undefined);if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);if(b.name!==undefined&&(typeof b.name!=='string'||!b.name.trim()||b.name.trim().length>100))return c.json({error:'Nama member wajib diisi (maksimal 100 karakter)'},400);if(b.email!==undefined&&b.email!==null&&b.email!==''&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(b.email)))return c.json({error:'Format email tidak valid'},400);if(b.level!==undefined&&!['user','reseller','agen'].includes(b.level))return c.json({error:'Level member tidak valid'},400);if(b.status!==undefined&&!['active','inactive','blocked'].includes(b.status))return c.json({error:'Status member tidak valid'},400);const exists=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Member tidak ditemukan'},404);try{await c.env.DB.prepare(`UPDATE users SET ${sets.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...sets.map(k=>k==='name'?String(b[k]).trim():k==='email'?(b[k]||null):b[k]),new Date().toISOString(),id).run();}catch{return c.json({error:'Email sudah digunakan member lain'},409);}await audit(c,'user.update','user',id,{fields:sets});return c.json({ok:true});});
 app.post('/api/users/:id/password',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),password=String(b.password||'');if(password.length<8||password.length>128)return c.json({error:'Password baru minimal 8 dan maksimal 128 karakter'},400);const exists=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Member tidak ditemukan'},404);const hash=await hashPassword(password);await c.env.DB.prepare('UPDATE users SET password_hash=?,updated_at=? WHERE id=?').bind(hash,new Date().toISOString(),id).run();await audit(c,'user.password_reset','user',id);return c.json({ok:true});});
 app.patch('/api/products/bulk-status',async c=>{
