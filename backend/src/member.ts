@@ -195,6 +195,28 @@ routes.post('/transaction-pin/disable', async c => {
   await c.env.DB.prepare('UPDATE member_transaction_security SET pin_enabled=0,failed_attempts=0,locked_until=NULL,updated_at=? WHERE user_id=?').bind(new Date().toISOString(),member.id).run();
   return c.json({ok:true,enabled:false,message:'Perlindungan PIN transaksi berhasil dinonaktifkan.'});
 });
+routes.post('/transaction-pin/verify', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  let body: Record<string, unknown>;
+  try {
+    body = await c.req.json() as Record<string, unknown>;
+  } catch {
+    return c.json({ error: 'Permintaan verifikasi PIN tidak valid.' }, 400);
+  }
+  try {
+    const state = await c.env.DB.prepare('SELECT pin_hash FROM member_transaction_security WHERE user_id=?')
+      .bind(member.id).first<{ pin_hash: string | null }>();
+    if (!state?.pin_hash) return c.json({ error: 'PIN transaksi belum diatur.' }, 409);
+    const result = await verifyMemberTransactionPin(c.env.DB, member.id, String(body.pin || ''), c.env.SESSION_SECRET);
+    if (!result.ok) return c.json({ error: result.error }, result.status || 401);
+    return c.json({ ok: true, verified: true });
+  } catch (error) {
+    console.error('TRANSACTION_PIN_VERIFY_ERROR', error instanceof Error ? error.message : String(error));
+    return c.json({ error: 'Verifikasi PIN belum dapat dilakukan. Silakan coba lagi.' }, 503);
+  }
+});
+
 routes.post('/auth/register', async c => {
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const username = String(body.username || '').trim();

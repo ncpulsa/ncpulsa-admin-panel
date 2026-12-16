@@ -253,6 +253,10 @@ fun OmniPascabayarScreen(
                     settings.domStorageEnabled = true
                     settings.javaScriptCanOpenWindowsAutomatically = false
                     settings.setSupportMultipleWindows(false)
+                    // The Telkomsel Omni page must never load cleartext HTTP content.
+                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
                     settings.loadsImagesAutomatically = true
                     settings.useWideViewPort = true
                     settings.loadWithOverviewMode = true
@@ -280,7 +284,8 @@ fun OmniPascabayarScreen(
                             val url = request.url.toString()
                             inspectFinishUrl(url)
                             val scheme = request.url.scheme.orEmpty().lowercase()
-                            return scheme != "https" && scheme != "http"
+                            // Only HTTPS navigation is allowed inside the payment WebView.
+                            return scheme != "https"
                         }
 
                         override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {

@@ -12,6 +12,8 @@ object NcPulsaApi {
     suspend fun request(path: String, method: String = "GET", body: JSONObject? = null, token: String? = null, readTimeoutMs: Int = 20000): JSONObject =
         withContext(Dispatchers.IO) {
             val connection = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
+                // Never follow a server redirect to a different scheme or host.
+                instanceFollowRedirects = false
                 requestMethod = method
                 connectTimeout = 15000
                 readTimeout = readTimeoutMs
@@ -74,30 +76,38 @@ object NcPulsaApi {
     suspend fun refreshSession(token: String) =
         request("/api/member/auth/refresh", "POST", JSONObject(), token)
 
-    suspend fun customerServiceContact() = request("/api/member/customer-service")
-
     suspend fun register(username: String, name: String, phone: String, email: String, password: String, referralCode: String = "") =
         request("/api/member/auth/register", "POST", JSONObject().put("username", username).put("name", name).put("phone", phone).put("email", email).put("password", password).put("referral_code", referralCode))
 
-    suspend fun identityVerification(token: String) =
-        request("/api/member/identity-verification", token = token)
-
-    suspend fun identityStorageToken(token: String) =
-        request("/api/member/identity-verification/storage-token", "POST", JSONObject(), token)
-
-    suspend fun submitIdentityVerification(nik: String, ktpBase64: String, selfieBase64: String, token: String) =
-        request("/api/member/identity-verification", "POST",
-            JSONObject().put("nik", nik).put("ktp_base64", ktpBase64)
-                .put("selfie_base64", selfieBase64), token, 120000)
-
     suspend fun referral(token: String) = request("/api/member/referral", token = token)
 
-    suspend fun requestCommissionWithdrawal(token: String, amount: Long, requestId: String) =
-        request("/api/member/referral/exchange", "POST", JSONObject().put("amount", amount).put("request_id", requestId), token)
+    suspend fun requestCommissionWithdrawal(token: String, amount: Long) =
+        request("/api/member/referral/withdrawals", "POST", JSONObject().put("amount", amount), token)
 
     suspend fun dashboard(token: String) = request("/api/member/dashboard", token = token)
 
+    // Read the current WhatsApp CS contact from the public backend endpoint.
+    // The backend returns phone_number; do not cache or hardcode a fallback number.
+    suspend fun whatsappCsNumber(): String {
+        val response = request("/api/public/whatsapp-cs", readTimeoutMs = 10000)
+        val phone = response.optString("phone_number", "").filter(Char::isDigit)
+        if (!response.optBoolean("configured", false) ||
+            !phone.matches(Regex("62[0-9]{8,13}"))) {
+            throw IllegalStateException("Nomor WhatsApp CS belum tersedia. Silakan gunakan Live Chat.")
+        }
+        return phone
+    }
+
     suspend fun me(token: String) = request("/api/member/auth/me", token = token)
+
+    suspend fun identityVerification(token: String) = request("/api/member/verification/status", token = token)
+
+    suspend fun submitIdentityVerification(token: String, ktpBase64: String, selfieBase64: String, privacyConsent: Boolean, nik: String, ktpName: String) =
+        request("/api/member/verification/submit", "POST", JSONObject()
+            .put("ktp_base64", ktpBase64).put("selfie_base64", selfieBase64)
+            .put("ktp_mime_type", "image/jpeg").put("selfie_mime_type", "image/jpeg")
+            .put("nik", nik.trim()).put("ktp_name", ktpName.trim())
+            .put("privacy_consent", privacyConsent), token, 120000)
 
     suspend fun pricingSettings(token: String) = request("/api/member/pricing-settings", token = token)
 
@@ -132,10 +142,38 @@ object NcPulsaApi {
     suspend fun plnInquiry(customerNo: String, token: String) =
         request("/api/member/pln/inquiry", "POST", JSONObject().put("customer_no", customerNo), token)
 
-    suspend fun buyPrepaid(productId: String, destination: String, idempotencyKey: String, token: String) =
-        request("/api/member/transactions", "POST",
-            JSONObject().put("product_id", productId).put("destination", destination)
-                .put("idempotency_key", idempotencyKey), token)
+    // Transaction PIN is sent only in the authenticated payment request body.
+    // The PIN is never stored in preferences or written to logs.
+    suspend fun verifyTransactionPin(pin: String, token: String) =
+        request("/api/member/transaction-pin/verify", "POST", JSONObject().put("pin", pin), token)
+
+    suspend fun transactionPinStatus(token: String) =
+        request("/api/member/transaction-pin/status", token = token)
+
+    suspend fun requestTransactionPinOtp(token: String) =
+        request("/api/member/transaction-pin/request-otp", "POST", JSONObject(), token)
+
+    suspend fun setTransactionPin(otp: String, pin: String, confirmPin: String, token: String) =
+        request("/api/member/transaction-pin/set", "POST",
+            JSONObject().put("otp", otp).put("pin", pin).put("confirm_pin", confirmPin), token)
+
+    suspend fun enableTransactionPin(pin: String, token: String) =
+        request("/api/member/transaction-pin/enable", "POST", JSONObject().put("pin", pin), token)
+
+    suspend fun disableTransactionPin(otp: String, token: String) =
+        request("/api/member/transaction-pin/disable", "POST", JSONObject().put("otp", otp), token)
+
+    suspend fun buyPrepaid(
+        productId: String,
+        destination: String,
+        idempotencyKey: String,
+        token: String,
+        transactionPin: String? = null
+    ) = request("/api/member/transactions", "POST",
+        JSONObject().put("product_id", productId).put("destination", destination)
+            .put("idempotency_key", idempotencyKey).apply {
+                if (!transactionPin.isNullOrBlank()) put("transaction_pin", transactionPin)
+            }, token)
 
     suspend fun postpaidInquiry(productId: String, destination: String, token: String) =
         request("/api/member/postpaid/inquiry", "POST",
@@ -145,8 +183,11 @@ object NcPulsaApi {
     suspend fun checkPostpaidInquiry(inquiryId: String, token: String) =
         request("/api/member/postpaid/inquiries/$inquiryId/check", "POST", JSONObject(), token)
 
-    suspend fun payPostpaid(inquiryId: String, token: String) =
-        request("/api/member/postpaid/inquiries/$inquiryId/pay", "POST", JSONObject(), token)
+    suspend fun payPostpaid(inquiryId: String, token: String, transactionPin: String? = null) =
+        request("/api/member/postpaid/inquiries/$inquiryId/pay", "POST",
+            JSONObject().apply {
+                if (!transactionPin.isNullOrBlank()) put("transaction_pin", transactionPin)
+            }, token)
 
     suspend fun checkPrepaid(transactionId: String, token: String) =
         request("/api/member/transactions/$transactionId/check", "POST", JSONObject(), token)
