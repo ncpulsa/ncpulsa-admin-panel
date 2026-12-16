@@ -19,7 +19,7 @@ export default function AdminManagementPanel({ kind, isSuperAdmin = false, reque
   const [balanceAmount, setBalanceAmount] = useState('');
   const [balanceReason, setBalanceReason] = useState('');
   const [balanceSaving, setBalanceSaving] = useState(false);
-  const [pinStatus, setPinStatus] = useState<{configured:boolean;enabled:boolean}|null>(null);
+  const [pinStatus, setPinStatus] = useState<{configured:boolean;enabled:boolean;locked:boolean}|null>(null);
   const [pinLoading, setPinLoading] = useState(false);
   const [pinSending, setPinSending] = useState(false);
   const [pinMessage, setPinMessage] = useState('');
@@ -52,10 +52,21 @@ export default function AdminManagementPanel({ kind, isSuperAdmin = false, reque
     if (!isCategory && isSuperAdmin) {
       setPinLoading(true);
       request('/api/users/' + encodeURIComponent(row.id) + '/transaction-pin')
-        .then((result) => setPinStatus({ configured: !!result.configured, enabled: !!result.enabled }))
+        .then((result) => setPinStatus({ configured: !!result.configured, enabled: !!result.enabled, locked: !!result.locked }))
         .catch((e: any) => setPinMessage(e.message || 'Status PIN tidak dapat dimuat.'))
         .finally(() => setPinLoading(false));
     }
+  }
+  async function unlockPin() {
+    if (!editing || !isSuperAdmin || !pinStatus?.locked) return;
+    if (!window.confirm('Buka kunci PIN member ini? PIN lama akan tetap berlaku.')) return;
+    setPinSending(true); setPinMessage('');
+    try {
+      const result = await request('/api/users/' + encodeURIComponent(editing.id) + '/transaction-pin/unlock', { method: 'POST', body: JSON.stringify({}) });
+      setPinStatus({ ...pinStatus, locked: false });
+      setPinMessage(result.message || 'Kunci PIN berhasil dibuka.');
+    } catch (e: any) { setPinMessage(e.message || 'Gagal membuka kunci PIN.'); }
+    finally { setPinSending(false); }
   }
   async function sendPinOtp() {
     if (!editing || !isSuperAdmin) return;
@@ -201,10 +212,11 @@ export default function AdminManagementPanel({ kind, isSuperAdmin = false, reque
               <button type="button" className="mini-action" onClick={() => setEditing(null)} disabled={saving}>Tutup</button>
             </div>
             {isSuperAdmin && <section className="panel" style={{ margin: '14px 0', padding: 14, background: '#f7fafc' }}>
-              <div className="panel-head"><div><b>PIN Transaksi Member</b><p className="muted tiny">Status PIN dan pengiriman OTP ke email terdaftar.</p></div><span className="pill">{pinLoading ? 'Memuat…' : pinStatus ? (!pinStatus.configured ? 'Belum dibuat' : pinStatus.enabled ? 'Aktif' : 'Nonaktif') : '—'}</span></div>
+              <div className="panel-head"><div><b>PIN Transaksi Member</b><p className="muted tiny">Status PIN dan pengiriman OTP ke email terdaftar.</p></div><span className="pill">{pinLoading ? 'Memuat…' : pinStatus ? (!pinStatus.configured ? 'Belum dibuat' : pinStatus.locked ? 'Terkunci' : pinStatus.enabled ? 'Aktif' : 'Nonaktif') : '—'}</span></div>
               <p className="muted tiny">Admin tidak dapat melihat atau menentukan PIN maupun kode OTP. Member harus memasukkan OTP dan membuat PIN sendiri melalui aplikasi.</p>
               {pinMessage && <div className="alert">{pinMessage}</div>}
-              <button type="button" className="mini-action" disabled={pinLoading || pinSending || !pinStatus || !editing.email} onClick={sendPinOtp}>{pinSending ? 'Mengirim OTP…' : 'Kirim OTP ke Email Member'}</button>
+              {pinStatus?.locked && <button type="button" className="mini-action" disabled={pinLoading || pinSending} onClick={unlockPin}>{pinSending ? 'Memproses…' : 'Buka Kunci PIN'}</button>}
+              <button type="button" className="mini-action" disabled={pinLoading || pinSending || !pinStatus || !editing.email}>{pinSending ? 'Mengirim OTP…' : 'Kirim OTP ke Email Member'}</button>
               {!editing.email && <p className="muted tiny">Email member belum tersedia. Lengkapi email terlebih dahulu, simpan, lalu buka kembali Edit Member.</p>}
             </section>}
             <div className="form-grid">
