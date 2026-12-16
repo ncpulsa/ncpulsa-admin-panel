@@ -511,6 +511,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         finally { loading = false }
                     }
                 },
+                onWhatsAppCs = openWhatsAppCs,
                 loading = loading,
                 error = error
             )
@@ -716,6 +717,7 @@ private fun AuthScreen(
     onLogin: (String, String) -> Unit,
     onRegister: (String, String, String, String, String, String) -> Unit,
     onGoogleLogin: (String) -> Unit,
+    onWhatsAppCs: () -> Unit,
     loading: Boolean,
     error: String
 ) {
@@ -903,6 +905,17 @@ private fun AuthScreen(
                         if (googleError.isNotBlank()) Text(googleError, color = Color(0xFFB42318), fontSize = 11.sp)
                     }
                     if (!registerMode) TextButton(onClick = { forgotMode = true; email = ""; recoveryMessage = "" }) { Text("Lupa password?") }
+                    if (!registerMode) {
+                        OutlinedButton(
+                            onClick = onWhatsAppCs,
+                            enabled = !loading,
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFF17A2B8))
+                        ) {
+                            Text("Hubungi WhatsApp CS", color = Color(0xFF128C7E), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                     TextButton(onClick = { registerMode = !registerMode; termsAccepted = false }) {
                         Text(if (registerMode) "Sudah punya akun? Masuk" else "Belum punya akun? Daftar")
                     }
