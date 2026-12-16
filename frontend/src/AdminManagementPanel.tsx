@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 
-type Props = { kind: 'categories' | 'members'; request: (path: string, options?: RequestInit) => Promise<any> };
+type Props = { kind: 'categories' | 'members'; request: (path: string, options?: RequestInit) => Promise<any>; isSuperAdmin?: boolean };
 type Row = Record<string, any>;
 
-export default function AdminManagementPanel({ kind, request }: Props) {
+export default function AdminManagementPanel({ kind, request, isSuperAdmin = false }: Props) {
   const isCategory = kind === 'categories';
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -19,6 +19,7 @@ export default function AdminManagementPanel({ kind, request }: Props) {
   const [balanceAmount, setBalanceAmount] = useState('');
   const [balanceReason, setBalanceReason] = useState('');
   const [balanceSaving, setBalanceSaving] = useState(false);
+  const [pinSavingId, setPinSavingId] = useState('');
 
   async function refresh() {
     setLoading(true);
@@ -84,6 +85,29 @@ export default function AdminManagementPanel({ kind, request }: Props) {
     finally { setSaving(false); }
   }
 
+  async function manageTransactionPin(row: Row, action: 'unlock' | 'reset') {
+    const isReset = action === 'reset';
+    const prompt = isReset
+      ? 'Reset PIN transaksi untuk @' + row.username + '? PIN yang tersimpan akan dihapus, perlindungan PIN dinonaktifkan, dan biometrik lokal akan dicabut saat aplikasi memeriksa status berikutnya. Member perlu mengatur PIN baru melalui OTP email. Saldo dan transaksi tidak berubah.'
+      : 'Buka kunci PIN transaksi @' + row.username + '? PIN lama tetap berlaku.';
+    if (!window.confirm(prompt)) return;
+    setPinSavingId(row.id);
+    setMessage('');
+    try {
+      await request('/api/users/' + encodeURIComponent(row.id) + '/transaction-pin/' + action, {
+        method: 'POST', body: JSON.stringify({})
+      });
+      setMessage(isReset
+        ? 'PIN transaksi direset dan biometrik dicabut. Member dapat mengatur PIN baru melalui OTP email.'
+        : 'Kunci PIN transaksi berhasil dibuka. PIN lama tetap berlaku.');
+      await refresh();
+    } catch (e: any) {
+      setMessage(e.message || (isReset ? 'Gagal mereset PIN transaksi.' : 'Gagal membuka kunci PIN.'));
+    } finally {
+      setPinSavingId('');
+    }
+  }
+
   function openBalance(row: Row, direction: 'credit' | 'debit') {
     setBalanceTarget(row);
     setBalanceDirection(direction);
@@ -126,7 +150,7 @@ export default function AdminManagementPanel({ kind, request }: Props) {
 
   return <div className="panel">
     <div className="panel-head">
-      <div><h3>{isCategory ? 'Manajemen Kategori' : 'Manajemen Member'}</h3><p className="muted tiny">{isCategory ? 'Edit nama, slug, urutan dan status kategori.' : 'Kelola profil, status akun dan reset password member.'}</p></div>
+      <div><h3>{isCategory ? 'Manajemen Kategori' : 'Manajemen Member'}</h3><p className="muted tiny">{isCategory ? 'Edit nama, slug, urutan dan status kategori.' : 'Kelola profil, status akun, password, serta PIN transaksi member. Reset PIN dan buka kunci hanya tersedia untuk Super Admin.'}</p></div>
       <button className="mini-action" onClick={refresh} disabled={loading}>Muat ulang</button>
     </div>
     <div className="heading-actions" style={{ margin: '12px 0', flexWrap: 'wrap' }}>
@@ -137,16 +161,25 @@ export default function AdminManagementPanel({ kind, request }: Props) {
     {loading ? <div className="center">Memuat data…</div> : !visible.length ? <div className="empty">Data tidak ditemukan.</div> :
       <div className="table-wrap"><table><thead><tr>
         <th>{isCategory ? 'ID Kategori' : 'ID Member'}</th>{isCategory ? <><th>Nama kategori</th><th>Slug</th><th>Ikon</th><th>Urutan</th></> : <><th>Username</th><th>Nama</th><th>Email / HP</th><th>Level</th></>}
-        {!isCategory && <th>Saldo</th>}<th>Status</th><th>Aksi</th>
+        {!isCategory && <><th>Saldo</th><th>PIN Transaksi</th></>}<th>Status</th><th>Aksi</th>
       </tr></thead><tbody>{visible.map((row, index) => <tr key={row.id}>
         <td>{index + 1}</td>
         {isCategory ? <><td><b>{row.name}</b></td><td>{row.slug}</td><td>{row.icon || '—'}</td><td>{row.sort_order ?? 0}</td></> :
           <><td><b>{row.username}</b></td><td>{row.name}</td><td>{row.email || row.phone || '—'}</td><td>{row.level}</td><td><b>{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(row.balance || 0))}</b></td></>}
+        {!isCategory && <td>
+          <span className="pill">{row.transaction_pin_locked_until && Date.parse(row.transaction_pin_locked_until) > Date.now() ? 'Terkunci' : row.transaction_pin_configured ? (row.transaction_pin_enabled ? 'Aktif' : 'Nonaktif') : 'Belum diatur'}</span>
+          {row.transaction_pin_configured ? <small className="muted" style={{display:'block'}}>Gagal: {Number(row.transaction_pin_failed_attempts || 0)}/5</small> : null}
+        </td>}
         <td><span className="pill">{row.status === 'active' ? 'Aktif' : row.status === 'blocked' ? 'Diblokir' : 'Nonaktif'}</span></td>
         <td><div className="heading-actions" style={{ gap: 6, flexWrap: 'wrap' }}>
           <button className="mini-action" onClick={() => openEdit(row)}>Edit</button>
           <button className="mini-action" onClick={() => toggleStatus(row)}>{row.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button>
-          {!isCategory && <><button className="mini-action" onClick={() => openBalance(row, 'credit')}>Tambah Saldo</button><button className="mini-action" onClick={() => openBalance(row, 'debit')}>Kurangi Saldo</button><button className="mini-action" onClick={() => { setPasswordTarget(row); setNewPassword(''); }}>Ganti Password</button></>}
+          {!isCategory && <><button className="mini-action" onClick={() => openBalance(row, 'credit')}>Tambah Saldo</button><button className="mini-action" onClick={() => openBalance(row, 'debit')}>Kurangi Saldo</button><button className="mini-action" onClick={() => { setPasswordTarget(row); setNewPassword(''); }}>Ganti Password</button>
+          {isSuperAdmin && row.transaction_pin_configured && <>
+            {row.transaction_pin_locked_until && Date.parse(row.transaction_pin_locked_until) > Date.now() && <button className="mini-action" disabled={pinSavingId === row.id} onClick={() => manageTransactionPin(row, 'unlock')}>{pinSavingId === row.id ? 'Memproses…' : 'Buka Kunci PIN'}</button>}
+            <button className="mini-action" disabled={pinSavingId === row.id} onClick={() => manageTransactionPin(row, 'reset')}>{pinSavingId === row.id ? 'Memproses…' : 'Reset PIN & Biometrik'}</button>
+          </>}
+        </>}
         </div></td>
       </tr>)}</tbody></table></div>}
     {balanceTarget && <div className="panel" style={{ marginTop: 18 }}>
