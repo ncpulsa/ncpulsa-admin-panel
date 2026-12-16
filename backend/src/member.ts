@@ -339,7 +339,7 @@ routes.post('/auth/google', async c => {
       return c.json({ error: error instanceof Error ? error.message : 'Nomor HP tidak valid.', code: 'PHONE_INVALID' }, 400);
     }
 
-    const phoneDigits = phone.replace(/\\D/g, '');
+    const phoneDigits = phone.replace(/\D/g, '');
     const localPhoneDigits = '0' + phoneDigits.slice(2);
     const phoneOwner = await c.env.DB.prepare(
       "SELECT id FROM users WHERE REPLACE(REPLACE(REPLACE(phone,' ',''),'-',''),'+','') IN (?,?) LIMIT 1"
@@ -395,7 +395,7 @@ routes.post('/auth/google', async c => {
           // A manual registration may claim this NC username after the availability
           // check. Retry only for that unique-key collision; surface other DB failures.
           const message = error instanceof Error ? error.message : String(error);
-          if (/UNIQUE constraint failed: users\\.username/i.test(message)) continue;
+          if (/UNIQUE constraint failed: users\.username/i.test(message)) continue;
           return c.json({ error: 'Akun Google belum dapat dibuat. Hubungi admin NcPulsa.' }, 409);
         }
       }
