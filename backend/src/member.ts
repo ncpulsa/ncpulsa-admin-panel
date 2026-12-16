@@ -9,6 +9,7 @@ import { notifyMember } from './firebase-push';
 import { markDigiflazzProductFailure } from './product-health';
 import { generateGeminiContent } from './gemini-support';
 import { uploadPrivateDriveFile, deletePrivateDriveFile } from './google-drive';
+import { sendMail } from './email';
 
 async function productionGate(db: D1Database): Promise<boolean> {
   try {
@@ -97,7 +98,103 @@ async function memberAuth(c: any): Promise<Member | null> {
 function safeMember(row: Member) {
   return { id: row.id, username: row.username, name: row.name, phone: row.phone, email: row.email, level: row.level };
 }
+function pinHex(bytes: Uint8Array): string { return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join(''); }
+async function makeTransactionPinHash(userId: string, pin: string, secret: string): Promise<string> {
+  if (secret.length < 32) throw new Error('Kunci keamanan server belum memenuhi syarat.');
+  const salt = pinHex(crypto.getRandomValues(new Uint8Array(16)));
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const signed = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('ncpulsa:transaction-pin:v1:' + userId + ':' + salt + ':' + pin));
+  return 'hmac_sha256$v1$' + salt + '$' + pinHex(new Uint8Array(signed));
+}
+async function matchesTransactionPin(userId: string, pin: string, stored: string, secret: string): Promise<boolean> {
+  try {
+    const parts = stored.split('$');
+    if (parts.length !== 4 || parts[0] !== 'hmac_sha256' || parts[1] !== 'v1' || !/^[a-f0-9]{32}$/.test(parts[2]) || !/^[a-f0-9]{64}$/.test(parts[3]) || secret.length < 32) return false;
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const signed = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('ncpulsa:transaction-pin:v1:' + userId + ':' + parts[2] + ':' + pin)));
+    const actual = pinHex(signed), expected = parts[3]; let difference = actual.length ^ expected.length;
+    for (let i = 0; i < Math.min(actual.length, expected.length); i++) difference |= actual.charCodeAt(i) ^ expected.charCodeAt(i);
+    return difference === 0;
+  } catch { return false; }
+}
+type TransactionPinCheck = { ok: boolean; status?: 400 | 401 | 409 | 429; error?: string };
+async function verifyMemberTransactionPin(db: D1Database, userId: string, pin: string, secret: string): Promise<TransactionPinCheck> {
+  const row = await db.prepare('SELECT pin_hash,failed_attempts,locked_until FROM member_transaction_security WHERE user_id=?').bind(userId).first<{pin_hash:string|null;failed_attempts:number;locked_until:string|null}>();
+  if (!row?.pin_hash) return { ok:false,status:409,error:'PIN transaksi belum diatur. Silakan atur PIN terlebih dahulu.' };
+  const now = new Date(), nowIso = now.toISOString();
+  if (row.locked_until && row.locked_until > nowIso) return { ok:false,status:429,error:'PIN terkunci sementara karena terlalu banyak percobaan. Coba lagi 15 menit.' };
+  const valid = /^\d{6}$/.test(pin) && await matchesTransactionPin(userId,pin,row.pin_hash,secret);
+  if (!valid) {
+    const lockUntil = new Date(now.getTime()+15*60*1000).toISOString();
+    await db.prepare('UPDATE member_transaction_security SET failed_attempts=CASE WHEN failed_attempts<5 THEN failed_attempts+1 ELSE 5 END,locked_until=CASE WHEN failed_attempts+1>=5 THEN ? ELSE locked_until END,updated_at=? WHERE user_id=?').bind(lockUntil,nowIso,userId).run();
+    const latest = await db.prepare('SELECT locked_until FROM member_transaction_security WHERE user_id=?').bind(userId).first<{locked_until:string|null}>();
+    return latest?.locked_until && latest.locked_until>nowIso ? {ok:false,status:429,error:'PIN salah 5 kali. PIN terkunci sementara selama 15 menit.'} : {ok:false,status:401,error:'PIN transaksi salah.'};
+  }
+  await db.prepare('UPDATE member_transaction_security SET failed_attempts=0,locked_until=NULL,updated_at=? WHERE user_id=?').bind(nowIso,userId).run();
+  return {ok:true};
+}
+async function requireTransactionPin(db:D1Database,userId:string,pin:unknown,secret:string):Promise<TransactionPinCheck> {
+  const state = await db.prepare('SELECT pin_hash,pin_enabled FROM member_transaction_security WHERE user_id=?').bind(userId).first<{pin_hash:string|null;pin_enabled:number}>();
+  if (!Number(state?.pin_enabled||0)) return {ok:true};
+  return verifyMemberTransactionPin(db,userId,String(pin??''),secret);
+}
 
+routes.get('/transaction-pin/status', async c => {
+  const member=await memberAuth(c); if(!member) return c.json({error:'Autentikasi member diperlukan.'},401);
+  const row=await c.env.DB.prepare('SELECT pin_hash,pin_enabled,locked_until FROM member_transaction_security WHERE user_id=?').bind(member.id).first<any>();
+  return c.json({configured:Boolean(row?.pin_hash),enabled:Number(row?.pin_enabled||0)===1,locked_until:row?.locked_until&&row.locked_until>new Date().toISOString()?row.locked_until:null});
+});
+routes.post('/transaction-pin/request-otp', async c => {
+  const member=await memberAuth(c); if(!member) return c.json({error:'Autentikasi member diperlukan.'},401);
+  const email=String(member.email||'').trim().toLowerCase(); if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return c.json({error:'Email akun belum tersedia. Perbarui email akun sebelum mengatur PIN.'},400);
+  const now=new Date(), nowIso=now.toISOString(), since=new Date(now.getTime()-60*60*1000).toISOString(), rateKey='transaction-pin-otp:'+member.id;
+  const attempts=await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>?').bind(rateKey,since).first<any>();
+  if(Number(attempts?.n||0)>=5) return c.json({error:'Terlalu banyak permintaan OTP. Coba lagi satu jam.'},429);
+  await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,0,?)').bind(rateKey,nowIso).run();
+  const security=await c.env.DB.prepare('SELECT pin_hash FROM member_transaction_security WHERE user_id=?').bind(member.id).first<{pin_hash:string|null}>(), purpose=security?.pin_hash?'reset':'setup';
+  const otp=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0'), id=crypto.randomUUID(), expires=new Date(now.getTime()+10*60*1000).toISOString();
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id+':'+otp+':'+c.env.SESSION_SECRET)), codeHash=pinHex(new Uint8Array(digest));
+  await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE user_id=? AND used_at IS NULL').bind(nowIso,member.id).run();
+  await c.env.DB.prepare('INSERT INTO member_transaction_pin_otps(id,user_id,purpose,code_hash,expires_at,attempts,used_at,created_at) VALUES(?,?,?,?,?,0,NULL,?)').bind(id,member.id,purpose,codeHash,expires,nowIso).run();
+  try { await sendMail(c.env,email,purpose==='reset'?'Kode Reset PIN Transaksi NcPulsa':'Kode Pengaturan PIN Transaksi NcPulsa','Halo '+String(member.name||'Member NcPulsa')+',\n\nKode OTP Anda: '+otp+'\nKode berlaku 10 menit dan hanya dapat digunakan satu kali. Maksimal 5 percobaan.\n\nJika Anda tidak meminta kode ini, abaikan email ini.'); }
+  catch(error) { console.error('TRANSACTION_PIN_OTP_MAIL_FAILED',error instanceof Error?error.message:String(error)); await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE id=?').bind(new Date().toISOString(),id).run(); return c.json({error:'Email OTP belum dapat dikirim. Silakan hubungi Customer Service.'},503); }
+  return c.json({ok:true,purpose,message:'Kode OTP pengaturan PIN telah dikirim ke email akun.'});
+});
+routes.post('/transaction-pin/set', async c => {
+  const member=await memberAuth(c); if(!member) return c.json({error:'Autentikasi member diperlukan.'},401);
+  const body=await c.req.json().catch(()=>({})) as Record<string,unknown>, otp=String(body.otp||'').trim(), pin=String(body.pin||''), confirmPin=String(body.confirm_pin||'');
+  if(!/^\d{6}$/.test(pin)||pin!==confirmPin) return c.json({error:'PIN dan konfirmasi harus sama-sama terdiri dari 6 angka.'},400);
+  if(!/^\d{6}$/.test(otp)) return c.json({error:'Kode OTP salah atau kedaluwarsa.'},400);
+  const now=new Date().toISOString(), row=await c.env.DB.prepare('SELECT id,purpose,code_hash,expires_at,attempts FROM member_transaction_pin_otps WHERE user_id=? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1').bind(member.id).first<any>();
+  if(!row||row.expires_at<=now||Number(row.attempts||0)>=5) return c.json({error:'Kode OTP salah atau kedaluwarsa.'},400);
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(row.id+':'+otp+':'+c.env.SESSION_SECRET)), supplied=pinHex(new Uint8Array(digest)), expected=String(row.code_hash);
+  let diff=supplied.length^expected.length; for(let i=0;i<Math.min(supplied.length,expected.length);i++) diff|=supplied.charCodeAt(i)^expected.charCodeAt(i);
+  if(diff!==0) { await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET attempts=attempts+1,used_at=CASE WHEN attempts+1>=5 THEN ? ELSE used_at END WHERE id=? AND user_id=? AND used_at IS NULL AND attempts<5').bind(now,row.id,member.id).run(); return c.json({error:'Kode OTP salah atau kedaluwarsa.'},400); }
+  let pinHash:string; try { pinHash=await makeTransactionPinHash(member.id,pin,c.env.SESSION_SECRET); } catch(error) { return c.json({error:error instanceof Error?error.message:'PIN belum dapat disimpan.'},503); }
+  const result=await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE id=? AND user_id=? AND code_hash=? AND used_at IS NULL AND expires_at>? AND attempts<5').bind(now,row.id,member.id,supplied,now),
+    c.env.DB.prepare('INSERT INTO member_transaction_security(user_id,pin_hash,pin_enabled,failed_attempts,locked_until,updated_at) SELECT ?,?,0,0,NULL,? WHERE changes()=1 ON CONFLICT(user_id) DO UPDATE SET pin_hash=excluded.pin_hash,pin_enabled=0,failed_attempts=0,locked_until=NULL,updated_at=excluded.updated_at').bind(member.id,pinHash,now)
+  ]);
+  if(Number(result[0]?.meta?.changes||0)!==1||Number(result[1]?.meta?.changes||0)!==1) return c.json({error:'Kode OTP sudah digunakan atau kedaluwarsa. Minta kode baru.'},409);
+  await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE user_id=? AND used_at IS NULL').bind(now,member.id).run();
+  return c.json({ok:true,configured:true,enabled:false,message:'PIN berhasil disimpan. Perlindungan transaksi masih nonaktif; aktifkan setelah perangkat mendukung PIN.'});
+});
+routes.post('/transaction-pin/enable', async c => {
+  const member=await memberAuth(c); if(!member) return c.json({error:'Autentikasi member diperlukan.'},401);
+  const body=await c.req.json().catch(()=>({})) as Record<string,unknown>, state=await c.env.DB.prepare('SELECT pin_hash,pin_enabled FROM member_transaction_security WHERE user_id=?').bind(member.id).first<any>();
+  if(!state?.pin_hash) return c.json({error:'Atur PIN transaksi terlebih dahulu.'},409); if(Number(state.pin_enabled)===1) return c.json({ok:true,enabled:true,message:'PIN transaksi sudah aktif.'});
+  const check=await verifyMemberTransactionPin(c.env.DB,member.id,String(body.pin||''),c.env.SESSION_SECRET); if(!check.ok) return c.json({error:check.error},check.status||401);
+  await c.env.DB.prepare('UPDATE member_transaction_security SET pin_enabled=1,updated_at=? WHERE user_id=?').bind(new Date().toISOString(),member.id).run();
+  return c.json({ok:true,enabled:true,message:'Perlindungan PIN transaksi berhasil diaktifkan.'});
+});
+routes.post('/transaction-pin/disable', async c => {
+  const member=await memberAuth(c); if(!member) return c.json({error:'Autentikasi member diperlukan.'},401);
+  const body=await c.req.json().catch(()=>({})) as Record<string,unknown>, state=await c.env.DB.prepare('SELECT pin_hash,pin_enabled FROM member_transaction_security WHERE user_id=?').bind(member.id).first<any>();
+  if(!state?.pin_hash||Number(state.pin_enabled)!==1) return c.json({ok:true,enabled:false,message:'Perlindungan PIN transaksi sudah nonaktif.'});
+  const check=await verifyMemberTransactionPin(c.env.DB,member.id,String(body.pin||''),c.env.SESSION_SECRET); if(!check.ok) return c.json({error:check.error},check.status||401);
+  await c.env.DB.prepare('UPDATE member_transaction_security SET pin_enabled=0,failed_attempts=0,locked_until=NULL,updated_at=? WHERE user_id=?').bind(new Date().toISOString(),member.id).run();
+  return c.json({ok:true,enabled:false,message:'Perlindungan PIN transaksi berhasil dinonaktifkan.'});
+});
 routes.post('/auth/register', async c => {
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const username = String(body.username || '').trim();
@@ -200,25 +297,45 @@ routes.post('/auth/google', async c => {
     const id = crypto.randomUUID();
     const walletId = crypto.randomUUID();
     const now = new Date().toISOString();
-    const baseUsername = ('g_' + firebaseUid.replace(/[^A-Za-z0-9_.-]/g, '')).slice(0, 40);
     const displayName = String(identity.displayName || email.split('@')[0]).trim().slice(0, 100) || email.split('@')[0];
     const phone = String(identity.phoneNumber || '').trim() || null;
-    try {
-      await c.env.DB.batch([
-        c.env.DB.prepare('INSERT INTO users(id,username,email,phone,name,password_hash,level,status,created_at,updated_at) VALUES(?,?,?,?,?,NULL,"user","active",?,?)')
-          .bind(id, baseUsername, email, phone, displayName, now, now),
-        c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,0,?)').bind(walletId, id, now)
-      ]);
-    } catch {
-      // A concurrent Google sign-up or existing unique username may have won.
-      member = await c.env.DB.prepare(
-        'SELECT id,username,name,phone,email,level,status FROM users WHERE email=? COLLATE NOCASE'
-      ).bind(email).first<Member>();
-      if (!member) return c.json({ error: 'Akun Google belum dapat dibuat. Hubungi admin NcPulsa.' }, 409);
+
+    // Increment the singleton sequence atomically. This avoids duplicate usernames
+    // when multiple Google registrations arrive at the same time.
+    for (let attempt = 0; attempt < 20 && !member; attempt++) {
+      const sequence = await c.env.DB.prepare(
+        'UPDATE google_username_sequence SET last_value=last_value+1 WHERE id=1 RETURNING last_value'
+      ).first<{ last_value: number }>();
+      if (!sequence) return c.json({ error: 'Nomor username Google belum siap. Hubungi admin NcPulsa.' }, 503);
+
+      const username = 'NC' + String(sequence.last_value).padStart(2, '0');
+      const occupied = await c.env.DB.prepare(
+        'SELECT id FROM users WHERE username=? COLLATE NOCASE'
+      ).bind(username).first<{ id: string }>();
+      if (occupied) continue;
+
+      try {
+        await c.env.DB.batch([
+          c.env.DB.prepare('INSERT INTO users(id,username,email,phone,name,password_hash,level,status,created_at,updated_at) VALUES(?,?,?,?,?,NULL,"user","active",?,?)')
+            .bind(id, username, email, phone, displayName, now, now),
+          c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,0,?)').bind(walletId, id, now)
+        ]);
+        member = { id, username, name: displayName, phone, email, level: 'user', status: 'active' };
+      } catch (error) {
+        // If another Google request won the email race, reuse that existing account.
+        member = await c.env.DB.prepare(
+          'SELECT id,username,name,phone,email,level,status FROM users WHERE email=? COLLATE NOCASE'
+        ).bind(email).first<Member>();
+        if (member) break;
+
+        // A manual registration may claim this NC username after the availability
+        // check. Retry only for that unique-key collision; surface other DB failures.
+        const message = error instanceof Error ? error.message : String(error);
+        if (/UNIQUE constraint failed: users\.username/i.test(message)) continue;
+        return c.json({ error: 'Akun Google belum dapat dibuat. Hubungi admin NcPulsa.' }, 409);
+      }
     }
-    if (!member) {
-      member = { id, username: baseUsername, name: displayName, phone, email, level: 'user', status: 'active' };
-    }
+    if (!member) return c.json({ error: 'Username Google belum dapat dialokasikan. Coba lagi.' }, 409);
   }
 
   if (member.status !== 'active') return c.json({ error: 'Akun NcPulsa tidak aktif. Hubungi admin.' }, 403);
@@ -1099,6 +1216,9 @@ routes.post('/transactions', async c => {
     .bind(member.id, idempotencyKey).first<any>();
   if (old) return c.json({ ok: true, duplicate: true, transaction: memberSafeTransaction(old) });
 
+  const pinCheck = await requireTransactionPin(c.env.DB, member.id, body.transaction_pin, c.env.SESSION_SECRET);
+  if (!pinCheck.ok) return c.json({ error: pinCheck.error }, pinCheck.status || 401);
+
   let quote: any;
   try { quote = await memberQuote(c.env.DB, member.id, productId); }
   catch (e) { return c.json({ error: e instanceof Error ? e.message : 'Harga produk tidak valid.' }, 400); }
@@ -1352,6 +1472,7 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
   if (!(await productionGate(c.env.DB))) return c.json({ error: 'Pembayaran Production belum dibuka. Koneksi Digiflazz API Production harus siap terlebih dahulu.' }, 503);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
   const inquiry = await c.env.DB.prepare('SELECT * FROM postpaid_inquiries WHERE id=? AND user_id=?')
     .bind(c.req.param('id'), member.id).first<any>();
   if (!inquiry) return c.json({ error: 'Data inquiry tidak ditemukan.' }, 404);
@@ -1360,6 +1481,8 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
       .bind(inquiry.paid_transaction_id, member.id).first<any>();
     return c.json({ ok: true, duplicate: true, transaction: memberSafeTransaction(old) });
   }
+  const pinCheck = await requireTransactionPin(c.env.DB, member.id, body.transaction_pin, c.env.SESSION_SECRET);
+  if (!pinCheck.ok) return c.json({ error: pinCheck.error }, pinCheck.status || 401);
   const gatedProduct = await c.env.DB.prepare('SELECT requires_identity_verification FROM products WHERE id=?').bind(inquiry.product_id).first<any>();
   if (Number(gatedProduct?.requires_identity_verification || 0) === 1) {
     const verification = await c.env.DB.prepare('SELECT status FROM member_identity_verifications WHERE user_id=?').bind(member.id).first<{status:string}>();
