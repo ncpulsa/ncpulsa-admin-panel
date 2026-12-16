@@ -200,25 +200,45 @@ routes.post('/auth/google', async c => {
     const id = crypto.randomUUID();
     const walletId = crypto.randomUUID();
     const now = new Date().toISOString();
-    const baseUsername = ('g_' + firebaseUid.replace(/[^A-Za-z0-9_.-]/g, '')).slice(0, 40);
     const displayName = String(identity.displayName || email.split('@')[0]).trim().slice(0, 100) || email.split('@')[0];
     const phone = String(identity.phoneNumber || '').trim() || null;
-    try {
-      await c.env.DB.batch([
-        c.env.DB.prepare('INSERT INTO users(id,username,email,phone,name,password_hash,level,status,created_at,updated_at) VALUES(?,?,?,?,?,NULL,"user","active",?,?)')
-          .bind(id, baseUsername, email, phone, displayName, now, now),
-        c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,0,?)').bind(walletId, id, now)
-      ]);
-    } catch {
-      // A concurrent Google sign-up or existing unique username may have won.
-      member = await c.env.DB.prepare(
-        'SELECT id,username,name,phone,email,level,status FROM users WHERE email=? COLLATE NOCASE'
-      ).bind(email).first<Member>();
-      if (!member) return c.json({ error: 'Akun Google belum dapat dibuat. Hubungi admin NcPulsa.' }, 409);
+
+    // Increment the singleton sequence atomically. This avoids duplicate usernames
+    // when multiple Google registrations arrive at the same time.
+    for (let attempt = 0; attempt < 20 && !member; attempt++) {
+      const sequence = await c.env.DB.prepare(
+        'UPDATE google_username_sequence SET last_value=last_value+1 WHERE id=1 RETURNING last_value'
+      ).first<{ last_value: number }>();
+      if (!sequence) return c.json({ error: 'Nomor username Google belum siap. Hubungi admin NcPulsa.' }, 503);
+
+      const username = 'NC' + String(sequence.last_value).padStart(2, '0');
+      const occupied = await c.env.DB.prepare(
+        'SELECT id FROM users WHERE username=? COLLATE NOCASE'
+      ).bind(username).first<{ id: string }>();
+      if (occupied) continue;
+
+      try {
+        await c.env.DB.batch([
+          c.env.DB.prepare('INSERT INTO users(id,username,email,phone,name,password_hash,level,status,created_at,updated_at) VALUES(?,?,?,?,?,NULL,"user","active",?,?)')
+            .bind(id, username, email, phone, displayName, now, now),
+          c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,0,?)').bind(walletId, id, now)
+        ]);
+        member = { id, username, name: displayName, phone, email, level: 'user', status: 'active' };
+      } catch (error) {
+        // If another Google request won the email race, reuse that existing account.
+        member = await c.env.DB.prepare(
+          'SELECT id,username,name,phone,email,level,status FROM users WHERE email=? COLLATE NOCASE'
+        ).bind(email).first<Member>();
+        if (member) break;
+
+        // A manual registration may claim this NC username after the availability
+        // check. Retry only for that unique-key collision; surface other DB failures.
+        const message = error instanceof Error ? error.message : String(error);
+        if (/UNIQUE constraint failed: users\.username/i.test(message)) continue;
+        return c.json({ error: 'Akun Google belum dapat dibuat. Hubungi admin NcPulsa.' }, 409);
+      }
     }
-    if (!member) {
-      member = { id, username: baseUsername, name: displayName, phone, email, level: 'user', status: 'active' };
-    }
+    if (!member) return c.json({ error: 'Username Google belum dapat dialokasikan. Coba lagi.' }, 409);
   }
 
   if (member.status !== 'active') return c.json({ error: 'Akun NcPulsa tidak aktif. Hubungi admin.' }, 403);
