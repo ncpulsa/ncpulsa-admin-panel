@@ -216,7 +216,7 @@ export default function AdminManagementPanel({ kind, isSuperAdmin = false, reque
               <p className="muted tiny">Admin tidak dapat melihat atau menentukan PIN maupun kode OTP. Member harus memasukkan OTP dan membuat PIN sendiri melalui aplikasi.</p>
               {pinMessage && <div className="alert">{pinMessage}</div>}
               {pinStatus?.locked && <button type="button" className="mini-action" disabled={pinLoading || pinSending} onClick={unlockPin}>{pinSending ? 'Memproses…' : 'Buka Kunci PIN'}</button>}
-              <button type="button" className="mini-action" disabled={pinLoading || pinSending || !pinStatus || !editing.email}>{pinSending ? 'Mengirim OTP…' : 'Kirim OTP ke Email Member'}</button>
+              <button type="button" className="mini-action" disabled={pinLoading || pinSending || !pinStatus || !editing.email} onClick={sendPinOtp}>{pinSending ? 'Memproses…' : 'Kirim OTP ke Email Member'}</button>
               {!editing.email && <p className="muted tiny">Email member belum tersedia. Lengkapi email terlebih dahulu, simpan, lalu buka kembali Edit Member.</p>}
             </section>}
             <div className="form-grid">
