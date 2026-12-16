@@ -119,6 +119,12 @@ private val Navy = Color(0xFF17A2B8)
 private val Blue = Color(0xFF17A2B8)
 private val Page = Color(0xFFF4F7FB)
 
+private fun isValidIndonesianMobilePhone(value: String): Boolean {
+    val digits = value.filter(Char::isDigit)
+    val normalized = if (digits.startsWith("0")) "62" + digits.drop(1) else digits
+    return Regex("^628[1-9][0-9]{7,10}$").matches(normalized)
+}
+
 private fun decodeKycBitmap(context: Context, uri: Uri): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     val boundsStream = context.contentResolver.openInputStream(uri) ?: return null
@@ -495,12 +501,12 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         finally { loading = false }
                     }
                 },
-                onGoogleLogin = { firebaseIdToken ->
+                onGoogleLogin = { firebaseIdToken, registrationPhone ->
                     scope.launch {
                         loading = true
                         error = ""
                         try {
-                            val result = NcPulsaApi.googleLogin(firebaseIdToken)
+                            val result = NcPulsaApi.googleLogin(firebaseIdToken, registrationPhone)
                             val newToken = result.getString("token")
                             sessionPrefs.edit().putString("session_token", newToken).apply()
                             token = newToken
@@ -716,13 +722,16 @@ private fun NcPulsaStartupScreen() {
 private fun AuthScreen(
     onLogin: (String, String) -> Unit,
     onRegister: (String, String, String, String, String, String) -> Unit,
-    onGoogleLogin: (String) -> Unit,
+    onGoogleLogin: (String, String) -> Unit,
     onWhatsAppCs: () -> Unit,
     loading: Boolean,
     error: String
 ) {
     val context = LocalContext.current
     var googleError by remember { mutableStateOf("") }
+    var registerMode by remember { mutableStateOf(false) }
+    var termsAccepted by remember { mutableStateOf(false) }
+    var phone by remember { mutableStateOf("") }
     val googleWebClientId = remember {
         val resourceId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
         if (resourceId != 0) context.getString(resourceId) else ""
@@ -748,8 +757,15 @@ private fun AuthScreen(
                         FirebaseAuth.getInstance().currentUser?.getIdToken(true)
                             ?.addOnSuccessListener { tokenResult ->
                                 val firebaseToken = tokenResult.token
-                                if (!firebaseToken.isNullOrBlank()) onGoogleLogin(firebaseToken)
-                                else googleError = "Token autentikasi Firebase kosong."
+                                if (!firebaseToken.isNullOrBlank()) {
+                                    if (registerMode && !isValidIndonesianMobilePhone(phone)) {
+                                        googleError = "Masukkan nomor HP aktif yang valid sebelum mendaftar dengan Google."
+                                    } else if (registerMode && !termsAccepted) {
+                                        googleError = "Setujui Syarat dan Ketentuan sebelum mendaftar dengan Google."
+                                    } else {
+                                        onGoogleLogin(firebaseToken, if (registerMode) phone.trim() else "")
+                                    }
+                                } else googleError = "Token autentikasi Firebase kosong."
                             }
                             ?.addOnFailureListener { taskError ->
                                 googleError = "Gagal mengambil token Firebase: ${taskError.localizedMessage ?: "coba lagi"}"
@@ -773,14 +789,11 @@ private fun AuthScreen(
             googleError = "Google Sign-In tidak selesai (resultCode ${result.resultCode}). Coba pilih akun lagi."
         }
     }
-    var registerMode by remember { mutableStateOf(false) }
-    var termsAccepted by remember { mutableStateOf(false) }
     var showAuthTerms by remember { mutableStateOf(false) }
     var forgotMode by remember { mutableStateOf(false) }
     var resetStep by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var referralCode by remember { mutableStateOf("") }
@@ -854,7 +867,7 @@ private fun AuthScreen(
                     Text(if (registerMode) "Daftar untuk mulai menggunakan NcPulsa." else "Masuk ke akun NcPulsa Anda.", color = Color.Gray, fontSize = 13.sp)
                     if (registerMode) {
                         OutlinedTextField(name, { name = it }, label = { Text("Nama lengkap") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(phone, { phone = it }, label = { Text("Nomor HP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        OutlinedTextField(phone, { phone = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }.take(20) }, label = { Text("Nomor HP") }, supportingText = { if (registerMode) Text("Wajib diisi dengan nomor HP Indonesia yang aktif untuk pendaftaran Google.") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
                         OutlinedTextField(email, { email = it }, label = { Text("Email (opsional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         OutlinedTextField(referralCode, { referralCode = it.filter(Char::isDigit).take(6) }, label = { Text("Kode referral", maxLines = 1, softWrap = false) }, supportingText = { Text("Masukkan 6 angka kode dari pengundang") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                         Row(Modifier.fillMaxWidth().clickable { termsAccepted = !termsAccepted }, verticalAlignment = Alignment.CenterVertically) {
@@ -893,14 +906,14 @@ private fun AuthScreen(
                                     googleSignInLauncher.launch(GoogleSignIn.getClient(context, options).signInIntent)
                                 }
                             },
-                            enabled = !loading,
+                            enabled = !loading && (!registerMode || (isValidIndonesianMobilePhone(phone) && termsAccepted)),
                             modifier = Modifier.fillMaxWidth().height(50.dp),
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, Color(0xFFD7E0EA))
                         ) {
                             Icon(Icons.Default.AccountCircle, contentDescription = null, tint = Color(0xFF4285F4), modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(9.dp))
-                            Text("Lanjutkan dengan Google", color = Color(0xFF263445), fontWeight = FontWeight.SemiBold)
+                            Text(if (registerMode) "Daftar dengan Google" else "Masuk dengan Google", color = Color(0xFF263445), fontWeight = FontWeight.SemiBold)
                         }
                         if (googleError.isNotBlank()) Text(googleError, color = Color(0xFFB42318), fontSize = 11.sp)
                     }

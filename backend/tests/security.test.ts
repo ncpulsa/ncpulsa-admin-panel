@@ -1,4 +1,4 @@
-import {describe,it,expect} from 'vitest';import {hashPassword,verifyPassword,isAllowedAppOrigin,normalizeIdentityNIK,hashIdentityNIK} from '../src/security';
+import {describe,it,expect} from 'vitest';import {hashPassword,verifyPassword,isAllowedAppOrigin,normalizeIdentityNIK,hashIdentityNIK,normalizeIndonesianMobilePhone} from '../src/security';
 describe('password hashing',()=>{it('verifies correct password and rejects incorrect password',async()=>{const h=await hashPassword('contoh-password-yang-kuat');expect(await verifyPassword('contoh-password-yang-kuat',h)).toBe(true);expect(await verifyPassword('salah',h)).toBe(false);});});
 
 describe('application origin allowlist',()=> {
@@ -23,6 +23,19 @@ describe('password hash input validation',()=>{
   it('returns false for malformed, truncated, or unsupported hashes without throwing',async()=>{
     for (const value of ['', 'broken', 'pbkdf2_sha256$abc$salt$digest', 'pbkdf2_sha256$100001$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'pbkdf2_sha256$100000$bad!salt$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'pbkdf2_sha256$100000$AAAAAAAAAAAAAAAAAAAAAA$short']) {
       await expect(verifyPassword('password',value)).resolves.toBe(false);
+    }
+  });
+});
+
+describe('Indonesian mobile phone validation',()=>{
+  it('normalizes local and international Indonesian mobile numbers',()=>{
+    expect(normalizeIndonesianMobilePhone('0812 3456 7890')).toBe('+6281234567890');
+    expect(normalizeIndonesianMobilePhone('+62 812-3456-7890')).toBe('+6281234567890');
+    expect(normalizeIndonesianMobilePhone('6281234567890')).toBe('+6281234567890');
+  });
+  it('rejects incomplete, landline, and non-Indonesian numbers',()=>{
+    for (const value of ['', '0812', '0215551234', '+1 202 555 0100', '08ABC1234567']) {
+      expect(()=>normalizeIndonesianMobilePhone(value)).toThrow();
     }
   });
 });
