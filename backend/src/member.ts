@@ -234,7 +234,7 @@ routes.post('/auth/google', async c => {
         // A manual registration may claim this NC username after the availability
         // check. Retry only for that unique-key collision; surface other DB failures.
         const message = error instanceof Error ? error.message : String(error);
-        if (/UNIQUE constraint failed: users\\.username/i.test(message)) continue;
+        if (/UNIQUE constraint failed: users\.username/i.test(message)) continue;
         return c.json({ error: 'Akun Google belum dapat dibuat. Hubungi admin NcPulsa.' }, 409);
       }
     }
