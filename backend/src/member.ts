@@ -297,24 +297,30 @@ routes.post('/auth/google', async c => {
     const id = crypto.randomUUID();
     const walletId = crypto.randomUUID();
     const now = new Date().toISOString();
-    const baseUsername = ('g_' + firebaseUid.replace(/[^A-Za-z0-9_.-]/g, '')).slice(0, 40);
     const displayName = String(identity.displayName || email.split('@')[0]).trim().slice(0, 100) || email.split('@')[0];
     const phone = String(identity.phoneNumber || '').trim() || null;
     try {
+      // Reserve the next NC number atomically. Manual registration is not changed.
+      const sequence = await c.env.DB.prepare(
+        'UPDATE google_username_sequence SET last_value=last_value+1 WHERE id=1 RETURNING last_value'
+      ).first<{ last_value: number }>();
+      if (!sequence) return c.json({ error: 'Nomor username Google belum siap. Hubungi admin NcPulsa.' }, 503);
+      const googleUsername = 'NC' + String(sequence.last_value).padStart(2, '0');
       await c.env.DB.batch([
         c.env.DB.prepare('INSERT INTO users(id,username,email,phone,name,password_hash,level,status,created_at,updated_at) VALUES(?,?,?,?,?,NULL,"user","active",?,?)')
-          .bind(id, baseUsername, email, phone, displayName, now, now),
+          .bind(id, googleUsername, email, phone, displayName, now, now),
         c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,0,?)').bind(walletId, id, now)
       ]);
-    } catch {
-      // A concurrent Google sign-up or existing unique username may have won.
+      member = { id, username: googleUsername, name: displayName, phone, email, level: 'user', status: 'active' };
+    } catch (error) {
+      // If another Google signup won the email race, return that existing account.
       member = await c.env.DB.prepare(
         'SELECT id,username,name,phone,email,level,status FROM users WHERE email=? COLLATE NOCASE'
       ).bind(email).first<Member>();
-      if (!member) return c.json({ error: 'Akun Google belum dapat dibuat. Hubungi admin NcPulsa.' }, 409);
-    }
-    if (!member) {
-      member = { id, username: baseUsername, name: displayName, phone, email, level: 'user', status: 'active' };
+      if (!member) {
+        console.error('MEMBER_GOOGLE_REGISTER_FAILED', error instanceof Error ? error.message : String(error));
+        return c.json({ error: 'Akun Google belum dapat dibuat. Hubungi admin NcPulsa.' }, 409);
+      }
     }
   }
 
