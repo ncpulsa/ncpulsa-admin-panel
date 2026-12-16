@@ -1,0 +1,73 @@
+name: NcPulsa - targeted production D1 tables (NC username + transaction PIN)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Ketik APPLY-NC01-PIN-TABLES untuk menyetujui pembuatan tiga tabel ini di D1 produksi'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ncpulsa-targeted-production-d1-tables
+  cancel-in-progress: false
+
+jobs:
+  apply-targeted-tables:
+    if: inputs.confirm == 'APPLY-NC01-PIN-TABLES'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout reviewed main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Verify exact production database target
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          grep -Fq 'database_name = "ncpulsa-db"' backend/wrangler.toml
+          grep -Fq 'database_id = "f5d03cc0-3af6-4374-901f-2648d7529d3b"' backend/wrangler.toml
+          echo "Target config is the approved ncpulsa-db production database."
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Create only the three approved tables and verify
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          D1="ncpulsa-db"
+          CONFIG="backend/wrangler.toml"
+
+          # Refuse to proceed unless the existing migration ledger is present.
+          npx wrangler d1 execute "$D1" --remote --json --config "$CONFIG" \
+            --command "SELECT COUNT(*) AS ledger_exists FROM sqlite_master WHERE type='table' AND name='d1_migrations';" \
+            > /tmp/ledger.json
+          jq -e '.[0].results[0].ledger_exists == 1' /tmp/ledger.json >/dev/null
+
+          npx wrangler d1 execute "$D1" --remote --config "$CONFIG" --command "CREATE TABLE IF NOT EXISTS google_username_sequence (id INTEGER PRIMARY KEY CHECK (id = 1), last_value INTEGER NOT NULL DEFAULT 0);"
+          npx wrangler d1 execute "$D1" --remote --config "$CONFIG" --command "INSERT OR IGNORE INTO google_username_sequence (id, last_value) SELECT 1, COALESCE(MAX(CAST(SUBSTR(username, 3) AS INTEGER)), 0) FROM users WHERE UPPER(username) GLOB 'NC[0-9]*' AND SUBSTR(username, 3) <> '' AND SUBSTR(username, 3) NOT GLOB '*[^0-9]*';"
+
+          npx wrangler d1 execute "$D1" --remote --config "$CONFIG" --command "CREATE TABLE IF NOT EXISTS member_transaction_security (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, pin_hash TEXT, pin_enabled INTEGER NOT NULL DEFAULT 0 CHECK(pin_enabled IN (0,1)), failed_attempts INTEGER NOT NULL DEFAULT 0 CHECK(failed_attempts BETWEEN 0 AND 5), locked_until TEXT, updated_at TEXT NOT NULL);"
+          npx wrangler d1 execute "$D1" --remote --config "$CONFIG" --command "CREATE TABLE IF NOT EXISTS member_transaction_pin_otps (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, purpose TEXT NOT NULL CHECK(purpose IN ('setup','reset')), code_hash TEXT NOT NULL, expires_at TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts BETWEEN 0 AND 5), used_at TEXT, created_at TEXT NOT NULL);"
+          npx wrangler d1 execute "$D1" --remote --config "$CONFIG" --command "CREATE INDEX IF NOT EXISTS idx_member_transaction_pin_otps_user ON member_transaction_pin_otps(user_id,created_at DESC);"
+
+          npx wrangler d1 execute "$D1" --remote --json --config "$CONFIG" --command "SELECT (SELECT COUNT(*) FROM pragma_table_info('google_username_sequence') WHERE name IN ('id','last_value')) AS sequence_columns, (SELECT COUNT(*) FROM pragma_table_info('member_transaction_security') WHERE name IN ('user_id','pin_hash','pin_enabled','failed_attempts','locked_until','updated_at')) AS security_columns, (SELECT COUNT(*) FROM pragma_table_info('member_transaction_pin_otps') WHERE name IN ('id','user_id','purpose','code_hash','expires_at','attempts','used_at','created_at')) AS otp_columns, (SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='idx_member_transaction_pin_otps_user') AS otp_index;" > /tmp/verify.json
+          jq -e '.[0].results[0] | .sequence_columns == 2 and .security_columns == 6 and .otp_columns == 8 and .otp_index == 1' /tmp/verify.json >/dev/null
+
+          # Record only these two migration files after schema verification succeeds.
+          npx wrangler d1 execute "$D1" --remote --config "$CONFIG" --command "INSERT OR IGNORE INTO d1_migrations(name) VALUES ('0035_google_username_sequence.sql'), ('0036_member_transaction_pin.sql');"
+          npx wrangler d1 execute "$D1" --remote --config "$CONFIG" --command "SELECT name, applied_at FROM d1_migrations WHERE name IN ('0035_google_username_sequence.sql','0036_member_transaction_pin.sql') ORDER BY name;"
+          echo "Verified: only the three approved tables and their index were created/ensured."
