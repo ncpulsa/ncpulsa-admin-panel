@@ -1,0 +1,48 @@
+name: Admin Panel Version Guard
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  require-version-increment:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Require a higher admin panel version
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch --no-tags origin "$BASE_REF"
+            BASE_SPEC="FETCH_HEAD:frontend/package.json"
+          else
+            BASE_SPEC="HEAD^:frontend/package.json"
+          fi
+          git show "$BASE_SPEC" > /tmp/base-frontend-package.json
+          node <<'NODE'
+          const fs = require('fs');
+          const base = JSON.parse(fs.readFileSync('/tmp/base-frontend-package.json', 'utf8')).version;
+          const next = JSON.parse(fs.readFileSync('frontend/package.json', 'utf8')).version;
+          const parse = (v) => {
+            if (!/^\d+\.\d+\.\d+$/.test(v || '')) throw new Error('Versi harus memakai format MAJOR.MINOR.PATCH (contoh 1.1.3).');
+            return v.split('.').map(Number);
+          };
+          const a = parse(base), b = parse(next);
+          const higher = b.some((n, i) => n > a[i] && b.slice(0, i).every((x, j) => x === a[j]));
+          if (!higher) {
+            console.error(`GAGAL: versi Admin Panel wajib dinaikkan. Versi dasar: ${base}; versi perubahan: ${next}.`);
+            process.exit(1);
+          }
+          console.log(`OK: versi Admin Panel naik dari ${base} menjadi ${next}.`);
+          NODE
