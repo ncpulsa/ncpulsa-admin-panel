@@ -18,7 +18,6 @@ export function unb64(s: string) {
   return Uint8Array.from(raw, c => c.charCodeAt(0));
 }
 
-// Normalize and hash NIK using a server-only HMAC key. Never log or persist the raw value.
 // Normalize Indonesian mobile numbers to a canonical +62 format before storing Google registrations.
 export function normalizeIndonesianMobilePhone(value: unknown): string {
   const digits = String(value ?? '').replace(/\D/g, '');
@@ -29,6 +28,7 @@ export function normalizeIndonesianMobilePhone(value: unknown): string {
   return '+' + normalized;
 }
 
+// Normalize and hash NIK using a server-only HMAC key. Never log or persist the raw value.
 export function normalizeIdentityNIK(value: unknown): string {
   const nik = String(value ?? '').replace(/\s+/g, '');
   if (!/^\d{16}$/.test(nik)) throw new Error('NIK harus terdiri dari tepat 16 angka.');
