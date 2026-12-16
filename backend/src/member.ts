@@ -434,9 +434,21 @@ const submitIdentityVerification = async (c: Context<{ Bindings: Env }>) => {
     return c.json({ error: 'Foto KTP dan selfie harus JPEG yang valid, masing-masing maksimal 4 MB. Silakan ambil ulang foto.' }, 400);
   }
 
-  const existing = await c.env.DB.prepare(
-    'SELECT status,nik_hash,capture_object_key,selfie_object_key FROM member_identity_verifications WHERE user_id=?'
-  ).bind(member.id).first<{status:string;nik_hash:string;capture_object_key:string;selfie_object_key:string|null}>();
+  let existing: {status:string;nik_hash:string;capture_object_key:string;selfie_object_key:string|null} | null = null;
+  try {
+    existing = await c.env.DB.prepare(
+      'SELECT status,nik_hash,capture_object_key,selfie_object_key FROM member_identity_verifications WHERE user_id=?'
+    ).bind(member.id).first<{status:string;nik_hash:string;capture_object_key:string;selfie_object_key:string|null}>();
+  } catch (error) {
+    const detail = error instanceof Error
+      ? { name: error.name, message: error.message, cause: error.cause instanceof Error ? error.cause.message : String(error.cause ?? '') }
+      : { name: 'UnknownError', message: String(error), cause: '' };
+    console.error('IDENTITY_EXISTING_QUERY_FAILED', JSON.stringify({
+      userId: member.id,
+      ...detail
+    }));
+    return c.json({ error: 'Database identitas sedang bermasalah. Silakan coba kembali nanti.', code: 'IDENTITY_D1_READ_FAILED' }, 503);
+  }
   if (existing?.status === 'pending') return c.json({ error: 'Pengajuan identitas Anda masih menunggu pemeriksaan admin.' }, 409);
   if (existing?.status === 'approved') return c.json({ error: 'Identitas akun ini sudah disetujui sebagai Premium.' }, 409);
 
