@@ -10,7 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,15 +20,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PrepaidConfirmationSheet(
     product: JSONObject,
     token: String,
+    memberId: String,
     destination: String,
     busy: Boolean,
     error: String,
@@ -34,9 +40,15 @@ internal fun PrepaidConfirmationSheet(
     onDeposit: () -> Unit,
     canBuy: Boolean,
     onLater: () -> Unit,
-    onBuy: () -> Unit
+    onBuy: (String?) -> Unit
 ) {
     val rawName = product.optString("name", "Produk").trim().ifBlank { "Produk" }
+    val biometricContext = LocalContext.current
+    val pinScope = rememberCoroutineScope()
+    var showPinDialog by remember { mutableStateOf(false) }
+    var showPinResetDialog by remember { mutableStateOf(false) }
+    var pinCheckBusy by remember { mutableStateOf(false) }
+    var pinError by remember { mutableStateOf("") }
     val nominal = listOf("nominal", "amount", "denomination", "product_nominal")
         .firstNotNullOfOrNull { key ->
             if (product.has(key) && !product.isNull(key)) product.optString(key).trim().takeIf { it.isNotBlank() } else null
@@ -135,14 +147,91 @@ internal fun PrepaidConfirmationSheet(
                         else -> "BELI"
                     },
                     onSecondary = onLater,
-                    onPrimary = if (insufficientBalance) onDeposit else onBuy,
+                    onPrimary = {
+                        when {
+                            insufficientBalance -> onDeposit()
+                            !pinCheckBusy && !busy -> {
+                                pinScope.launch {
+                                    pinCheckBusy = true
+                                    pinError = ""
+                                    try {
+                                        val pinStatus = NcPulsaApi.transactionPinStatus(token)
+                                        val lockedUntil = pinStatus.optString("locked_until").takeIf { it.isNotBlank() && it != "null" }
+                                        if (lockedUntil != null) {
+                                            pinError = "PIN terkunci sementara sampai $lockedUntil. Silakan coba kembali setelah waktu tersebut."
+                                            return@launch
+                                        }
+                                        when {
+                                            pinStatus.optBoolean("enabled", false) -> {
+                                                if (BiometricPinVault.hasCredential(biometricContext, memberId)) {
+                                                    try {
+                                                        val activity = biometricContext as? FragmentActivity
+                                                            ?: throw IllegalStateException("Layar biometrik tidak tersedia.")
+                                                        val cipher = BiometricPinVault.newDecryptCipher(biometricContext, memberId)
+                                                        val authenticated = authenticateWithBiometric(
+                                                            activity, cipher, "Konfirmasi pembelian NcPulsa",
+                                                            "Gunakan sidik jari atau wajah. PIN manual tetap tersedia."
+                                                        )
+                                                        if (authenticated) {
+                                                            val pin = BiometricPinVault.decryptAfterBiometric(cipher, biometricContext, memberId)
+                                                            onBuy(pin)
+                                                            return@launch
+                                                        }
+                                                    } catch (_: Exception) {
+                                                        BiometricPinVault.clear(biometricContext, memberId)
+                                                    }
+                                                }
+                                                showPinDialog = true
+                                            }
+                                            // PIN is optional: members without a configured PIN can transact normally.
+                                            else -> {
+                                                BiometricPinVault.clear(biometricContext, memberId)
+                                                onBuy(null)
+                                            }
+                                        }
+                                    } catch (e: Exception) {
+                                        // Fail closed: do not submit a payment if PIN status cannot be verified.
+                                        pinError = e.message ?: "Status PIN Transaksi tidak dapat diperiksa. Silakan coba lagi."
+                                    } finally {
+                                        pinCheckBusy = false
+                                    }
+                                }
+                            }
+                            else -> Unit
+                        }
+                        Unit
+                    },
                     enabled = !busy,
                     primaryEnabled = !invalidPrice && (insufficientBalance || canBuy),
-                    busy = busy
+                    busy = busy || pinCheckBusy
                 )
+                if (pinError.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(pinError, color = Color(0xFFB42318), fontSize = 12.sp)
+                }
             }
         }
     }
+    TransactionPinDialog(
+        visible = showPinDialog,
+        busy = busy,
+        error = "",
+        onDismiss = { showPinDialog = false },
+        onSubmit = { pin ->
+            showPinDialog = false
+            onBuy(pin)
+        },
+        onForgotPin = { showPinResetDialog = true }
+    )
+    TransactionPinResetDialog(
+        token = token,
+        visible = showPinResetDialog,
+        onDismiss = { showPinResetDialog = false },
+        onSuccess = {
+            showPinResetDialog = false
+            showPinDialog = true
+        }
+    )
 }
 
 @Composable

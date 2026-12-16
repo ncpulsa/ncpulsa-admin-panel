@@ -2,11 +2,16 @@ package id.ncpulsa.member
 
 import android.os.Bundle
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import java.io.ByteArrayOutputStream
+import java.io.File
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.content.ContentValues
 import android.content.Context
+import android.content.ContentValues
+import android.content.pm.PackageManager
 import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
@@ -16,7 +21,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Activity
 import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import android.provider.ContactsContract
@@ -26,11 +30,12 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.security.crypto.EncryptedSharedPreferences
@@ -68,6 +73,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -112,6 +118,62 @@ import kotlin.math.roundToInt
 private val Navy = Color(0xFF17A2B8)
 private val Blue = Color(0xFF17A2B8)
 private val Page = Color(0xFFF4F7FB)
+
+private fun decodeKycBitmap(context: Context, uri: Uri): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    val boundsStream = context.contentResolver.openInputStream(uri) ?: return null
+    boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sampleSize = 1
+    while (bounds.outWidth / sampleSize > 1600 || bounds.outHeight / sampleSize > 1600) sampleSize *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+    val decoded = context.contentResolver.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, options)
+    } ?: return null
+    val orientation = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            androidx.exifinterface.media.ExifInterface(stream).getAttributeInt(
+                androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
+                androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
+            )
+        } ?: androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
+    }.getOrDefault(androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL)
+    val matrix = android.graphics.Matrix()
+    when (orientation) {
+        androidx.exifinterface.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+        androidx.exifinterface.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+        androidx.exifinterface.media.ExifInterface.ORIENTATION_TRANSPOSE -> {
+            matrix.setRotate(90f)
+            matrix.postScale(-1f, 1f)
+        }
+        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+        androidx.exifinterface.media.ExifInterface.ORIENTATION_TRANSVERSE -> {
+            matrix.setRotate(-90f)
+            matrix.postScale(-1f, 1f)
+        }
+        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+    }
+    if (orientation == androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL ||
+        orientation == androidx.exifinterface.media.ExifInterface.ORIENTATION_UNDEFINED
+    ) return decoded
+    return Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true).also {
+        if (it !== decoded) decoded.recycle()
+    }
+}
+
+private fun encodeKycBitmap(source: Bitmap): String {
+    val maxDimension = 1600
+    val largest = maxOf(source.width, source.height)
+    val bitmap = if (largest > maxDimension) {
+        val ratio = maxDimension.toFloat() / largest.toFloat()
+        Bitmap.createScaledBitmap(source, (source.width * ratio).toInt().coerceAtLeast(1), (source.height * ratio).toInt().coerceAtLeast(1), true)
+    } else source
+    val output = ByteArrayOutputStream()
+    bitmap.compress(Bitmap.CompressFormat.JPEG, 78, output)
+    if (bitmap !== source) bitmap.recycle()
+    return Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+}
 
 private fun hasValidatedInternet(context: Context): Boolean {
     val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -198,7 +260,7 @@ private fun OfflineScreen(onRetry: () -> Unit) {
 }
 
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Standar NcPulsa: latar status bar selalu Teal #17A2B8 pada semua versi Android.
@@ -304,26 +366,23 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
     var rootPageBack by remember { mutableStateOf(false) }
     var isCategoryScreen by remember { mutableStateOf(false) }
     var isReceiptPreview by remember { mutableStateOf(false) }
-    BackHandler(enabled = selectedTab != 0 && !isReceiptPreview) {
+    var isIdentityVerificationOpen by remember { mutableStateOf(false) }
+    BackHandler(enabled = selectedTab != 0 && !isReceiptPreview && !isIdentityVerificationOpen) {
         rootPageBack = true
         selectedTab = if (selectedTab == 8) 4 else 0
     }
     var homeNavigationRequest by remember { mutableIntStateOf(0) }
     var showContactDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val openOfficialWhatsApp: () -> Unit = {
+    val openWhatsAppCs: () -> Unit = {
         scope.launch {
-            try {
-                val number = NcPulsaApi.customerServiceContact()
-                    .optString("whatsapp_number", "").filter { it.isDigit() }
-                if (number.isBlank()) {
-                    Toast.makeText(context, "Nomor WhatsApp Customer Service belum tersedia. Silakan coba lagi nanti.", Toast.LENGTH_LONG).show()
-                } else {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$number")))
-                }
+            val latestNumber = try {
+                NcPulsaApi.whatsappCsNumber()
             } catch (_: Exception) {
-                Toast.makeText(context, "Nomor WhatsApp Customer Service gagal dimuat. Periksa koneksi lalu coba lagi.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Nomor WhatsApp CS tidak dapat dimuat. Silakan gunakan Live Chat.", Toast.LENGTH_LONG).show()
+                return@launch
             }
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$latestNumber")))
         }
     }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -385,6 +444,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
             } catch (e: Exception) {
                 error = e.message ?: "Gagal memuat data akun."
                 if (error.contains("Sesi member", true) || error.contains("Autentikasi", true)) {
+                    if (memberUsername.isNotBlank()) BiometricPinVault.clear(context, memberUsername)
                     sessionPrefs.edit().remove("session_token").apply()
                     token = null
                 }
@@ -462,7 +522,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 topBar = {},
                 bottomBar = {
                     // Navigasi bawah bergaya gradasi NcPulsa. Semua aksi tetap memakai route lama.
-                    if (!isReceiptPreview && selectedTab != 6 && selectedTab != 8 && !(selectedTab == 0 && isCategoryScreen)) {
+                    if (!isReceiptPreview && selectedTab != 6 && selectedTab != 8 && !(selectedTab == 0 && isCategoryScreen) && !isIdentityVerificationOpen) {
                         Box(Modifier.fillMaxWidth().height(70.dp)) {
                             Surface(
                                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(70.dp),
@@ -526,7 +586,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
             ) { padding ->
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        HomeScreen(token!!, memberName, balance, loading, error, Modifier.then(if (selectedTab == 0) Modifier else Modifier.size(0.dp)).padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { rootPageBack = false; selectedTab = 5 }, onOpenHistory = { rootPageBack = false; selectedTab = 1 }, onRefresh = {
+                        HomeScreen(token!!, memberName, memberUsername, balance, loading, error, Modifier.then(if (selectedTab == 0) Modifier else Modifier.size(0.dp)).padding(padding), homeNavigationRequest = homeNavigationRequest, onCategoryScreenChange = { isCategoryScreen = it }, onDeposit = { rootPageBack = false; selectedTab = 5 }, onOpenHistory = { rootPageBack = false; selectedTab = 1 }, onRefresh = {
                         scope.launch {
                             loading = true
                             try {
@@ -565,10 +625,11 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         rootPageBack = false
                         selectedTab = 8
                     }, onLogout = {
+                        BiometricPinVault.clear(context, memberUsername)
                         sessionPrefs.edit().remove("session_token").apply()
                         token = null
                         selectedTab = 0
-                    })
+                    }, onIdentityVerificationVisibilityChange = { isIdentityVerificationOpen = it })
                     8 -> TermsConditionsScreen(
                         modifier = Modifier.padding(padding),
                         onBack = { rootPageBack = true; selectedTab = 4 }
@@ -577,9 +638,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                     6 -> SupportChatScreen(token!!, Modifier.padding(padding), onBack = { rootPageBack = true; selectedTab = 0 }, initialTicketId = supportTicketId)
                     7 -> ContactSupportScreen(
                         modifier = Modifier.padding(padding),
-                        onWhatsApp = {
-                            openOfficialWhatsApp()
-                        },
+                        onWhatsApp = openWhatsAppCs,
                         onLiveChat = { rootPageBack = false; selectedTab = 6 },
                         onBack = { rootPageBack = true; selectedTab = 0 }
                     )
@@ -599,7 +658,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                             OutlinedButton(
                                 onClick = {
                                     showContactDialog = false
-                                    openOfficialWhatsApp()
+                                    openWhatsAppCs()
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -638,56 +697,16 @@ private fun NcPulsaStartupScreen() {
         modifier = Modifier.fillMaxSize().background(Color(0xFFF8FBFF)),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Box(
-                modifier = Modifier.size(82.dp).background(Color(0xFFE5F1FF), RoundedCornerShape(26.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Default.Bolt,
-                    contentDescription = "NcPulsa",
-                    tint = Color(0xFF1672CE),
-                    modifier = Modifier.size(46.dp)
-                )
-            }
-            Spacer(Modifier.height(18.dp))
-            Text(
-                "NcPulsa",
-                color = Color(0xFF1456A0),
-                fontSize = 29.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.2.sp
-            )
-            Spacer(Modifier.height(5.dp))
-            Text(
-                "Pulsa & Pembayaran Digital",
-                color = Color(0xFF718096),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium
-            )
-            Spacer(Modifier.height(34.dp))
-            CircularProgressIndicator(
-                modifier = Modifier.size(22.dp),
-                color = Color(0xFF2780D8),
-                strokeWidth = 2.4.dp
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "Mohon tunggu...",
-                color = Color(0xFF8291A5),
-                fontSize = 11.sp
-            )
-        }
-        Text(
-            "NcPulsa",
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp),
-            color = Color(0xFFA0AEC0),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium
+        Image(
+            painter = painterResource(id = R.drawable.ncpulsa_loading),
+            contentDescription = "Loading NcPulsa",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+        CircularProgressIndicator(
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp).size(24.dp),
+            color = Color(0xFF2780D8),
+            strokeWidth = 2.4.dp
         )
     }
 }
@@ -896,7 +915,7 @@ private fun AuthScreen(
 }
 
 @Composable
-private fun HomeScreen(token: String, name: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, homeNavigationRequest: Int, onCategoryScreenChange: (Boolean) -> Unit, onDeposit: () -> Unit, onOpenHistory: () -> Unit, onRefresh: () -> Unit) {
+private fun HomeScreen(token: String, name: String, memberUsername: String, balance: Long, loading: Boolean, error: String, modifier: Modifier = Modifier, homeNavigationRequest: Int, onCategoryScreenChange: (Boolean) -> Unit, onDeposit: () -> Unit, onOpenHistory: () -> Unit, onRefresh: () -> Unit) {
     val context = LocalContext.current
     val homeScrollState = rememberScrollState()
     val isHomeScrolled by remember { derivedStateOf { homeScrollState.value > 56 } }
@@ -1036,6 +1055,61 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
     var notificationsLoading by remember { mutableStateOf(false) }
     var showNotifications by remember { mutableStateOf(false) }
     val purchaseScope = rememberCoroutineScope()
+    var activePinPrompt by remember { mutableStateOf<kotlinx.coroutines.CompletableDeferred<String>?>(null) }
+    var activePinPromptError by remember { mutableStateOf("") }
+    var showPinResetDialog by remember { mutableStateOf(false) }
+    suspend fun collectTransactionPin(errorMessage: String = ""): String? {
+        activePinPromptError = errorMessage
+        val status = NcPulsaApi.transactionPinStatus(token)
+        // Transaction PIN is optional. If it is not enabled, continue without asking the member to set one.
+        if (!status.optBoolean("enabled", false)) {
+            BiometricPinVault.clear(context, memberUsername)
+            return null
+        }
+        val lockedUntil = status.optString("locked_until").takeIf { it.isNotBlank() && it != "null" }
+        if (lockedUntil != null) {
+            throw IllegalStateException("PIN terkunci sementara sampai $lockedUntil. Silakan coba kembali setelah waktu tersebut.")
+        }
+        if (BiometricPinVault.hasCredential(context, memberUsername)) {
+            try {
+                val activity = context as? FragmentActivity
+                    ?: throw IllegalStateException("Layar biometrik tidak tersedia.")
+                val cipher = BiometricPinVault.newDecryptCipher(context, memberUsername)
+                val authenticated = authenticateWithBiometric(
+                    activity, cipher, "Konfirmasi transaksi NcPulsa",
+                    "Gunakan sidik jari atau wajah. Anda juga dapat memilih PIN manual."
+                )
+                if (authenticated) {
+                    return BiometricPinVault.decryptAfterBiometric(cipher, context, memberUsername)
+                }
+            } catch (_: Exception) {
+                BiometricPinVault.clear(context, memberUsername)
+            }
+        }
+        val prompt = kotlinx.coroutines.CompletableDeferred<String>()
+        activePinPrompt = prompt
+        return try {
+            prompt.await()
+        } finally {
+            if (activePinPrompt === prompt) activePinPrompt = null
+        }
+    }
+    suspend fun payPostpaidWithPin(inquiryId: String): JSONObject {
+        var pin = collectTransactionPin()
+        while (true) {
+            try {
+                return NcPulsaApi.payPostpaid(inquiryId, token, pin)
+            } catch (e: Exception) {
+                val message = e.message.orEmpty()
+                val pinRejected = message.contains("pin", true) &&
+                    (message.contains("salah", true) || message.contains("wrong", true) ||
+                     message.contains("invalid", true) || message.contains("tidak sesuai", true))
+                if (!pinRejected || pin.isNullOrBlank()) throw e
+                BiometricPinVault.clear(context, memberUsername)
+                pin = collectTransactionPin(message)
+            }
+        }
+    }
     val plnBarcodeScanner = rememberLauncherForActivityResult(ScanContract()) { result ->
         val raw = result.contents.orEmpty()
         val digits = raw.filter(Char::isDigit)
@@ -2068,7 +2142,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                                 purchaseError = "Koneksi internet terputus. Pembayaran belum dikirim. Sambungkan internet dan periksa Riwayat sebelum mencoba kembali."
                                 return@launch
                             }
-                            val response = NcPulsaApi.payPostpaid(inquiryId, token)
+                            val response = payPostpaidWithPin(inquiryId)
                             val tx = response.optJSONObject("transaction")
                             val status = tx?.optString("status", "pending") ?: "pending"
                             purchaseNotice = when (status.lowercase()) {
@@ -2084,6 +2158,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             Toast.makeText(context, purchaseNotice, Toast.LENGTH_LONG).show()
                             onOpenHistory()
                         } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) return@launch
                             // Server-side insufficient balance is still a failed transaction.
                             // Add a diagnostic marker so the reason is identifiable without
                             // showing the member the local "saldo tidak cukup" review panel.
@@ -2199,7 +2274,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             purchaseError = "Koneksi internet terputus. Pembayaran belum dikirim. Sambungkan internet dan periksa Riwayat sebelum mencoba kembali."
                             return@launch
                         }
-                        val response = NcPulsaApi.payPostpaid(inquiryId, token)
+                        val response = payPostpaidWithPin(inquiryId)
                         val tx = response.optJSONObject("transaction")
                         val status = tx?.optString("status", "pending") ?: "pending"
                         purchaseNotice = when (status.lowercase()) {
@@ -2213,6 +2288,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         Toast.makeText(context, purchaseNotice, Toast.LENGTH_LONG).show()
                         onOpenHistory()
                     } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) return@launch
                         val message = e.message ?: "Pembayaran gagal dikirim."
                         purchaseError = message
                         val insufficient = message.contains("saldo", true) &&
@@ -2230,6 +2306,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
         PrepaidConfirmationSheet(
             product = currentProduct,
             token = token,
+            memberId = memberUsername,
             destination = destination,
             busy = purchaseBusy,
             error = purchaseError,
@@ -2243,7 +2320,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                     purchaseError = ""
                 }
             },
-            onBuy = {
+            onBuy = { transactionPin ->
                 purchaseScope.launch {
                     purchaseBusy = true
                     purchaseError = ""
@@ -2277,7 +2354,7 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                             purchaseError = "Koneksi internet terputus. Transaksi belum dikirim. Sambungkan internet lalu periksa Riwayat sebelum mencoba kembali."
                             return@launch
                         }
-                        val response = NcPulsaApi.buyPrepaid(productId, target, idempotencyKey, token)
+                        val response = NcPulsaApi.buyPrepaid(productId, target, idempotencyKey, token, transactionPin)
                         val tx = response.optJSONObject("transaction")
                         val status = tx?.optString("status", "pending") ?: "pending"
                         purchaseNotice = when (status.lowercase()) {
@@ -2294,6 +2371,11 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
                         onOpenHistory()
                     } catch (e: Exception) {
                         val message = e.message ?: "Permintaan transaksi gagal."
+                        if (message.contains("pin", true) &&
+                            (message.contains("salah", true) || message.contains("wrong", true) ||
+                             message.contains("invalid", true) || message.contains("tidak sesuai", true))) {
+                            BiometricPinVault.clear(context, memberUsername)
+                        }
                         purchaseError = message
                         val insufficient = message.contains("saldo", true) &&
                             (message.contains("cukup", true) || message.contains("kurang", true) || message.contains("insufficient", true))
@@ -2305,6 +2387,31 @@ private fun HomeScreen(token: String, name: String, balance: Long, loading: Bool
             }
         )
     }
+    TransactionPinDialog(
+        visible = activePinPrompt != null,
+        busy = false,
+        error = activePinPromptError,
+        onDismiss = {
+            activePinPrompt?.cancel(kotlinx.coroutines.CancellationException("Transaksi dibatalkan oleh pengguna."))
+            activePinPrompt = null
+        },
+        onSubmit = { pin ->
+            activePinPromptError = ""
+            activePinPrompt?.complete(pin)
+        },
+        onForgotPin = { showPinResetDialog = true }
+    )
+    TransactionPinResetDialog(
+        token = token,
+        visible = showPinResetDialog,
+        onDismiss = {
+            showPinResetDialog = false
+        },
+        onSuccess = {
+            BiometricPinVault.clear(context, memberUsername)
+            showPinResetDialog = false
+        }
+    )
     if (showNotifications) {
         AlertDialog(
             onDismissRequest = { showNotifications = false },
@@ -4040,8 +4147,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
 }
 
 @Composable
-private fun ProfileScreen(token: String, memberUsername: String, shopName: String, modifier: Modifier = Modifier, onShopNameChange: (String) -> Unit, onOpenTerms: () -> Unit, onLogout: () -> Unit) {
-    val context = LocalContext.current
+private fun ProfileScreen(token: String, memberUsername: String, shopName: String, modifier: Modifier = Modifier, onShopNameChange: (String) -> Unit, onOpenTerms: () -> Unit, onLogout: () -> Unit, onIdentityVerificationVisibilityChange: (Boolean) -> Unit) {
     var profile by remember { mutableStateOf<JSONObject?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -4050,7 +4156,26 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
     var shopNameSaved by remember { mutableStateOf(false) }
     var showShopNameEditor by remember { mutableStateOf(false) }
     var showReferral by remember { mutableStateOf(false) }
+    var showIdentityVerification by remember { mutableStateOf(false) }
+    var identityVerificationStatus by remember { mutableStateOf("") }
+    var showPremiumDialog by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
+    var showPinSettings by remember { mutableStateOf(false) }
+    var showPinResetDialog by remember { mutableStateOf(false) }
+    var showPinDisableDialog by remember { mutableStateOf(false) }
+    var pinDisableBusy by remember { mutableStateOf(false) }
+    var pinDisableError by remember { mutableStateOf("") }
+    val pinSettingsScope = rememberCoroutineScope()
+    var transactionPinConfigured by remember { mutableStateOf(false) }
+    var transactionPinEnabled by remember { mutableStateOf(false) }
+    var transactionPinStatusError by remember { mutableStateOf("") }
+    val profileContext = LocalContext.current
+    var biometricPinEnabled by remember(memberUsername) {
+        mutableStateOf(BiometricPinVault.hasCredential(profileContext, memberUsername))
+    }
+    var showBiometricPinDialog by remember { mutableStateOf(false) }
+    var biometricPinBusy by remember { mutableStateOf(false) }
+    var biometricPinMessage by remember { mutableStateOf("") }
     LaunchedEffect(shopName) { editableShopName = shopName }
 
     LaunchedEffect(token, refresh) {
@@ -4058,11 +4183,228 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         error = ""
         try { profile = NcPulsaApi.me(token).optJSONObject("member") }
         catch (e: Exception) { error = e.message ?: "Profil gagal dimuat." }
-        finally { loading = false }
+        try {
+            identityVerificationStatus = NcPulsaApi.identityVerification(token)
+                .optJSONObject("verification")?.optString("status").orEmpty()
+        } catch (_: Exception) {
+            identityVerificationStatus = ""
+        }
+        try {
+            val pinStatus = NcPulsaApi.transactionPinStatus(token)
+            transactionPinConfigured = pinStatus.optBoolean("configured", false)
+            transactionPinEnabled = pinStatus.optBoolean("enabled", false)
+            if (!transactionPinEnabled) {
+                BiometricPinVault.clear(profileContext, memberUsername)
+                biometricPinEnabled = false
+            } else {
+                biometricPinEnabled = BiometricPinVault.hasCredential(profileContext, memberUsername)
+            }
+            transactionPinStatusError = ""
+        } catch (e: Exception) {
+            transactionPinStatusError = e.message ?: "Status PIN belum dapat dimuat."
+        }
+        loading = false
     }
 
     if (showReferral) {
         ReferralScreen(token = token, modifier = modifier, onBack = { showReferral = false })
+        return
+    }
+    if (showIdentityVerification) {
+        IdentityVerificationScreen(token = token, modifier = modifier, onBack = {
+            showIdentityVerification = false
+            onIdentityVerificationVisibilityChange(false)
+            refresh++
+        })
+        return
+    }
+
+    if (showPinSettings) {
+        BackHandler(enabled = true) {
+            when {
+                showPinResetDialog -> showPinResetDialog = false
+                showPinDisableDialog && !pinDisableBusy -> showPinDisableDialog = false
+                !showPinDisableDialog -> showPinSettings = false
+            }
+            Unit
+        }
+        Column(modifier.fillMaxSize().background(Page)) {
+            Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = {
+                        when {
+                            showPinResetDialog -> showPinResetDialog = false
+                            showPinDisableDialog && !pinDisableBusy -> showPinDisableDialog = false
+                            !showPinDisableDialog -> showPinSettings = false
+                        }
+                        Unit
+                    }) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                    }
+                    Text("Keamanan Akun", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { refresh++ }, enabled = !loading) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Muat ulang status keamanan", tint = Color.White)
+                    }
+                }
+            }
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(13.dp)) {
+                                Icon(Icons.Default.Shield, contentDescription = null, tint = Blue, modifier = Modifier.padding(12.dp).size(25.dp))
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("PIN Transaksi", color = Navy, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                Text("Keamanan tambahan untuk transaksi Anda", color = Color(0xFF64748B), fontSize = 11.sp)
+                            }
+                        }
+                        HorizontalDivider(color = Color(0xFFE8EEF3))
+                        Text(
+                            when {
+                                loading -> "Memuat status PIN transaksi..."
+                                transactionPinStatusError.isNotBlank() -> transactionPinStatusError
+                                !transactionPinConfigured -> "PIN transaksi belum dibuat. Buat PIN 6 digit untuk melindungi pembelian."
+                                transactionPinEnabled -> "PIN transaksi aktif. PIN akan diminta saat melakukan pembelian dan pembayaran tagihan."
+                                else -> "PIN transaksi sudah dibuat tetapi belum aktif."
+                            },
+                            color = Color(0xFF64748B), fontSize = 13.sp, lineHeight = 19.sp
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(
+                                if (transactionPinConfigured && transactionPinEnabled) Icons.Default.CheckCircle else Icons.Default.Info,
+                                contentDescription = null,
+                                tint = if (transactionPinConfigured && transactionPinEnabled) Color(0xFF16803C) else Color(0xFFB7791F)
+                            )
+                            Text(
+                                when {
+                                    loading -> "Status sedang diperiksa"
+                                    transactionPinStatusError.isNotBlank() -> "Status belum tersedia"
+                                    !transactionPinConfigured -> "Belum diatur"
+                                    transactionPinEnabled -> "Aktif"
+                                    else -> "Belum diaktifkan"
+                                },
+                                color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Button(
+                            onClick = { showPinResetDialog = true },
+                            enabled = !loading && transactionPinStatusError.isBlank(),
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                        ) {
+                            Text(if (transactionPinConfigured) "Ubah / Atur Ulang PIN" else "Atur PIN", fontWeight = FontWeight.Bold)
+                        }
+                        if (transactionPinEnabled) {
+                            Text(
+                                if (biometricPinEnabled) "Biometrik aktif di perangkat ini. PIN tetap tersedia sebagai cadangan."
+                                else "Biometrik bersifat opsional. Aktifkan untuk memakai sidik jari atau wajah saat transaksi.",
+                                color = Color(0xFF64748B), fontSize = 12.sp, lineHeight = 18.sp
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    biometricPinMessage = ""
+                                    if (biometricPinEnabled) {
+                                        BiometricPinVault.clear(profileContext, memberUsername)
+                                        biometricPinEnabled = false
+                                    } else {
+                                        showBiometricPinDialog = true
+                                    }
+                                },
+                                enabled = !loading && transactionPinStatusError.isBlank() && !biometricPinBusy &&
+                                    (biometricPinEnabled || BiometricPinVault.canAuthenticate(profileContext)),
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(if (biometricPinEnabled) "Nonaktifkan Biometrik" else "Aktifkan Sidik Jari / Wajah")
+                            }
+                            if (!biometricPinEnabled && !BiometricPinVault.canAuthenticate(profileContext)) {
+                                Text("Perangkat belum menyediakan biometrik kuat yang didukung. PIN manual tetap dapat digunakan.", color = Color(0xFFB7791F), fontSize = 11.sp)
+                            }
+                            if (biometricPinMessage.isNotBlank()) {
+                                Text(biometricPinMessage, color = Color(0xFFB42318), fontSize = 12.sp)
+                            }
+                        }
+                        if (transactionPinEnabled) {
+                            OutlinedButton(
+                                onClick = { pinDisableError = ""; showPinDisableDialog = true },
+                                enabled = !loading && transactionPinStatusError.isBlank() && !pinDisableBusy,
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Nonaktifkan PIN transaksi", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        TransactionPinDialog(
+            visible = showBiometricPinDialog,
+            busy = biometricPinBusy,
+            error = biometricPinMessage,
+            onDismiss = { if (!biometricPinBusy) showBiometricPinDialog = false },
+            onSubmit = { pin ->
+                showBiometricPinDialog = false
+                pinSettingsScope.launch {
+                    biometricPinBusy = true
+                    biometricPinMessage = ""
+                    try {
+                        NcPulsaApi.verifyTransactionPin(pin, token)
+                        val activity = profileContext as? FragmentActivity
+                            ?: throw IllegalStateException("Layar biometrik tidak tersedia. Gunakan PIN manual.")
+                        val cipher = BiometricPinVault.newEncryptCipher(memberUsername)
+                        val authenticated = authenticateWithBiometric(
+                            activity, cipher, "Aktifkan biometrik NcPulsa",
+                            "Verifikasi sidik jari atau wajah untuk mengaktifkan konfirmasi transaksi."
+                        )
+                        if (!authenticated) {
+                            BiometricPinVault.clear(profileContext, memberUsername)
+                            throw IllegalStateException("Verifikasi biometrik dibatalkan. PIN manual tetap aktif.")
+                        }
+                        BiometricPinVault.saveAfterBiometric(pin, cipher, profileContext, memberUsername)
+                        biometricPinEnabled = true
+                    } catch (e: Exception) {
+                        biometricPinMessage = e.message ?: "Biometrik belum dapat diaktifkan."
+                    } finally {
+                        biometricPinBusy = false
+                    }
+                }
+            },
+            onForgotPin = { showBiometricPinDialog = false; showPinResetDialog = true }
+        )
+        TransactionPinResetDialog(
+            token = token,
+            visible = showPinResetDialog,
+            onDismiss = { showPinResetDialog = false },
+            onSuccess = {
+                BiometricPinVault.clear(profileContext, memberUsername)
+                biometricPinEnabled = false
+                showPinResetDialog = false
+                refresh++
+            }
+        )
+        TransactionPinDisableDialog(
+            token = token,
+            visible = showPinDisableDialog,
+            busy = pinDisableBusy,
+            error = pinDisableError,
+            onBusyChange = { pinDisableBusy = it },
+            onErrorChange = { pinDisableError = it },
+            onDismiss = { showPinDisableDialog = false },
+            onSuccess = {
+                BiometricPinVault.clear(profileContext, memberUsername)
+                biometricPinEnabled = false
+                transactionPinEnabled = false
+                showPinDisableDialog = false
+                refresh++
+            }
+        )
         return
     }
 
@@ -4173,28 +4515,51 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
             }
         }
 
-        Text("VERIFIKASI IDENTITAS", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Card(
+            modifier = Modifier.fillMaxWidth().clickable {
+                if (identityVerificationStatus == "approved") showPremiumDialog = true
+                else {
+                    onIdentityVerificationVisibilityChange(true)
+                    showIdentityVerification = true
+                }
+            },
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth()
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
-            Row(
-                Modifier.fillMaxWidth().clickable {
-                    context.startActivity(Intent(context, IdentityCaptureActivity::class.java).putExtra(IdentityCaptureActivity.EXTRA_MEMBER_TOKEN, token))
-                }.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(12.dp)) {
-                    Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Blue, modifier = Modifier.padding(11.dp))
+                    Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = Blue, modifier = Modifier.padding(10.dp).size(24.dp))
                 }
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Verifikasi Identitas", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("Ambil foto KTP dan selfie sambil memegang KTP untuk pengajuan Premium.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    Text(
+                        if (identityVerificationStatus == "approved") "Akun sudah premium" else "Verifikasi Identitas",
+                        color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        if (identityVerificationStatus == "approved") "Verifikasi identitas berhasil disetujui"
+                        else "Kirim foto KTP dan selfie untuk pemeriksaan akun",
+                        color = Color(0xFF64748B), fontSize = 11.sp
+                    )
                 }
-                Icon(Icons.Default.ChevronRight, contentDescription = "Buka verifikasi identitas", tint = Blue)
+                if (identityVerificationStatus == "approved") {
+                    Icon(Icons.Default.Star, contentDescription = "Premium", tint = Color(0xFFFFB800))
+                } else {
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Blue)
+                }
             }
+        }
+
+        if (showPremiumDialog) {
+            AlertDialog(
+                onDismissRequest = { showPremiumDialog = false },
+                title = { Text("Akun sudah premium") },
+                text = { Text("Verifikasi identitas Anda sudah disetujui. Akun ini sudah berstatus premium.") },
+                confirmButton = {
+                    TextButton(onClick = { showPremiumDialog = false }) { Text("OK") }
+                }
+            )
         }
 
         Text("PENGATURAN STRUK TOKO", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -4277,16 +4642,21 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .clickable { showPinSettings = true }
+                        .padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(11.dp)) {
                         Icon(Icons.Default.Shield, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp))
                     }
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("Keamanan akun", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Jangan bagikan kata sandi dan kode OTP Anda", color = Color(0xFF64748B), fontSize = 11.sp)
+                        Text("Atur PIN transaksi dan keamanan akun", color = Color(0xFF64748B), fontSize = 11.sp)
                     }
-                    Icon(Icons.Default.Lock, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Blue)
                 }
                 HorizontalDivider(color = Color(0xFFF0F3F8))
                 Row(
@@ -4335,6 +4705,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         Text("NcPulsa • Akun Anda dilindungi", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
+
 
     if (showLogoutConfirm) {
         AlertDialog(
@@ -4455,6 +4826,466 @@ private fun TermsConditionsScreen(modifier: Modifier = Modifier, onBack: () -> U
 }
 
 @Composable
+private fun KycCameraCaptureDialog(
+    kind: String,
+    onDismiss: () -> Unit,
+    onCaptured: (File) -> Unit,
+    onCameraError: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val previewView = remember {
+        androidx.camera.view.PreviewView(context).apply {
+            scaleType = androidx.camera.view.PreviewView.ScaleType.FILL_CENTER
+            implementationMode = androidx.camera.view.PreviewView.ImplementationMode.COMPATIBLE
+        }
+    }
+    var imageCapture by remember { mutableStateOf<androidx.camera.core.ImageCapture?>(null) }
+    var cameraReady by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var cameraError by remember { mutableStateOf("") }
+
+    DisposableEffect(lifecycleOwner, kind) {
+        var cameraProvider: androidx.camera.lifecycle.ProcessCameraProvider? = null
+        var disposed = false
+        val providerFuture = androidx.camera.lifecycle.ProcessCameraProvider.getInstance(context)
+        providerFuture.addListener({
+            if (disposed) return@addListener
+            try {
+                val provider = providerFuture.get()
+                cameraProvider = provider
+                val preview = androidx.camera.core.Preview.Builder().build().also {
+                    it.setSurfaceProvider(previewView.surfaceProvider)
+                }
+                val capture = androidx.camera.core.ImageCapture.Builder()
+                    .setCaptureMode(androidx.camera.core.ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                    .setTargetRotation(previewView.display?.rotation ?: android.view.Surface.ROTATION_0)
+                    .build()
+                val selector = if (kind == "selfie") {
+                    androidx.camera.core.CameraSelector.DEFAULT_FRONT_CAMERA
+                } else {
+                    androidx.camera.core.CameraSelector.DEFAULT_BACK_CAMERA
+                }
+                provider.unbindAll()
+                provider.bindToLifecycle(lifecycleOwner, selector, preview, capture)
+                imageCapture = capture
+                cameraReady = true
+                cameraError = ""
+            } catch (error: Exception) {
+                cameraError = error.message ?: "Kamera tidak dapat dibuka pada perangkat ini."
+            }
+        }, androidx.core.content.ContextCompat.getMainExecutor(context))
+        onDispose {
+            disposed = true
+            cameraProvider?.unbindAll()
+            imageCapture = null
+            cameraReady = false
+        }
+    }
+
+    androidx.activity.compose.BackHandler(enabled = true, onBack = onDismiss)
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.88f),
+            shape = RoundedCornerShape(20.dp),
+            color = Color(0xFF101820)
+        ) {
+            Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (kind == "ktp") "Foto KTP" else "Selfie sambil memegang KTP",
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = onDismiss, enabled = !busy) {
+                        Icon(Icons.Default.Close, contentDescription = "Tutup kamera", tint = Color.White)
+                    }
+                }
+                Box(
+                    Modifier.weight(1f).fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.Black)
+                ) {
+                    androidx.compose.ui.viewinterop.AndroidView(
+                        factory = { previewView },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Canvas(Modifier.fillMaxSize()) {
+                        val guideColor = Color(0xFF35E0C1)
+                        if (kind == "ktp") {
+                            val guideWidth = size.width * 0.88f
+                            val guideHeight = guideWidth / 1.58f
+                            drawRoundRect(
+                                color = guideColor,
+                                topLeft = androidx.compose.ui.geometry.Offset(
+                                    (size.width - guideWidth) / 2f,
+                                    (size.height - guideHeight) / 2f
+                                ),
+                                size = androidx.compose.ui.geometry.Size(guideWidth, guideHeight),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
+                                style = Stroke(width = 3.dp.toPx())
+                            )
+                        } else {
+                            val faceWidth = size.width * 0.57f
+                            val faceHeight = size.height * 0.43f
+                            drawOval(
+                                color = guideColor,
+                                topLeft = androidx.compose.ui.geometry.Offset(
+                                    (size.width - faceWidth) / 2f,
+                                    size.height * 0.12f
+                                ),
+                                size = androidx.compose.ui.geometry.Size(faceWidth, faceHeight),
+                                style = Stroke(width = 3.dp.toPx())
+                            )
+                            val cardWidth = size.width * 0.42f
+                            val cardHeight = cardWidth / 1.58f
+                            drawRoundRect(
+                                color = guideColor,
+                                topLeft = androidx.compose.ui.geometry.Offset(
+                                    (size.width - cardWidth) / 2f,
+                                    size.height * 0.68f
+                                ),
+                                size = androidx.compose.ui.geometry.Size(cardWidth, cardHeight),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
+                                style = Stroke(width = 2.dp.toPx())
+                            )
+                        }
+                    }
+                    if (!cameraReady && cameraError.isBlank()) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.Center),
+                            color = Color(0xFF35E0C1)
+                        )
+                    }
+                    if (cameraError.isNotBlank()) {
+                        Text(
+                            cameraError,
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.align(Alignment.Center).padding(20.dp)
+                        )
+                    }
+                }
+                Text(
+                    if (kind == "ktp") "Posisikan seluruh KTP di dalam bingkai. Hindari pantulan cahaya dan pastikan tulisan terbaca."
+                    else "Posisikan wajah di dalam oval dan pegang KTP pada bingkai kecil di bawah wajah.",
+                    color = Color.White.copy(alpha = 0.88f),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        enabled = !busy,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) { Text("BATAL") }
+                    Button(
+                        onClick = {
+                            val capture = imageCapture
+                            if (capture == null || busy) return@Button
+                            val directory = File(context.cacheDir, "kyc_capture")
+                            if (!directory.exists() && !directory.mkdirs()) {
+                                onCameraError("Penyimpanan sementara kamera tidak tersedia.")
+                                return@Button
+                            }
+                            val outputFile = runCatching { File.createTempFile("ncpulsa_kyc_", ".jpg", directory) }.getOrElse {
+                                onCameraError("Gagal menyiapkan file foto sementara.")
+                                return@Button
+                            }
+                            busy = true
+                            val options = androidx.camera.core.ImageCapture.OutputFileOptions.Builder(outputFile).build()
+                            capture.takePicture(
+                                options,
+                                androidx.core.content.ContextCompat.getMainExecutor(context),
+                                object : androidx.camera.core.ImageCapture.OnImageSavedCallback {
+                                    override fun onImageSaved(result: androidx.camera.core.ImageCapture.OutputFileResults) {
+                                        busy = false
+                                        onCaptured(outputFile)
+                                    }
+                                    override fun onError(exception: androidx.camera.core.ImageCaptureException) {
+                                        busy = false
+                                        runCatching { outputFile.delete() }
+                                        onCameraError(exception.message ?: "Gagal mengambil foto. Silakan coba lagi.")
+                                    }
+                                }
+                            )
+                        },
+                        enabled = cameraReady && !busy && cameraError.isBlank(),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
+                    ) {
+                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                        else {
+                            Icon(Icons.Default.CameraAlt, contentDescription = null)
+                            Spacer(Modifier.width(7.dp))
+                            Text("AMBIL FOTO")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IdentityVerificationScreen(token: String, modifier: Modifier = Modifier, onBack: () -> Unit) {
+    // Handle system Back here so the parent tab handler cannot leave the nav bar hidden.
+    BackHandler(enabled = true, onBack = onBack)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var ktpBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var selfieBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var verification by remember { mutableStateOf<JSONObject?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var submitting by remember { mutableStateOf(false) }
+    var privacyConsent by remember { mutableStateOf(false) }
+    var nikInput by remember { mutableStateOf("") }
+    var ktpNameInput by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var refresh by remember { mutableIntStateOf(0) }
+    var captureKind by remember { mutableStateOf("ktp") }
+    var showCameraCapture by remember { mutableStateOf(false) }
+    var showCameraSettingsDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        File(context.cacheDir, "kyc_capture").listFiles()?.forEach { runCatching { it.delete() } }
+    }
+
+    LaunchedEffect(token, refresh) {
+        loading = true
+        try {
+            verification = NcPulsaApi.identityVerification(token).optJSONObject("verification")
+            verification?.let { saved ->
+                if (nikInput.isBlank()) nikInput = saved.optString("nik").orEmpty().filter(Char::isDigit).take(16)
+                if (ktpNameInput.isBlank()) ktpNameInput = saved.optString("ktp_name").orEmpty().take(100)
+            }
+        } catch (e: Exception) { message = e.message ?: "Status verifikasi belum dapat dimuat." }
+        finally { loading = false }
+    }
+
+    fun openCameraCapture() {
+        showCameraCapture = true
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            openCameraCapture()
+        } else {
+            val activity = context as? Activity
+            if (activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true) {
+                message = "Izin kamera diperlukan untuk mengambil foto KTP dan selfie. Ketuk tombol foto lalu izinkan kamera."
+            } else {
+                showCameraSettingsDialog = true
+            }
+        }
+    }
+
+    fun capture(kind: String) {
+        captureKind = kind
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            return
+        }
+        openCameraCapture()
+    }
+
+    if (showCameraCapture) {
+        KycCameraCaptureDialog(
+            kind = captureKind,
+            onDismiss = { showCameraCapture = false },
+            onCaptured = { file ->
+                showCameraCapture = false
+                val bitmap = runCatching { decodeKycBitmap(context, Uri.fromFile(file)) }.getOrNull()
+                runCatching { file.delete() }
+                if (bitmap != null) {
+                    if (captureKind == "ktp") ktpBitmap = bitmap else selfieBitmap = bitmap
+                    message = if (captureKind == "ktp") "Foto KTP berhasil diambil." else "Foto selfie berhasil diambil."
+                } else {
+                    message = "Foto tidak dapat dibaca. Silakan ambil ulang."
+                }
+            },
+            onCameraError = { error ->
+                showCameraCapture = false
+                message = error
+            }
+        )
+    }
+
+    if (showCameraSettingsDialog) {
+        AlertDialog(
+            onDismissRequest = { showCameraSettingsDialog = false },
+            title = { Text("Izin kamera diperlukan") },
+            text = { Text("Akses kamera belum diizinkan. Aktifkan izin Kamera melalui Pengaturan aplikasi agar Anda dapat mengambil foto KTP dan selfie.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showCameraSettingsDialog = false
+                    val settingsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", context.packageName, null)
+                    }
+                    context.startActivity(settingsIntent)
+                }) { Text("Buka Pengaturan") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCameraSettingsDialog = false }) { Text("Nanti") }
+            }
+        )
+    }
+
+    val status = verification?.optString("status").orEmpty()
+    val canSubmit = status != "pending" && status != "approved"
+    val statusText = when (status) {
+        "approved" -> "Verifikasi disetujui"
+        "pending" -> "Menunggu pemeriksaan admin"
+        "rejected" -> "Verifikasi ditolak — silakan kirim ulang dokumen"
+        else -> "Belum melakukan verifikasi"
+    }
+
+    Column(modifier.fillMaxSize().background(Page)) {
+        Surface(
+            color = Blue,
+            shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+            shadowElevation = 4.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            // Samakan tinggi, padding, tipografi, dan susunan header dengan layar Riwayat.
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                }
+                Text(
+                    "Verifikasi Identitas",
+                    color = Color.White,
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = { refresh++ }, enabled = !loading) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White)
+                }
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(statusText, color = if (status == "approved") Color(0xFF16803C) else if (status == "rejected") Color(0xFFB42318) else Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    if (verification?.optString("nik").orEmpty().isNotBlank()) Text("NIK: " + verification!!.optString("nik"), color = Navy, fontSize = 12.sp)
+                    if (verification?.optString("ktp_name").orEmpty().isNotBlank()) Text("Nama KTP: " + verification!!.optString("ktp_name"), color = Navy, fontSize = 12.sp)
+                    if (verification?.optString("admin_note").orEmpty().isNotBlank()) Text("Catatan admin: " + verification!!.optString("admin_note"), color = Color(0xFFB42318), fontSize = 12.sp)
+                    if (verification != null) Text("Dikirim: " + verification!!.optString("submitted_at").replace('T', ' ').take(16), color = Color(0xFF64748B), fontSize = 10.sp)
+                }
+            }
+            Text("DATA IDENTITAS PADA KTP", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            OutlinedTextField(
+                value = nikInput,
+                onValueChange = { nikInput = it.filter(Char::isDigit).take(16) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("NIK (16 digit)") },
+                placeholder = { Text("Masukkan NIK sesuai KTP") },
+                singleLine = true,
+                enabled = canSubmit && !submitting,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                supportingText = { Text("${nikInput.length}/16 digit") },
+                isError = nikInput.isNotBlank() && nikInput.length != 16
+            )
+            OutlinedTextField(
+                value = ktpNameInput,
+                onValueChange = { ktpNameInput = it.take(100) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Nama lengkap sesuai KTP") },
+                placeholder = { Text("Nama wajib diisi sesuai KTP") },
+                singleLine = false,
+                enabled = canSubmit && !submitting,
+                supportingText = { Text("Pastikan nama tidak kosong dan sesuai KTP") },
+                isError = ktpNameInput.isNotBlank() && ktpNameInput.trim().length < 2
+            )
+            Text("1. FOTO KTP", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ktp),
+                        contentDescription = "Contoh foto KTP yang benar dan salah",
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    if (ktpBitmap != null) Image(ktpBitmap!!.asImageBitmap(), contentDescription = "Pratinjau KTP", modifier = Modifier.fillMaxWidth().heightIn(max = 210.dp), contentScale = ContentScale.Fit)
+                    else Text("Ambil foto bagian depan KTP dengan tulisan yang jelas dan tidak terpotong.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    OutlinedButton(onClick = { capture("ktp") }, enabled = canSubmit && !submitting, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.CameraAlt, contentDescription = null); Spacer(Modifier.width(8.dp)); Text(if (ktpBitmap == null) "Ambil Foto KTP" else "Ulangi Foto KTP")
+                    }
+                }
+            }
+            Text("2. SELFIE MEMEGANG KTP", color = Color(0xFF64748B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Image(
+                        painter = painterResource(id = R.drawable.selfi_ktp),
+                        contentDescription = "Contoh posisi selfie memegang KTP yang benar dan salah",
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    if (selfieBitmap != null) Image(selfieBitmap!!.asImageBitmap(), contentDescription = "Pratinjau selfie", modifier = Modifier.fillMaxWidth().heightIn(max = 210.dp), contentScale = ContentScale.Fit)
+                    else Text("Pastikan wajah dan KTP terlihat jelas dalam satu foto.", color = Color(0xFF64748B), fontSize = 12.sp)
+                    OutlinedButton(onClick = { capture("selfie") }, enabled = canSubmit && !submitting, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.CameraAlt, contentDescription = null); Spacer(Modifier.width(8.dp)); Text(if (selfieBitmap == null) "Ambil Foto Selfie" else "Ulangi Foto Selfie")
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Checkbox(checked = privacyConsent, onCheckedChange = { privacyConsent = it }, enabled = canSubmit && !submitting)
+                Text("Saya setuju foto KTP diproses oleh Google Gemini untuk membaca NIK/nama jika OCR aktif, dan kedua foto disimpan secara privat di Google Drive NcPulsa agar admin berwenang dapat memeriksanya.", color = Color(0xFF64748B), fontSize = 11.sp, lineHeight = 16.sp)
+            }
+            if (message.isNotBlank()) Text(message, color = if (message.contains("gagal", true) || message.contains("tidak", true)) Color(0xFFB42318) else Navy, fontSize = 12.sp)
+            Button(
+                onClick = {
+                    val nik = nikInput.filter(Char::isDigit)
+                    val ktpName = ktpNameInput.trim().replace(Regex("\\s+"), " ")
+                    if (nik.length != 16) {
+                        message = "NIK wajib 16 digit. Periksa atau isi NIK secara manual."
+                        return@Button
+                    }
+                    if (ktpName.length < 2) {
+                        message = "Nama lengkap sesuai KTP wajib diisi."
+                        return@Button
+                    }
+                    val ktp = ktpBitmap ?: return@Button
+                    val selfie = selfieBitmap ?: return@Button
+                    scope.launch {
+                        submitting = true
+                        message = "Mengirim dokumen secara aman…"
+                        try {
+                            val result = NcPulsaApi.submitIdentityVerification(token, encodeKycBitmap(ktp), encodeKycBitmap(selfie), privacyConsent, nik, ktpName)
+                            message = result.optString("message", "Dokumen berhasil dikirim.")
+                            ktpBitmap = null
+                            selfieBitmap = null
+                            privacyConsent = false
+                            refresh++
+                        } catch (e: Exception) {
+                            message = e.message ?: "Pengiriman dokumen gagal."
+                        } finally { submitting = false }
+                    }
+                },
+                enabled = canSubmit && !submitting && privacyConsent && nikInput.filter(Char::isDigit).length == 16 && ktpNameInput.trim().length >= 2 && ktpBitmap != null && selfieBitmap != null,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                if (submitting) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                else Text("KIRIM UNTUK VERIFIKASI", fontWeight = FontWeight.Bold)
+            }
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Blue)
+        }
+    }
+}
+
+@Composable
 private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack: () -> Unit) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -4463,7 +5294,6 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
-    var exchangeRequestId by remember { mutableStateOf<String?>(null) }
     var submitting by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
@@ -4482,7 +5312,6 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
     val commissions = data?.optJSONArray("commissions")
     val withdrawals = data?.optJSONArray("withdrawals")
     val available = data?.optLong("available_commission", 0L) ?: 0L
-    val minimumExchange = data?.optLong("minimum_exchange", 500L) ?: 500L
     val commissionTotal = data?.optLong("commission_total", 0L) ?: 0L
     val downlineCount = data?.optLong("downline_count", 0L) ?: 0L
 
@@ -4492,7 +5321,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
     fun referralStatus(value: String): String = when (value.lowercase()) {
         "approved" -> "Disetujui"
         "pending" -> "Menunggu"
-        "paid" -> "Berhasil ditukar"
+        "paid" -> "Dibayar"
         "rejected" -> "Ditolak"
         else -> value.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }.ifBlank { "Diproses" }
     }
@@ -4518,7 +5347,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            val tabLabels = listOf("Referral & Komisi", "Riwayat Komisi", "Riwayat Penukaran")
+            val tabLabels = listOf("Referral & Komisi", "Riwayat Komisi", "Riwayat Pencairan")
             tabLabels.forEachIndexed { index, label ->
                 val selected = selectedReferralTab == index
                 val tabModifier = Modifier.weight(1f).heightIn(min = 52.dp)
@@ -4563,7 +5392,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                 when (selectedReferralTab) {
                     0 -> {
                         Text(
-                            "Komisi diberikan dari transaksi downline yang sukses dengan pembelian minimal Rp5.000.",
+                            "Ajak pengguna bergabung menggunakan kode referral Anda. Komisi mengikuti transaksi yang memenuhi ketentuan.",
                             color = muted, fontSize = 12.sp
                         )
                         Card(
@@ -4611,16 +5440,15 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                         ) {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("SALDO KOMISI TERSEDIA", color = Color(0xFF47735A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("SALDO BISA DICAIRKAN", color = Color(0xFF47735A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text(rupiah(available), color = Color(0xFF167A45), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
 
-                        Text("TUKAR KE SALDO UTAMA", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text("Minimal Rp500. Penukaran dapat dilakukan berkali-kali selama saldo komisi mencukupi.", color = muted, fontSize = 11.sp)
+                        Text("AJUKAN PENCAIRAN", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = amountText,
-                            onValueChange = { amountText = it.filter(Char::isDigit).take(12); exchangeRequestId = null },
+                            onValueChange = { amountText = it.filter(Char::isDigit).take(12) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             label = { Text("Nominal", maxLines = 1, softWrap = false) },
@@ -4633,11 +5461,9 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                                     submitting = true
                                     message = ""
                                     try {
-                                        val requestId = exchangeRequestId ?: java.util.UUID.randomUUID().toString().also { exchangeRequestId = it }
-                                        NcPulsaApi.requestCommissionWithdrawal(token, amount, requestId)
-                                        exchangeRequestId = null
+                                        NcPulsaApi.requestCommissionWithdrawal(token, amount)
                                         amountText = ""
-                                        message = "Komisi berhasil ditukar dan masuk ke saldo utama."
+                                        message = "Permintaan pencairan berhasil dikirim dan menunggu pemeriksaan admin."
                                         refresh++
                                         selectedReferralTab = 2
                                     } catch (e: Exception) {
@@ -4647,13 +5473,13 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                                     }
                                 }
                             },
-                            enabled = !submitting && (amountText.toLongOrNull() ?: 0L) >= minimumExchange &&
+                            enabled = !submitting && (amountText.toLongOrNull() ?: 0L) >= 10000L &&
                                 (amountText.toLongOrNull() ?: 0L) <= available,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = teal)
                         ) {
                             if (submitting) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                            else Text("Tukar ke Saldo")
+                            else Text("Cairkan Komisi")
                         }
                         if (message.isNotBlank()) {
                             Text(message, color = if (message.contains("berhasil")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 11.sp)
@@ -4705,7 +5531,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                         }
                     }
                     else -> {
-                        Text("Riwayat penukaran komisi ke saldo utama dan pengajuan lama Anda.", color = muted, fontSize = 12.sp)
+                        Text("Daftar pengajuan dan pencairan komisi Anda.", color = muted, fontSize = 12.sp)
                         if (withdrawals == null || withdrawals.length() == 0) {
                             Text("Belum ada pengajuan pencairan.", color = muted, fontSize = 12.sp)
                         } else {
@@ -4725,7 +5551,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                                 ) {
                                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Penukaran komisi", color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Pencairan komisi", color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                             Text(rupiah(item.optLong("amount")), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                         }
                                         Text(referralDate(item.optString("created_at")), color = muted, fontSize = 10.sp)
