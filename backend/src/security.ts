@@ -19,6 +19,16 @@ export function unb64(s: string) {
 }
 
 // Normalize and hash NIK using a server-only HMAC key. Never log or persist the raw value.
+// Normalize Indonesian mobile numbers to a canonical +62 format before storing Google registrations.
+export function normalizeIndonesianMobilePhone(value: unknown): string {
+  const digits = String(value ?? '').replace(/\\D/g, '');
+  const normalized = digits.startsWith('0') ? '62' + digits.slice(1) : digits;
+  if (!/^628[1-9]\\d{7,10}$/.test(normalized)) {
+    throw new Error('Nomor HP tidak valid. Gunakan nomor seluler Indonesia yang aktif, misalnya 08xxxxxxxxxx.');
+  }
+  return '+' + normalized;
+}
+
 export function normalizeIdentityNIK(value: unknown): string {
   const nik = String(value ?? '').replace(/\s+/g, '');
   if (!/^\d{16}$/.test(nik)) throw new Error('NIK harus terdiri dari tepat 16 angka.');
