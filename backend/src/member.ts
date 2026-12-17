@@ -379,7 +379,8 @@ routes.post('/auth/google', async c => {
       const id = crypto.randomUUID();
       const walletId = crypto.randomUUID();
       const now = new Date().toISOString();
-      const displayName = String(identity.displayName || email.split('@')[0]).trim().slice(0, 100) || email.split('@')[0];
+      const submittedName = String(body.name || '').trim();
+      const displayName = String(submittedName || identity.displayName || email.split('@')[0]).trim().slice(0, 100) || email.split('@')[0];
 
       // Increment the singleton sequence atomically. This avoids duplicate usernames
       // when multiple Google registrations arrive at the same time.
