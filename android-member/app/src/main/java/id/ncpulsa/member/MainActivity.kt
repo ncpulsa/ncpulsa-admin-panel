@@ -4449,7 +4449,10 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                     }
                 }
             },
-            onForgotPin = { showBiometricPinDialog = false; showPinResetDialog = true }
+            onForgotPin = { showBiometricPinDialog = false; showPinResetDialog = true },
+            onBiometricClick = {
+                biometricPinMessage = "Masukkan PIN secara manual untuk mengaktifkan sidik jari."
+            }
         )
         TransactionPinResetDialog(
             token = token,
