@@ -911,8 +911,8 @@ private fun AuthScreen(
                     if (registerMode) {
                         OutlinedTextField(name, { name = it }, label = { Text("Nama lengkap") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         OutlinedTextField(phone, { phone = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }.take(20) }, label = { Text("Nomor HP") }, supportingText = { if (registerMode) Text("Wajib diisi dengan nomor HP Indonesia yang aktif untuk pendaftaran Google.") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
-                        OutlinedTextField(email, { email = it }, label = { Text("Email (opsional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(referralCode, { referralCode = it.filter(Char::isDigit).take(6) }, label = { Text("Kode referral", maxLines = 1, softWrap = false) }, supportingText = { Text("Masukkan 6 angka kode dari pengundang") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        OutlinedTextField(email, { email = it.trim() }, label = { Text("Email") }, supportingText = { Text("Wajib diisi untuk menerima kode OTP dan pemulihan akun.") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                        OutlinedTextField(referralCode, { referralCode = it.filter(Char::isDigit).take(6) }, label = { Text("Kode referral (opsional)", maxLines = 1, softWrap = false) }, supportingText = { Text("Masukkan 6 angka kode dari pengundang") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                         Row(Modifier.fillMaxWidth().clickable { termsAccepted = !termsAccepted }, verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = termsAccepted, onCheckedChange = { termsAccepted = it })
                             Text("Saya menyetujui", color = Navy, fontSize = 12.sp)
@@ -925,7 +925,7 @@ private fun AuthScreen(
                         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
                         Button(
                             onClick = { if (registerMode) onRegister(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim()) else onLogin(username.trim(), password) },
-                            enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank() && termsAccepted)),
+                            enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank() && android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() && termsAccepted)),
                             modifier = Modifier.fillMaxWidth().height(50.dp)
                         ) {
                             if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
