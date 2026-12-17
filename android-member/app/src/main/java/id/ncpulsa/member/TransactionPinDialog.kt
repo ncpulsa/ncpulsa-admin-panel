@@ -26,6 +26,11 @@ import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +56,14 @@ import androidx.compose.ui.draw.clip
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 
+internal fun isWrongTransactionPinError(message: String): Boolean {
+    val normalized = message.lowercase()
+    return normalized.contains("pin") && listOf(
+        "salah", "wrong", "invalid", "tidak sesuai", "keliru",
+        "incorrect", "not match", "tidak benar"
+    ).any { normalized.contains(it) }
+}
+
 /**
  * Full-screen six-digit transaction PIN keypad with explicit biometric action.
  * PIN is kept only in Compose memory and returned to the caller after six digits.
@@ -67,9 +80,23 @@ fun TransactionPinDialog(
 ) {
     if (!visible) return
     var pin by remember { mutableStateOf("") }
+    val hapticFeedback = LocalHapticFeedback.current
+    val shakeX = remember { Animatable(0f) }
 
     LaunchedEffect(visible, error) {
-        if (visible) pin = ""
+        if (visible) {
+            pin = ""
+            if (isWrongTransactionPinError(error)) {
+                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                repeat(2) {
+                    shakeX.animateTo(-10f, animationSpec = tween(45))
+                    shakeX.animateTo(10f, animationSpec = tween(45))
+                }
+                shakeX.animateTo(0f, animationSpec = tween(45))
+            } else {
+                shakeX.snapTo(0f)
+            }
+        }
     }
     LaunchedEffect(pin) {
         if (pin.length == 6 && !busy) onSubmit(pin)
@@ -84,7 +111,7 @@ fun TransactionPinDialog(
         )
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().graphicsLayer { translationX = shakeX.value },
             shape = RoundedCornerShape(0.dp),
             color = Color.White,
             shadowElevation = 0.dp

@@ -2417,15 +2417,16 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                         onOpenHistory()
                     } catch (e: Exception) {
                         val message = e.message ?: "Permintaan transaksi gagal."
-                        if (message.contains("pin", true) &&
-                            (message.contains("salah", true) || message.contains("wrong", true) ||
-                             message.contains("invalid", true) || message.contains("tidak sesuai", true))) {
+                        val wrongPin = isWrongTransactionPinError(message)
+                        if (wrongPin) {
                             BiometricPinVault.clear(context, memberUsername)
                         }
                         purchaseError = message
-                        val insufficient = message.contains("saldo", true) &&
-                            (message.contains("cukup", true) || message.contains("kurang", true) || message.contains("insufficient", true))
-                        if (insufficient) onRefresh() else onOpenHistory()
+                        if (!wrongPin) {
+                            val insufficient = message.contains("saldo", true) &&
+                                (message.contains("cukup", true) || message.contains("kurang", true) || message.contains("insufficient", true))
+                            if (insufficient) onRefresh() else onOpenHistory()
+                        }
                     } finally {
                         purchaseBusy = false
                     }
