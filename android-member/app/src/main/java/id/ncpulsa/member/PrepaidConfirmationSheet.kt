@@ -214,14 +214,45 @@ internal fun PrepaidConfirmationSheet(
     }
     TransactionPinDialog(
         visible = showPinDialog,
-        busy = busy,
-        error = "",
+        busy = busy || pinCheckBusy,
+        error = pinError,
         onDismiss = { showPinDialog = false },
         onSubmit = { pin ->
             showPinDialog = false
             onBuy(pin)
         },
-        onForgotPin = { showPinResetDialog = true }
+        onForgotPin = { showPinResetDialog = true },
+        onBiometricClick = {
+            pinError = ""
+            pinScope.launch {
+                pinCheckBusy = true
+                try {
+                    if (!BiometricPinVault.hasCredential(biometricContext, memberId)) {
+                        pinError = "Sidik jari belum diaktifkan. Masukkan PIN secara manual."
+                        return@launch
+                    }
+                    val activity = biometricContext as? FragmentActivity
+                        ?: throw IllegalStateException("Layar biometrik tidak tersedia. Gunakan PIN manual.")
+                    val cipher = BiometricPinVault.newDecryptCipher(biometricContext, memberId)
+                    val authenticated = authenticateWithBiometric(
+                        activity, cipher, "Konfirmasi pembayaran NcPulsa",
+                        "Gunakan sidik jari atau wajah untuk melanjutkan pembayaran."
+                    )
+                    if (authenticated) {
+                        val savedPin = BiometricPinVault.decryptAfterBiometric(cipher, biometricContext, memberId)
+                        showPinDialog = false
+                        onBuy(savedPin)
+                    } else {
+                        pinError = "Autentikasi dibatalkan. Anda dapat memasukkan PIN secara manual."
+                    }
+                } catch (e: Exception) {
+                    BiometricPinVault.clear(biometricContext, memberId)
+                    pinError = e.message ?: "Sidik jari tidak dapat digunakan. Masukkan PIN secara manual."
+                } finally {
+                    pinCheckBusy = false
+                }
+            }
+        }
     )
     TransactionPinResetDialog(
         token = token,
