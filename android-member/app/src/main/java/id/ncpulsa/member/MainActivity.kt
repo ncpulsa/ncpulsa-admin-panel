@@ -983,7 +983,7 @@ private fun AuthScreen(
             }
         }
         Spacer(Modifier.height(16.dp))
-        Text("Koneksi aman ke server NcPulsa", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text("Koneksi aman ke server NcPulsa", color = Color(0xFF17445A), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
