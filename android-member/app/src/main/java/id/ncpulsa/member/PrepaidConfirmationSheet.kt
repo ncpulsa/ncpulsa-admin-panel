@@ -63,6 +63,9 @@ internal fun PrepaidConfirmationSheet(
             referralBalance = 0L
         }
     }
+    LaunchedEffect(error) {
+        if (isWrongTransactionPinError(error)) showPinDialog = true
+    }
     val price = product.optLong("selling_price", 0L)
     val serverInsufficientBalance = error.contains("saldo", true) &&
         (error.contains("cukup", true) || error.contains("kurang", true) || error.contains("insufficient", true))
@@ -215,10 +218,9 @@ internal fun PrepaidConfirmationSheet(
     TransactionPinDialog(
         visible = showPinDialog,
         busy = busy || pinCheckBusy,
-        error = pinError,
+        error = pinError.ifBlank { if (isWrongTransactionPinError(error)) error else "" },
         onDismiss = { showPinDialog = false },
         onSubmit = { pin ->
-            showPinDialog = false
             onBuy(pin)
         },
         onForgotPin = { showPinResetDialog = true },
@@ -240,7 +242,6 @@ internal fun PrepaidConfirmationSheet(
                     )
                     if (authenticated) {
                         val savedPin = BiometricPinVault.decryptAfterBiometric(cipher, biometricContext, memberId)
-                        showPinDialog = false
                         onBuy(savedPin)
                     } else {
                         pinError = "Autentikasi dibatalkan. Anda dapat memasukkan PIN secara manual."
