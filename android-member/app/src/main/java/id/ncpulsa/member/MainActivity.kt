@@ -731,7 +731,6 @@ private fun AuthScreen(
 ) {
     val context = LocalContext.current
     var googleError by remember { mutableStateOf("") }
-    var pendingGoogleToken by remember { mutableStateOf<String?>(null) }
     var registerMode by remember { mutableStateOf(false) }
     var termsAccepted by remember { mutableStateOf(false) }
     LaunchedEffect(error) {
@@ -771,12 +770,9 @@ private fun AuthScreen(
                                 val firebaseToken = tokenResult.token
                                 if (!firebaseToken.isNullOrBlank()) {
                                     if (registerMode) {
-                                        // Let the user choose Google first; prefill the profile,
-                                        // then wait for the required phone number and consent.
-                                        name = account.displayName?.trim().orEmpty()
+                                        // Google selection only fills the email field during manual registration.
                                         email = account.email?.trim().orEmpty()
-                                        pendingGoogleToken = firebaseToken
-                                        googleError = "Email dan nama dari Google sudah terisi. Lengkapi nomor HP dan setujui Syarat dan Ketentuan, lalu lanjutkan pendaftaran."
+                                        googleError = "Email dari Google sudah diisikan. Lengkapi formulir lalu tekan Daftar sekarang."
                                     } else {
                                         onGoogleLogin(firebaseToken, "", "")
                                     }
@@ -859,7 +855,7 @@ private fun AuthScreen(
         AppMark()
         Spacer(Modifier.height(12.dp))
         Text("NcPulsa", color = Navy, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Semua transaksi digital, lebih mudah.", color = Color(0xFF64748B), fontSize = 13.sp)
+        Text("Semua transaksi digital, lebih mudah.", color = Color(0xFF17445A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(28.dp))
         Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.94f)), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -911,28 +907,24 @@ private fun AuthScreen(
                     if (registerMode) {
                         OutlinedTextField(name, { name = it }, label = { Text("Nama lengkap") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         OutlinedTextField(phone, { phone = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }.take(20) }, label = { Text("Nomor HP") }, supportingText = { if (registerMode) Text("Wajib diisi dengan nomor HP Indonesia yang aktif untuk pendaftaran Google.") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
-                        OutlinedTextField(email, { email = it }, label = { Text("Email (opsional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(referralCode, { referralCode = it.filter(Char::isDigit).take(6) }, label = { Text("Kode referral", maxLines = 1, softWrap = false) }, supportingText = { Text("Masukkan 6 angka kode dari pengundang") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        OutlinedTextField(email, { email = it.trim() }, label = { Text("Email") }, supportingText = { Text("Wajib diisi untuk menerima kode OTP dan pemulihan akun.") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                        OutlinedTextField(referralCode, { referralCode = it.filter(Char::isDigit).take(6) }, label = { Text("Kode referral (opsional)", maxLines = 1, softWrap = false) }, supportingText = { Text("Masukkan 6 angka kode dari pengundang") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                         Row(Modifier.fillMaxWidth().clickable { termsAccepted = !termsAccepted }, verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = termsAccepted, onCheckedChange = { termsAccepted = it })
                             Text("Saya menyetujui", color = Navy, fontSize = 12.sp)
                             TextButton(onClick = { showAuthTerms = true }) { Text("Syarat dan Ketentuan", fontSize = 12.sp) }
                         }
                     }
-                    if (!registerMode || pendingGoogleToken.isNullOrBlank()) {
-                        OutlinedTextField(username, { username = it }, label = { Text(if (registerMode) "Username" else "Username / HP / Email", maxLines = 1, softWrap = false) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
-                        Button(
-                            onClick = { if (registerMode) onRegister(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim()) else onLogin(username.trim(), password) },
-                            enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank() && termsAccepted)),
-                            modifier = Modifier.fillMaxWidth().height(50.dp)
-                        ) {
-                            if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                            else Text(if (registerMode) "Daftar sekarang" else "Masuk")
-                        }
-                    } else {
-                        Text("Akun Google dipilih: ${email}", color = Color(0xFF15803D), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(username, { username = it }, label = { Text(if (registerMode) "Username" else "Username / HP / Email", maxLines = 1, softWrap = false) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
+                    Button(
+                        onClick = { if (registerMode) onRegister(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim()) else onLogin(username.trim(), password) },
+                        enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank() && android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() && termsAccepted)),
+                        modifier = Modifier.fillMaxWidth().height(50.dp)
+                    ) {
+                        if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                        else Text(if (registerMode) "Daftar sekarang" else "Masuk")
                     }
                     if (!forgotMode) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -942,10 +934,7 @@ private fun AuthScreen(
                         }
                         OutlinedButton(
                             onClick = {
-                                val selectedToken = pendingGoogleToken
-                                if (registerMode && !selectedToken.isNullOrBlank()) {
-                                    onGoogleLogin(selectedToken, phone.trim(), name.trim())
-                                } else if (googleWebClientId.isBlank()) {
+                                if (googleWebClientId.isBlank()) {
                                     googleError = "Google Login belum dikonfigurasi di Firebase Console (OAuth Web Client ID)."
                                 } else {
                                     googleError = ""
@@ -956,14 +945,14 @@ private fun AuthScreen(
                                     googleSignInLauncher.launch(GoogleSignIn.getClient(context, options).signInIntent)
                                 }
                             },
-                            enabled = !loading && (!registerMode || pendingGoogleToken.isNullOrBlank() || (isValidIndonesianMobilePhone(phone) && termsAccepted)),
+                            enabled = !loading,
                             modifier = Modifier.fillMaxWidth().height(50.dp),
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, Color(0xFFD7E0EA))
                         ) {
                             Icon(Icons.Default.AccountCircle, contentDescription = null, tint = Color(0xFF4285F4), modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(9.dp))
-                            Text(if (registerMode && !pendingGoogleToken.isNullOrBlank()) "Lanjutkan pendaftaran Google" else if (registerMode) "Daftar dengan Google" else "Masuk dengan Google", color = Color(0xFF263445), fontWeight = FontWeight.SemiBold)
+                            Text(if (registerMode) "Pilih email dari Google" else "Masuk dengan Google", color = Color(0xFF263445), fontWeight = FontWeight.SemiBold)
                         }
                         if (googleError.isNotBlank()) Text(googleError, color = Color(0xFFB42318), fontSize = 11.sp)
                     }
@@ -972,7 +961,6 @@ private fun AuthScreen(
                         onClick = {
                             registerMode = !registerMode
                             termsAccepted = false
-                            pendingGoogleToken = null
                             googleError = ""
                             onClearError()
                         }

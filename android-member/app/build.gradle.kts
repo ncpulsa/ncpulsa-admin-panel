@@ -13,8 +13,8 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 35
-        versionCode = 204
-        versionName = "0.6.81"
+        versionCode = 205
+        versionName = "0.6.82"
     }
 
     signingConfigs {
