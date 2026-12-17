@@ -250,8 +250,8 @@ for(const resource of resources){
    ]);
    return c.json({items:rows.results||[],summary:{total:Number(summary?.total||0),pending:Number(summary?.pending||0),approved:Number(summary?.approved||0),rejected:Number(summary?.rejected||0),cancelled:Number(summary?.cancelled||0)},status,limit:depositLimit,offset:depositOffset});
   }
-  const select=resource==='users'?'u.id,u.username,u.email,u.phone,u.name,u.level,u.status,u.upline_id,u.created_at,u.updated_at,COALESCE(w.balance,0) balance':resource==='deposits'?'d.*,u.username':'*';
-  const source=resource==='users'?'users u LEFT JOIN wallets w ON w.user_id=u.id':resource==='deposits'?'deposits d LEFT JOIN users u ON u.id=d.user_id':resource;
+  const select=resource==='users'?'u.id,u.username,u.email,u.phone,u.name,u.level,u.status,u.upline_id,u.created_at,u.updated_at,COALESCE(w.balance,0) balance,CASE WHEN mps.pin_hash IS NOT NULL AND mps.pin_hash<>\'\' THEN 1 ELSE 0 END transaction_pin_configured,COALESCE(mps.pin_enabled,0) transaction_pin_enabled,COALESCE(mps.failed_attempts,0) transaction_pin_failed_attempts,mps.locked_until transaction_pin_locked_until':resource==='deposits'?'d.*,u.username':'*';
+  const source=resource==='users'?'users u LEFT JOIN wallets w ON w.user_id=u.id LEFT JOIN member_transaction_security mps ON mps.user_id=u.id':resource==='deposits'?'deposits d LEFT JOIN users u ON u.id=d.user_id':resource;
   const orderBy=resource==='deposits'?'d.created_at':'created_at';
   const rows=await c.env.DB.prepare('SELECT '+select+' FROM '+source+' ORDER BY '+orderBy+' DESC LIMIT ? OFFSET ?').bind(limit,offset).all();
   return c.json({items:rows.results,limit,offset});
@@ -260,6 +260,33 @@ for(const resource of resources){
 app.patch('/api/categories/:id',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),allowed=['name','slug','icon','sort_order','status'],sets=allowed.filter(k=>b[k]!==undefined);if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);if(b.name!==undefined&&(typeof b.name!=='string'||!b.name.trim()||b.name.trim().length>80))return c.json({error:'Nama kategori wajib diisi (maksimal 80 karakter)'},400);if(b.slug!==undefined&&(typeof b.slug!=='string'||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(b.slug)))return c.json({error:'Slug hanya boleh huruf kecil, angka, dan tanda hubung'},400);if(b.sort_order!==undefined&&(!Number.isSafeInteger(Number(b.sort_order))||Number(b.sort_order)<0))return c.json({error:'Urutan kategori tidak valid'},400);if(b.status!==undefined&&!['active','inactive'].includes(b.status))return c.json({error:'Status kategori tidak valid'},400);const exists=await c.env.DB.prepare('SELECT id FROM categories WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Kategori tidak ditemukan'},404);try{await c.env.DB.prepare(`UPDATE categories SET ${sets.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...sets.map(k=>k==='name'?String(b[k]).trim():k==='icon'?(b[k]||null):k==='sort_order'?Number(b[k]):b[k]),new Date().toISOString(),id).run();}catch{return c.json({error:'Nama atau slug kategori sudah digunakan'},409);}await audit(c,'category.update','category',id,{fields:sets});return c.json({ok:true});});
 app.patch('/api/users/:id',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),allowed=['name','email','phone','level','status'],sets=allowed.filter(k=>b[k]!==undefined);if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);if(b.name!==undefined&&(typeof b.name!=='string'||!b.name.trim()||b.name.trim().length>100))return c.json({error:'Nama member wajib diisi (maksimal 100 karakter)'},400);if(b.email!==undefined&&b.email!==null&&b.email!==''&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(b.email)))return c.json({error:'Format email tidak valid'},400);if(b.level!==undefined&&!['user','reseller','agen'].includes(b.level))return c.json({error:'Level member tidak valid'},400);if(b.status!==undefined&&!['active','inactive','blocked'].includes(b.status))return c.json({error:'Status member tidak valid'},400);const exists=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Member tidak ditemukan'},404);try{await c.env.DB.prepare(`UPDATE users SET ${sets.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...sets.map(k=>k==='name'?String(b[k]).trim():k==='email'?(b[k]||null):b[k]),new Date().toISOString(),id).run();}catch{return c.json({error:'Email sudah digunakan member lain'},409);}await audit(c,'user.update','user',id,{fields:sets});return c.json({ok:true});});
 app.post('/api/users/:id/password',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),password=String(b.password||'');if(password.length<8||password.length>128)return c.json({error:'Password baru minimal 8 dan maksimal 128 karakter'},400);const exists=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Member tidak ditemukan'},404);const hash=await hashPassword(password);await c.env.DB.prepare('UPDATE users SET password_hash=?,updated_at=? WHERE id=?').bind(hash,new Date().toISOString(),id).run();await audit(c,'user.password_reset','user',id);return c.json({ok:true});});
+app.post('/api/users/:id/transaction-pin/unlock',async c=>{
+ const actor=c.get('admin'),id=c.req.param('id');
+ if(actor?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat membuka kunci PIN transaksi member'},403);
+ const member=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first();
+ if(!member)return c.json({error:'Member tidak ditemukan'},404);
+ const security=await c.env.DB.prepare('SELECT pin_hash,locked_until FROM member_transaction_security WHERE user_id=?').bind(id).first<any>();
+ if(!security?.pin_hash)return c.json({error:'Member belum memiliki PIN transaksi'},409);
+ const now=new Date().toISOString();
+ await c.env.DB.prepare('UPDATE member_transaction_security SET failed_attempts=0,locked_until=NULL,updated_at=? WHERE user_id=?').bind(now,id).run();
+ await audit(c,'member.transaction_pin.unlock','user',id,{had_active_lock:!!security.locked_until});
+ return c.json({ok:true,message:'Kunci PIN transaksi berhasil dibuka.'});
+});
+app.post('/api/users/:id/transaction-pin/reset',async c=>{
+ const actor=c.get('admin'),id=c.req.param('id');
+ if(actor?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mereset PIN transaksi member'},403);
+ const member=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first();
+ if(!member)return c.json({error:'Member tidak ditemukan'},404);
+ const security=await c.env.DB.prepare('SELECT pin_hash FROM member_transaction_security WHERE user_id=?').bind(id).first<any>();
+ if(!security?.pin_hash)return c.json({error:'Member belum memiliki PIN transaksi'},409);
+ const now=new Date().toISOString();
+ await c.env.DB.batch([
+  c.env.DB.prepare('UPDATE member_transaction_security SET pin_hash=NULL,pin_enabled=0,failed_attempts=0,locked_until=NULL,updated_at=? WHERE user_id=?').bind(now,id),
+  c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE user_id=? AND used_at IS NULL').bind(now,id)
+ ]);
+ await audit(c,'member.transaction_pin.reset','user',id,{pin_removed:true,biometric_revoked:true});
+ return c.json({ok:true,configured:false,enabled:false,biometric_revoked:true,message:'PIN transaksi dan akses biometrik berhasil direset. Member dapat mengatur PIN baru melalui OTP email.'});
+});
 app.patch('/api/products/bulk-status',async c=>{
  const b=await c.req.json<any>(),status=String(b.status||'');
  if(!['active','inactive'].includes(status))return c.json({error:'Status massal tidak valid'},400);
