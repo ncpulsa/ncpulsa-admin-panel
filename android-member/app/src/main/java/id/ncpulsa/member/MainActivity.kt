@@ -519,7 +519,8 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 },
                 onWhatsAppCs = openWhatsAppCs,
                 loading = loading,
-                error = error
+                error = error,
+                onClearError = { error = "" }
             )
         } else {
             Scaffold(
@@ -725,12 +726,20 @@ private fun AuthScreen(
     onGoogleLogin: (String, String) -> Unit,
     onWhatsAppCs: () -> Unit,
     loading: Boolean,
-    error: String
+    error: String,
+    onClearError: () -> Unit
 ) {
     val context = LocalContext.current
     var googleError by remember { mutableStateOf("") }
     var registerMode by remember { mutableStateOf(false) }
     var termsAccepted by remember { mutableStateOf(false) }
+    LaunchedEffect(error) {
+        if (!registerMode && error.contains("nomor hp wajib", ignoreCase = true)) {
+            registerMode = true
+            termsAccepted = false
+            onClearError()
+        }
+    }
     var phone by remember { mutableStateOf("") }
     val googleWebClientId = remember {
         val resourceId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
@@ -865,6 +874,9 @@ private fun AuthScreen(
                 } else {
                     Text(if (registerMode) "Buat akun Member" else "Selamat datang kembali", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Navy)
                     Text(if (registerMode) "Daftar untuk mulai menggunakan NcPulsa." else "Masuk ke akun NcPulsa Anda.", color = Color.Gray, fontSize = 13.sp)
+                    TextButton(onClick = { registerMode = !registerMode; termsAccepted = false; onClearError(); googleError = "" }) {
+                        Text(if (registerMode) "Sudah punya akun? Masuk" else "Belum punya akun? Daftar")
+                    }
                     if (registerMode) {
                         OutlinedTextField(name, { name = it }, label = { Text("Nama lengkap") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                         OutlinedTextField(phone, { phone = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }.take(20) }, label = { Text("Nomor HP") }, supportingText = { if (registerMode) Text("Wajib diisi dengan nomor HP Indonesia yang aktif untuk pendaftaran Google.") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
@@ -906,7 +918,7 @@ private fun AuthScreen(
                                     googleSignInLauncher.launch(GoogleSignIn.getClient(context, options).signInIntent)
                                 }
                             },
-                            enabled = !loading && (!registerMode || (isValidIndonesianMobilePhone(phone) && termsAccepted)),
+                            enabled = !loading && (!registerMode || (name.isNotBlank() && isValidIndonesianMobilePhone(phone) && termsAccepted)),
                             modifier = Modifier.fillMaxWidth().height(50.dp),
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, Color(0xFFD7E0EA))
@@ -928,9 +940,6 @@ private fun AuthScreen(
                         ) {
                             Text("Hubungi WhatsApp CS", color = Color(0xFF128C7E), fontWeight = FontWeight.SemiBold)
                         }
-                    }
-                    TextButton(onClick = { registerMode = !registerMode; termsAccepted = false }) {
-                        Text(if (registerMode) "Sudah punya akun? Masuk" else "Belum punya akun? Daftar")
                     }
                 }
             }
