@@ -834,6 +834,28 @@ private fun AuthScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top
     ) {
+        if (!registerMode) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50.dp),
+                    color = Color.White.copy(alpha = 0.94f),
+                    border = BorderStroke(1.dp, Color(0xFF17A2B8).copy(alpha = 0.35f))
+                ) {
+                    IconButton(onClick = onWhatsAppCs, enabled = !loading) {
+                        Icon(
+                            Icons.Default.ChatBubbleOutline,
+                            contentDescription = "Hubungi WhatsApp CS",
+                            tint = Color(0xFF128C7E),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+        }
         AppMark()
         Spacer(Modifier.height(12.dp))
         Text("NcPulsa", color = Navy, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
@@ -884,7 +906,7 @@ private fun AuthScreen(
                     if (recoveryMessage.isNotBlank()) Text(recoveryMessage, color = if (recoveryMessage.contains("berhasil") || recoveryMessage.contains("Jika email")) Color(0xFF15803D) else Color(0xFFB42318), fontSize = 12.sp)
                     TextButton(onClick = { forgotMode = false; resetStep = false; recoveryMessage = "" }) { Text("Kembali ke halaman masuk") }
                 } else {
-                    Text(if (registerMode) "Buat akun Member" else "Selamat datang kembali", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Navy)
+                    Text(if (registerMode) "Buat akun Member" else "Selamat datang di NcPulsa", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy, maxLines = 1, softWrap = false)
                     Text(if (registerMode) "Daftar untuk mulai menggunakan NcPulsa." else "Masuk ke akun NcPulsa Anda.", color = Color.Gray, fontSize = 13.sp)
                     if (registerMode) {
                         OutlinedTextField(name, { name = it }, label = { Text("Nama lengkap") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -946,17 +968,6 @@ private fun AuthScreen(
                         if (googleError.isNotBlank()) Text(googleError, color = Color(0xFFB42318), fontSize = 11.sp)
                     }
                     if (!registerMode) TextButton(onClick = { forgotMode = true; email = ""; recoveryMessage = "" }) { Text("Lupa password?") }
-                    if (!registerMode) {
-                        OutlinedButton(
-                            onClick = onWhatsAppCs,
-                            enabled = !loading,
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color(0xFF17A2B8))
-                        ) {
-                            Text("Hubungi WhatsApp CS", color = Color(0xFF128C7E), fontWeight = FontWeight.SemiBold)
-                        }
-                    }
                     TextButton(
                         onClick = {
                             registerMode = !registerMode
@@ -972,7 +983,7 @@ private fun AuthScreen(
             }
         }
         Spacer(Modifier.height(16.dp))
-        Text("Koneksi aman ke server NcPulsa", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text("Koneksi aman ke server NcPulsa", color = Color(0xFF17445A), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
