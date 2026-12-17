@@ -741,6 +741,7 @@ private fun AuthScreen(
         }
     }
     var phone by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
     val googleWebClientId = remember {
         val resourceId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
         if (resourceId != 0) context.getString(resourceId) else ""
@@ -802,7 +803,6 @@ private fun AuthScreen(
     var forgotMode by remember { mutableStateOf(false) }
     var resetStep by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
-    var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var referralCode by remember { mutableStateOf("") }
