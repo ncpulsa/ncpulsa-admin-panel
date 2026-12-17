@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Backspace
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.ui.graphics.Path
@@ -209,7 +210,7 @@ fun TransactionPinDialog(
                                     contentColor = Color(0xFF159EB2)
                                 )
                             ) {
-                                Text("⌫", fontSize = 24.sp, fontWeight = FontWeight.Medium)
+                                Icon(Icons.Default.Backspace, contentDescription = "Hapus satu digit PIN", modifier = Modifier.size(26.dp))
                             }
                         }
                     }
