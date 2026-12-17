@@ -63,8 +63,8 @@ object NcPulsaApi {
     suspend fun login(username: String, password: String) =
         request("/api/member/auth/login", "POST", JSONObject().put("username", username).put("password", password))
 
-    suspend fun googleLogin(firebaseIdToken: String) =
-        request("/api/member/auth/google", "POST", JSONObject().put("id_token", firebaseIdToken))
+    suspend fun googleLogin(firebaseIdToken: String, phone: String = "") =
+        request("/api/member/auth/google", "POST", JSONObject().put("id_token", firebaseIdToken).put("phone", phone.trim()))
 
     suspend fun requestPasswordReset(email: String) =
         request("/api/member/auth/forgot-password", "POST", JSONObject().put("email", email))

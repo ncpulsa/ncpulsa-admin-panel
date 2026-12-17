@@ -2,7 +2,7 @@ import { evaluateKtpOcrMatch } from './ktp-ocr-validation';
 import { Hono, type Context } from 'hono';
 import { REFERRAL_MIN_EXCHANGE, REFERRAL_MIN_PURCHASE } from './referral-commission';
 import type { Env } from './types';
-import { hashPassword, verifyPassword, createSession, readSession, refreshSession, decryptSecret, encryptSecret, hashIdentityNIK } from './security';
+import { hashPassword, verifyPassword, createSession, readSession, refreshSession, decryptSecret, encryptSecret, hashIdentityNIK, normalizeIndonesianMobilePhone } from './security';
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus, requestDigiflazzPlnInquiry } from './digiflazz-service';
 import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
 import { notifyMember } from './firebase-push';
@@ -332,51 +332,97 @@ routes.post('/auth/google', async c => {
   let member = await c.env.DB.prepare(
     'SELECT id,username,name,phone,email,level,status FROM users WHERE email=? COLLATE NOCASE'
   ).bind(email).first<Member>();
-  if (!member) {
-    const id = crypto.randomUUID();
-    const walletId = crypto.randomUUID();
-    const now = new Date().toISOString();
-    const displayName = String(identity.displayName || email.split('@')[0]).trim().slice(0, 100) || email.split('@')[0];
-    const phone = String(identity.phoneNumber || '').trim() || null;
 
-    // Increment the singleton sequence atomically. This avoids duplicate usernames
-    // when multiple Google registrations arrive at the same time.
-    for (let attempt = 0; attempt < 20 && !member; attempt++) {
-      const sequence = await c.env.DB.prepare(
-        'UPDATE google_username_sequence SET last_value=last_value+1 WHERE id=1 RETURNING last_value'
-      ).first<{ last_value: number }>();
-      if (!sequence) return c.json({ error: 'Nomor username Google belum siap. Hubungi admin NcPulsa.' }, 503);
-
-      const username = 'NC' + String(sequence.last_value).padStart(2, '0');
-      const occupied = await c.env.DB.prepare(
-        'SELECT id FROM users WHERE username=? COLLATE NOCASE'
-      ).bind(username).first<{ id: string }>();
-      if (occupied) continue;
-
-      try {
-        await c.env.DB.batch([
-          c.env.DB.prepare('INSERT INTO users(id,username,email,phone,name,password_hash,level,status,created_at,updated_at) VALUES(?,?,?,?,?,NULL,"user","active",?,?)')
-            .bind(id, username, email, phone, displayName, now, now),
-          c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,0,?)').bind(walletId, id, now)
-        ]);
-        member = { id, username, name: displayName, phone, email, level: 'user', status: 'active' };
-      } catch (error) {
-        // If another Google request won the email race, reuse that existing account.
-        member = await c.env.DB.prepare(
-          'SELECT id,username,name,phone,email,level,status FROM users WHERE email=? COLLATE NOCASE'
-        ).bind(email).first<Member>();
-        if (member) break;
-
-        // A manual registration may claim this NC username after the availability
-        // check. Retry only for that unique-key collision; surface other DB failures.
-        const message = error instanceof Error ? error.message : String(error);
-        if (/UNIQUE constraint failed: users\.username/i.test(message)) continue;
-        return c.json({ error: 'Akun Google belum dapat dibuat. Hubungi admin NcPulsa.' }, 409);
-      }
-    }
-    if (!member) return c.json({ error: 'Username Google belum dapat dialokasikan. Coba lagi.' }, 409);
+  if (member && member.status !== 'active') {
+    return c.json({ error: 'Akun NcPulsa tidak aktif. Hubungi admin.' }, 403);
   }
 
+  // Google does not normally provide a verified mobile number. Require the member
+  // to enter one before creating a new account or issuing a session to a legacy
+  // Google account whose phone field is still empty.
+  if (!member || !String(member.phone || '').trim()) {
+    const submittedPhone = String(body.phone || identity.phoneNumber || '').trim();
+    if (!submittedPhone) {
+      return c.json({
+        error: 'Nomor HP wajib diisi sebelum pendaftaran Google dapat diselesaikan. Pilih mode Daftar, masukkan nomor HP aktif, lalu lanjutkan dengan Google.',
+        code: 'PHONE_REQUIRED'
+      }, 428);
+    }
+
+    let phone: string;
+    try {
+      phone = normalizeIndonesianMobilePhone(submittedPhone);
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : 'Nomor HP tidak valid.', code: 'PHONE_INVALID' }, 400);
+    }
+
+    const phoneDigits = phone.replace(/\D/g, '');
+    const localPhoneDigits = '0' + phoneDigits.slice(2);
+    const phoneOwner = await c.env.DB.prepare(
+      "SELECT id FROM users WHERE REPLACE(REPLACE(REPLACE(phone,' ',''),'-',''),'+','') IN (?,?) LIMIT 1"
+    ).bind(phoneDigits, localPhoneDigits).first<{ id: string }>();
+    if (phoneOwner && phoneOwner.id !== member?.id) {
+      return c.json({ error: 'Nomor HP sudah digunakan oleh akun NcPulsa lain. Gunakan nomor HP Anda sendiri.', code: 'PHONE_ALREADY_USED' }, 409);
+    }
+
+    if (member) {
+      await c.env.DB.prepare(
+        "UPDATE users SET phone=?,updated_at=? WHERE id=? AND (phone IS NULL OR trim(phone)='')"
+      ).bind(phone, new Date().toISOString(), member.id).run();
+      member = await c.env.DB.prepare(
+        'SELECT id,username,name,phone,email,level,status FROM users WHERE id=?'
+      ).bind(member.id).first<Member>();
+      if (!member || !String(member.phone || '').trim()) {
+        return c.json({ error: 'Nomor HP belum berhasil disimpan. Silakan ulangi pendaftaran Google.' }, 409);
+      }
+    } else {
+      const id = crypto.randomUUID();
+      const walletId = crypto.randomUUID();
+      const now = new Date().toISOString();
+      const displayName = String(identity.displayName || email.split('@')[0]).trim().slice(0, 100) || email.split('@')[0];
+
+      // Increment the singleton sequence atomically. This avoids duplicate usernames
+      // when multiple Google registrations arrive at the same time.
+      for (let attempt = 0; attempt < 20 && !member; attempt++) {
+        const sequence = await c.env.DB.prepare(
+          'UPDATE google_username_sequence SET last_value=last_value+1 WHERE id=1 RETURNING last_value'
+        ).first<{ last_value: number }>();
+        if (!sequence) return c.json({ error: 'Nomor username Google belum siap. Hubungi admin NcPulsa.' }, 503);
+
+        const username = 'NC' + String(sequence.last_value).padStart(2, '0');
+        const occupied = await c.env.DB.prepare(
+          'SELECT id FROM users WHERE username=? COLLATE NOCASE'
+        ).bind(username).first<{ id: string }>();
+        if (occupied) continue;
+
+        try {
+          await c.env.DB.batch([
+            c.env.DB.prepare('INSERT INTO users(id,username,email,phone,name,password_hash,level,status,created_at,updated_at) VALUES(?,?,?,?,?,NULL,"user","active",?,?)')
+              .bind(id, username, email, phone, displayName, now, now),
+            c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,0,?)').bind(walletId, id, now)
+          ]);
+          member = { id, username, name: displayName, phone, email, level: 'user', status: 'active' };
+        } catch (error) {
+          // If another Google request won the email race, reuse that existing account.
+          member = await c.env.DB.prepare(
+            'SELECT id,username,name,phone,email,level,status FROM users WHERE email=? COLLATE NOCASE'
+          ).bind(email).first<Member>();
+          if (member) break;
+
+          // A manual registration may claim this NC username after the availability
+          // check. Retry only for that unique-key collision; surface other DB failures.
+          const message = error instanceof Error ? error.message : String(error);
+          if (/UNIQUE constraint failed: users\.username/i.test(message)) continue;
+          return c.json({ error: 'Akun Google belum dapat dibuat. Hubungi admin NcPulsa.' }, 409);
+        }
+      }
+      if (!member) return c.json({ error: 'Username Google belum dapat dialokasikan. Coba lagi.' }, 409);
+    }
+  }
+
+  if (!member || !String(member.phone || '').trim()) {
+    return c.json({ error: 'Nomor HP wajib dilengkapi sebelum masuk ke aplikasi.', code: 'PHONE_REQUIRED' }, 428);
+  }
   if (member.status !== 'active') return c.json({ error: 'Akun NcPulsa tidak aktif. Hubungi admin.' }, 403);
   const token = await createSession(c.env, member.id, 'member');
   try {
