@@ -821,8 +821,16 @@ private fun AuthScreen(
         return
     }
 
-    Column(
-        Modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 20.dp),
+    Box(Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(id = R.drawable.ncpulsa_loading),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+        Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.28f)))
+        Column(
+        Modifier.fillMaxSize().background(Color.Transparent).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top
     ) {
@@ -831,7 +839,7 @@ private fun AuthScreen(
         Text("NcPulsa", color = Navy, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
         Text("Semua transaksi digital, lebih mudah.", color = Color(0xFF64748B), fontSize = 13.sp)
         Spacer(Modifier.height(28.dp))
-        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) {
+        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.94f)), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (forgotMode) {
                     Text(if (resetStep) "Buat password baru" else "Lupa password?", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Navy)
@@ -964,7 +972,8 @@ private fun AuthScreen(
             }
         }
         Spacer(Modifier.height(16.dp))
-        Text("Koneksi aman ke server NcPulsa", color = Color.Gray, fontSize = 11.sp)
+        Text("Koneksi aman ke server NcPulsa", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
