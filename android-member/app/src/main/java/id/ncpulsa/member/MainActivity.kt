@@ -834,6 +834,28 @@ private fun AuthScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top
     ) {
+        if (!registerMode) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50.dp),
+                    color = Color.White.copy(alpha = 0.94f),
+                    border = BorderStroke(1.dp, Color(0xFF17A2B8).copy(alpha = 0.35f))
+                ) {
+                    IconButton(onClick = onWhatsAppCs, enabled = !loading) {
+                        Icon(
+                            Icons.Default.ChatBubbleOutline,
+                            contentDescription = "Hubungi WhatsApp CS",
+                            tint = Color(0xFF128C7E),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+        }
         AppMark()
         Spacer(Modifier.height(12.dp))
         Text("NcPulsa", color = Navy, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
@@ -946,17 +968,6 @@ private fun AuthScreen(
                         if (googleError.isNotBlank()) Text(googleError, color = Color(0xFFB42318), fontSize = 11.sp)
                     }
                     if (!registerMode) TextButton(onClick = { forgotMode = true; email = ""; recoveryMessage = "" }) { Text("Lupa password?") }
-                    if (!registerMode) {
-                        OutlinedButton(
-                            onClick = onWhatsAppCs,
-                            enabled = !loading,
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color(0xFF17A2B8))
-                        ) {
-                            Text("Hubungi WhatsApp CS", color = Color(0xFF128C7E), fontWeight = FontWeight.SemiBold)
-                        }
-                    }
                     TextButton(
                         onClick = {
                             registerMode = !registerMode
