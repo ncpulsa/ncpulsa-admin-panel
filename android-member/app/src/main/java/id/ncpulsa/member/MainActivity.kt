@@ -1132,22 +1132,6 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
         if (lockedUntil != null) {
             throw IllegalStateException("PIN terkunci sementara sampai $lockedUntil. Silakan coba kembali setelah waktu tersebut.")
         }
-        if (BiometricPinVault.hasCredential(context, memberUsername)) {
-            try {
-                val activity = context as? FragmentActivity
-                    ?: throw IllegalStateException("Layar biometrik tidak tersedia.")
-                val cipher = BiometricPinVault.newDecryptCipher(context, memberUsername)
-                val authenticated = authenticateWithBiometric(
-                    activity, cipher, "Konfirmasi transaksi NcPulsa",
-                    "Gunakan sidik jari atau wajah. Anda juga dapat memilih PIN manual."
-                )
-                if (authenticated) {
-                    return BiometricPinVault.decryptAfterBiometric(cipher, context, memberUsername)
-                }
-            } catch (_: Exception) {
-                BiometricPinVault.clear(context, memberUsername)
-            }
-        }
         val prompt = kotlinx.coroutines.CompletableDeferred<String>()
         activePinPrompt = prompt
         return try {
@@ -2461,7 +2445,34 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
             activePinPromptError = ""
             activePinPrompt?.complete(pin)
         },
-        onForgotPin = { showPinResetDialog = true }
+        onForgotPin = { showPinResetDialog = true },
+        onBiometricClick = {
+            activePinPromptError = ""
+            purchaseScope.launch {
+                try {
+                    if (!BiometricPinVault.hasCredential(context, memberUsername)) {
+                        activePinPromptError = "Sidik jari belum diaktifkan. Aktifkan melalui menu PIN Transaksi."
+                        return@launch
+                    }
+                    val activity = context as? FragmentActivity
+                        ?: throw IllegalStateException("Layar biometrik tidak tersedia.")
+                    val cipher = BiometricPinVault.newDecryptCipher(context, memberUsername)
+                    val authenticated = authenticateWithBiometric(
+                        activity, cipher, "Konfirmasi pembayaran NcPulsa",
+                        "Gunakan sidik jari atau wajah untuk melanjutkan pembayaran."
+                    )
+                    if (authenticated) {
+                        val savedPin = BiometricPinVault.decryptAfterBiometric(cipher, context, memberUsername)
+                        activePinPrompt?.complete(savedPin)
+                    } else {
+                        activePinPromptError = "Autentikasi dibatalkan. Anda dapat memasukkan PIN secara manual."
+                    }
+                } catch (e: Exception) {
+                    BiometricPinVault.clear(context, memberUsername)
+                    activePinPromptError = e.message ?: "Sidik jari tidak dapat digunakan. Masukkan PIN secara manual."
+                }
+            }
+        }
     )
     TransactionPinResetDialog(
         token = token,
