@@ -1,5 +1,6 @@
 package id.ncpulsa.member
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.ui.graphics.Path
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -108,6 +111,12 @@ fun TransactionPinDialog(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Icon(
+                        imageVector = Icons.Default.Shield,
+                        contentDescription = "Keamanan PIN NcPulsa",
+                        tint = Color(0xFF17A2B8),
+                        modifier = Modifier.size(58.dp)
+                    )
                     Text("Masukkan PIN Pembayaran", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color(0xFF18343D))
                     Text(
                         "Demi keamanan, masukkan 6 digit PIN Anda",
@@ -203,6 +212,17 @@ fun TransactionPinDialog(
 
                 TextButton(onClick = { pin = ""; onForgotPin() }, enabled = !busy) {
                     Text("Lupa PIN?", color = Color(0xFF16899D), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                }
+                Canvas(modifier = Modifier.fillMaxWidth().height(54.dp)) {
+                    val wave = Path().apply {
+                        moveTo(0f, size.height * 0.48f)
+                        cubicTo(size.width * 0.22f, size.height * 0.08f, size.width * 0.42f, size.height * 0.95f, size.width * 0.66f, size.height * 0.48f)
+                        cubicTo(size.width * 0.82f, size.height * 0.18f, size.width * 0.92f, size.height * 0.25f, size.width, size.height * 0.08f)
+                        lineTo(size.width, size.height)
+                        lineTo(0f, size.height)
+                        close()
+                    }
+                    drawPath(wave, color = Color(0xFFE6F8FA))
                 }
             }
         }
