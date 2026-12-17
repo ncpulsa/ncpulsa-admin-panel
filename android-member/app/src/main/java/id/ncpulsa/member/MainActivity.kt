@@ -906,7 +906,7 @@ private fun AuthScreen(
                     if (recoveryMessage.isNotBlank()) Text(recoveryMessage, color = if (recoveryMessage.contains("berhasil") || recoveryMessage.contains("Jika email")) Color(0xFF15803D) else Color(0xFFB42318), fontSize = 12.sp)
                     TextButton(onClick = { forgotMode = false; resetStep = false; recoveryMessage = "" }) { Text("Kembali ke halaman masuk") }
                 } else {
-                    Text(if (registerMode) "Buat akun Member" else "Selamat datang di NcPulsa", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Navy)
+                    Text(if (registerMode) "Buat akun Member" else "Selamat datang di NcPulsa", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy, maxLines = 1, softWrap = false)
                     Text(if (registerMode) "Daftar untuk mulai menggunakan NcPulsa." else "Masuk ke akun NcPulsa Anda.", color = Color.Gray, fontSize = 13.sp)
                     if (registerMode) {
                         OutlinedTextField(name, { name = it }, label = { Text("Nama lengkap") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
