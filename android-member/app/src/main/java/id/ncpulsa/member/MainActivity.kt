@@ -501,12 +501,12 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         finally { loading = false }
                     }
                 },
-                onGoogleLogin = { firebaseIdToken, registrationPhone ->
+                onGoogleLogin = { firebaseIdToken, registrationPhone, registrationName ->
                     scope.launch {
                         loading = true
                         error = ""
                         try {
-                            val result = NcPulsaApi.googleLogin(firebaseIdToken, registrationPhone)
+                            val result = NcPulsaApi.googleLogin(firebaseIdToken, registrationPhone, registrationName)
                             val newToken = result.getString("token")
                             sessionPrefs.edit().putString("session_token", newToken).apply()
                             token = newToken
@@ -723,7 +723,7 @@ private fun NcPulsaStartupScreen() {
 private fun AuthScreen(
     onLogin: (String, String) -> Unit,
     onRegister: (String, String, String, String, String, String) -> Unit,
-    onGoogleLogin: (String, String) -> Unit,
+    onGoogleLogin: (String, String, String) -> Unit,
     onWhatsAppCs: () -> Unit,
     loading: Boolean,
     error: String,
@@ -772,7 +772,7 @@ private fun AuthScreen(
                                     } else if (registerMode && !termsAccepted) {
                                         googleError = "Setujui Syarat dan Ketentuan sebelum mendaftar dengan Google."
                                     } else {
-                                        onGoogleLogin(firebaseToken, if (registerMode) phone.trim() else "")
+                                        onGoogleLogin(firebaseToken, if (registerMode) phone.trim() else "", if (registerMode) name.trim() else "")
                                     }
                                 } else googleError = "Token autentikasi Firebase kosong."
                             }
