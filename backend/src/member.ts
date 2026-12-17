@@ -189,10 +189,27 @@ routes.post('/transaction-pin/enable', async c => {
 });
 routes.post('/transaction-pin/disable', async c => {
   const member=await memberAuth(c); if(!member) return c.json({error:'Autentikasi member diperlukan.'},401);
-  const body=await c.req.json().catch(()=>({})) as Record<string,unknown>, state=await c.env.DB.prepare('SELECT pin_hash,pin_enabled FROM member_transaction_security WHERE user_id=?').bind(member.id).first<any>();
+  const body=await c.req.json().catch(()=>({})) as Record<string,unknown>, otp=String(body.otp||'').trim();
+  const state=await c.env.DB.prepare('SELECT pin_hash,pin_enabled FROM member_transaction_security WHERE user_id=?').bind(member.id).first<any>();
   if(!state?.pin_hash||Number(state.pin_enabled)!==1) return c.json({ok:true,enabled:false,message:'Perlindungan PIN transaksi sudah nonaktif.'});
-  const check=await verifyMemberTransactionPin(c.env.DB,member.id,String(body.pin||''),c.env.SESSION_SECRET); if(!check.ok) return c.json({error:check.error},check.status||401);
-  await c.env.DB.prepare('UPDATE member_transaction_security SET pin_enabled=0,failed_attempts=0,locked_until=NULL,updated_at=? WHERE user_id=?').bind(new Date().toISOString(),member.id).run();
+  if(!/^\d{6}$/.test(otp)) return c.json({error:'Kode OTP salah atau kedaluwarsa.'},400);
+  const now=new Date().toISOString();
+  const row=await c.env.DB.prepare("SELECT id,purpose,code_hash,expires_at,attempts FROM member_transaction_pin_otps WHERE user_id=? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1").bind(member.id).first<any>();
+  if(!row||row.purpose!=='reset'||row.expires_at<=now||Number(row.attempts||0)>=5) return c.json({error:'Kode OTP salah atau kedaluwarsa. Minta kode baru.'},400);
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(row.id+':'+otp+':'+c.env.SESSION_SECRET));
+  const supplied=pinHex(new Uint8Array(digest)),expected=String(row.code_hash);
+  let diff=supplied.length^expected.length;
+  for(let i=0;i<Math.min(supplied.length,expected.length);i++) diff|=supplied.charCodeAt(i)^expected.charCodeAt(i);
+  if(diff!==0) {
+    await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET attempts=attempts+1,used_at=CASE WHEN attempts+1>=5 THEN ? ELSE used_at END WHERE id=? AND user_id=? AND used_at IS NULL AND attempts<5').bind(now,row.id,member.id).run();
+    return c.json({error:'Kode OTP salah atau kedaluwarsa.'},400);
+  }
+  const result=await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE member_transaction_pin_otps SET used_at=? WHERE id=? AND user_id=? AND purpose='reset' AND code_hash=? AND used_at IS NULL AND expires_at>? AND attempts<5").bind(now,row.id,member.id,supplied,now),
+    c.env.DB.prepare('UPDATE member_transaction_security SET pin_enabled=0,failed_attempts=0,locked_until=NULL,updated_at=? WHERE user_id=? AND pin_hash IS NOT NULL AND pin_enabled=1 AND changes()=1').bind(now,member.id)
+  ]);
+  if(Number(result[0]?.meta?.changes||0)!==1||Number(result[1]?.meta?.changes||0)!==1) return c.json({error:'Kode OTP sudah digunakan atau kedaluwarsa. Minta kode baru.'},409);
+  await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE user_id=? AND used_at IS NULL').bind(now,member.id).run();
   return c.json({ok:true,enabled:false,message:'Perlindungan PIN transaksi berhasil dinonaktifkan.'});
 });
 routes.post('/transaction-pin/verify', async c => {
