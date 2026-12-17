@@ -111,12 +111,20 @@ fun TransactionPinDialog(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Shield,
-                        contentDescription = "Keamanan PIN NcPulsa",
-                        tint = Color(0xFF17A2B8),
-                        modifier = Modifier.size(58.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(104.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xFFE6F7FA)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Shield,
+                            contentDescription = "Keamanan PIN NcPulsa",
+                            tint = Color(0xFF17A2B8),
+                            modifier = Modifier.size(58.dp)
+                        )
+                    }
                     Text("Masukkan PIN Pembayaran", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color(0xFF18343D))
                     Text(
                         "Demi keamanan, masukkan 6 digit PIN Anda",
