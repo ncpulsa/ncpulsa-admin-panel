@@ -298,9 +298,16 @@ fun TransactionPinResetDialog(
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Atur Ulang PIN Transaksi", fontWeight = FontWeight.Bold) },
+        containerColor = Color.White,
+        shape = RoundedCornerShape(22.dp),
+        title = {
+            Text("Atur Ulang PIN Transaksi", color = Color(0xFF17324D), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     if (otpRequested) "Masukkan OTP dari email terdaftar, lalu buat PIN baru 6 digit."
                     else "Kami akan mengirim kode OTP ke email akun NcPulsa Anda.",
@@ -340,7 +347,20 @@ fun TransactionPinResetDialog(
             }
         },
         confirmButton = {
-            Button(
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onDismiss,
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f).height(46.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD7E3EA))
+                ) {
+                    Text("Batal", maxLines = 1, softWrap = false, fontSize = 12.sp, color = Color(0xFF17A2B8))
+                }
+                Button(
+                modifier = Modifier.weight(1.35f).height(46.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8)),
                 enabled = !busy && if (otpRequested) otp.length == 6 && newPin.length == 6 && confirmPin.length == 6 else true,
                 onClick = {
                     scope.launch {
@@ -368,21 +388,21 @@ fun TransactionPinResetDialog(
                         }
                     }
                 }
-            ) {
-                Text(
-                    when {
-                        busy -> "Memproses..."
-                        otpRequested -> "Simpan PIN Baru"
-                        else -> "Kirim OTP"
-                    }
-                )
+                ) {
+                    Text(
+                        when {
+                            busy -> "Memproses..."
+                            otpRequested -> "Simpan PIN Baru"
+                            else -> "Kirim OTP"
+                        },
+                        maxLines = 1,
+                        softWrap = false,
+                        fontSize = 11.sp
+                    )
+                }
             }
         },
-        dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss, enabled = !busy) {
-                Text("Batal")
-            }
-        }
+        dismissButton = { }
     )
 }
 
