@@ -67,3 +67,15 @@ Dokumen kebijakan yang ditulis tidak otomatis membuktikan kepatuhan hukum, izin 
 6. Uji kegagalan pengiriman email dan kegagalan penghapusan file Drive secara terkendali bila tersedia lingkungan uji; pastikan sistem tidak menandai penghapusan selesai jika pembersihan dokumen gagal.
 
 **Bukti uji:** catat tanggal, versi APK/panel/API, hasil HTTP, dan tangkapan layar yang tidak menampilkan OTP, kata sandi, NIK, atau dokumen identitas. Pengujian penghapusan akun bersifat destruktif; lakukan hanya pada akun uji yang memang boleh dihapus.
+
+## Temuan audit lampiran Customer Service — BELUM DITUTUP
+- [x] Skema awal D1 menyediakan kolom `support_messages.attachment_key`.
+- [x] Endpoint chat member dan balasan admin yang diperiksa hanya menerima teks JSON; tidak ditemukan endpoint unggah lampiran pada alur chat saat ini.
+- [x] Penghapusan akun menghapus baris `support_messages` dan `support_tickets`, tetapi belum membaca atau menghapus objek berdasarkan `attachment_key`.
+- [x] Pembersihan riwayat Customer Service terjadwal menghapus pesan/tiket berumur lebih dari 30 hari dari D1 tanpa penghapusan objek penyimpanan.
+- [ ] Sebelum menyatakan penghapusan data lengkap, telusuri apakah ada data historis/nonaktif yang pernah mengisi `attachment_key` dan identifikasi bucket serta pola key yang sah.
+- [ ] Jika objek lampiran memang pernah disimpan, buat pembersihan terkontrol: kumpulkan key yang terverifikasi hanya milik tiket terkait, hapus objek penyimpanan terlebih dahulu, lalu hapus baris D1 setelah penghapusan berhasil. Kegagalan penyimpanan harus menghentikan penyelesaian penghapusan akun dan dicatat untuk retry.
+- [ ] Untuk cron retensi 30 hari, pastikan penghapusan objek lampiran berhasil sebelum baris pesan/tiket dihapus; gunakan batch terbatas dan aman untuk retry.
+- [ ] Uji dengan objek dummy di lingkungan uji: objek terhapus, pesan/tiket terhapus, kegagalan R2 tidak menyebabkan data D1 hilang, dan tidak ada objek milik akun lain yang tersentuh.
+- [ ] Jangan menganggap kolom kosong atau endpoint chat teks membuktikan tidak ada lampiran historis. Verifikasi data aktual melalui query read-only sebelum mengubah atau menghapus objek.
+- [ ] Sampai seluruh verifikasi selesai, status penghapusan lampiran Customer Service tetap BELUM TERVERIFIKASI dan tidak boleh diklaim sudah lengkap.
