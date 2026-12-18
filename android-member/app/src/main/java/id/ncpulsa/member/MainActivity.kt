@@ -935,7 +935,7 @@ private fun AuthScreen(
 
     if (showUnregisteredAccount) {
         Box(
-            modifier = Modifier.fillMaxSize().background(Color(0xFFF3FAFB)).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp),
+            modifier = Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -1004,16 +1004,9 @@ private fun AuthScreen(
         return
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Image(
-            painter = painterResource(id = R.drawable.ncpulsa_loading),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
-        Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.28f)))
+    Box(Modifier.fillMaxSize().background(Color.White)) {
         Column(
-        Modifier.fillMaxSize().background(Color.Transparent).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 20.dp),
+        Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top
     ) {
