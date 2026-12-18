@@ -4543,6 +4543,12 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
     var identityVerificationStatus by remember { mutableStateOf("") }
     var showPremiumDialog by remember { mutableStateOf(false) }
     var showLogoutConfirm by remember { mutableStateOf(false) }
+    var showAccountDeletionDialog by remember { mutableStateOf(false) }
+    var deletionOtpSent by remember { mutableStateOf(false) }
+    var deletionOtp by remember { mutableStateOf("") }
+    var deletionReason by remember { mutableStateOf("") }
+    var deletionBusy by remember { mutableStateOf(false) }
+    var deletionMessage by remember { mutableStateOf("") }
     var showPinSettings by remember { mutableStateOf(false) }
     var showPinResetDialog by remember { mutableStateOf(false) }
     var showPinDisableDialog by remember { mutableStateOf(false) }
@@ -5059,6 +5065,44 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Blue)
                 }
+                HorizontalDivider(color = Color(0xFFF0F3F8))
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .clickable { profileContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ncpulsa-admin-panel.pages.dev/privacy-policy.html"))) }
+                        .padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(11.dp)) {
+                        Icon(Icons.Default.PrivacyTip, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp))
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Kebijakan Privasi", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Pelajari penggunaan dan perlindungan data Anda", color = Color(0xFF64748B), fontSize = 11.sp)
+                    }
+                    Icon(Icons.Default.OpenInNew, contentDescription = null, tint = Blue)
+                }
+            }
+        }
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth().clickable {
+                deletionOtp = ""; deletionReason = ""; deletionOtpSent = false; deletionMessage = ""
+                showAccountDeletionDialog = true
+            }
+        ) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = Color(0xFFFFEEEE), shape = RoundedCornerShape(11.dp)) {
+                    Icon(Icons.Default.DeleteForever, contentDescription = null, tint = Color(0xFFB42318), modifier = Modifier.padding(9.dp))
+                }
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Hapus akun", color = Color(0xFFB42318), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Ajukan penghapusan akun dan data pribadi", color = Color(0xFF64748B), fontSize = 11.sp)
+                }
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color(0xFFB42318))
             }
         }
 
@@ -5136,6 +5180,66 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
             dismissButton = { },
             shape = RoundedCornerShape(22.dp),
             containerColor = Color.White
+        )
+    }
+
+    if (showAccountDeletionDialog) {
+        val accountEmail = profile?.optString("email").orEmpty()
+        AlertDialog(
+            onDismissRequest = { if (!deletionBusy) showAccountDeletionDialog = false },
+            title = { Text("Ajukan Penghapusan Akun", color = Navy, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Text("Permintaan harus diverifikasi melalui email akun. Akun tidak langsung dihapus; tim NcPulsa akan meninjau saldo, komisi, dan transaksi berjalan.", color = Color(0xFF64748B), fontSize = 12.sp, lineHeight = 18.sp)
+                    Text("Email akun: " + accountEmail.ifBlank { "Belum tersedia" }, color = Navy, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    if (accountEmail.isBlank()) Text("Tambahkan email aktif pada akun sebelum mengajukan penghapusan.", color = Color(0xFFB42318), fontSize = 12.sp)
+                    OutlinedTextField(
+                        value = deletionOtp, onValueChange = { deletionOtp = it.filter(Char::isDigit).take(6) },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Kode OTP 6 digit") }
+                    )
+                    OutlinedTextField(
+                        value = deletionReason, onValueChange = { deletionReason = it.take(500) },
+                        modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 3, label = { Text("Alasan (opsional)") }
+                    )
+                    if (deletionMessage.isNotBlank()) Text(deletionMessage, color = if (deletionOtpSent) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 12.sp)
+                    OutlinedButton(
+                        onClick = {
+                            pinSettingsScope.launch {
+                                deletionBusy = true; deletionMessage = ""
+                                try {
+                                    val result = NcPulsaApi.requestAccountDeletionOtp(accountEmail)
+                                    deletionOtpSent = true
+                                    deletionMessage = result.optString("message", "Jika email terdaftar, kode verifikasi dikirim.")
+                                } catch (e: Exception) { deletionMessage = e.message ?: "Kode verifikasi belum dapat dikirim." }
+                                finally { deletionBusy = false }
+                            }
+                        },
+                        enabled = !deletionBusy && accountEmail.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (deletionBusy) "Memproses…" else if (deletionOtpSent) "Kirim ulang kode OTP" else "Kirim kode OTP ke email") }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pinSettingsScope.launch {
+                            deletionBusy = true; deletionMessage = ""
+                            try {
+                                val result = NcPulsaApi.submitAccountDeletionRequest(accountEmail, deletionOtp, deletionReason)
+                                deletionMessage = result.optString("message", "Permintaan penghapusan diterima.")
+                                deletionOtpSent = false
+                            } catch (e: Exception) { deletionMessage = e.message ?: "Permintaan belum dapat dikirim." }
+                            finally { deletionBusy = false }
+                        }
+                    },
+                    enabled = !deletionBusy && deletionOtpSent && deletionOtp.length == 6 && accountEmail.isNotBlank()
+                ) { Text(if (deletionBusy) "Mengirim…" else "Kirim permintaan") }
+            },
+            dismissButton = { TextButton(onClick = { if (!deletionBusy) showAccountDeletionDialog = false }) { Text("Tutup") } },
+            shape = RoundedCornerShape(22.dp), containerColor = Color.White
         )
     }
 }

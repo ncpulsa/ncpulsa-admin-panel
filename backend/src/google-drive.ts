@@ -112,7 +112,7 @@ export async function deletePrivateDriveFile(env: Env, fileId: string): Promise<
   const response = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId), {
     method: 'DELETE', headers: { Authorization: 'Bearer ' + accessToken }, signal: AbortSignal.timeout(15000)
   });
-  if (!response.ok && response.status !== 404) console.error('GOOGLE_DRIVE_DELETE_FAILED', response.status);
+  if (!response.ok && response.status !== 404) { console.error('GOOGLE_DRIVE_DELETE_FAILED', response.status); throw new Error('DRIVE_DELETE_FAILED'); }
 }
 
 function page(message: string, success: boolean): Response {

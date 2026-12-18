@@ -100,6 +100,13 @@ object NcPulsaApi {
 
     suspend fun me(token: String) = request("/api/member/auth/me", token = token)
 
+    suspend fun requestAccountDeletionOtp(email: String) =
+        request("/api/member/account-deletion/request-otp", "POST", JSONObject().put("email", email.trim()))
+
+    suspend fun submitAccountDeletionRequest(email: String, otp: String, reason: String) =
+        request("/api/member/account-deletion/request", "POST",
+            JSONObject().put("email", email.trim()).put("otp", otp.trim()).put("reason", reason.trim()))
+
     suspend fun identityVerification(token: String) = request("/api/member/verification/status", token = token)
 
     suspend fun submitIdentityVerification(token: String, ktpBase64: String, selfieBase64: String, privacyConsent: Boolean, nik: String, ktpName: String) =
