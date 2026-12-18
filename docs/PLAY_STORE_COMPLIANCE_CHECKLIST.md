@@ -79,3 +79,29 @@ Dokumen kebijakan yang ditulis tidak otomatis membuktikan kepatuhan hukum, izin 
 - [ ] Uji dengan objek dummy di lingkungan uji: objek terhapus, pesan/tiket terhapus, kegagalan R2 tidak menyebabkan data D1 hilang, dan tidak ada objek milik akun lain yang tersentuh.
 - [ ] Jangan menganggap kolom kosong atau endpoint chat teks membuktikan tidak ada lampiran historis. Verifikasi data aktual melalui query read-only sebelum mengubah atau menghapus objek.
 - [ ] Sampai seluruh verifikasi selesai, status penghapusan lampiran Customer Service tetap BELUM TERVERIFIKASI dan tidak boleh diklaim sudah lengkap.
+
+### Langkah verifikasi read-only — D1 dan binding R2
+Jalankan hanya query SELECT berikut pada database produksi yang benar (ncpulsa-db). Query ini tidak mengubah data.
+
+```sql
+SELECT
+  COUNT(*) AS total_support_messages,
+  SUM(CASE
+    WHEN attachment_key IS NOT NULL AND TRIM(attachment_key) <> '' THEN 1
+    ELSE 0
+  END) AS messages_with_attachment_key
+FROM support_messages;
+
+SELECT id, ticket_id, attachment_key, created_at
+FROM support_messages
+WHERE attachment_key IS NOT NULL
+  AND TRIM(attachment_key) <> ''
+ORDER BY created_at DESC
+LIMIT 100;
+```
+
+Jangan menyalin atau mempublikasikan nilai key jika mengandung informasi internal. Catat jumlah baris dan pola prefix saja; verifikasi setiap key terhadap bucket secara privat sebelum tindakan apa pun. Bila hasil pertama menunjukkan nol, tetap periksa apakah ada tabel lain atau sumber historis yang pernah menyimpan lampiran.
+
+**Temuan konfigurasi kode:** tipe Worker mendeklarasikan FILES?: R2Bucket secara opsional, tetapi backend/wrangler.toml yang diperiksa tidak mendeklarasikan blok [[r2_buckets]]. Ini belum membuktikan binding tidak dipasang lewat Dashboard; periksa Settings > Bindings pada Worker produksi. Jangan menambah binding atau mengubah bucket sebelum nama bucket dan lingkungan dipastikan.
+
+**Batas audit:** koneksi GitHub dapat memeriksa source code, tetapi bukan isi database D1 atau daftar objek bucket R2 produksi. Karena itu, hasil query dan pemeriksaan binding harus dicatat sebelum status temuan diubah. Jangan jalankan DELETE, bulk delete, atau perubahan cron sebagai bagian dari pemeriksaan read-only ini.
