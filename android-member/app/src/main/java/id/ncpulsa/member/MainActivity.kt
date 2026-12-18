@@ -702,19 +702,14 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
 @Composable
 private fun NcPulsaStartupScreen() {
     Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xFFF8FBFF)),
+        modifier = Modifier.fillMaxSize().background(Color(0xFF006C80)),
         contentAlignment = Alignment.Center
     ) {
         Image(
-            painter = painterResource(id = R.drawable.ncpulsa_loading),
+            painter = painterResource(id = R.drawable.ncpulsa_startup_premium),
             contentDescription = "Loading NcPulsa",
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop
-        )
-        CircularProgressIndicator(
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp).size(24.dp),
-            color = Color(0xFF2780D8),
-            strokeWidth = 2.4.dp
         )
     }
 }
