@@ -1,3 +1,11 @@
+## [0.6.96] - 2026-12-18
+
+### Perbaikan navigasi Isi Saldo dari pop-up pembelian
+- Saat saldo tidak mencukupi, tombol **ISI SALDO** menutup pop-up/detail pembelian terlebih dahulu sebelum membuka halaman Deposit.
+- Berlaku untuk konfirmasi pembelian prabayar, Telkomsel Omni, dan alur pascabayar.
+- Status pilihan produk dan detail pembelian dibersihkan agar pop-up tidak tertinggal di atas halaman Deposit.
+- Tidak mengubah perhitungan saldo, nominal transaksi, API pembelian, maupun proses pembuatan deposit.
+
 ## [0.6.27] - 2026-12-07
 
 ### Perbaikan tampilan scanner Token PLN
