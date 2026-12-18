@@ -13,7 +13,9 @@ Status: DRAF INTERNAL — belum menjadi bukti persetujuan Google Play.
 ## Data yang wajib dipastikan oleh pemilik sebelum publikasi
 - [x] Nama owner/pengelola yang diberikan pemilik: RIZKI SAPUTRA.
 - [x] Alamat operasional/konter/kantor dan tempat pengelolaan layanan diberikan pemilik: Konter/kantor operasional dan tempat pengelolaan layanan NcPulsa: GLP Sulu Timur, Jalan Rel Kereta Api, Dusun Bahrul Ulum, Kecamatan Dewantara, Kabupaten Aceh Utara, Aceh, Indonesia.
-- [ ] Konfirmasi apakah usaha berbentuk perorangan atau badan usaha, serta apakah alamat ini juga alamat korespondensi resmi. Jangan menyebutnya alamat server hosting.
+- [x] Bentuk usaha saat ini dikonfirmasi pemilik: dikelola sendiri/perseorangan oleh RIZKI SAPUTRA; belum berbentuk CV/PT.
+- [ ] Konfirmasi apakah alamat operasional juga merupakan alamat korespondensi resmi.
+- [ ] Jika kelak berubah menjadi CV/PT, perbarui identitas pengelola, dokumen kebijakan, informasi kontak, dan data akun/developer terkait sebelum perubahan diberlakukan. Jangan menyebutnya alamat server hosting.
 - [x] Kontak privasi/pengaduan publik diberikan pemilik: nurizmacell@gmail.com (pastikan inbox aktif dan dipantau).
 - [ ] Retensi aktual per kategori data: akun, dokumen KTP/selfie, bukti transfer, tiket bantuan, log teknis, dan catatan transaksi. Cocokkan dengan konfigurasi penyimpanan dan kewajiban hukum.
 - [ ] Nama seluruh prosesor/pemasok aktual, lokasi pemrosesan, dan kategori data yang mereka terima. Hapus penyedia yang tidak digunakan dan tambahkan yang belum tercantum.
