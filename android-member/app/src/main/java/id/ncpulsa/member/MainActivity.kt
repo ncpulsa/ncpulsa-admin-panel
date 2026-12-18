@@ -702,15 +702,36 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
 @Composable
 private fun NcPulsaStartupScreen() {
     Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF006C80)),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF006C80)),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.ncpulsa_startup_premium),
-            contentDescription = "Loading NcPulsa",
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = "NcPulsa",
+                color = Color.White,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.5.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Isi Pulsa • Bayar Tagihan",
+                color = Color.White.copy(alpha = 0.82f),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Spacer(Modifier.height(22.dp))
+            CircularProgressIndicator(
+                modifier = Modifier.size(24.dp),
+                color = Color.White,
+                strokeWidth = 2.dp
+            )
+        }
     }
 }
 
