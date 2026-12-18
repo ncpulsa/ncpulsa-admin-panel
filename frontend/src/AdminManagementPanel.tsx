@@ -51,7 +51,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
     try {
       await request('/api/' + (isCategory ? 'categories/' : 'users/') + encodeURIComponent(editing.id), {
         method: 'PATCH', body: JSON.stringify(isCategory
-          ? { ...form, sort_order: Number(form.sort_order) }
+          ? { name: form.name, slug: form.slug, icon: form.icon, sort_order: Number(form.sort_order), ...(isSuperAdmin ? { status: form.status } : {}) }
           : form)
       });
       setEditing(null); setMessage(isCategory ? 'Kategori berhasil diperbarui.' : 'Data member berhasil diperbarui.');
@@ -150,7 +150,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
 
   return <div className="panel">
     <div className="panel-head">
-      <div><h3>{isCategory ? 'Manajemen Kategori' : 'Manajemen Member'}</h3><p className="muted tiny">{isCategory ? 'Edit nama, slug, urutan dan status kategori.' : 'Kelola profil, status akun, password, serta PIN transaksi member. Reset PIN dan buka kunci hanya tersedia untuk Super Admin.'}</p></div>
+      <div><h3>{isCategory ? 'Manajemen Kategori' : 'Manajemen Member'}</h3><p className="muted tiny">{isCategory ? 'Edit kategori dan atur ketersediaannya untuk seluruh member. Kontrol status hanya tersedia untuk Super Admin.' : 'Kelola profil, status akun, password, serta PIN transaksi member. Reset PIN dan buka kunci hanya tersedia untuk Super Admin.'}</p></div>
       <button className="mini-action" onClick={refresh} disabled={loading}>Muat ulang</button>
     </div>
     <div className="heading-actions" style={{ margin: '12px 0', flexWrap: 'wrap' }}>
@@ -173,7 +173,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
         <td><span className="pill">{row.status === 'active' ? 'Aktif' : row.status === 'blocked' ? 'Diblokir' : 'Nonaktif'}</span></td>
         <td><div className="heading-actions" style={{ gap: 6, flexWrap: 'wrap' }}>
           <button className="mini-action" onClick={() => openEdit(row)}>Edit</button>
-          <button className="mini-action" onClick={() => toggleStatus(row)}>{row.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button>
+          {(!isCategory || isSuperAdmin) && <button className="mini-action" onClick={() => toggleStatus(row)}>{row.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button>}
           {!isCategory && <><button className="mini-action" onClick={() => openBalance(row, 'credit')}>Tambah Saldo</button><button className="mini-action" onClick={() => openBalance(row, 'debit')}>Kurangi Saldo</button><button className="mini-action" onClick={() => { setPasswordTarget(row); setNewPassword(''); }}>Ganti Password</button>
           {isSuperAdmin && row.transaction_pin_configured && <>
             {(Number(row.transaction_pin_failed_attempts || 0) > 0 || row.transaction_pin_locked_until) && <button className="mini-action" disabled={pinSavingId === row.id} onClick={() => manageTransactionPin(row, 'unlock')}>{pinSavingId === row.id ? 'Memproses…' : 'Buka Kunci PIN'}</button>}
@@ -197,7 +197,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
             <label>Slug<input value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value })}/></label>
             <label>Ikon<input value={form.icon} onChange={e => setForm({ ...form, icon: e.target.value })}/></label>
             <label>Urutan<input type="number" min="0" value={form.sort_order} onChange={e => setForm({ ...form, sort_order: e.target.value })}/></label>
-            <label>Status<select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
+            {isSuperAdmin && <label>Status<select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>}
           </div>
           <button className="primary" disabled={saving || !form.name.trim() || !form.slug.trim()} onClick={save}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button>
         </div>
