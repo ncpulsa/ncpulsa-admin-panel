@@ -3620,15 +3620,22 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
 
         }
         if (showPrinterSettings) {
-            AlertDialog(onDismissRequest = { showPrinterSettings = false },
-                icon = { Icon(Icons.Default.Bluetooth, contentDescription = null, tint = Blue) },
-                title = { Text("Pengaturan printer Bluetooth", color = Navy, fontWeight = FontWeight.Bold) },
+            AlertDialog(
+                onDismissRequest = { showPrinterSettings = false },
+                containerColor = Color.White,
+                shape = RoundedCornerShape(22.dp),
+                icon = {
+                    Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(50)) {
+                        Icon(Icons.Default.Bluetooth, contentDescription = null, tint = Blue, modifier = Modifier.padding(11.dp).size(25.dp))
+                    }
+                },
+                title = { Text("Pengaturan Printer Bluetooth", color = Navy, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
                 text = {
-                    Column(Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Pilih printer. Perangkat akan dihubungkan tanpa mencetak otomatis.", color = Color(0xFF64748B), fontSize = 11.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = paperColumns == 32, onClick = { paperColumns = 32; printerPrefs.edit().putInt("paper_columns", 32).apply() }, label = { Text("Kertas 58 mm") })
-                            FilterChip(selected = paperColumns == 48, onClick = { paperColumns = 48; printerPrefs.edit().putInt("paper_columns", 48).apply() }, label = { Text("Kertas 80 mm") })
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(modifier = Modifier.weight(1f), selected = paperColumns == 32, onClick = { paperColumns = 32; printerPrefs.edit().putInt("paper_columns", 32).apply() }, label = { Text("Kertas 58 mm", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                            FilterChip(modifier = Modifier.weight(1f), selected = paperColumns == 48, onClick = { paperColumns = 48; printerPrefs.edit().putInt("paper_columns", 48).apply() }, label = { Text("Kertas 80 mm", maxLines = 1, softWrap = false, fontSize = 11.sp) })
                         }
                         pairedPrinters.forEach { printer ->
                             Surface(Modifier.fillMaxWidth().clickable {
@@ -3655,24 +3662,52 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                                 }
                             }
                         }
-                        OutlinedButton(onClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
-                                bluetoothSettingsPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
-                            else scanPairedPrinters()
-                        }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Refresh, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Pindai perangkat") }
-                        OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Default.Bluetooth, contentDescription = null); Spacer(Modifier.width(5.dp)); Text("Buka Bluetooth HP untuk pairing")
+                        OutlinedButton(
+                            onClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
+                                    bluetoothSettingsPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                                else scanPairedPrinters()
+                            },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = null)
+                            Spacer(Modifier.width(7.dp))
+                            Text("Pindai perangkat", maxLines = 1, softWrap = false, fontSize = 12.sp)
+                        }
+                        OutlinedButton(
+                            onClick = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.Bluetooth, contentDescription = null)
+                            Spacer(Modifier.width(7.dp))
+                            Text("Buka Bluetooth HP untuk pairing", maxLines = 1, softWrap = false, fontSize = 11.sp)
                         }
                         if (printerSettingsMessage.isNotBlank()) Text(printerSettingsMessage, color = if (printerSettingsMessage.contains("terhubung")) Color(0xFF16803C) else Color.Gray, fontSize = 11.sp)
                     }
                 },
-                confirmButton = { TextButton(onClick = { showPrinterSettings = false }) { Text("Selesai") } },
-                dismissButton = { TextButton(onClick = {
-                    scope.launch { BluetoothReceiptPrinter.disconnect() }
-                    selectedPrinterAddress = null
-                    printerPrefs.edit().remove("printer_address").apply()
-                    printerSettingsMessage = "Printer diputus."
-                }) { Text("Putuskan") } }
+                confirmButton = {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch { BluetoothReceiptPrinter.disconnect() }
+                                selectedPrinterAddress = null
+                                printerPrefs.edit().remove("printer_address").apply()
+                                printerSettingsMessage = "Printer diputus."
+                            },
+                            modifier = Modifier.weight(1f).height(46.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) { Text("Putuskan", maxLines = 1, softWrap = false, fontSize = 11.sp) }
+                        Button(
+                            onClick = { showPrinterSettings = false },
+                            modifier = Modifier.weight(1f).height(46.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                        ) { Text("Selesai", maxLines = 1, softWrap = false, fontSize = 12.sp) }
+                    }
+                },
+                dismissButton = { }
             )
         }
     if (receiptPreviewItemId.isBlank() && selectedDetailItemId.isBlank()) {
@@ -4156,43 +4191,51 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showDepositDialog = false }, enabled = !cancellingDeposit) {
-                        Text("Tutup")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (status == "pending") {
+                            OutlinedButton(
+                                onClick = {
+                                    cancellingDeposit = true
+                                    cancelError = ""
+                                    scope.launch {
+                                        try {
+                                            val id = deposit.optString("id")
+                                            if (id.isBlank()) throw IllegalStateException("ID deposit tidak ditemukan.")
+                                            NcPulsaApi.cancelDeposit(id, token)
+                                            activeDeposit = JSONObject(deposit.toString()).put("status", "cancelled")
+                                            deposits = deposits.map { row ->
+                                                if (row.optString("id") == id) JSONObject(row.toString()).put("status", "cancelled") else row
+                                            }
+                                            notice = "Permintaan deposit berhasil dibatalkan."
+                                            showDepositDialog = false
+                                            refresh++
+                                        } catch (e: Exception) {
+                                            cancelError = e.message ?: "Deposit gagal dibatalkan."
+                                        } finally {
+                                            cancellingDeposit = false
+                                        }
+                                    }
+                                },
+                                enabled = !cancellingDeposit,
+                                modifier = Modifier.weight(1.35f).height(46.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB42318)),
+                                border = BorderStroke(1.dp, Color(0xFFF2B8B5))
+                            ) {
+                                if (cancellingDeposit) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp, color = Color(0xFFB42318))
+                                else Text("Batalkan Deposit", maxLines = 1, softWrap = false, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Button(
+                            onClick = { showDepositDialog = false },
+                            enabled = !cancellingDeposit,
+                            modifier = Modifier.weight(1f).height(46.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                        ) { Text("Tutup", maxLines = 1, softWrap = false, fontSize = 12.sp) }
                     }
                 },
-                dismissButton = {
-                    if (status == "pending") {
-                        TextButton(
-                            onClick = {
-                                cancellingDeposit = true
-                                cancelError = ""
-                                scope.launch {
-                                    try {
-                                        val id = deposit.optString("id")
-                                        if (id.isBlank()) throw IllegalStateException("ID deposit tidak ditemukan.")
-                                        NcPulsaApi.cancelDeposit(id, token)
-                                        activeDeposit = JSONObject(deposit.toString()).put("status", "cancelled")
-                                        deposits = deposits.map { row ->
-                                            if (row.optString("id") == id) JSONObject(row.toString()).put("status", "cancelled") else row
-                                        }
-                                        notice = "Permintaan deposit berhasil dibatalkan."
-                                        showDepositDialog = false
-                                        refresh++
-                                    } catch (e: Exception) {
-                                        cancelError = e.message ?: "Deposit gagal dibatalkan."
-                                    } finally {
-                                        cancellingDeposit = false
-                                    }
-                                }
-                            },
-                            enabled = !cancellingDeposit,
-                            colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFB42318))
-                        ) {
-                            if (cancellingDeposit) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp, color = Color(0xFFB42318))
-                            else Text("Batalkan Deposit", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
+                dismissButton = { }
             )
         }
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
@@ -4806,20 +4849,25 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                 )
             },
             confirmButton = {
-                Button(
-                    onClick = {
-                        showLogoutConfirm = false
-                        onLogout()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC4444)),
-                    shape = RoundedCornerShape(12.dp)
-                ) { Text("Ya, Keluar", color = Color.White, fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutConfirm = false }) {
-                    Text("Batal", color = Blue, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = { showLogoutConfirm = false },
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color(0xFFD7E3EA))
+                    ) { Text("Batal", color = Blue, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, fontSize = 12.sp) }
+                    Button(
+                        onClick = {
+                            showLogoutConfirm = false
+                            onLogout()
+                        },
+                        modifier = Modifier.weight(1.25f).height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC4444)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text("Ya, Keluar", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, fontSize = 12.sp) }
                 }
             },
+            dismissButton = { },
             shape = RoundedCornerShape(22.dp),
             containerColor = Color.White
         )
