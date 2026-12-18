@@ -1018,7 +1018,7 @@ private fun AuthScreen(
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, Color(0xFFD7E0EA))
                         ) {
-                            Icon(Icons.Default.AccountCircle, contentDescription = null, tint = Color(0xFF4285F4), modifier = Modifier.size(20.dp))
+                            Image(painter = painterResource(R.drawable.ic_google_logo), contentDescription = "Logo Google", modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(9.dp))
                             Text("Masuk dengan Google", color = Color(0xFF263445), fontWeight = FontWeight.SemiBold)
                         }
