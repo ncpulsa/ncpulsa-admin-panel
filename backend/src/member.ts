@@ -103,9 +103,15 @@ const demoReadOnlyGuard = async (c: any, next: () => Promise<void>) => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
   if (Number(member.is_demo || 0) === 1)
-    return c.json({ error: 'Akun demo hanya untuk melihat fitur. Pembelian, pembayaran, deposit, dan penukaran komisi tidak tersedia.' }, 403);
+    return c.json({ error: 'Akun demo hanya untuk melihat fitur. Perubahan pengaturan akun, PIN, layanan, dan transaksi tidak tersedia.' }, 403);
   return next();
 };
+// Enforce demo read-only at the API layer, not merely by hiding controls in the app.
+routes.use('/transaction-pin/*', demoReadOnlyGuard);
+routes.use('/pricing-settings', demoReadOnlyGuard);
+routes.use('/push-token', demoReadOnlyGuard);
+routes.use('/support/tickets', demoReadOnlyGuard);
+routes.use('/support/tickets/*', demoReadOnlyGuard);
 routes.use('/deposits', demoReadOnlyGuard);
 routes.use('/deposits/*', demoReadOnlyGuard);
 routes.use('/transactions', demoReadOnlyGuard);
