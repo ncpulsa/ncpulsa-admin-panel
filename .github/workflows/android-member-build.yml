@@ -9,17 +9,6 @@ on:
       - "android-member/**"
       - "backend/**"
       - ".github/workflows/android-member-build.yml"
-  push:
-    branches:
-      - "main"
-      - "feature/ncpulsa-android-member"
-      - "feature/member-live-chat-customer-service"
-      - "feat/v0.5.33-pln-click-forgot-password-logout"
-      - "feat/ewallet-kyc-gate-166"
-    paths:
-      - "android-member/**"
-      - "backend/**"
-      - ".github/workflows/android-member-build.yml"
 
 permissions:
   contents: read
