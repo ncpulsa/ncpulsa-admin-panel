@@ -5065,6 +5065,23 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Blue)
                 }
+                HorizontalDivider(color = Color(0xFFF0F3F8))
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .clickable { profileContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ncpulsa-admin-panel.pages.dev/privacy-policy.html"))) }
+                        .padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(11.dp)) {
+                        Icon(Icons.Default.PrivacyTip, contentDescription = null, tint = Blue, modifier = Modifier.padding(9.dp))
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Kebijakan Privasi", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Pelajari penggunaan dan perlindungan data Anda", color = Color(0xFF64748B), fontSize = 11.sp)
+                    }
+                    Icon(Icons.Default.OpenInNew, contentDescription = null, tint = Blue)
+                }
             }
         }
 
