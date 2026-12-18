@@ -670,7 +670,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(Icons.Default.Chat, contentDescription = null)
+                                Icon(painterResource(R.drawable.ic_whatsapp_official), contentDescription = "WhatsApp", tint = Color.Unspecified, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text("WhatsApp")
                             }
@@ -1023,10 +1023,10 @@ private fun AuthScreen(
                 ) {
                     IconButton(onClick = onWhatsAppCs, enabled = !loading) {
                         Icon(
-                            Icons.Default.ChatBubbleOutline,
+                            painter = painterResource(R.drawable.ic_whatsapp_official),
                             contentDescription = "Hubungi WhatsApp CS",
-                            tint = Color(0xFF128C7E),
-                            modifier = Modifier.size(22.dp)
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
