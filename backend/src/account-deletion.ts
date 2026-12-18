@@ -9,6 +9,24 @@ adminRoutes.use('*',auth);
 const hex=(b:Uint8Array)=>Array.from(b,v=>v.toString(16).padStart(2,'0')).join('');
 async function digest(id:string,otp:string,secret:string){const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id+':'+otp+':'+secret));return hex(new Uint8Array(d));}
 function equal(a:string,b:string){if(a.length!==b.length)return false;let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0;}
+async function deletionBlockers(env:Env,uid:string):Promise<string[]>{
+ const [wallet,tx,deposits,payments,commission,pendingCommission]=await Promise.all([
+  env.DB.prepare('SELECT balance FROM wallets WHERE user_id=?').bind(uid).first<any>(),
+  env.DB.prepare("SELECT COUNT(*) n FROM transactions WHERE user_id=? AND status='pending'").bind(uid).first<any>(),
+  env.DB.prepare("SELECT COUNT(*) n FROM deposits WHERE user_id=? AND status='pending'").bind(uid).first<any>(),
+  env.DB.prepare("SELECT COUNT(*) n FROM payment_transactions WHERE user_id=? AND status IN('pending','processing','waiting')").bind(uid).first<any>(),
+  env.DB.prepare(`SELECT COALESCE((SELECT SUM(amount) FROM commissions WHERE user_id=? AND status='approved'),0)-COALESCE((SELECT SUM(cw.amount) FROM commission_withdrawals cw WHERE cw.user_id=? AND cw.status='paid' AND EXISTS(SELECT 1 FROM wallet_ledger wl WHERE wl.reference_type='commission_exchange' AND wl.reference_id=cw.id)),0) balance`).bind(uid,uid).first<any>(),
+  env.DB.prepare("SELECT COUNT(*) n FROM commissions WHERE user_id=? AND status='pending'").bind(uid).first<any>()
+ ]);
+ const blockers:string[]=[];
+ if(Number(wallet?.balance||0)>0)blockers.push('Saldo wallet belum nol: '+Number(wallet.balance).toLocaleString('id-ID')+' rupiah.');
+ if(Number(commission?.balance||0)>0)blockers.push('Komisi tersedia belum diselesaikan: '+Number(commission.balance).toLocaleString('id-ID')+' rupiah.');
+ if(Number(pendingCommission?.n||0)>0)blockers.push('Masih ada komisi yang menunggu penyelesaian.');
+ if(Number(tx?.n||0)>0)blockers.push('Masih ada transaksi berjalan.');
+ if(Number(deposits?.n||0)>0)blockers.push('Masih ada deposit menunggu.');
+ if(Number(payments?.n||0)>0)blockers.push('Masih ada pembayaran belum selesai.');
+ return blockers;
+}
 publicRoutes.post('/request-otp',async c=>{
  const b=await c.req.json().catch(()=>({})) as Record<string,unknown>,email=String(b.email||'').trim().toLowerCase();
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>190)return c.json({error:'Masukkan email akun NcPulsa yang valid.'},400);
@@ -68,10 +86,20 @@ adminRoutes.post('/:id/decision',async c=>{
  const r=await c.env.DB.prepare('SELECT id,user_id,status FROM account_deletion_requests WHERE id=?').bind(id).first<any>();
  if(!r)return c.json({error:'Permintaan tidak ditemukan.'},404);
  if(r.status!=='requested')return c.json({error:'Permintaan ini sudah ditinjau.'},409);
+ if(decision==='approved'){
+  const blockers=await deletionBlockers(c.env,String(r.user_id));
+  if(blockers.length)return c.json({error:'Selesaikan kewajiban akun sebelum persetujuan. Akun belum dikunci.',blockers},409);
+ }
  const now=new Date().toISOString();
- await c.env.DB.prepare("UPDATE account_deletion_requests SET status=?,admin_note=?,reviewed_at=?,updated_at=? WHERE id=? AND status='requested'").bind(decision,note||null,now,now,id).run();
- await audit(c,'account_deletion.'+decision,'account_deletion_request',id,{user_id:r.user_id,note:note||null});
- return c.json({ok:true,status:decision});
+ const batch=[
+  c.env.DB.prepare("UPDATE account_deletion_requests SET status=?,admin_note=?,reviewed_at=?,updated_at=? WHERE id=? AND status='requested'").bind(decision,note||null,now,now,id)
+ ];
+ if(decision==='approved')batch.push(c.env.DB.prepare("UPDATE users SET status=CASE WHEN status='active' THEN 'inactive' ELSE status END,session_version=COALESCE(session_version,0)+1,updated_at=? WHERE id=? AND EXISTS(SELECT 1 FROM account_deletion_requests WHERE id=? AND status='approved')").bind(now,r.user_id,id));
+ await c.env.DB.batch(batch);
+ const after=await c.env.DB.prepare('SELECT status FROM account_deletion_requests WHERE id=?').bind(id).first<any>();
+ if(after?.status!==decision)return c.json({error:'Permintaan sudah berubah. Muat ulang daftar permintaan.'},409);
+ await audit(c,'account_deletion.'+decision,'account_deletion_request',id,{user_id:r.user_id,note:note||null,account_access_locked:decision==='approved'});
+ return c.json({ok:true,status:decision,account_access_locked:decision==='approved'});
 });
 adminRoutes.post('/:id/complete',async c=>{
  if(c.get('admin')?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat menyelesaikan penghapusan akun.'},403);
@@ -80,22 +108,8 @@ adminRoutes.post('/:id/complete',async c=>{
  if(r.status==='completed')return c.json({ok:true,duplicate:true,status:'completed'});
  if(r.status!=='approved')return c.json({error:'Setujui permintaan sebelum menyelesaikan penghapusan.'},409);
  const uid=String(r.user_id);
- const [wallet,tx,deposits,payments,commission,pendingCommission,identity]=await Promise.all([
-  c.env.DB.prepare('SELECT balance FROM wallets WHERE user_id=?').bind(uid).first<any>(),
-  c.env.DB.prepare("SELECT COUNT(*) n FROM transactions WHERE user_id=? AND status='pending'").bind(uid).first<any>(),
-  c.env.DB.prepare("SELECT COUNT(*) n FROM deposits WHERE user_id=? AND status='pending'").bind(uid).first<any>(),
-  c.env.DB.prepare("SELECT COUNT(*) n FROM payment_transactions WHERE user_id=? AND status IN('pending','processing','waiting')").bind(uid).first<any>(),
-  c.env.DB.prepare(`SELECT COALESCE((SELECT SUM(amount) FROM commissions WHERE user_id=? AND status='approved'),0)-COALESCE((SELECT SUM(cw.amount) FROM commission_withdrawals cw WHERE cw.user_id=? AND cw.status='paid' AND EXISTS(SELECT 1 FROM wallet_ledger wl WHERE wl.reference_type='commission_exchange' AND wl.reference_id=cw.id)),0) balance`).bind(uid,uid).first<any>(),
-  c.env.DB.prepare("SELECT COUNT(*) n FROM commissions WHERE user_id=? AND status='pending'").bind(uid).first<any>(),
-  c.env.DB.prepare('SELECT capture_object_key,selfie_object_key FROM member_identity_verifications WHERE user_id=?').bind(uid).first<any>()
- ]);
- const blockers:string[]=[];
- if(Number(wallet?.balance||0)>0)blockers.push('Saldo wallet belum nol: '+Number(wallet.balance).toLocaleString('id-ID')+' rupiah.');
- if(Number(commission?.balance||0)>0)blockers.push('Komisi tersedia belum diselesaikan: '+Number(commission.balance).toLocaleString('id-ID')+' rupiah.');
- if(Number(pendingCommission?.n||0)>0)blockers.push('Masih ada komisi yang menunggu penyelesaian.');
- if(Number(tx?.n||0)>0)blockers.push('Masih ada transaksi berjalan.');
- if(Number(deposits?.n||0)>0)blockers.push('Masih ada deposit menunggu.');
- if(Number(payments?.n||0)>0)blockers.push('Masih ada pembayaran belum selesai.');
+ const blockers=await deletionBlockers(c.env,uid);
+ const identity=await c.env.DB.prepare('SELECT capture_object_key,selfie_object_key FROM member_identity_verifications WHERE user_id=?').bind(uid).first<any>();
  if(blockers.length)return c.json({error:'Penghapusan ditahan sampai semua kewajiban selesai.',blockers},409);
  try{if(identity?.capture_object_key)await deletePrivateDriveFile(c.env,String(identity.capture_object_key));if(identity?.selfie_object_key)await deletePrivateDriveFile(c.env,String(identity.selfie_object_key));}
  catch(e){console.error('ACCOUNT_DELETION_DRIVE_CLEANUP_FAILED',e instanceof Error?e.message:String(e));return c.json({error:'Dokumen identitas belum berhasil dihapus. Data akun belum dianonimkan; coba lagi setelah koneksi penyimpanan pulih.'},503);}
