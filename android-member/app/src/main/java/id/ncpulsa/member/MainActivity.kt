@@ -715,12 +715,60 @@ private fun NcPulsaStartupScreen() {
             ),
         contentAlignment = Alignment.Center
     ) {
-        // Ornamen vektor ringan: tidak memakai aset gambar eksternal.
+        // Seni background vektor: glow, gelombang cahaya, dan pola digital.
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val ringColor = Color.White.copy(alpha = 0.055f)
-            drawCircle(ringColor, radius = size.minDimension * 0.39f, center = androidx.compose.ui.geometry.Offset(size.width * 0.92f, size.height * 0.20f), style = Stroke(width = 2.dp.toPx()))
-            drawCircle(ringColor, radius = size.minDimension * 0.27f, center = androidx.compose.ui.geometry.Offset(size.width * 0.92f, size.height * 0.20f), style = Stroke(width = 1.dp.toPx()))
-            drawCircle(Color.White.copy(alpha = 0.035f), radius = size.minDimension * 0.34f, center = androidx.compose.ui.geometry.Offset(size.width * 0.08f, size.height * 0.82f))
+            val w = size.width
+            val h = size.height
+            val topRight = androidx.compose.ui.geometry.Offset(w * 0.96f, h * 0.16f)
+            val bottomLeft = androidx.compose.ui.geometry.Offset(w * 0.04f, h * 0.86f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF36D5E5).copy(alpha = 0.22f), Color.Transparent),
+                    center = topRight,
+                    radius = size.minDimension * 0.72f
+                ),
+                radius = size.minDimension * 0.72f,
+                center = topRight
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF17A2B8).copy(alpha = 0.34f), Color.Transparent),
+                    center = bottomLeft,
+                    radius = size.minDimension * 0.62f
+                ),
+                radius = size.minDimension * 0.62f,
+                center = bottomLeft
+            )
+            val ringColor = Color.White.copy(alpha = 0.10f)
+            drawCircle(ringColor, radius = size.minDimension * 0.43f, center = topRight, style = Stroke(width = 1.5.dp.toPx()))
+            drawCircle(ringColor.copy(alpha = 0.65f), radius = size.minDimension * 0.31f, center = topRight, style = Stroke(width = 1.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.045f), radius = size.minDimension * 0.36f, center = bottomLeft)
+            val waveOne = Path().apply {
+                moveTo(-w * 0.12f, h * 0.31f)
+                cubicTo(w * 0.28f, h * 0.17f, w * 0.62f, h * 0.48f, w * 1.12f, h * 0.29f)
+            }
+            val waveTwo = Path().apply {
+                moveTo(-w * 0.10f, h * 0.35f)
+                cubicTo(w * 0.30f, h * 0.21f, w * 0.65f, h * 0.52f, w * 1.10f, h * 0.33f)
+            }
+            val waveThree = Path().apply {
+                moveTo(-w * 0.12f, h * 0.73f)
+                cubicTo(w * 0.30f, h * 0.91f, w * 0.68f, h * 0.61f, w * 1.12f, h * 0.80f)
+            }
+            drawPath(waveOne, Color.White.copy(alpha = 0.10f), style = Stroke(width = 1.4.dp.toPx()))
+            drawPath(waveTwo, Color(0xFF8DEAF0).copy(alpha = 0.16f), style = Stroke(width = 1.dp.toPx()))
+            drawPath(waveThree, Color.White.copy(alpha = 0.075f), style = Stroke(width = 1.2.dp.toPx()))
+            // Titik-titik kecil memberi nuansa teknologi tanpa membuat layar ramai.
+            val dotColor = Color.White.copy(alpha = 0.22f)
+            listOf(
+                androidx.compose.ui.geometry.Offset(w * 0.15f, h * 0.22f),
+                androidx.compose.ui.geometry.Offset(w * 0.23f, h * 0.18f),
+                androidx.compose.ui.geometry.Offset(w * 0.82f, h * 0.39f),
+                androidx.compose.ui.geometry.Offset(w * 0.90f, h * 0.43f),
+                androidx.compose.ui.geometry.Offset(w * 0.18f, h * 0.69f),
+                androidx.compose.ui.geometry.Offset(w * 0.27f, h * 0.74f),
+                androidx.compose.ui.geometry.Offset(w * 0.77f, h * 0.84f)
+            ).forEach { drawCircle(dotColor, radius = 2.dp.toPx(), center = it) }
         }
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp),
