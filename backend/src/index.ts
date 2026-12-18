@@ -264,7 +264,7 @@ app.get('/api/users/demo-account',async c=>{
  if(admin?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengelola akun demo'},403);
  const row=await c.env.DB.prepare(`SELECT u.id,u.username,u.email,u.phone,u.name,u.status,u.is_demo,COALESCE(w.balance,0) wallet_balance,
  (SELECT COUNT(*) FROM transactions t WHERE t.user_id=u.id) transaction_count,
- (SELECT COUNT(*) FROM deposits d WHERE d.user_id=u.id)+(SELECT COUNT(*) FROM payment_transactions p WHERE p.user_id=u.id)+(SELECT COUNT(*) FROM commissions cm WHERE cm.user_id=u.id)+(SELECT COUNT(*) FROM commission_withdrawals cw WHERE cw.user_id=u.id) financial_activity_count
+ (SELECT COUNT(*) FROM deposits d WHERE d.user_id=u.id)+(SELECT COUNT(*) FROM payment_transactions p WHERE p.user_id=u.id)+(SELECT COUNT(*) FROM wallet_ledger wl WHERE wl.user_id=u.id)+(SELECT COUNT(*) FROM commissions cm WHERE cm.user_id=u.id)+(SELECT COUNT(*) FROM commission_withdrawals cw WHERE cw.user_id=u.id) financial_activity_count
  FROM users u LEFT JOIN wallets w ON w.user_id=u.id
  WHERE u.username='demo' OR u.email='demo@demo.com' OR u.phone='08123456789' LIMIT 1`).first<any>();
  if(!row)return c.json({exists:false});
@@ -285,7 +285,7 @@ app.post('/api/users/demo-account',async c=>{
   if(!exact)return c.json({error:'Username, email, atau nomor demo sudah dipakai akun lain. Tidak ada data yang diubah.'},409);
   const [wallet,transactions]=await Promise.all([
    c.env.DB.prepare('SELECT balance FROM wallets WHERE user_id=?').bind(existing.id).first<any>(),
-   c.env.DB.prepare('SELECT (SELECT COUNT(*) FROM transactions WHERE user_id=?)+(SELECT COUNT(*) FROM deposits WHERE user_id=?)+(SELECT COUNT(*) FROM payment_transactions WHERE user_id=?)+(SELECT COUNT(*) FROM commissions WHERE user_id=?)+(SELECT COUNT(*) FROM commission_withdrawals WHERE user_id=?) n').bind(existing.id,existing.id,existing.id,existing.id,existing.id).first<any>()
+   c.env.DB.prepare('SELECT (SELECT COUNT(*) FROM transactions WHERE user_id=?)+(SELECT COUNT(*) FROM deposits WHERE user_id=?)+(SELECT COUNT(*) FROM payment_transactions WHERE user_id=?)+(SELECT COUNT(*) FROM wallet_ledger WHERE user_id=?)+(SELECT COUNT(*) FROM commissions WHERE user_id=?)+(SELECT COUNT(*) FROM commission_withdrawals WHERE user_id=?) n').bind(existing.id,existing.id,existing.id,existing.id,existing.id,existing.id).first<any>()
   ]);
   if(Number(wallet?.balance||0)!==0||Number(transactions?.n||0)>0)return c.json({error:'Akun demo memiliki saldo atau riwayat transaksi. Kata sandi tidak diubah agar data tidak terganggu.'},409);
   await c.env.DB.prepare('INSERT OR IGNORE INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,0,?)').bind(crypto.randomUUID(),existing.id,now).run();
