@@ -556,7 +556,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                                             Text(label, fontSize = 9.sp, fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium, color = Color.White, maxLines = 1)
                                             if (selectedTab == tab) {
                                                 Spacer(Modifier.height(3.dp))
-                                                Box(Modifier.width(30.dp).height(3.dp).background(Color(0xFF9B35FF), RoundedCornerShape(8.dp)))
+                                                Box(Modifier.width(30.dp).height(3.dp).background(Color.White, RoundedCornerShape(8.dp)))
                                             }
                                         }
                                     }
