@@ -86,18 +86,34 @@ async function runKtpOcr(env: Env, image: { bytes: Uint8Array; mime: string }, e
   }
 }
 
-type Member = { id: string; username: string; name: string; phone: string | null; email: string | null; level: string; status: string };
+type Member = { id: string; username: string; name: string; phone: string | null; email: string | null; level: string; status: string; is_demo?: number };
 async function memberAuth(c: any): Promise<Member | null> {
   const header = c.req.header('Authorization') || '';
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
   if (!token) return null;
   const id = await readSession(c.env, token, 'member');
   if (!id) return null;
-  return await c.env.DB.prepare('SELECT id,username,name,phone,email,level,status FROM users WHERE id=? AND status="active"').bind(id).first() as Promise<Member | null>;
+  return await c.env.DB.prepare('SELECT id,username,name,phone,email,level,status,is_demo FROM users WHERE id=? AND status="active"').bind(id).first() as Promise<Member | null>;
 }
 function safeMember(row: Member) {
-  return { id: row.id, username: row.username, name: row.name, phone: row.phone, email: row.email, level: row.level };
+  return { id: row.id, username: row.username, name: row.name, phone: row.phone, email: row.email, level: row.level, is_demo: Number(row.is_demo || 0) === 1 };
 }
+const demoReadOnlyGuard = async (c: any, next: () => Promise<void>) => {
+  if (!['POST','PUT','PATCH','DELETE'].includes(c.req.method)) return next();
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  if (Number(member.is_demo || 0) === 1)
+    return c.json({ error: 'Akun demo hanya untuk melihat fitur. Pembelian, pembayaran, deposit, dan penukaran komisi tidak tersedia.' }, 403);
+  return next();
+};
+routes.use('/deposits', demoReadOnlyGuard);
+routes.use('/deposits/*', demoReadOnlyGuard);
+routes.use('/transactions', demoReadOnlyGuard);
+routes.use('/transactions/*', demoReadOnlyGuard);
+routes.use('/postpaid/*', demoReadOnlyGuard);
+routes.use('/pln/inquiry', demoReadOnlyGuard);
+routes.use('/referral/withdrawals', demoReadOnlyGuard);
+routes.use('/referral/exchange', demoReadOnlyGuard);
 function pinHex(bytes: Uint8Array): string { return Array.from(bytes, value => value.toString(16).padStart(2, '0')).join(''); }
 async function makeTransactionPinHash(userId: string, pin: string, secret: string): Promise<string> {
   if (secret.length < 32) throw new Error('Kunci keamanan server belum memenuhi syarat.');
@@ -284,7 +300,7 @@ routes.post('/auth/login', async c => {
   const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
   const attempts = await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>? AND success=0').bind('member:' + ip, since).first<any>();
   if ((attempts?.n || 0) >= 8) return c.json({ error: 'Terlalu banyak percobaan. Coba lagi 15 menit.' }, 429);
-  const row = await c.env.DB.prepare('SELECT id,username,name,phone,email,level,status,password_hash FROM users WHERE username=? OR phone=? OR email=?').bind(who, who, who.toLowerCase()).first<any>();
+  const row = await c.env.DB.prepare('SELECT id,username,name,phone,email,level,status,password_hash,is_demo FROM users WHERE username=? OR phone=? OR email=?').bind(who, who, who.toLowerCase()).first<any>();
   const ok = !!row && row.status === 'active' && !!row.password_hash && await verifyPassword(password, row.password_hash);
   await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,?,?)').bind('member:' + ip, ok ? 1 : 0, new Date().toISOString()).run();
   if (!ok) return c.json({ error: 'Akun atau password salah.' }, 401);
@@ -330,7 +346,7 @@ routes.post('/auth/google', async c => {
   }
 
   let member = await c.env.DB.prepare(
-    'SELECT id,username,name,phone,email,level,status FROM users WHERE email=? COLLATE NOCASE'
+    'SELECT id,username,name,phone,email,level,status,is_demo FROM users WHERE email=? COLLATE NOCASE'
   ).bind(email).first<Member>();
 
   if (member && member.status !== 'active') {
@@ -377,6 +393,7 @@ routes.get('/auth/me', async c => {
 const submitIdentityVerification = async (c: Context<{ Bindings: Env }>) => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  if (Number(member.is_demo || 0) === 1) return c.json({ error: 'Akun demo tidak dapat mengirim dokumen identitas.' }, 403);
   const apkContract = c.req.path.endsWith('/verification/submit');
   let body: any;
   try { body = await c.req.json(); } catch { return c.json({ error: 'Data pengajuan tidak valid.' }, 400); }
