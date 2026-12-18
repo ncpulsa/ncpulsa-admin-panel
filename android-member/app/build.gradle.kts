@@ -7,12 +7,12 @@ plugins {
 
 android {
     namespace = "id.ncpulsa.member"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 219
         versionName = "0.6.96"
     }
