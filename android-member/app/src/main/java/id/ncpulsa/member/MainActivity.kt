@@ -730,15 +730,15 @@ private fun NcPulsaStartupScreen() {
             Surface(
                 modifier = Modifier.size(104.dp),
                 shape = RoundedCornerShape(32.dp),
-                color = Color.White.copy(alpha = 0.13f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
-                shadowElevation = 10.dp
+                color = Color.White,
+                border = BorderStroke(1.dp, Color(0xFFE2F3F5)),
+                shadowElevation = 12.dp
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.FlashOn,
                         contentDescription = "NcPulsa",
-                        tint = Color.White,
+                        tint = Color(0xFF17A2B8),
                         modifier = Modifier.size(58.dp)
                     )
                 }
