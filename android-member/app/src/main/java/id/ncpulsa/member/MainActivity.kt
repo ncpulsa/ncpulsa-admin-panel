@@ -1004,9 +1004,66 @@ private fun AuthScreen(
         return
     }
 
-    Box(Modifier.fillMaxSize().background(Color.White)) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF5FBFC))
+    ) {
+        // Ilustrasi dekoratif native: ornamen gelombang, lingkaran, dan pola digital.
+        // Digambar langsung oleh Compose agar ringan dan tidak bergantung pada file gambar.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val teal = Color(0xFF17A2B8)
+            val glowTop = androidx.compose.ui.geometry.Offset(w * 0.94f, h * 0.08f)
+            val glowBottom = androidx.compose.ui.geometry.Offset(w * 0.04f, h * 0.78f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF63D7E3).copy(alpha = 0.30f), Color.Transparent),
+                    center = glowTop,
+                    radius = size.minDimension * 0.78f
+                ),
+                radius = size.minDimension * 0.78f,
+                center = glowTop
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF17A2B8).copy(alpha = 0.16f), Color.Transparent),
+                    center = glowBottom,
+                    radius = size.minDimension * 0.72f
+                ),
+                radius = size.minDimension * 0.72f,
+                center = glowBottom
+            )
+            drawCircle(teal.copy(alpha = 0.07f), radius = size.minDimension * 0.30f, center = glowTop)
+            drawCircle(teal.copy(alpha = 0.16f), radius = size.minDimension * 0.30f, center = glowTop, style = Stroke(width = 1.4.dp.toPx()))
+            drawCircle(teal.copy(alpha = 0.11f), radius = size.minDimension * 0.22f, center = glowTop, style = Stroke(width = 1.dp.toPx()))
+            val waveA = Path().apply {
+                moveTo(-w * 0.12f, h * 0.20f)
+                cubicTo(w * 0.28f, h * 0.10f, w * 0.65f, h * 0.31f, w * 1.12f, h * 0.16f)
+            }
+            val waveB = Path().apply {
+                moveTo(-w * 0.10f, h * 0.24f)
+                cubicTo(w * 0.30f, h * 0.14f, w * 0.68f, h * 0.35f, w * 1.10f, h * 0.20f)
+            }
+            val waveC = Path().apply {
+                moveTo(-w * 0.15f, h * 0.86f)
+                cubicTo(w * 0.25f, h * 0.70f, w * 0.70f, h * 0.98f, w * 1.15f, h * 0.79f)
+            }
+            drawPath(waveA, teal.copy(alpha = 0.17f), style = Stroke(width = 1.8.dp.toPx()))
+            drawPath(waveB, teal.copy(alpha = 0.10f), style = Stroke(width = 1.2.dp.toPx()))
+            drawPath(waveC, teal.copy(alpha = 0.12f), style = Stroke(width = 1.5.dp.toPx()))
+            val dot = teal.copy(alpha = 0.22f)
+            for (row in 0..3) {
+                for (col in 0..4) {
+                    drawCircle(dot, radius = 1.7.dp.toPx(), center = androidx.compose.ui.geometry.Offset(w * (0.72f + col * 0.045f), h * (0.34f + row * 0.018f)))
+                }
+            }
+            drawCircle(Color(0xFF17A2B8).copy(alpha = 0.08f), radius = 22.dp.toPx(), center = androidx.compose.ui.geometry.Offset(w * 0.10f, h * 0.39f))
+            drawCircle(Color(0xFF17A2B8).copy(alpha = 0.14f), radius = 22.dp.toPx(), center = androidx.compose.ui.geometry.Offset(w * 0.10f, h * 0.39f), style = Stroke(width = 1.dp.toPx()))
+        }
         Column(
-        Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 20.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top
     ) {
