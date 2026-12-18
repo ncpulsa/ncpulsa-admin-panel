@@ -704,32 +704,94 @@ private fun NcPulsaStartupScreen() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF006C80)),
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFF063B4A),
+                        Color(0xFF006C80),
+                        Color(0xFF078DA0)
+                    )
+                )
+            ),
         contentAlignment = Alignment.Center
     ) {
+        // Ornamen vektor ringan: tidak memakai aset gambar eksternal.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val ringColor = Color.White.copy(alpha = 0.055f)
+            drawCircle(ringColor, radius = size.minDimension * 0.39f, center = androidx.compose.ui.geometry.Offset(size.width * 0.92f, size.height * 0.20f), style = Stroke(width = 2.dp.toPx()))
+            drawCircle(ringColor, radius = size.minDimension * 0.27f, center = androidx.compose.ui.geometry.Offset(size.width * 0.92f, size.height * 0.20f), style = Stroke(width = 1.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.035f), radius = size.minDimension * 0.34f, center = androidx.compose.ui.geometry.Offset(size.width * 0.08f, size.height * 0.82f))
+        }
         Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
+            Surface(
+                modifier = Modifier.size(104.dp),
+                shape = RoundedCornerShape(32.dp),
+                color = Color.White.copy(alpha = 0.13f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                shadowElevation = 10.dp
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.FlashOn,
+                        contentDescription = "NcPulsa",
+                        tint = Color.White,
+                        modifier = Modifier.size(58.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(25.dp))
             Text(
                 text = "NcPulsa",
                 color = Color.White,
-                fontSize = 34.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp
+                fontSize = 35.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.7.sp
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(7.dp))
             Text(
                 text = "Isi Pulsa • Bayar Tagihan",
-                color = Color.White.copy(alpha = 0.82f),
+                color = Color.White.copy(alpha = 0.86f),
                 fontSize = 13.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.25.sp
             )
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(27.dp))
+            Surface(
+                shape = RoundedCornerShape(50.dp),
+                color = Color.White.copy(alpha = 0.10f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Default.Shield, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(14.dp))
+                    Text(
+                        "TRANSAKSI DIGITAL MUDAH & AMAN",
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.65.sp
+                    )
+                }
+            }
+            Spacer(Modifier.height(42.dp))
             CircularProgressIndicator(
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(25.dp),
                 color = Color.White,
-                strokeWidth = 2.dp
+                strokeWidth = 2.3.dp
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Menyiapkan aplikasi...",
+                color = Color.White.copy(alpha = 0.72f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium
             )
         }
     }
