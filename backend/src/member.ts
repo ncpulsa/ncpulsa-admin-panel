@@ -1501,6 +1501,9 @@ routes.post('/postpaid/inquiries/:id/pay', async c => {
       .bind(inquiry.paid_transaction_id, member.id).first<any>();
     return c.json({ ok: true, duplicate: true, transaction: memberSafeTransaction(old) });
   }
+  const purchaseAvailability = await c.env.DB.prepare('SELECT p.status product_status,c.status category_status FROM products p JOIN categories c ON c.id=p.category_id WHERE p.id=?').bind(inquiry.product_id).first<any>();
+  if (purchaseAvailability?.product_status !== 'active' || purchaseAvailability?.category_status !== 'active')
+    return c.json({ error: 'Produk atau kategori sudah dinonaktifkan dan tidak dapat dibayar.' }, 403);
   const pinCheck = await requireTransactionPin(c.env.DB, member.id, body.transaction_pin, c.env.SESSION_SECRET);
   if (!pinCheck.ok) return c.json({ error: pinCheck.error }, pinCheck.status || 401);
   const gatedProduct = await c.env.DB.prepare('SELECT requires_identity_verification FROM products WHERE id=?').bind(inquiry.product_id).first<any>();
