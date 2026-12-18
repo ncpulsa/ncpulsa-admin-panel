@@ -18,8 +18,11 @@ publicRoutes.post('/request-otp',async c=>{
  await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,0,?)').bind('account-deletion:'+ip,new Date().toISOString()).run();
  const user=await c.env.DB.prepare("SELECT id,email,name FROM users WHERE email=? COLLATE NOCASE AND status='active'").bind(email).first<any>();
  if(!user)return c.json({ok:true,message:'Jika email terdaftar, kode verifikasi akan dikirim.'});
+ const userAttempts=await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>?').bind('account-deletion-user:'+user.id,since).first<any>();
+ if(Number(userAttempts?.n||0)>=3)return c.json({ok:true,message:'Jika email terdaftar, kode verifikasi akan dikirim.'});
+ await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,0,?)').bind('account-deletion-user:'+user.id,new Date().toISOString()).run();
  const open=await c.env.DB.prepare("SELECT id FROM account_deletion_requests WHERE user_id=? AND status IN('requested','approved')").bind(user.id).first<any>();
- if(open)return c.json({ok:true,message:'Permintaan penghapusan akun Anda sudah tercatat dan sedang diproses.'});
+ if(open)return c.json({ok:true,message:'Jika email terdaftar, kode verifikasi akan dikirim.'});
  const otp=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0'),id=crypto.randomUUID(),now=new Date().toISOString(),expires=new Date(Date.now()+600000).toISOString();
  await c.env.DB.prepare('UPDATE account_deletion_codes SET used_at=? WHERE user_id=? AND used_at IS NULL').bind(now,user.id).run();
  await c.env.DB.prepare('INSERT INTO account_deletion_codes(id,user_id,code_hash,expires_at,created_at) VALUES(?,?,?,?,?)').bind(id,user.id,await digest(id,otp,c.env.SESSION_SECRET),expires,now).run();
