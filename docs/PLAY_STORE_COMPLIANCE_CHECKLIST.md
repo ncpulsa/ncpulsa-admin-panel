@@ -105,3 +105,22 @@ Jangan menyalin atau mempublikasikan nilai key jika mengandung informasi interna
 **Temuan konfigurasi kode:** tipe Worker mendeklarasikan FILES?: R2Bucket secara opsional, tetapi backend/wrangler.toml yang diperiksa tidak mendeklarasikan blok [[r2_buckets]]. Ini belum membuktikan binding tidak dipasang lewat Dashboard; periksa Settings > Bindings pada Worker produksi. Jangan menambah binding atau mengubah bucket sebelum nama bucket dan lingkungan dipastikan.
 
 **Batas audit:** koneksi GitHub dapat memeriksa source code, tetapi bukan isi database D1 atau daftar objek bucket R2 produksi. Karena itu, hasil query dan pemeriksaan binding harus dicatat sebelum status temuan diubah. Jangan jalankan DELETE, bulk delete, atau perubahan cron sebagai bagian dari pemeriksaan read-only ini.
+
+
+## Hasil pemeriksaan produksi — 19 Desember 2026
+
+### Lampiran Customer Service dan R2
+- [x] Query read-only pada D1 produksi `ncpulsa-db`: 114 baris `support_messages`, 0 baris dengan `attachment_key` tidak kosong.
+- [x] Pemeriksaan Worker produksi `ncpulsa-api` > Settings > Bindings oleh pemilik: hanya binding D1 `DB`; tidak ada binding R2.
+- [x] Pemeriksaan halaman Cloudflare R2 Object Storage oleh pemilik: R2 belum diaktifkan pada akun.
+- [x] Kesimpulan terbatas: konfigurasi produksi yang diperiksa saat ini tidak memakai R2 untuk lampiran CS dan tidak ada referensi lampiran pada baris `support_messages` saat pemeriksaan. Tidak perlu menambahkan penghapusan objek R2 untuk data yang tidak ada.
+- [ ] Jangan mengubah alur dokumen KTP/selfie Google Drive; itu jalur penyimpanan identitas yang berbeda dan masih memiliki 3 record verifikasi dengan key KTP, 3 key selfie, dan 3 NIK terenkripsi saat pemeriksaan.
+
+### Penghapusan akun dan retensi log
+- [x] Struktur `account_deletion_requests` memiliki kolom `reason` dan `admin_note`; saat pemeriksaan tabel berisi 0 permintaan.
+- [x] Perbaikan pada branch ini: ketika status permintaan berubah menjadi `completed`, `reason` dan `admin_note` diatur menjadi NULL. Status serta waktu permintaan/review/penyelesaian tetap dipertahankan.
+- [x] Audit log keputusan hanya mencatat apakah catatan diberikan (`note_provided`), bukan menyalin isi catatan admin.
+- [x] Tidak ada perubahan pada wallet, wallet ledger, komisi, transaksi, deposit, atau riwayat keuangan.
+- [ ] Uji end-to-end penghapusan akun pada akun uji setelah perubahan melewati CI dan ditinjau; jangan menguji pada akun owner/member aktif.
+- [x] Query retensi `login_attempts` menunjukkan 27 baris: 9 lebih tua dari 2 hari dan 18 dalam 2 hari terakhir. Ini snapshot sebelum verifikasi cron berikutnya, bukan bukti kegagalan cron.
+- [ ] Setelah cron terjadwal berjalan, ulangi query jumlah log lebih dari 2 hari dan periksa riwayat eksekusi Worker. Jangan hapus log manual.
