@@ -251,7 +251,7 @@ for(const resource of resources){
    ]);
    return c.json({items:rows.results||[],summary:{total:Number(summary?.total||0),pending:Number(summary?.pending||0),approved:Number(summary?.approved||0),rejected:Number(summary?.rejected||0),cancelled:Number(summary?.cancelled||0)},status,limit:depositLimit,offset:depositOffset});
   }
-  const select=resource==='users'?'u.id,u.username,u.email,u.phone,u.name,u.level,u.status,u.upline_id,u.created_at,u.updated_at,COALESCE(w.balance,0) balance,CASE WHEN mps.pin_hash IS NOT NULL AND mps.pin_hash<>\'\' THEN 1 ELSE 0 END transaction_pin_configured,COALESCE(mps.pin_enabled,0) transaction_pin_enabled,COALESCE(mps.failed_attempts,0) transaction_pin_failed_attempts,mps.locked_until transaction_pin_locked_until':resource==='deposits'?'d.*,u.username':'*';
+  const select=resource==='users'?'u.id,u.username,u.email,u.phone,u.name,u.level,u.status,u.is_demo,u.upline_id,u.created_at,u.updated_at,COALESCE(w.balance,0) balance,CASE WHEN mps.pin_hash IS NOT NULL AND mps.pin_hash<>\'\' THEN 1 ELSE 0 END transaction_pin_configured,COALESCE(mps.pin_enabled,0) transaction_pin_enabled,COALESCE(mps.failed_attempts,0) transaction_pin_failed_attempts,mps.locked_until transaction_pin_locked_until':resource==='deposits'?'d.*,u.username':'*';
   const source=resource==='users'?'users u LEFT JOIN wallets w ON w.user_id=u.id LEFT JOIN member_transaction_security mps ON mps.user_id=u.id':resource==='deposits'?'deposits d LEFT JOIN users u ON u.id=d.user_id':resource;
   const orderBy=resource==='deposits'?'d.created_at':'created_at';
   const rows=await c.env.DB.prepare('SELECT '+select+' FROM '+source+' ORDER BY '+orderBy+' DESC LIMIT ? OFFSET ?').bind(limit,offset).all();
@@ -259,6 +259,48 @@ for(const resource of resources){
  });
 }
 app.patch('/api/categories/:id',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),allowed=['name','slug','icon','sort_order','status'],sets=allowed.filter(k=>b[k]!==undefined);if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);if(b.name!==undefined&&(typeof b.name!=='string'||!b.name.trim()||b.name.trim().length>80))return c.json({error:'Nama kategori wajib diisi (maksimal 80 karakter)'},400);if(b.slug!==undefined&&(typeof b.slug!=='string'||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(b.slug)))return c.json({error:'Slug hanya boleh huruf kecil, angka, dan tanda hubung'},400);if(b.sort_order!==undefined&&(!Number.isSafeInteger(Number(b.sort_order))||Number(b.sort_order)<0))return c.json({error:'Urutan kategori tidak valid'},400);if(b.status!==undefined&&c.get('admin')?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengaktifkan atau menonaktifkan kategori untuk semua member'},403);if(b.status!==undefined&&!['active','inactive'].includes(b.status))return c.json({error:'Status kategori tidak valid'},400);const exists=await c.env.DB.prepare('SELECT id FROM categories WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Kategori tidak ditemukan'},404);try{await c.env.DB.prepare(`UPDATE categories SET ${sets.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...sets.map(k=>k==='name'?String(b[k]).trim():k==='icon'?(b[k]||null):k==='sort_order'?Number(b[k]):b[k]),new Date().toISOString(),id).run();}catch{return c.json({error:'Nama atau slug kategori sudah digunakan'},409);}await audit(c,'category.update','category',id,{fields:sets,scope:b.status!==undefined?'all_members':'category_metadata'});return c.json({ok:true});});
+app.get('/api/users/demo-account',async c=>{
+ const admin=c.get('admin');
+ if(admin?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengelola akun demo'},403);
+ const row=await c.env.DB.prepare(`SELECT u.id,u.username,u.email,u.phone,u.name,u.status,u.is_demo,COALESCE(w.balance,0) wallet_balance,
+ (SELECT COUNT(*) FROM transactions t WHERE t.user_id=u.id) transaction_count
+ FROM users u LEFT JOIN wallets w ON w.user_id=u.id
+ WHERE u.username='demo' OR u.email='demo@demo.com' OR u.phone='08123456789' LIMIT 1`).first<any>();
+ if(!row)return c.json({exists:false});
+ if(Number(row.is_demo||0)!==1)return c.json({error:'Username, email, atau nomor demo sudah dipakai akun member lain. Data tidak diubah.'},409);
+ return c.json({exists:true,...row});
+});
+app.post('/api/users/demo-account',async c=>{
+ const admin=c.get('admin');
+ if(admin?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat membuat akun demo'},403);
+ const body=await c.req.json<any>().catch(()=>({}));
+ const password=typeof body.password==='string'?body.password:'';
+ if(password.length<8||password.length>128)return c.json({error:'Kata sandi akun demo wajib 8-128 karakter'},400);
+ const username='demo',email='demo@demo.com',phone='08123456789',name='Demo NcPulsa';
+ const existing=await c.env.DB.prepare('SELECT id,username,email,phone,is_demo,status FROM users WHERE username=? OR email=? OR phone=? LIMIT 1').bind(username,email,phone).first<any>();
+ const now=new Date().toISOString(),passwordHash=await hashPassword(password);
+ if(existing){
+  const exact=existing.username===username&&existing.email===email&&existing.phone===phone&&Number(existing.is_demo||0)===1;
+  if(!exact)return c.json({error:'Username, email, atau nomor demo sudah dipakai akun lain. Tidak ada data yang diubah.'},409);
+  const [wallet,transactions]=await Promise.all([
+   c.env.DB.prepare('SELECT balance FROM wallets WHERE user_id=?').bind(existing.id).first<any>(),
+   c.env.DB.prepare('SELECT COUNT(*) n FROM transactions WHERE user_id=?').bind(existing.id).first<any>()
+  ]);
+  if(Number(wallet?.balance||0)!==0||Number(transactions?.n||0)>0)return c.json({error:'Akun demo memiliki saldo atau riwayat transaksi. Kata sandi tidak diubah agar data tidak terganggu.'},409);
+  await c.env.DB.prepare("UPDATE users SET password_hash=?,status='active',session_version=COALESCE(session_version,0)+1,updated_at=? WHERE id=? AND is_demo=1").bind(passwordHash,now,existing.id).run();
+  await audit(c,'user.demo_account_password_updated','user',existing.id,{username,email,phone});
+  return c.json({ok:true,created:false,exists:true,username,email,phone,name,level:'user',wallet_balance:0,message:'Kata sandi akun demo berhasil diperbarui.'});
+ }
+ const id=crypto.randomUUID(),walletId=crypto.randomUUID();
+ try{
+  await c.env.DB.batch([
+   c.env.DB.prepare('INSERT INTO users(id,username,email,phone,name,password_hash,level,status,created_at,updated_at,is_demo) VALUES(?,?,?,?,?,?,\'user\',\'active\',?,?,1)').bind(id,username,email,phone,name,passwordHash,now,now),
+   c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,0,?)').bind(walletId,id,now)
+  ]);
+ }catch{return c.json({error:'Akun demo gagal dibuat karena data bertabrakan atau database menolak perubahan.'},409);}
+ await audit(c,'user.demo_account_created','user',id,{username,email,phone,wallet_balance:0,account_type:'read_only_demo'});
+ return c.json({ok:true,created:true,username,email,phone,name,level:'user',wallet_balance:0,message:'Akun demo permanen berhasil dibuat. Akun hanya dapat melihat fitur dan tidak dapat bertransaksi.'},201);
+});
 app.patch('/api/users/:id',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),allowed=['name','email','phone','level','status'],sets=allowed.filter(k=>b[k]!==undefined);if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);if(b.name!==undefined&&(typeof b.name!=='string'||!b.name.trim()||b.name.trim().length>100))return c.json({error:'Nama member wajib diisi (maksimal 100 karakter)'},400);if(b.email!==undefined&&b.email!==null&&b.email!==''&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(b.email)))return c.json({error:'Format email tidak valid'},400);if(b.level!==undefined&&!['user','reseller','agen'].includes(b.level))return c.json({error:'Level member tidak valid'},400);if(b.status!==undefined&&!['active','inactive','blocked'].includes(b.status))return c.json({error:'Status member tidak valid'},400);const exists=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Member tidak ditemukan'},404);try{await c.env.DB.prepare(`UPDATE users SET ${sets.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...sets.map(k=>k==='name'?String(b[k]).trim():k==='email'?(b[k]||null):b[k]),new Date().toISOString(),id).run();}catch{return c.json({error:'Email sudah digunakan member lain'},409);}await audit(c,'user.update','user',id,{fields:sets});return c.json({ok:true});});
 app.post('/api/users/:id/password',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),password=String(b.password||'');if(password.length<8||password.length>128)return c.json({error:'Password baru minimal 8 dan maksimal 128 karakter'},400);const exists=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Member tidak ditemukan'},404);const hash=await hashPassword(password);await c.env.DB.prepare('UPDATE users SET password_hash=?,updated_at=? WHERE id=?').bind(hash,new Date().toISOString(),id).run();await audit(c,'user.password_reset','user',id);return c.json({ok:true});});
 app.post('/api/users/:id/transaction-pin/unlock',async c=>{
