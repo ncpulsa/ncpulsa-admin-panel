@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material3.*
@@ -20,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.painterResource
 
 @Composable
 fun ContactSupportScreen(
@@ -68,7 +68,7 @@ fun ContactSupportScreen(
         Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
             Text("Pilih layanan bantuan", color = Color(0xFF17324D), fontSize = 16.sp, fontWeight = FontWeight.Bold)
             SupportOptionCard(
-                icon = { Icon(Icons.Default.Chat, contentDescription = null, tint = Color(0xFF159B57), modifier = Modifier.size(27.dp)) },
+                icon = { Icon(painterResource(R.drawable.ic_whatsapp_official), contentDescription = "WhatsApp", tint = Color.Unspecified, modifier = Modifier.size(27.dp)) },
                 iconBackground = Color(0xFFE7F7EE),
                 title = "Hubungi WhatsApp",
                 description = "Konsultasi langsung dengan admin NcPulsa.",
