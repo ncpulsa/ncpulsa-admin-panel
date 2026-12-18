@@ -12,7 +12,7 @@ Status: DRAF INTERNAL — belum menjadi bukti persetujuan Google Play.
 
 ## Data yang wajib dipastikan oleh pemilik sebelum publikasi
 - [ ] Nama legal pemilik/pengelola usaha, bentuk usaha, alamat korespondensi, dan negara operasi.
-- [ ] Kontak privasi/pengaduan publik yang aktif (email atau kanal web yang dapat diakses tanpa harus login). Jangan mengisi dengan alamat rekaan.
+- [x] Kontak privasi/pengaduan publik diberikan pemilik: nurizmacell@gmail.com (pastikan inbox aktif dan dipantau).
 - [ ] Retensi aktual per kategori data: akun, dokumen KTP/selfie, bukti transfer, tiket bantuan, log teknis, dan catatan transaksi. Cocokkan dengan konfigurasi penyimpanan dan kewajiban hukum.
 - [ ] Nama seluruh prosesor/pemasok aktual, lokasi pemrosesan, dan kategori data yang mereka terima. Hapus penyedia yang tidak digunakan dan tambahkan yang belum tercantum.
 - [ ] SLA penanganan pengaduan dan refund yang benar-benar dapat dipenuhi.
