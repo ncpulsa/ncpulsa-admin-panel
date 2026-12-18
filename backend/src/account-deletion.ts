@@ -127,7 +127,7 @@ adminRoutes.post('/:id/complete',async c=>{
   c.env.DB.prepare('DELETE FROM support_tickets WHERE user_id=?').bind(uid),
   c.env.DB.prepare('DELETE FROM reseller_network WHERE upline_id=? OR downline_id=?').bind(uid,uid),
   c.env.DB.prepare('UPDATE users SET upline_id=NULL WHERE upline_id=?').bind(uid),
-  c.env.DB.prepare("UPDATE users SET username=?,email=NULL,phone=NULL,name='Akun dihapus',password_hash=NULL,status='inactive',upline_id=NULL,referral_code=NULL,session_version=COALESCE(session_version,0)+1,updated_at=? WHERE id=?").bind('deleted_'+uid.replace(/-/g,'').slice(0,24),now,uid),
+  c.env.DB.prepare("UPDATE users SET username=?,email=NULL,phone=NULL,name='Akun dihapus',password_hash=NULL,status='inactive',upline_id=NULL,referral_code=NULL,is_demo=0,session_version=COALESCE(session_version,0)+1,updated_at=? WHERE id=?").bind('deleted_'+uid.replace(/-/g,'').slice(0,24),now,uid),
   c.env.DB.prepare("UPDATE account_deletion_requests SET status='completed',completed_at=?,updated_at=? WHERE id=? AND status='approved'").bind(now,now,id)
  ]);
  await audit(c,'account_deletion.completed','account_deletion_request',id,{user_id:uid,financial_history_retained:true,identity_documents_deleted:true});
