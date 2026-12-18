@@ -47,3 +47,23 @@ Status: DRAF INTERNAL — belum menjadi bukti persetujuan Google Play.
 
 ## Catatan
 Dokumen kebijakan yang ditulis tidak otomatis membuktikan kepatuhan hukum, izin usaha, kelayakan pembayaran, atau persetujuan Google Play. Isi harus diperiksa oleh pengelola dan, untuk model saldo/pembayaran, penasihat hukum/kepatuhan yang memahami aturan Indonesia serta kebijakan Google Play terbaru.
+
+
+## Skenario uji manual wajib — sebelum status final
+
+### Akun demo
+1. Super Admin membuka menu **Akun Demo Play Store** dan memeriksa bahwa akun berstatus demo, saldo Rp0, serta tidak memiliki riwayat transaksi/aktivitas keuangan.
+2. Jika akun belum ada, buat dengan username `demo`, email `demo@demo.com`, nomor `08123456789`, dan kata sandi khusus yang kuat. Jangan menaruh kata sandi di dokumen publik atau catatan PR.
+3. Login dari APK pada perangkat uji; pastikan katalog dan halaman yang memang untuk dilihat dapat dibuka.
+4. Coba tindakan yang mengubah data/transaksi: pembelian, deposit, inquiry/pembayaran pascabayar, inquiry PLN, penarikan/penukaran referral, pengaturan PIN/harga, push token, dan membuat/membalas tiket bantuan. API harus menolak tindakan terlarang untuk akun demo (umumnya HTTP 403); tidak boleh ada saldo, ledger, atau transaksi yang berubah.
+5. Logout, lalu pastikan login akun demo tetap dapat dilakukan dan tidak ada data finansial contoh/fiktif.
+
+### Penghapusan akun — hanya akun uji milik pengelola
+1. Gunakan akun uji khusus yang tidak memiliki saldo, komisi, transaksi berjalan, deposit, atau pembayaran tertunda. Jangan gunakan akun owner/member aktif.
+2. Buka `/delete-account.html` tanpa login; kirim OTP ke email akun uji dan pastikan email diterima, OTP kedaluwarsa dalam 10 menit, dan OTP hanya dapat dipakai sekali.
+3. Kirim permintaan; pastikan status masuk antrean admin dan pengguna menerima konfirmasi.
+4. Sebagai Super Admin, coba setujui permintaan dengan saldo/komisi/aktivitas tertunda yang masih ada pada akun uji terpisah; API harus menolak dan menyebutkan penghalangnya. Jangan mengosongkan atau mengubah saldo akun nyata untuk menguji ini.
+5. Untuk akun uji tanpa penghalang, setujui lalu selesaikan penghapusan. Pastikan akses akun dinonaktifkan, dokumen KTP/selfie Google Drive terhapus, data profil dianonimkan, dan catatan transaksi/ledger yang wajib dipertahankan tidak terhapus.
+6. Uji kegagalan pengiriman email dan kegagalan penghapusan file Drive secara terkendali bila tersedia lingkungan uji; pastikan sistem tidak menandai penghapusan selesai jika pembersihan dokumen gagal.
+
+**Bukti uji:** catat tanggal, versi APK/panel/API, hasil HTTP, dan tangkapan layar yang tidak menampilkan OTP, kata sandi, NIK, atau dokumen identitas. Pengujian penghapusan akun bersifat destruktif; lakukan hanya pada akun uji yang memang boleh dihapus.
