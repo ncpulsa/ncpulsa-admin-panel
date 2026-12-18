@@ -775,22 +775,12 @@ private fun NcPulsaStartupScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Surface(
-                modifier = Modifier.size(104.dp),
-                shape = RoundedCornerShape(32.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE2F3F5)),
-                shadowElevation = 12.dp
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.FlashOn,
-                        contentDescription = "NcPulsa",
-                        tint = Color(0xFF17A2B8),
-                        modifier = Modifier.size(58.dp)
-                    )
-                }
-            }
+            Image(
+                painter = painterResource(id = R.drawable.ic_ncpulsa_logo),
+                contentDescription = "Logo NcPulsa",
+                modifier = Modifier.size(112.dp),
+                contentScale = ContentScale.Fit
+            )
             Spacer(Modifier.height(25.dp))
             Text(
                 text = "NcPulsa",
