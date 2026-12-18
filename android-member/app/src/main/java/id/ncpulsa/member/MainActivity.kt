@@ -726,10 +726,15 @@ private fun AuthScreen(
 ) {
     val context = LocalContext.current
     var googleError by remember { mutableStateOf("") }
+    var googleAccountEmail by remember { mutableStateOf("") }
+    var showUnregisteredAccount by remember { mutableStateOf(false) }
     var registerMode by remember { mutableStateOf(false) }
     var termsAccepted by remember { mutableStateOf(false) }
     LaunchedEffect(error) {
-        if (!registerMode && error.contains("nomor hp wajib", ignoreCase = true)) {
+        if (!registerMode && error.contains("Akun Google ini belum terdaftar sebagai member NcPulsa", ignoreCase = true)) {
+            showUnregisteredAccount = true
+            onClearError()
+        } else if (!registerMode && error.contains("nomor hp wajib", ignoreCase = true)) {
             registerMode = true
             termsAccepted = false
             onClearError()
@@ -764,13 +769,8 @@ private fun AuthScreen(
                             ?.addOnSuccessListener { tokenResult ->
                                 val firebaseToken = tokenResult.token
                                 if (!firebaseToken.isNullOrBlank()) {
-                                    if (registerMode) {
-                                        // Google selection only fills the email field during manual registration.
-                                        email = account.email?.trim().orEmpty()
-                                        googleError = "Email dari Google sudah diisikan. Lengkapi formulir lalu tekan Daftar sekarang."
-                                    } else {
-                                        onGoogleLogin(firebaseToken, "", "")
-                                    }
+                                    googleAccountEmail = account.email?.trim().orEmpty()
+                                    onGoogleLogin(firebaseToken, "", "")
                                 } else googleError = "Token autentikasi Firebase kosong."
                             }
                             ?.addOnFailureListener { taskError ->
@@ -809,6 +809,77 @@ private fun AuthScreen(
 
     if (showAuthTerms) {
         TermsConditionsScreen(onBack = { showAuthTerms = false })
+        return
+    }
+
+    if (showUnregisteredAccount) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(Color(0xFFF3FAFB)).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                AppMark()
+                Text("NcPulsa", color = Navy, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                Surface(
+                    shape = RoundedCornerShape(50.dp),
+                    color = Color(0xFFE2F5F7),
+                    modifier = Modifier.size(104.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.AccountCircle, contentDescription = null, tint = Color(0xFF17A2B8), modifier = Modifier.size(58.dp))
+                    }
+                }
+                Text("Akun Belum Terdaftar", color = Navy, fontSize = 21.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(
+                    "Email Google ini belum terhubung dengan akun member NcPulsa.",
+                    color = Color(0xFF64748B), fontSize = 14.sp, textAlign = TextAlign.Center
+                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Apa yang harus dilakukan?", color = Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(
+                            "Silakan buat akun melalui formulir pendaftaran manual. Isi nama, nomor HP, email, username, dan password. Login Google hanya untuk akun NcPulsa yang sudah terdaftar.",
+                            color = Color(0xFF64748B), fontSize = 13.sp
+                        )
+                    }
+                }
+                Button(
+                    onClick = {
+                        showUnregisteredAccount = false
+                        registerMode = true
+                        termsAccepted = false
+                        email = googleAccountEmail
+                        username = ""
+                        password = ""
+                        googleError = ""
+                    },
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
+                ) { Text("Daftar Sekarang", fontWeight = FontWeight.Bold) }
+                OutlinedButton(
+                    onClick = {
+                        showUnregisteredAccount = false
+                        registerMode = false
+                        googleError = ""
+                        googleAccountEmail = ""
+                        onClearError()
+                    },
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Color(0xFF17A2B8))
+                ) { Text("Kembali ke Login", color = Color(0xFF12869A), fontWeight = FontWeight.SemiBold) }
+                Text("Pendaftaran aman • NcPulsa Member", color = Color(0xFF64748B), fontSize = 11.sp)
+            }
+        }
         return
     }
 
@@ -901,17 +972,19 @@ private fun AuthScreen(
                     Text(if (registerMode) "Daftar untuk mulai menggunakan NcPulsa." else "Masuk ke akun NcPulsa Anda.", color = Color.Gray, fontSize = 13.sp)
                     if (registerMode) {
                         OutlinedTextField(name, { name = it }, label = { Text("Nama lengkap") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                        OutlinedTextField(phone, { phone = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }.take(20) }, label = { Text("Nomor HP") }, supportingText = { if (registerMode) Text("Wajib diisi dengan nomor HP Indonesia yang aktif untuk pendaftaran Google.") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                        OutlinedTextField(phone, { phone = it.filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }.take(20) }, label = { Text("Nomor HP") }, supportingText = { Text("Gunakan nomor HP Indonesia yang masih aktif.") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
                         OutlinedTextField(email, { email = it.trim() }, label = { Text("Email") }, supportingText = { Text("Wajib diisi untuk menerima kode OTP dan pemulihan akun.") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                         OutlinedTextField(referralCode, { referralCode = it.filter(Char::isDigit).take(6) }, label = { Text("Kode referral (opsional)", maxLines = 1, softWrap = false) }, supportingText = { Text("Masukkan 6 angka kode dari pengundang") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    }
+                    OutlinedTextField(username, { username = it }, label = { Text(if (registerMode) "Username" else "Username / HP / Email", maxLines = 1, softWrap = false) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    if (registerMode) {
                         Row(Modifier.fillMaxWidth().clickable { termsAccepted = !termsAccepted }, verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = termsAccepted, onCheckedChange = { termsAccepted = it })
                             Text("Saya menyetujui", color = Navy, fontSize = 12.sp)
                             TextButton(onClick = { showAuthTerms = true }) { Text("Syarat dan Ketentuan", fontSize = 12.sp) }
                         }
                     }
-                    OutlinedTextField(username, { username = it }, label = { Text(if (registerMode) "Username" else "Username / HP / Email", maxLines = 1, softWrap = false) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
                     if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
                     Button(
                         onClick = { if (registerMode) onRegister(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim()) else onLogin(username.trim(), password) },
@@ -921,7 +994,7 @@ private fun AuthScreen(
                         if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                         else Text(if (registerMode) "Daftar sekarang" else "Masuk")
                     }
-                    if (!forgotMode) {
+                    if (!registerMode && !forgotMode) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             HorizontalDivider(Modifier.weight(1f), color = Color(0xFFE2E8F0))
                             Text("  ATAU  ", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
@@ -947,7 +1020,7 @@ private fun AuthScreen(
                         ) {
                             Icon(Icons.Default.AccountCircle, contentDescription = null, tint = Color(0xFF4285F4), modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(9.dp))
-                            Text(if (registerMode) "Pilih email dari Google" else "Masuk dengan Google", color = Color(0xFF263445), fontWeight = FontWeight.SemiBold)
+                            Text("Masuk dengan Google", color = Color(0xFF263445), fontWeight = FontWeight.SemiBold)
                         }
                         if (googleError.isNotBlank()) Text(googleError, color = Color(0xFFB42318), fontSize = 11.sp)
                     }
