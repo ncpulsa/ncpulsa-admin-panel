@@ -670,7 +670,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(Icons.Default.Chat, contentDescription = null)
+                                Icon(painterResource(R.drawable.ic_whatsapp_official), contentDescription = "WhatsApp", tint = Color.Unspecified, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text("WhatsApp")
                             }
@@ -702,15 +702,136 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
 @Composable
 private fun NcPulsaStartupScreen() {
     Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF006C80)),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFF063B4A),
+                        Color(0xFF006C80),
+                        Color(0xFF078DA0)
+                    )
+                )
+            ),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.ncpulsa_startup_premium),
-            contentDescription = "Loading NcPulsa",
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
+        // Seni background vektor: glow, gelombang cahaya, dan pola digital.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val topRight = androidx.compose.ui.geometry.Offset(w * 0.96f, h * 0.16f)
+            val bottomLeft = androidx.compose.ui.geometry.Offset(w * 0.04f, h * 0.86f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF36D5E5).copy(alpha = 0.22f), Color.Transparent),
+                    center = topRight,
+                    radius = size.minDimension * 0.72f
+                ),
+                radius = size.minDimension * 0.72f,
+                center = topRight
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF17A2B8).copy(alpha = 0.34f), Color.Transparent),
+                    center = bottomLeft,
+                    radius = size.minDimension * 0.62f
+                ),
+                radius = size.minDimension * 0.62f,
+                center = bottomLeft
+            )
+            val ringColor = Color.White.copy(alpha = 0.17f)
+            drawCircle(ringColor, radius = size.minDimension * 0.46f, center = topRight, style = Stroke(width = 1.5.dp.toPx()))
+            drawCircle(ringColor.copy(alpha = 0.65f), radius = size.minDimension * 0.35f, center = topRight, style = Stroke(width = 1.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.085f), radius = size.minDimension * 0.36f, center = bottomLeft)
+            val waveOne = Path().apply {
+                moveTo(-w * 0.12f, h * 0.31f)
+                cubicTo(w * 0.28f, h * 0.17f, w * 0.62f, h * 0.48f, w * 1.12f, h * 0.29f)
+            }
+            val waveTwo = Path().apply {
+                moveTo(-w * 0.10f, h * 0.35f)
+                cubicTo(w * 0.30f, h * 0.21f, w * 0.65f, h * 0.52f, w * 1.10f, h * 0.33f)
+            }
+            val waveThree = Path().apply {
+                moveTo(-w * 0.12f, h * 0.73f)
+                cubicTo(w * 0.30f, h * 0.91f, w * 0.68f, h * 0.61f, w * 1.12f, h * 0.80f)
+            }
+            drawPath(waveOne, Color.White.copy(alpha = 0.10f), style = Stroke(width = 1.4.dp.toPx()))
+            drawPath(waveTwo, Color(0xFF8DEAF0).copy(alpha = 0.16f), style = Stroke(width = 1.dp.toPx()))
+            drawPath(waveThree, Color.White.copy(alpha = 0.13f), style = Stroke(width = 1.2.dp.toPx()))
+            // Titik-titik kecil memberi nuansa teknologi tanpa membuat layar ramai.
+            val dotColor = Color.White.copy(alpha = 0.34f)
+            listOf(
+                androidx.compose.ui.geometry.Offset(w * 0.15f, h * 0.22f),
+                androidx.compose.ui.geometry.Offset(w * 0.23f, h * 0.18f),
+                androidx.compose.ui.geometry.Offset(w * 0.82f, h * 0.39f),
+                androidx.compose.ui.geometry.Offset(w * 0.90f, h * 0.43f),
+                androidx.compose.ui.geometry.Offset(w * 0.18f, h * 0.69f),
+                androidx.compose.ui.geometry.Offset(w * 0.27f, h * 0.74f),
+                androidx.compose.ui.geometry.Offset(w * 0.77f, h * 0.84f)
+            ).forEach { drawCircle(dotColor, radius = 2.dp.toPx(), center = it) }
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_ncpulsa_logo),
+                contentDescription = "Logo NcPulsa",
+                modifier = Modifier.size(112.dp),
+                contentScale = ContentScale.Fit
+            )
+            Spacer(Modifier.height(25.dp))
+            Text(
+                text = "NcPulsa",
+                color = Color.White,
+                fontSize = 35.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.7.sp
+            )
+            Spacer(Modifier.height(7.dp))
+            Text(
+                text = "Isi Pulsa • Bayar Tagihan",
+                color = Color.White.copy(alpha = 0.86f),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.25.sp
+            )
+            Spacer(Modifier.height(27.dp))
+            Surface(
+                shape = RoundedCornerShape(50.dp),
+                color = Color.White.copy(alpha = 0.10f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Default.Shield, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(14.dp))
+                    Text(
+                        "TRANSAKSI DIGITAL MUDAH & AMAN",
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.65.sp
+                    )
+                }
+            }
+            Spacer(Modifier.height(42.dp))
+            CircularProgressIndicator(
+                modifier = Modifier.size(25.dp),
+                color = Color.White,
+                strokeWidth = 2.3.dp
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Menyiapkan aplikasi...",
+                color = Color.White.copy(alpha = 0.72f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
     }
 }
 
@@ -814,7 +935,7 @@ private fun AuthScreen(
 
     if (showUnregisteredAccount) {
         Box(
-            modifier = Modifier.fillMaxSize().background(Color(0xFFF3FAFB)).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp),
+            modifier = Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -883,16 +1004,66 @@ private fun AuthScreen(
         return
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Image(
-            painter = painterResource(id = R.drawable.ncpulsa_loading),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
-        Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.28f)))
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF5FBFC))
+    ) {
+        // Ilustrasi dekoratif native: ornamen gelombang, lingkaran, dan pola digital.
+        // Digambar langsung oleh Compose agar ringan dan tidak bergantung pada file gambar.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val teal = Color(0xFF17A2B8)
+            val glowTop = androidx.compose.ui.geometry.Offset(w * 0.94f, h * 0.08f)
+            val glowBottom = androidx.compose.ui.geometry.Offset(w * 0.04f, h * 0.78f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF63D7E3).copy(alpha = 0.30f), Color.Transparent),
+                    center = glowTop,
+                    radius = size.minDimension * 0.78f
+                ),
+                radius = size.minDimension * 0.78f,
+                center = glowTop
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF17A2B8).copy(alpha = 0.16f), Color.Transparent),
+                    center = glowBottom,
+                    radius = size.minDimension * 0.72f
+                ),
+                radius = size.minDimension * 0.72f,
+                center = glowBottom
+            )
+            drawCircle(teal.copy(alpha = 0.07f), radius = size.minDimension * 0.30f, center = glowTop)
+            drawCircle(teal.copy(alpha = 0.16f), radius = size.minDimension * 0.30f, center = glowTop, style = Stroke(width = 1.4.dp.toPx()))
+            drawCircle(teal.copy(alpha = 0.11f), radius = size.minDimension * 0.22f, center = glowTop, style = Stroke(width = 1.dp.toPx()))
+            val waveA = Path().apply {
+                moveTo(-w * 0.12f, h * 0.20f)
+                cubicTo(w * 0.28f, h * 0.10f, w * 0.65f, h * 0.31f, w * 1.12f, h * 0.16f)
+            }
+            val waveB = Path().apply {
+                moveTo(-w * 0.10f, h * 0.24f)
+                cubicTo(w * 0.30f, h * 0.14f, w * 0.68f, h * 0.35f, w * 1.10f, h * 0.20f)
+            }
+            val waveC = Path().apply {
+                moveTo(-w * 0.15f, h * 0.86f)
+                cubicTo(w * 0.25f, h * 0.70f, w * 0.70f, h * 0.98f, w * 1.15f, h * 0.79f)
+            }
+            drawPath(waveA, teal.copy(alpha = 0.17f), style = Stroke(width = 1.8.dp.toPx()))
+            drawPath(waveB, teal.copy(alpha = 0.10f), style = Stroke(width = 1.2.dp.toPx()))
+            drawPath(waveC, teal.copy(alpha = 0.12f), style = Stroke(width = 1.5.dp.toPx()))
+            val dot = teal.copy(alpha = 0.22f)
+            for (row in 0..3) {
+                for (col in 0..4) {
+                    drawCircle(dot, radius = 1.7.dp.toPx(), center = androidx.compose.ui.geometry.Offset(w * (0.72f + col * 0.045f), h * (0.34f + row * 0.018f)))
+                }
+            }
+            drawCircle(Color(0xFF17A2B8).copy(alpha = 0.08f), radius = 22.dp.toPx(), center = androidx.compose.ui.geometry.Offset(w * 0.10f, h * 0.39f))
+            drawCircle(Color(0xFF17A2B8).copy(alpha = 0.14f), radius = 22.dp.toPx(), center = androidx.compose.ui.geometry.Offset(w * 0.10f, h * 0.39f), style = Stroke(width = 1.dp.toPx()))
+        }
         Column(
-        Modifier.fillMaxSize().background(Color.Transparent).verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 20.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top
     ) {
@@ -909,10 +1080,10 @@ private fun AuthScreen(
                 ) {
                     IconButton(onClick = onWhatsAppCs, enabled = !loading) {
                         Icon(
-                            Icons.Default.ChatBubbleOutline,
+                            painter = painterResource(R.drawable.ic_whatsapp_official),
                             contentDescription = "Hubungi WhatsApp CS",
-                            tint = Color(0xFF128C7E),
-                            modifier = Modifier.size(22.dp)
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
