@@ -2375,7 +2375,16 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                 busy = purchaseBusy,
                 error = purchaseError,
                 balance = balance,
-                onDeposit = onDeposit,
+                onDeposit = {
+                    if (!purchaseBusy) {
+                        selectedProduct = null
+                        inquiry = null
+                        purchaseError = ""
+                        omniReviewVisible = false
+                        postpaidReviewVisible = false
+                        onDeposit()
+                    }
+                },
                 onBack = { if (!purchaseBusy) { selectedProduct = null; inquiry = null; omniReviewVisible = false; postpaidReviewVisible = false; purchaseError = "" } },
                 onRetry = {
                     purchaseScope.launch {
@@ -2476,7 +2485,16 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
             busy = purchaseBusy,
             error = purchaseError,
             balance = balance,
-            onDeposit = onDeposit,
+            onDeposit = {
+                if (!purchaseBusy) {
+                    selectedProduct = null
+                    inquiry = null
+                    purchaseError = ""
+                    postpaidReviewVisible = false
+                    omniReviewVisible = false
+                    onDeposit()
+                }
+            },
             onBack = {
                 if (!purchaseBusy) {
                     selectedProduct = null
@@ -2596,7 +2614,16 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
             busy = purchaseBusy,
             error = purchaseError,
             balance = balance,
-            onDeposit = onDeposit,
+            onDeposit = {
+                if (!purchaseBusy) {
+                    selectedProduct = null
+                    inquiry = null
+                    purchaseError = ""
+                    postpaidReviewVisible = false
+                    omniReviewVisible = false
+                    onDeposit()
+                }
+            },
             canBuy = destination.isNotBlank() && (!mobilePurchase || mobileNumberValid),
             onLater = {
                 if (!purchaseBusy) {
