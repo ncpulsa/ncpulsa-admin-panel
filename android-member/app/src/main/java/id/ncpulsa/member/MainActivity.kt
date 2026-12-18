@@ -739,10 +739,10 @@ private fun NcPulsaStartupScreen() {
                 radius = size.minDimension * 0.62f,
                 center = bottomLeft
             )
-            val ringColor = Color.White.copy(alpha = 0.10f)
-            drawCircle(ringColor, radius = size.minDimension * 0.43f, center = topRight, style = Stroke(width = 1.5.dp.toPx()))
-            drawCircle(ringColor.copy(alpha = 0.65f), radius = size.minDimension * 0.31f, center = topRight, style = Stroke(width = 1.dp.toPx()))
-            drawCircle(Color.White.copy(alpha = 0.045f), radius = size.minDimension * 0.36f, center = bottomLeft)
+            val ringColor = Color.White.copy(alpha = 0.17f)
+            drawCircle(ringColor, radius = size.minDimension * 0.46f, center = topRight, style = Stroke(width = 1.5.dp.toPx()))
+            drawCircle(ringColor.copy(alpha = 0.65f), radius = size.minDimension * 0.35f, center = topRight, style = Stroke(width = 1.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.085f), radius = size.minDimension * 0.36f, center = bottomLeft)
             val waveOne = Path().apply {
                 moveTo(-w * 0.12f, h * 0.31f)
                 cubicTo(w * 0.28f, h * 0.17f, w * 0.62f, h * 0.48f, w * 1.12f, h * 0.29f)
@@ -757,9 +757,9 @@ private fun NcPulsaStartupScreen() {
             }
             drawPath(waveOne, Color.White.copy(alpha = 0.10f), style = Stroke(width = 1.4.dp.toPx()))
             drawPath(waveTwo, Color(0xFF8DEAF0).copy(alpha = 0.16f), style = Stroke(width = 1.dp.toPx()))
-            drawPath(waveThree, Color.White.copy(alpha = 0.075f), style = Stroke(width = 1.2.dp.toPx()))
+            drawPath(waveThree, Color.White.copy(alpha = 0.13f), style = Stroke(width = 1.2.dp.toPx()))
             // Titik-titik kecil memberi nuansa teknologi tanpa membuat layar ramai.
-            val dotColor = Color.White.copy(alpha = 0.22f)
+            val dotColor = Color.White.copy(alpha = 0.34f)
             listOf(
                 androidx.compose.ui.geometry.Offset(w * 0.15f, h * 0.22f),
                 androidx.compose.ui.geometry.Offset(w * 0.23f, h * 0.18f),
