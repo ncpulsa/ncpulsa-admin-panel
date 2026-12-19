@@ -125,3 +125,6 @@ Jangan menyalin atau mempublikasikan nilai key jika mengandung informasi interna
 - [x] Snapshot awal `login_attempts`: 27 baris, terdiri dari 9 lebih tua dari 2 hari dan 18 dalam 2 hari terakhir.
 - [x] Setelah jadwal cleanup harian pukul 10.00 WIB berjalan pada 19 Desember 2026, pemilik mengulang query read-only: 13 baris tersisa dan 0 baris lebih tua dari 2 hari.
 - [x] Kesimpulan: cleanup otomatis `login_attempts` terverifikasi bekerja; tidak diperlukan penghapusan manual atau perubahan jadwal Cron.
+- [x] Pemeriksaan read-only setelah cleanup: `support_messages` yang lebih tua dari 30 hari = 0; `support_tickets` yang tidak diperbarui lebih dari 30 hari = 0. Tidak ada baris lama yang perlu dibersihkan saat pemeriksaan ini.
+- [x] Pemeriksaan agregat verifikasi identitas: 3 record terhubung ke akun berstatus `active`; ketiganya memiliki key KTP dan selfie. Tidak ada ID akun, NIK, nama, atau key yang dimasukkan ke catatan ini.
+- [ ] Jangan hapus 3 record atau file Google Drive tersebut; semuanya saat ini terkait akun aktif. Penghapusan hanya diuji nanti menggunakan akun uji khusus yang memang boleh dihapus.
