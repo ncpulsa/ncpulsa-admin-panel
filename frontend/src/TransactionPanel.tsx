@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ConfirmDialog from './ConfirmDialog';
 
 type Props = { request: (path: string, options?: RequestInit) => Promise<any> };
 type Transaction = {
@@ -22,6 +23,7 @@ export default function TransactionPanel({ request }: Props) {
   const [selected, setSelected] = useState<Transaction | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [confirmAction, setConfirmAction] = useState<null | {title:string;message:string;label:string;danger?:boolean;action:'success'|'cancel'}>(null);
   const limit = 10;
 
   async function refresh(nextOffset = offset) {
@@ -41,8 +43,15 @@ export default function TransactionPanel({ request }: Props) {
 
   async function transactionAction(action: 'recheck' | 'success' | 'cancel') {
     if (!selected || actionBusy) return;
-    if (action === 'success' && !window.confirm('Tandai transaksi ini sebagai SUKSES secara manual? Pastikan produk benar-benar sudah terkirim.')) return;
-    if (action === 'cancel' && !window.confirm('Batalkan transaksi ini? Saldo member akan dikembalikan.')) return;
+    if (action === 'success' || action === 'cancel') {
+      setConfirmAction({title:action==='success'?'Sukseskan transaksi secara manual':'Batalkan transaksi',message:action==='success'?'Pastikan produk benar-benar sudah terkirim sebelum menandai transaksi sebagai sukses.':'Transaksi akan dibatalkan dan saldo member akan dikembalikan.',label:action==='success'?'Tandai sukses':'Batalkan transaksi',danger:action==='cancel',action});
+      return;
+    }
+    await applyTransactionAction(action);
+  }
+
+  async function applyTransactionAction(action: 'recheck' | 'success' | 'cancel') {
+    if (!selected || actionBusy) return;
     setActionBusy(true); setError(''); setNotice('');
     try {
       if (action === 'recheck') {
@@ -108,5 +117,6 @@ export default function TransactionPanel({ request }: Props) {
         </div>
       </>}
     </div>}
+    <ConfirmDialog open={!!confirmAction} title={confirmAction?.title||''} message={confirmAction?.message||''} confirmLabel={confirmAction?.label||'Konfirmasi'} danger={confirmAction?.danger} busy={actionBusy} onCancel={()=>setConfirmAction(null)} onConfirm={()=>{const action=confirmAction?.action;setConfirmAction(null);if(action)void applyTransactionAction(action);}} />
   </div>;
 }
