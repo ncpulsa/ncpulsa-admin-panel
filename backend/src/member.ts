@@ -377,6 +377,41 @@ async function createMemberAuthOtp(c: Context<{ Bindings: Env }>, flow: 'login'|
     return c.json({error:reason==='WHATSAPP_OTP_DELIVERY_UNCERTAIN'?'Status pengiriman WhatsApp belum dapat dipastikan. Jangan meminta pengiriman ulang dulu; periksa pesan masuk.':'OTP belum dapat dikirim melalui saluran yang dipilih.'},503);
   }
 }
+// Return OTP channel availability only after validating the submitted login credentials,
+// or after validating the registration contact fields. The client must never guess provider state.
+routes.post('/auth/otp-options', async c => {
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const flow = String(body.flow || '').trim().toLowerCase();
+  if (flow === 'login') {
+    const who = String(body.username || '').trim();
+    const password = String(body.password || '');
+    if (!who || !password) return c.json({ error: 'Username dan password wajib diisi.' }, 400);
+    const row = await c.env.DB.prepare('SELECT id,username,name,phone,email,level,status,password_hash,is_demo FROM users WHERE username=? OR phone=? OR email=? COLLATE NOCASE')
+      .bind(who, who, who.toLowerCase()).first<any>();
+    const valid = !!row && row.status === 'active' && !!row.password_hash && await verifyPassword(password, row.password_hash);
+    if (!valid) return c.json({ error: 'Akun atau password salah.' }, 401);
+    const channels = await memberOtpChannels(c.env, row as Member);
+    c.header('Cache-Control', 'no-store, max-age=0');
+    return c.json({ whatsapp_enabled: channels.whatsapp, email_enabled: channels.email });
+  }
+  if (flow === 'register') {
+    const email = String(body.email || '').trim().toLowerCase();
+    let phone = '';
+    try { phone = normalizeIndonesianMobilePhone(body.phone); } catch { return c.json({ error: 'Nomor HP tidak valid.' }, 400); }
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return c.json({ error: 'Email wajib diisi dengan alamat yang valid.' }, 400);
+    const duplicate = await c.env.DB.prepare('SELECT id FROM users WHERE phone=? OR email=? COLLATE NOCASE').bind(phone, email).first<any>();
+    if (duplicate) return c.json({ error: 'Nomor HP atau email sudah terdaftar.' }, 409);
+    let providerEnabled = false;
+    try {
+      const row = await c.env.DB.prepare('SELECT COUNT(*) AS total FROM whatsapp_otp_providers WHERE enabled=1').first<{ total: number }>();
+      providerEnabled = Number(row?.total || 0) > 0;
+    } catch { providerEnabled = false; }
+    c.header('Cache-Control', 'no-store, max-age=0');
+    return c.json({ whatsapp_enabled: providerEnabled, email_enabled: true });
+  }
+  return c.json({ error: 'Jenis autentikasi tidak valid.' }, 400);
+});
+
 routes.post('/auth/login/request-otp', async c => {
   const body=await c.req.json().catch(()=>({})) as Record<string,unknown>;
   const who=String(body.username||'').trim(), password=String(body.password||''), channel=String(body.channel||'email').toLowerCase();
