@@ -1739,10 +1739,12 @@ routes.post('/support/tickets/:id/messages', async c => {
   if (message.length < 1 || message.length > 5000)
     return c.json({ error: 'Pesan wajib 1-5000 karakter.' }, 400);
   const id = crypto.randomUUID(), now = new Date().toISOString();
-  await c.env.DB.batch([
-    c.env.DB.prepare('INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,\'member\',?,?,?)').bind(id, ticketId, member.id, message, now),
-    c.env.DB.prepare("UPDATE support_tickets SET status='new',updated_at=? WHERE id=?").bind(now, ticketId)
+  const results = await c.env.DB.batch([
+    c.env.DB.prepare("INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) SELECT ?,?,'member',?,?,? WHERE EXISTS (SELECT 1 FROM support_tickets WHERE id=? AND user_id=? AND status NOT IN ('closed','resolved'))").bind(id, ticketId, member.id, message, now, ticketId, member.id),
+    c.env.DB.prepare("UPDATE support_tickets SET status='new',updated_at=? WHERE id=? AND user_id=? AND status NOT IN ('closed','resolved')").bind(now, ticketId, member.id)
   ]);
+  if (!Number(results?.[0]?.meta?.changes || 0))
+    return c.json({ error: 'Percakapan sudah selesai. Anda tidak dapat membalas lagi. Silakan buat chat baru.' }, 409);
   c.executionCtx.waitUntil(maybeGeminiSupportReply(c.env,ticketId));
   return c.json({ id }, 201);
 });

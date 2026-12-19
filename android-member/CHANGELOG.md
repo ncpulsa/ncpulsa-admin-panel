@@ -1,3 +1,11 @@
+## [0.6.99] - 2026-12-20
+
+### Penguncian Live Chat setelah diselesaikan admin
+- Saat admin menyelesaikan percakapan, APK menampilkan status selesai dan menyembunyikan kolom balasan.
+- Member diarahkan membuat chat baru jika masih membutuhkan bantuan.
+- API menolak balasan pada percakapan berstatus `resolved` atau `closed`, termasuk saat permintaan dikirim langsung.
+- Riwayat chat lama tetap dapat dibaca dan tidak dihapus.
+
 ## [0.6.96] - 2026-12-18
 
 ### Perbaikan navigasi Isi Saldo dari pop-up pembelian
