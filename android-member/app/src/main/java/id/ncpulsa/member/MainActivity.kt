@@ -501,6 +501,11 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         finally { loading = false }
                     }
                 },
+                onOtpAuthenticated = { newToken ->
+                    sessionPrefs.edit().putString("session_token", newToken).apply()
+                    token = newToken
+                    NcPulsaMessagingService.showNotification(context, "Login berhasil", "Anda berhasil masuk ke akun NcPulsa.", null)
+                },
                 onGoogleLogin = { firebaseIdToken, registrationPhone, registrationName ->
                     scope.launch {
                         loading = true
@@ -840,12 +845,22 @@ private fun AuthScreen(
     onLogin: (String, String) -> Unit,
     onRegister: (String, String, String, String, String, String) -> Unit,
     onGoogleLogin: (String, String, String) -> Unit,
+    onOtpAuthenticated: (String) -> Unit,
     onWhatsAppCs: () -> Unit,
     loading: Boolean,
     error: String,
     onClearError: () -> Unit
 ) {
     val context = LocalContext.current
+    val authScope = rememberCoroutineScope()
+    var authOtpChallengeId by remember { mutableStateOf("") }
+    var authOtpFlow by remember { mutableStateOf("") }
+    var authOtpChannel by remember { mutableStateOf("email") }
+    var authOtpWhatsappAvailable by remember { mutableStateOf(false) }
+    var authOtpEmailAvailable by remember { mutableStateOf(true) }
+    var authOtpBusy by remember { mutableStateOf(false) }
+    var authOtpMessage by remember { mutableStateOf("") }
+    var authOtpCode by remember { mutableStateOf("") }
     var googleError by remember { mutableStateOf("") }
     var googleAccountEmail by remember { mutableStateOf("") }
     var showUnregisteredAccount by remember { mutableStateOf(false) }
@@ -891,7 +906,22 @@ private fun AuthScreen(
                                 val firebaseToken = tokenResult.token
                                 if (!firebaseToken.isNullOrBlank()) {
                                     googleAccountEmail = account.email?.trim().orEmpty()
-                                    onGoogleLogin(firebaseToken, "", "")
+                                    authScope.launch {
+                                        authOtpBusy = true
+                                        googleError = ""
+                                        try {
+                                            val challenge = NcPulsaApi.requestGoogleLoginOtp(firebaseToken, "email")
+                                            authOtpChallengeId = challenge.getString("challenge_id")
+                                            authOtpFlow = "login"
+                                            authOtpChannel = "email"
+                                            authOtpEmailAvailable = true
+                                            authOtpWhatsappAvailable = false
+                                            authOtpCode = ""
+                                            authOtpMessage = challenge.optString("message", "Kode OTP telah dikirim.")
+                                        } catch (e: Exception) {
+                                            googleError = e.message ?: "Gagal mengirim kode OTP Google."
+                                        } finally { authOtpBusy = false }
+                                    }
                                 } else googleError = "Token autentikasi Firebase kosong."
                             }
                             ?.addOnFailureListener { taskError ->
@@ -1158,7 +1188,28 @@ private fun AuthScreen(
                     }
                     if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
                     Button(
-                        onClick = { if (registerMode) onRegister(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim()) else onLogin(username.trim(), password) },
+                        onClick = {
+                            authScope.launch {
+                                authOtpBusy = true
+                                authOtpMessage = ""
+                                try {
+                                    val flow = if (registerMode) "register" else "login"
+                                    val options = if (registerMode) NcPulsaApi.authOtpOptionsForRegister(phone.trim(), email.trim())
+                                        else NcPulsaApi.authOtpOptionsForLogin(username.trim(), password)
+                                    authOtpWhatsappAvailable = options.optBoolean("whatsapp_enabled", false)
+                                    authOtpEmailAvailable = options.optBoolean("email_enabled", false)
+                                    if (!authOtpWhatsappAvailable && !authOtpEmailAvailable) throw IllegalStateException("Belum ada saluran OTP yang tersedia untuk akun ini.")
+                                    authOtpChannel = if (authOtpWhatsappAvailable) "whatsapp" else "email"
+                                    val challenge = if (registerMode) NcPulsaApi.requestRegisterOtp(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim(), authOtpChannel)
+                                        else NcPulsaApi.requestLoginOtp(username.trim(), password, authOtpChannel)
+                                    authOtpChallengeId = challenge.getString("challenge_id")
+                                    authOtpFlow = flow
+                                    authOtpCode = ""
+                                    authOtpMessage = challenge.optString("message", "Kode OTP telah dikirim.")
+                                } catch (e: Exception) { authOtpMessage = e.message ?: "Gagal meminta kode OTP." }
+                                finally { authOtpBusy = false }
+                            }
+                        },
                         enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank() && android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() && termsAccepted)),
                         modifier = Modifier.fillMaxWidth().height(50.dp)
                     ) {
@@ -1208,6 +1259,61 @@ private fun AuthScreen(
                     }
                 }
             }
+        }
+        if (authOtpChallengeId.isNotBlank()) {
+            AlertDialog(
+                onDismissRequest = { if (!authOtpBusy) { authOtpChallengeId = ""; authOtpCode = ""; authOtpMessage = "" } },
+                title = { Text("Verifikasi OTP") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Masukkan kode 6 digit yang dikirim melalui ${if (authOtpChannel == "whatsapp") "WhatsApp" else "email"}. Kode berlaku 10 menit.")
+                        if (authOtpWhatsappAvailable && authOtpEmailAvailable) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(enabled = !authOtpBusy && authOtpChannel != "whatsapp", onClick = {
+                                    authScope.launch {
+                                        authOtpBusy = true
+                                        try {
+                                            val challenge = if (authOtpFlow == "register") NcPulsaApi.requestRegisterOtp(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim(), "whatsapp") else NcPulsaApi.requestLoginOtp(username.trim(), password, "whatsapp")
+                                            authOtpChallengeId = challenge.getString("challenge_id"); authOtpChannel = "whatsapp"; authOtpCode = ""
+                                            authOtpMessage = challenge.optString("message", "Kode OTP dikirim ke WhatsApp.")
+                                        } catch (e: Exception) { authOtpMessage = e.message ?: "Gagal mengirim OTP WhatsApp." }
+                                        finally { authOtpBusy = false }
+                                    }
+                                }) { Text("WhatsApp") }
+                                OutlinedButton(enabled = !authOtpBusy && authOtpChannel != "email", onClick = {
+                                    authScope.launch {
+                                        authOtpBusy = true
+                                        try {
+                                            val challenge = if (authOtpFlow == "register") NcPulsaApi.requestRegisterOtp(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim(), "email") else NcPulsaApi.requestLoginOtp(username.trim(), password, "email")
+                                            authOtpChallengeId = challenge.getString("challenge_id"); authOtpChannel = "email"; authOtpCode = ""
+                                            authOtpMessage = challenge.optString("message", "Kode OTP dikirim ke email.")
+                                        } catch (e: Exception) { authOtpMessage = e.message ?: "Gagal mengirim OTP email." }
+                                        finally { authOtpBusy = false }
+                                    }
+                                }) { Text("Email") }
+                            }
+                        }
+                        OutlinedTextField(value = authOtpCode, onValueChange = { authOtpCode = it.filter(Char::isDigit).take(6) }, label = { Text("Kode OTP 6 digit") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                        if (authOtpMessage.isNotBlank()) Text(authOtpMessage, color = Color(0xFFB42318), fontSize = 12.sp)
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = !authOtpBusy && authOtpCode.length == 6, onClick = {
+                        authScope.launch {
+                            authOtpBusy = true
+                            authOtpMessage = ""
+                            try {
+                                val verified = if (authOtpFlow == "register") NcPulsaApi.verifyRegisterOtp(authOtpChallengeId, authOtpCode) else NcPulsaApi.verifyLoginOtp(authOtpChallengeId, authOtpCode)
+                                val newToken = verified.getString("token")
+                                authOtpChallengeId = ""; authOtpCode = ""; authOtpMessage = ""
+                                onOtpAuthenticated(newToken)
+                            } catch (e: Exception) { authOtpMessage = e.message ?: "Verifikasi OTP gagal." }
+                            finally { authOtpBusy = false }
+                        }
+                    }) { if (authOtpBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Verifikasi") }
+                },
+                dismissButton = { TextButton(enabled = !authOtpBusy, onClick = { authOtpChallengeId = ""; authOtpCode = ""; authOtpMessage = "" }) { Text("Batal") } }
+            )
         }
         Spacer(Modifier.height(16.dp))
         Text("Koneksi aman ke server NcPulsa", color = Color(0xFF17445A), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
