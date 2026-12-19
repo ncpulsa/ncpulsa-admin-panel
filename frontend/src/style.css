@@ -1098,3 +1098,47 @@ button.secondary,.secondary,.mini-action{background:#e5f3f6!important;color:#145
 .stat-grid>.stat strong{font-weight:850!important}
 .stat-grid>.stat small{font-weight:650!important}
 .stat-grid>.stat .stat-icon{background:rgba(255,255,255,.78)!important;border:1px solid rgba(23,56,75,.10)!important}
+
+
+/* Sidebar navigation contrast: keep Pengaturan and all menu labels readable */
+.sidebar .nav-label,
+.sidebar .nav-label *,
+.sidebar .nav-parent,
+.sidebar .nav-parent *,
+.sidebar .nav-item,
+.sidebar .nav-item *,
+.sidebar .nav-submenu,
+.sidebar .nav-submenu *{
+  color:#ffffff!important;
+  opacity:1!important;
+  text-shadow:none!important;
+}
+.sidebar .nav-parent,
+.sidebar button.nav-parent{
+  background:rgba(255,255,255,.08)!important;
+  border:1px solid rgba(255,255,255,.10)!important;
+}
+.sidebar .nav-parent:hover,
+.sidebar .nav-parent.active,
+.sidebar button.nav-parent[aria-expanded="true"]{
+  background:linear-gradient(100deg,#1676f5,#1457dc)!important;
+  color:#ffffff!important;
+}
+.sidebar .nav-submenu{
+  background:rgba(3,20,43,.24)!important;
+  border-left-color:rgba(255,255,255,.48)!important;
+}
+.sidebar .nav-submenu .nav-item{
+  background:transparent!important;
+}
+.sidebar .nav-submenu .nav-item:hover,
+.sidebar .nav-submenu .nav-item.active{
+  background:linear-gradient(100deg,#18b5c7,#0e98b1)!important;
+  color:#ffffff!important;
+}
+.sidebar .nav-item svg,
+.sidebar .nav-parent svg,
+.sidebar .nav-submenu svg{
+  color:#ffffff!important;
+  stroke:currentColor!important;
+}
