@@ -16,7 +16,7 @@ async function request(path: string, options: RequestInit = {}) {
   if (mutating) window.dispatchEvent(new CustomEvent('ncpulsa:toast', { detail: { type: 'success', message: 'Pengaturan provider berhasil diperbarui' } }));
   return data;
 }
-function rupiah(value: number) { return 'Rp ' + value.toLocaleString('id-ID',{timeZone:'Asia/Jakarta',timeZone:'Asia/Jakarta'}); }
+function rupiah(value: number) { return 'Rp ' + value.toLocaleString('id-ID'); }
 function logDisplay(raw: string) {
   try {
     const value = JSON.parse(raw);
@@ -236,7 +236,7 @@ export default function DigiflazzPanel() {
     <div className="secret-help">
       <div className="panel-head"><b>Saldo Digiflazz (live)</b><button className="mini-action" disabled={balanceLoading} onClick={loadBalance}>{balanceLoading ? 'Memuat…' : 'Cek saldo sekarang'}</button></div>
       {balance?.balance !== null && balance?.balance !== undefined
-        ? <><h2>{rupiah(Number(balance.balance))}</h2><p className="muted tiny">Saldo provider diperiksa melalui endpoint cek-saldo lewat PHP relay pada {balance.observed_at ? new Date(balance.observed_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',timeZone:'Asia/Jakarta'}) : '—'}.</p></>
+        ? <><h2>{rupiah(Number(balance.balance))}</h2><p className="muted tiny">Saldo provider diperiksa melalui endpoint cek-saldo lewat PHP relay pada {balance.observed_at ? new Date(balance.observed_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) : '—'}.</p></>
         : <p className="muted tiny">{balance?.message || 'Saldo belum dapat dibaca.'}</p>}
     </div>
 
@@ -269,7 +269,7 @@ export default function DigiflazzPanel() {
       {!callbacks.length ? <p className="muted tiny">Belum ada callback masuk yang tercatat.</p> :
         <div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Ref / Jenis</th><th>HTTP</th><th>Hasil pemeriksaan</th></tr></thead><tbody>
           {visibleCallbacks.map((item: any) => <tr key={item.id}>
-            <td>{new Date(item.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',timeZone:'Asia/Jakarta'})}</td>
+            <td>{new Date(item.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})}</td>
             <td>{item.request_ref}</td>
             <td><b>{item.http_status}</b></td>
             <td style={{minWidth:240,maxWidth:420,whiteSpace:'normal',overflowWrap:'anywhere'}}>
@@ -289,7 +289,7 @@ export default function DigiflazzPanel() {
       {!logs.length ? <p className="muted tiny">Belum ada request API yang tercatat.</p> :
         <div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Ref ID</th><th>HTTP</th><th>Detail / alasan</th></tr></thead><tbody>
           {visibleLogs.map((item: any) => <tr key={item.id}>
-            <td>{new Date(item.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',timeZone:'Asia/Jakarta'})}</td>
+            <td>{new Date(item.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})}</td>
             <td>{item.request_ref}</td><td>{item.http_status}</td>
             <td style={{maxWidth:360,whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{logDisplay(String(item.response_body || ''))}</td>
           </tr>)}
