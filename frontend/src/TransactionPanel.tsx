@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import ConfirmDialog from './ConfirmDialog';
 
 type Props = { request: (path: string, options?: RequestInit) => Promise<any> };
@@ -77,7 +78,7 @@ export default function TransactionPanel({ request }: Props) {
   return <div className="panel">
     <div className="panel-head">
       <div><h3>Riwayat Transaksi</h3><p className="muted tiny">Detail status, nomor tujuan, SKU provider, harga modal, harga jual, dan pesan Digiflazz API.</p></div>
-      <button className="mini-action" onClick={() => refresh()} disabled={loading}>{loading ? 'Memuat…' : 'Muat ulang'}</button>
+      <button className="refresh-icon-button" type="button" onClick={() => refresh()} disabled={loading} title="Muat ulang transaksi" aria-label="Muat ulang transaksi"><RefreshCw size={17} className={loading ? 'refresh-icon-spinning' : ''}/></button>
     </div>
     <div className="form-grid">
       <label>Status transaksi<select value={status} onChange={e => setStatus(e.target.value)}><option value="">Semua status</option><option value="pending">Menunggu</option><option value="success">Berhasil</option><option value="failed">Gagal</option></select></label>
