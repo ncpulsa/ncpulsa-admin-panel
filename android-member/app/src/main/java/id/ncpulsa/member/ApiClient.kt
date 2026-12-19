@@ -60,6 +60,14 @@ object NcPulsaApi {
         return safeMessage.ifBlank { "Permintaan gagal (HTTP $httpCode)" }
     }
 
+    suspend fun authOtpOptionsForLogin(username: String, password: String) =
+        request("/api/member/auth/otp-options", "POST",
+            JSONObject().put("flow", "login").put("username", username).put("password", password))
+
+    suspend fun authOtpOptionsForRegister(phone: String, email: String) =
+        request("/api/member/auth/otp-options", "POST",
+            JSONObject().put("flow", "register").put("phone", phone).put("email", email))
+
     // OTP authentication endpoints. Legacy login/register methods remain available
     // until the complete OTP UI and Google flow are enabled in a coordinated APK release.
     suspend fun requestLoginOtp(username: String, password: String, channel: String = "email") =
