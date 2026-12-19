@@ -978,3 +978,63 @@ button:focus-visible,a:focus-visible{outline:3px solid #17a2b84a!important;outli
 .deposit-note-label{grid-column:1/-1;display:flex;flex-direction:column;gap:7px;color:#36576a;font-size:12px;font-weight:750}
 .deposit-note-label textarea{width:100%;min-height:82px;padding:11px 12px;border:1px solid #cfe0e7;border-radius:10px;background:#fbfdff;color:#173b50;font:inherit;font-weight:450;resize:vertical}
 .deposit-note-label textarea:focus{outline:2px solid #17a2b844;border-color:#17a2b8}
+
+
+/* NcPulsa global light-teal consistency and nested settings navigation */
+.product-modal{background:#fff!important;color:#173247!important;border:1px solid #dce8ef!important}
+.product-modal-head h3{color:#173b50!important}
+.product-modal-head p{color:#607b8a!important}
+.product-modal-form label{color:#36576a!important;font-weight:700!important}
+.product-modal-form input,.product-modal-form select{background:#f8fcfd!important;color:#173247!important;border:1px solid #cbdfe6!important}
+.product-modal-form input[readonly]{background:#edf5f7!important;color:#587181!important}
+.product-modal-form input:focus,.product-modal-form select:focus{outline:2px solid #17a2b844!important;border-color:#17a2b8!important}
+.product-modal-actions{background:#fff!important;border-top:1px solid #e7eff2!important}
+.product-modal-actions .secondary,.category-modal-actions .secondary{background:#eaf1f4!important;color:#36576a!important;border:1px solid #d2e0e6!important;border-radius:9px!important;padding:10px 16px!important}
+.product-modal-actions .primary,.category-modal-actions .primary{background:linear-gradient(110deg,#17a2b8,#0789a5)!important;color:#fff!important}
+.product-modal-backdrop,.category-modal-backdrop{padding:12px!important}
+.nav-parent{width:100%;display:flex;align-items:center;gap:11px;min-height:42px;padding:9px 12px;border:0;border-radius:10px;background:transparent;color:#e6f6f7;text-align:left;font:inherit;font-size:12px;font-weight:750;cursor:pointer}
+.nav-parent>span{flex:1}.nav-parent>svg:last-child{transition:transform .18s}.nav-parent>svg:last-child.expanded{transform:rotate(180deg)}
+.nav-parent:hover,.nav-parent.active{background:#ffffff1c;color:#fff}
+.nav-submenu{margin:3px 0 8px 13px;padding:4px 0 4px 10px;border-left:1px solid #ffffff45}
+.nav-item.nav-subitem{min-height:36px!important;margin:2px 0!important;padding:8px 10px 8px 12px!important;font-size:11px!important;border-radius:8px!important}
+.nav-item.nav-subitem.active{background:linear-gradient(100deg,#18b5c7,#0e98b1)!important;color:#fff!important}
+@media(max-width:900px){.nav-parent{min-height:44px}.nav-subitem{min-height:40px!important}}
+@media(max-width:560px){.product-modal-backdrop,.category-modal-backdrop{align-items:center!important;padding:10px!important}.product-modal{width:100%!important;max-height:calc(100dvh - 20px)!important;overflow:auto!important;padding:16px!important}.product-modal-head{position:sticky;top:-16px;z-index:2;background:#fff;padding:4px 0 12px}.product-modal-form{grid-template-columns:1fr!important;gap:11px!important}.product-modal-actions{position:sticky;bottom:-16px;z-index:2;display:flex!important;flex-direction:column-reverse!important;padding:12px 0 0!important;margin-top:14px!important}.product-modal-actions button{width:100%!important;min-height:46px!important}.product-modal-form label{font-size:12px!important}.product-modal-form input,.product-modal-form select{min-height:44px!important}}
+
+
+/* NcPulsa readability pass: strong contrast across all admin pages */
+:root{color-scheme:light}
+body,.app,.main,.content{background:#f3f8fa;color:#183247}
+.main{color:#183247}
+.page-heading h1,.panel h3,.panel h4,.panel-head h3,.stat strong,.nav-item span,.table-wrap td,.cs-ticket b,.cs-chat-head h3{color:#183247}
+.muted,.tiny,.breadcrumb,.page-heading .muted,.panel .muted,.cs-ticket small,.cs-chat-meta{color:#536b7b!important;opacity:1!important}
+label,.form-grid label,.deposit-note-label{color:#29475b!important;font-weight:650}
+input,select,textarea{background:#fff!important;color:#183247!important;border:1px solid #b8cbd4!important}
+input::placeholder,textarea::placeholder{color:#647b89!important;opacity:1!important}
+input:focus,select:focus,textarea:focus{border-color:#078fa7!important;box-shadow:0 0 0 3px #17a2b822!important;outline:none}
+button.primary,.primary{background:linear-gradient(110deg,#17a2b8,#087f99)!important;color:#fff!important;border:1px solid #087f99!important}
+button.secondary,.secondary,.mini-action{background:#e5f3f6!important;color:#14566a!important;border:1px solid #b8dce4!important}
+.panel,.stat,.cs-inbox,.cs-chat,.cs-ticket{background:#fff;color:#183247;border-color:#d5e3e9}
+.table-wrap th{background:#e8f4f7!important;color:#24485b!important}
+.table-wrap td{color:#29475b!important}
+.pill,.cs-status{opacity:1!important}
+
+
+/* NcPulsa business summary cards: vivid, flat surfaces and unobstructed text */
+.stat-grid>.stat{position:relative;isolation:isolate;overflow:hidden;box-shadow:0 5px 16px rgba(25,65,90,.08)!important;border:1px solid transparent!important}
+.stat-grid>.stat::before,.stat-grid>.stat::after{content:none!important;display:none!important}
+.stat-grid>.stat:nth-child(6n+1){background:#dff5ff!important;border-color:#a9dff1!important}
+.stat-grid>.stat:nth-child(6n+2){background:#e2f8ed!important;border-color:#b2e5c9!important}
+.stat-grid>.stat:nth-child(6n+3){background:#fff1d9!important;border-color:#f0d39a!important}
+.stat-grid>.stat:nth-child(6n+4){background:#f0e9ff!important;border-color:#d3c1f5!important}
+.stat-grid>.stat:nth-child(6n+5){background:#ffe8ed!important;border-color:#f2bdca!important}
+.stat-grid>.stat:nth-child(6n){background:#e3efff!important;border-color:#b9d0f5!important}
+.stat-grid>.stat .stat-top,.stat-grid>.stat strong,.stat-grid>.stat small{position:relative;z-index:1;color:#17384b!important;opacity:1!important;text-shadow:none!important}
+.stat-grid>.stat .stat-top{font-weight:750}
+.stat-grid>.stat strong{font-weight:850;letter-spacing:-.45px}
+.stat-grid>.stat small{font-weight:600}
+.stat-grid>.stat .stat-icon{width:30px;height:30px;border-radius:7px!important;background:rgba(255,255,255,.72)!important;color:#12647a!important;box-shadow:none!important}
+.stat-grid>.stat .stat-icon::before,.stat-grid>.stat .stat-icon::after{content:none!important;display:none!important}
+
+/* Mobile: hide fixed bottom shortcuts; keep the sidebar navigation. */
+@media(max-width:900px){.mobile-dock{display:none!important}.main{padding-bottom:0!important}.content{padding-bottom:24px!important}footer{margin-bottom:0!important}}

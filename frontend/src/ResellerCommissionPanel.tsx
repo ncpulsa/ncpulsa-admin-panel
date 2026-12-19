@@ -13,6 +13,7 @@ export default function ResellerCommissionPanel({ request }: Props) {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [amounts, setAmounts] = useState({ user: '0', agen: '0', reseller: '0' });
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   async function refresh() {
     setLoading(true); setError('');
@@ -45,6 +46,7 @@ export default function ResellerCommissionPanel({ request }: Props) {
         method: 'PUT', body: JSON.stringify(values)
       });
       setMessage('Nominal komisi tetap berhasil disimpan.');
+      setSettingsOpen(false);
       await refresh();
     } catch (e: any) { setError(e.message || 'Gagal menyimpan nominal komisi.'); }
     finally { setSaving(null); }
@@ -67,6 +69,8 @@ export default function ResellerCommissionPanel({ request }: Props) {
         </div>
         <button className="mini-action" onClick={refresh} disabled={loading}><RefreshCw size={14}/> Muat ulang</button>
       </div>
+      <div className="heading-actions" style={{justifyContent:"flex-end"}}><button className="primary" onClick={()=>setSettingsOpen(true)}>Ubah nominal komisi</button></div>
+      {settingsOpen&&<div className="confirm-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&saving!=="settings")setSettingsOpen(false);}}><section className="panel" role="dialog" aria-modal="true" aria-label="Ubah nominal komisi" style={{width:"min(560px,calc(100vw - 28px))",maxHeight:"88dvh",overflowY:"auto",margin:0,background:"#fff"}}><div className="panel-head"><h3>Ubah nominal komisi</h3><button className="mini-action" disabled={saving==="settings"} onClick={()=>setSettingsOpen(false)}>Tutup</button></div>
       <div className="table-wrap">
         <table>
           <thead><tr><th>Level penerima komisi</th><th>Nominal per transaksi sukses</th></tr></thead>
@@ -80,9 +84,10 @@ export default function ResellerCommissionPanel({ request }: Props) {
           </tbody>
         </table>
       </div>
-      <div className="heading-actions" style={{ marginTop: 12 }}>
-        <button className="primary" disabled={saving === 'settings'} onClick={saveAmounts}><Save size={14}/> {saving === 'settings' ? 'Menyimpan…' : 'Simpan nominal komisi'}</button>
-      </div>
+
+      <div className="heading-actions" style={{ marginTop: 12,justifyContent:"flex-end" }}>
+        <button className="mini-action" onClick={()=>setSettingsOpen(false)} disabled={saving==="settings"}>Batal</button><button className="primary" disabled={saving === "settings"} onClick={saveAmounts}><Save size={14}/> {saving === "settings" ? "Menyimpan…" : "Simpan nominal komisi"}</button>
+      </div></section></div>}
     </div>
     <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-head"><div><h3>Jaringan referral</h3><p className="muted tiny">Member User, Agen, atau Reseller yang memiliki downline referral.</p></div><span className="pill">{data?.resellers?.length || 0} member</span></div>
