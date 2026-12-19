@@ -1047,3 +1047,16 @@ button.secondary,.secondary,.mini-action{background:#e5f3f6!important;color:#145
 .sidebar .nav-submenu .nav-item.active,.sidebar .nav-submenu .nav-item.active span{color:#fff!important}
 .stat-grid>.stat,.stat-grid>.stat .stat-top,.stat-grid>.stat strong,.stat-grid>.stat small,.stat-grid>.stat *{color:#172b3a!important;text-shadow:none!important;opacity:1!important}
 .identity-verification-toggle,.identity-verification-toggle strong,.identity-verification-toggle small,.identity-verification-toggle span{color:#172b3a!important;opacity:1!important}
+
+
+/* Audit Log: force crisp white text on the dark history surface */
+.table-wrap.audit-history table,
+.table-wrap.audit-history table thead tr th,
+.table-wrap.audit-history table tbody tr td,
+.table-wrap.audit-history table tbody tr td *{
+  color:#ffffff!important;
+  opacity:1!important;
+  text-shadow:none!important;
+}
+.table-wrap.audit-history table tbody tr td{background:#111827!important}
+.table-wrap.audit-history table tbody tr:hover td{background:#1e293b!important}
