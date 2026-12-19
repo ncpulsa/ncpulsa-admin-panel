@@ -234,7 +234,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
       <button className="primary" disabled={balanceSaving || !balanceAmount || Number(balanceAmount) <= 0 || balanceReason.trim().length < 5} onClick={saveBalance}>{balanceSaving ? 'Memproses…' : balanceDirection === 'credit' ? 'Konfirmasi Tambah Saldo' : 'Konfirmasi Kurangi Saldo'}</button>
     </section></div>}
     {editing && (isCategory
-      ? <div className="panel" style={{ marginTop: 18 }}>
+      ? <div role="presentation" onMouseDown={event => { if(event.target===event.currentTarget&&!saving)setEditing(null); }} style={{position:'fixed',inset:0,zIndex:1300,display:'flex',alignItems:'center',justifyContent:'center',padding:16,background:'rgba(8,18,34,.68)',backdropFilter:'blur(3px)'}}><section className="panel" role="dialog" aria-modal="true" aria-label="Edit kategori" style={{width:'min(560px,calc(100vw - 32px))',maxHeight:'88dvh',overflowY:'auto',margin:0,background:'#fff'}}>
           <div className="panel-head"><h3>Edit Kategori</h3><button className="mini-action" onClick={() => setEditing(null)}>Tutup</button></div>
           <div className="form-grid">
             <label>Nama kategori<input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}/></label>
@@ -243,8 +243,8 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
             <label>Urutan<input type="number" min="0" value={form.sort_order} onChange={e => setForm({ ...form, sort_order: e.target.value })}/></label>
             {isSuperAdmin && <label>Status<select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>}
           </div>
-          <button className="primary" disabled={saving || !form.name.trim() || !form.slug.trim()} onClick={save}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button>
-        </div>
+          <div className="heading-actions" style={{justifyContent:'flex-end'}}><button className="mini-action" onClick={() => setEditing(null)} disabled={saving}>Batal</button><button className="primary" disabled={saving || !form.name.trim() || !form.slug.trim()} onClick={save}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button></div>
+        </section></div>
       : <div
           role="presentation"
           onMouseDown={event => { if (event.target === event.currentTarget && !saving) setEditing(null); }}
