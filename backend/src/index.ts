@@ -9,7 +9,7 @@ import identityVerificationAdminRoutes from './identity-verification-admin';
 import whatsappRoutes from './whatsapp';import googleDriveRoutes from './google-drive';
 import {refreshDigiflazzProductHealth} from './product-health';
 import {cleanupExpiredTransactionHistory} from './history-cleanup';
-import {normalizeCustomerServiceNumber,isApkCompatibleCustomerServiceNumber} from './customer-service-number';
+import {normalizeCustomerServiceNumber,isApkCompatibleCustomerServiceNumber} from './customer-service-number';\nimport {normalizeIndonesianMobilePhone} from './security';
 import { publicRoutes as accountDeletionPublicRoutes, adminRoutes as accountDeletionAdminRoutes } from './account-deletion';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 app.use('/api/*',cors({origin:(origin,c)=>isAllowedAppOrigin(origin,c.env.APP_ORIGIN,c.env.APP_ALLOWED_ORIGINS)?origin:'',credentials:true,allowMethods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowHeaders:['Content-Type','X-CSRF-Token' ,'X-Callback-Secret','X-Hub-Signature']}));
@@ -305,7 +305,21 @@ app.post('/api/users/demo-account',async c=>{
  await audit(c,'user.demo_account_created','user',id,{username,email,phone,wallet_balance:0,account_type:'read_only_demo'});
  return c.json({ok:true,created:true,username,email,phone,name,level:'user',wallet_balance:0,message:'Akun demo permanen berhasil dibuat. Akun hanya dapat melihat fitur dan tidak dapat bertransaksi.'},201);
 });
-app.patch('/api/users/:id',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),allowed=['name','email','phone','level','status'],sets=allowed.filter(k=>b[k]!==undefined);if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);if(b.name!==undefined&&(typeof b.name!=='string'||!b.name.trim()||b.name.trim().length>100))return c.json({error:'Nama member wajib diisi (maksimal 100 karakter)'},400);if(b.email!==undefined&&b.email!==null&&b.email!==''&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(b.email)))return c.json({error:'Format email tidak valid'},400);if(b.level!==undefined&&!['user','reseller','agen'].includes(b.level))return c.json({error:'Level member tidak valid'},400);if(b.status!==undefined&&!['active','inactive','blocked'].includes(b.status))return c.json({error:'Status member tidak valid'},400);const exists=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Member tidak ditemukan'},404);try{await c.env.DB.prepare(`UPDATE users SET ${sets.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...sets.map(k=>k==='name'?String(b[k]).trim():k==='email'?(b[k]||null):b[k]),new Date().toISOString(),id).run();}catch{return c.json({error:'Email sudah digunakan member lain'},409);}await audit(c,'user.update','user',id,{fields:sets});return c.json({ok:true});});
+app.patch('/api/users/:id',async c=>{
+ const id=c.req.param('id'),b=await c.req.json<any>(),allowed=['name','email','phone','level','status'],sets=allowed.filter(k=>b[k]!==undefined);
+ if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);
+ if(b.name!==undefined&&(typeof b.name!=='string'||!b.name.trim()||b.name.trim().length>100))return c.json({error:'Nama member wajib diisi (maksimal 100 karakter)'},400);
+ if(b.email!==undefined&&b.email!==null&&b.email!==''&&(String(b.email).length>190||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(b.email).trim())))return c.json({error:'Format email tidak valid'},400);
+ if(b.phone!==undefined){try{b.phone=normalizeIndonesianMobilePhone(b.phone);}catch(error){return c.json({error:error instanceof Error?error.message:'Nomor HP tidak valid'},400);}}
+ if(b.email!==undefined&&b.email!==null)b.email=String(b.email).trim().toLowerCase();
+ if(b.level!==undefined&&!['user','reseller','agen'].includes(b.level))return c.json({error:'Level member tidak valid'},400);
+ if(b.status!==undefined&&!['active','inactive','blocked'].includes(b.status))return c.json({error:'Status member tidak valid'},400);
+ const exists=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first();
+ if(!exists)return c.json({error:'Member tidak ditemukan'},404);
+ try{await c.env.DB.prepare(`UPDATE users SET ${sets.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...sets.map(k=>k==='name'?String(b[k]).trim():k==='email'?(b[k]||null):b[k]),new Date().toISOString(),id).run();}
+ catch{return c.json({error:'Username, nomor HP, atau email sudah digunakan member lain.'},409);}
+ await audit(c,'user.update','user',id,{fields:sets});return c.json({ok:true});
+});
 app.post('/api/users/:id/password',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),password=String(b.password||'');if(password.length<8||password.length>128)return c.json({error:'Password baru minimal 8 dan maksimal 128 karakter'},400);const exists=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Member tidak ditemukan'},404);const hash=await hashPassword(password);await c.env.DB.prepare('UPDATE users SET password_hash=?,updated_at=? WHERE id=?').bind(hash,new Date().toISOString(),id).run();await audit(c,'user.password_reset','user',id);return c.json({ok:true});});
 app.post('/api/users/:id/transaction-pin/unlock',async c=>{
  const actor=c.get('admin'),id=c.req.param('id');
