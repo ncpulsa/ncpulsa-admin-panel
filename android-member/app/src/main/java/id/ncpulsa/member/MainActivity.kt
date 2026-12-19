@@ -862,11 +862,11 @@ private fun AuthScreen(
     var authOtpMessage by remember { mutableStateOf("") }
     var authOtpCode by remember { mutableStateOf("") }
     var googleFirebaseToken by remember { mutableStateOf("") }
-    suspend fun refreshAuthOtpAvailability() {
+    suspend fun refreshAuthOtpAvailability(phoneValue: String, emailValue: String, usernameValue: String, passwordValue: String) {
         val options = when (authOtpFlow) {
-            "register" -> NcPulsaApi.authOtpOptionsForRegister(phone.trim(), email.trim())
+            "register" -> NcPulsaApi.authOtpOptionsForRegister(phoneValue.trim(), emailValue.trim())
             "google_login" -> NcPulsaApi.authOtpOptionsForGoogle(googleFirebaseToken)
-            else -> NcPulsaApi.authOtpOptionsForLogin(username.trim(), password)
+            else -> NcPulsaApi.authOtpOptionsForLogin(usernameValue.trim(), passwordValue)
         }
         authOtpWhatsappAvailable = options.optBoolean("whatsapp_enabled", false)
         authOtpEmailAvailable = options.optBoolean("email_enabled", false)
@@ -941,7 +941,7 @@ private fun AuthScreen(
                                             } else {
                                                 googleError = message
                                                 if (message.contains("WhatsApp", ignoreCase = true) || message.contains("saluran OTP", ignoreCase = true)) {
-                                                    try { refreshAuthOtpAvailability() } catch (_: Exception) { authOtpWhatsappAvailable = false }
+                                                    try { refreshAuthOtpAvailability(phone, email, username, password) } catch (_: Exception) { authOtpWhatsappAvailable = false }
                                                 }
                                             }
                                         } finally { authOtpBusy = false }
@@ -1234,7 +1234,7 @@ private fun AuthScreen(
                                 } catch (e: Exception) {
                                     authOtpMessage = e.message ?: "Gagal meminta kode OTP."
                                     if (authOtpMessage.contains("WhatsApp", ignoreCase = true) || authOtpMessage.contains("saluran OTP", ignoreCase = true)) {
-                                        try { refreshAuthOtpAvailability() } catch (_: Exception) { authOtpWhatsappAvailable = false }
+                                        try { refreshAuthOtpAvailability(phone, email, username, password) } catch (_: Exception) { authOtpWhatsappAvailable = false }
                                     }
                                 } finally { authOtpBusy = false }
                             }
@@ -1309,7 +1309,7 @@ private fun AuthScreen(
                                             } catch (e: Exception) {
                                                 authOtpMessage = e.message ?: "Gagal mengirim OTP WhatsApp."
                                                 if (authOtpMessage.contains("WhatsApp", ignoreCase = true) || authOtpMessage.contains("saluran OTP", ignoreCase = true)) {
-                                                    try { refreshAuthOtpAvailability() } catch (_: Exception) { authOtpWhatsappAvailable = false }
+                                                    try { refreshAuthOtpAvailability(phone, email, username, password) } catch (_: Exception) { authOtpWhatsappAvailable = false }
                                                 }
                                             } finally { authOtpBusy = false }
                                         }
