@@ -261,7 +261,7 @@ export default function DigiflazzPanel() {
       <p className="muted tiny">Daftar ini hanya menampilkan request yang benar-benar masuk ke endpoint webhook Worker, terpisah dari permintaan API keluar seperti Tes Ping.</p>
       {!callbacks.length ? <p className="muted tiny">Belum ada callback masuk yang tercatat.</p> :
         <div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Ref / Jenis</th><th>HTTP</th><th>Hasil pemeriksaan</th></tr></thead><tbody>
-          {callbacks.map((item: any) => <tr key={item.id}>
+          {visibleCallbacks.map((item: any) => <tr key={item.id}>
             <td>{new Date(item.created_at).toLocaleString('id-ID')}</td>
             <td>{item.request_ref}</td>
             <td><b>{item.http_status}</b></td>
@@ -281,7 +281,7 @@ export default function DigiflazzPanel() {
       <b>Riwayat request API terbaru</b>
       {!logs.length ? <p className="muted tiny">Belum ada request API yang tercatat.</p> :
         <div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Ref ID</th><th>HTTP</th><th>Detail / alasan</th></tr></thead><tbody>
-          {logs.slice(0, 20).map((item: any) => <tr key={item.id}>
+          {visibleLogs.map((item: any) => <tr key={item.id}>
             <td>{new Date(item.created_at).toLocaleString('id-ID')}</td>
             <td>{item.request_ref}</td><td>{item.http_status}</td>
             <td style={{maxWidth:360,whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{logDisplay(String(item.response_body || ''))}</td>
