@@ -42,7 +42,7 @@ export function classifyProviderResponse(status: number, body: unknown): Provide
 
 export function isSafeProviderQueryTemplate(template: string): boolean {
   // API credentials must never appear in URLs, where intermediaries may log them.
-  return !/\\{\\{\\s*token\\s*\\}\\}/i.test(template);
+  return !/\{\{\s*token\s*\}\}/i.test(template);
 }
 
 export function renderProviderQueryTemplate(template: string, values: { phone: string; otp: string; message: string; token: string }): string {
