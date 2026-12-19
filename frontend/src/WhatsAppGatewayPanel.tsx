@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ConfirmDialog from './ConfirmDialog';
 import { MessageCircle, RefreshCw, Unplug, Save, Wifi, ShieldCheck } from 'lucide-react';
 
 type Props = { request: (path: string, opts?: RequestInit) => Promise<any> };
@@ -11,6 +12,7 @@ export default function WhatsAppGatewayPanel({ request }: Props) {
   const [qr, setQr] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
   async function loadConfig() {
     try {
@@ -95,7 +97,6 @@ export default function WhatsAppGatewayPanel({ request }: Props) {
   }
 
   async function disconnect() {
-    if (!window.confirm('Putuskan WhatsApp yang tertaut?')) return;
     setBusy(true);
     try {
       await request('/api/whatsapp/disconnect', { method: 'POST', body: '{}' });
@@ -162,7 +163,7 @@ export default function WhatsAppGatewayPanel({ request }: Props) {
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
           {connected
-            ? <button className="secondary" disabled={busy} onClick={disconnect}><Unplug size={16} /> Putuskan WhatsApp</button>
+            ? <button className="secondary" disabled={busy} onClick={() => setConfirmDisconnect(true)}><Unplug size={16} /> Putuskan WhatsApp</button>
             : <button className="primary" disabled={busy} onClick={connect}>Hubungkan WhatsApp</button>}
           <button className="secondary" disabled={busy} onClick={refreshStatus}><RefreshCw size={16} /> Perbarui Status</button>
         </div>
@@ -170,6 +171,7 @@ export default function WhatsAppGatewayPanel({ request }: Props) {
 
       <div className="alert" style={{ marginTop: 16 }}>Pindai QR melalui WhatsApp → Perangkat tertaut → Tautkan perangkat. Jangan bagikan QR atau Secret kepada siapa pun.</div>
       {message && <p className="muted" role="status">{message}</p>}
+      <ConfirmDialog open={confirmDisconnect} title="Putuskan WhatsApp?" message="Sesi WhatsApp Gateway akan diputus. Untuk menggunakannya kembali, Anda perlu menghubungkan ulang perangkat melalui QR." confirmLabel="Putuskan WhatsApp" danger busy={busy} onCancel={() => setConfirmDisconnect(false)} onConfirm={() => { setConfirmDisconnect(false); void disconnect(); }} />
     </div>
   );
 }
