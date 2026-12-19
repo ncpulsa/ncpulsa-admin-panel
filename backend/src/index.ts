@@ -637,6 +637,21 @@ app.get('/api/support/tickets',async c=>{
 });
 app.post('/api/support/tickets/:id/reply',async c=>{const b=await c.req.json<any>(),msg=String(b.message||'').trim();if(msg.length<1||msg.length>5000)return c.json({error:'Pesan wajib 1-5000 karakter'},400);const ticket=await c.env.DB.prepare('SELECT id,user_id,status FROM support_tickets WHERE id=?').bind(c.req.param('id')).first<any>();if(!ticket)return c.json({error:'Tiket tidak ditemukan'},404);if(ticket.status==='closed'||ticket.status==='resolved')return c.json({error:'Percakapan sudah selesai. Buat chat baru untuk melanjutkan.'},409);const id=crypto.randomUUID(),now=new Date().toISOString();await c.env.DB.batch([c.env.DB.prepare('INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,\"admin\",?,?,?)').bind(id,c.req.param('id'),c.get('admin').id,msg,now),c.env.DB.prepare('UPDATE support_tickets SET status=\"processing\",updated_at=? WHERE id=? AND status NOT IN (\"closed\",\"resolved\")').bind(now,c.req.param('id'))]);await audit(c,'support.reply','ticket',c.req.param('id'));try{await notifyMember(c.env,ticket.user_id,'Balasan Admin NcPulsa',msg.slice(0,180),{event:'support_reply',ticket_id:c.req.param('id'),sender_type:'admin'});}catch(error){console.error('SUPPORT_REPLY_PUSH_ERROR',error instanceof Error?error.message:String(error));}return c.json({id},201);});
 app.post('/api/support/tickets/:id/resolve',async c=>{const id=c.req.param('id');const ticket=await c.env.DB.prepare('SELECT id,status FROM support_tickets WHERE id=?').bind(id).first<any>();if(!ticket)return c.json({error:'Percakapan tidak ditemukan.'},404);if(ticket.status==='resolved')return c.json({ok:true,status:'resolved',already_resolved:true});if(ticket.status==='closed')return c.json({error:'Percakapan sudah ditutup.'},409);const now=new Date().toISOString();await c.env.DB.prepare("UPDATE support_tickets SET status='resolved',updated_at=? WHERE id=? AND status NOT IN ('closed','resolved')").bind(now,id).run();await audit(c,'support.resolve','ticket',id,{messages_preserved:true,conversation_preserved:true});return c.json({ok:true,status:'resolved',messages_preserved:true,conversation_preserved:true});});
+app.delete('/api/support/tickets/:id/permanent-delete',async c=>{
+ if(c.get('admin')?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat menghapus percakapan secara permanen.'},403);
+ const id=c.req.param('id');
+ const body=await c.req.json<any>().catch(()=>({}));
+ if(body.confirmation!=='HAPUS PERMANEN')return c.json({error:'Konfirmasi penghapusan tidak valid.'},400);
+ const ticket=await c.env.DB.prepare('SELECT id,subject,status FROM support_tickets WHERE id=?').bind(id).first<any>();
+ if(!ticket)return c.json({error:'Percakapan tidak ditemukan.'},404);
+ const messageCount=await c.env.DB.prepare('SELECT COUNT(*) total FROM support_messages WHERE ticket_id=?').bind(id).first<any>();
+ await c.env.DB.batch([
+  c.env.DB.prepare('DELETE FROM support_messages WHERE ticket_id=?').bind(id),
+  c.env.DB.prepare('DELETE FROM support_tickets WHERE id=?').bind(id)
+ ]);
+ await audit(c,'support.permanent_delete','ticket',id,{subject:String(ticket.subject||''),status:String(ticket.status||''),messages_deleted:Number(messageCount?.total||0)});
+ return c.json({ok:true,deleted:true,messages_deleted:Number(messageCount?.total||0)});
+});
 app.get('/api/support/tickets/:id/messages',async c=>{const rows=await c.env.DB.prepare('SELECT id,sender_type,sender_id,message,attachment_key,created_at FROM support_messages WHERE ticket_id=? ORDER BY created_at ASC').bind(c.req.param('id')).all();return c.json({items:rows.results});});
 app.get('/api/audit',async c=>{const limit=Math.min(200,Math.max(1,Number(c.req.query('limit')||50)));const rows=await c.env.DB.prepare('SELECT l.id,l.action,l.entity,l.entity_id,l.details,l.ip,l.created_at,a.username admin FROM admin_logs l LEFT JOIN admins a ON a.id=l.admin_id ORDER BY l.created_at DESC LIMIT ?').bind(limit).all();return c.json({items:rows.results});});
 // Strict POST callback: secret is mandatory; callbacks are deduplicated and state changes are conditional.
