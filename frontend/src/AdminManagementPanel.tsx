@@ -187,7 +187,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
   return <div className="panel">
     <div className="panel-head">
       <div><h3>{isCategory ? 'Manajemen Kategori' : 'Manajemen Member'}</h3><p className="muted tiny">{isCategory ? 'Edit kategori dan atur ketersediaannya untuk seluruh member. Kontrol status hanya tersedia untuk Super Admin.' : 'Kelola profil, status akun, password, serta PIN transaksi member. Reset PIN dan buka kunci hanya tersedia untuk Super Admin.'}</p></div>
-      <button className="mini-action" onClick={refresh} disabled={loading}>Muat ulang</button>
+      <button className="refresh-icon-button" type="button" onClick={refresh} disabled={loading} title="Muat ulang data manajemen" aria-label="Muat ulang data manajemen"><RefreshCw size={17}/></button>
     </div>
     <div className="heading-actions" style={{ margin: '12px 0', flexWrap: 'wrap' }}>
       <input placeholder={isCategory ? 'Cari kategori…' : 'Cari username, nama, email, nomor HP…'} value={query} onChange={e => setQuery(e.target.value)} />
