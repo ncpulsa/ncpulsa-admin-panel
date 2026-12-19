@@ -41,6 +41,21 @@ export function validHeaderName(value: string): boolean {
 export function validHeaderValue(value: string): boolean {
   return value.length <= 2048 && !/[\r\n\0]/.test(value);
 }
+function normalizeCustomHeaders(value: unknown): Record<string, string> | null {
+  if (value === undefined || value === null) return {};
+  if (typeof value !== 'object' || Array.isArray(value)) return null;
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (entries.length > 20) return null;
+  const result: Record<string, string> = {};
+  for (const [name, raw] of entries) {
+    // Credentials must use the encrypted provider token field, never a plaintext custom header.
+    if (!validHeaderName(name) || /authorization|api[-_]?key|token|secret|credential|cookie/i.test(name)) return null;
+    const headerValue = String(raw);
+    if (!validHeaderValue(headerValue)) return null;
+    result[name] = headerValue;
+  }
+  return result;
+}
 
 type Provider = { id:string; provider_name:string; provider_type:string; api_url:string; method:string; token_encrypted:string; enabled:number; priority:number; config_json?:string };
 function normalizePhone(value: unknown): string {
@@ -73,12 +88,12 @@ export async function sendWhatsAppOtp(env: Env, phone: string, otp: string, purp
         endpoint = String(provider.api_url || '');
         method = String(provider.method || 'POST').toUpperCase();
         if (!isSafeProviderUrl(endpoint, env.WHATSAPP_OTP_ALLOWED_HOSTS || '') || !['GET','POST'].includes(method)) throw new Error('GENERIC_PROVIDER_URL_INVALID');
-        const safeHeaders = config.headers && typeof config.headers === 'object' ? config.headers : {};
+        const safeHeaders = normalizeCustomHeaders(config.headers) || {};
         for (const [key,value] of Object.entries(safeHeaders)) {
           if (!validHeaderName(key)) continue;
           const renderedHeader = String(value).replaceAll('{{token}}',token).replaceAll('{{phone}}',target).replaceAll('{{otp}}',otp).replaceAll('{{message}}',text);
           if (!validHeaderValue(renderedHeader)) throw new Error('GENERIC_PROVIDER_HEADER_INVALID');
-          headers[key] = renderedHeader;
+          if (!/authorization|api[-_]?key|token|secret|credential|cookie/i.test(key)) headers[key] = renderedHeader;
         }
         if (config.auth_header) {
           const authName = String(config.auth_header);
@@ -149,7 +164,7 @@ adminRoutes.get('/providers', async c => {
       auth_header: String(config.auth_header || 'Authorization'),
       auth_prefix: String(config.auth_prefix || ''),
       content_type: String(config.content_type || 'application/json'),
-      headers: config.headers && typeof config.headers === 'object' && !Array.isArray(config.headers) ? config.headers : {},
+      headers: normalizeCustomHeaders(config.headers) || {},
       body_template: String(config.body_template || '{\"phone\":\"{{phone}}\",\"message\":\"{{message}}\"}'),
       query_template: String(config.query_template || 'phone={{phone}}&message={{message}}')
     }};
@@ -171,12 +186,14 @@ adminRoutes.post('/providers', async c => {
     try { if(!isSafeProviderUrl(endpoint,c.env.WHATSAPP_OTP_ALLOWED_HOSTS || '')||!['GET','POST'].includes(method)) throw new Error(); }
     catch { return c.json({error:'URL wajib HTTPS publik yang valid dan metode GET atau POST.'},400); }
   }
+  const customHeaders = normalizeCustomHeaders(body.headers);
+  if (type === 'generic_http' && !customHeaders) return c.json({error:'Header tambahan tidak valid. Simpan token hanya pada kolom Token / API key.'},400);
   const id=crypto.randomUUID(),now=new Date().toISOString(),encrypted=await encryptSecret(token,c.env.SESSION_SECRET);
   const config = type === 'generic_http' ? {
     auth_header:String(body.auth_header||'Authorization').slice(0,64),
     auth_prefix:String(body.auth_prefix||'').slice(0,80),
     content_type:String(body.content_type||'application/json').slice(0,100),
-    headers:body.headers&&typeof body.headers==='object'?body.headers:{},
+    headers:customHeaders || {},
     body_template:String(body.body_template||'{"phone":"{{phone}}","message":"{{message}}"}').slice(0,4000),
     query_template:String(body.query_template||'phone={{phone}}&message={{message}}').slice(0,2000)
   } : {};
@@ -202,11 +219,15 @@ adminRoutes.patch('/providers/:id', async c => {
   }
   let config: Record<string, any> = {};
   try { config = JSON.parse(current.config_json || '{}'); } catch { config = {}; }
+  if (current.provider_type === 'generic_http' && body.headers !== undefined) {
+    const customHeaders = normalizeCustomHeaders(body.headers);
+    if (!customHeaders) return c.json({error:'Header tambahan tidak valid. Simpan token hanya pada kolom Token / API key.'},400);
+    config.headers = customHeaders;
+  }
   if (current.provider_type === 'generic_http') {
     if (body.auth_header !== undefined) config.auth_header = String(body.auth_header).slice(0,64);
     if (body.auth_prefix !== undefined) config.auth_prefix = String(body.auth_prefix).slice(0,80);
     if (body.content_type !== undefined) config.content_type = String(body.content_type).slice(0,100);
-    if (body.headers !== undefined && body.headers && typeof body.headers === 'object' && !Array.isArray(body.headers)) config.headers = body.headers;
     if (body.body_template !== undefined) config.body_template = String(body.body_template).slice(0,4000);
     if (body.query_template !== undefined) config.query_template = String(body.query_template).slice(0,2000);
   }
