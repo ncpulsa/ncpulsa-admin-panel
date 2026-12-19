@@ -1,7 +1,7 @@
 {
   "name": "@ncpulsa/frontend",
   "private": true,
-  "version": "1.1.45",
+  "version": "1.1.46",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
@@ -19,4 +19,4 @@
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5"
   }
-}
+}\n
