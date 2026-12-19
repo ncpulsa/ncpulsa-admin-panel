@@ -40,6 +40,11 @@ export function classifyProviderResponse(status: number, body: unknown): Provide
   return 'ambiguous';
 }
 
+export function isSafeProviderQueryTemplate(template: string): boolean {
+  // API credentials must never appear in URLs, where intermediaries may log them.
+  return !/\\{\\{\\s*token\\s*\\}\\}/i.test(template);
+}
+
 export function renderProviderQueryTemplate(template: string, values: { phone: string; otp: string; message: string; token: string }): string {
   return template
     .replaceAll('{{phone}}', encodeURIComponent(values.phone))
@@ -116,8 +121,10 @@ export async function sendWhatsAppOtp(env: Env, phone: string, otp: string, purp
           headers[authName] = authValue;
         }
         if (method === 'GET') {
+          const queryTemplate = String(config.query_template || 'phone={{phone}}&message={{message}}');
+          if (!isSafeProviderQueryTemplate(queryTemplate)) throw new Error('GENERIC_PROVIDER_GET_TOKEN_IN_QUERY_FORBIDDEN');
           const query = renderProviderQueryTemplate(
-            String(config.query_template || 'phone={{phone}}&message={{message}}'),
+            queryTemplate,
             { phone: target, otp, message: text, token }
           );
           const suffix = query.replace(/^\?/,'');
@@ -205,6 +212,9 @@ adminRoutes.post('/providers', async c => {
     body_template:String(body.body_template||'{"phone":"{{phone}}","message":"{{message}}"}').slice(0,4000),
     query_template:String(body.query_template||'phone={{phone}}&message={{message}}').slice(0,2000)
   } : {};
+  if (type === 'generic_http' && method === 'GET' && !isSafeProviderQueryTemplate(String(config.query_template || ''))) {
+    return c.json({error:'Metode GET tidak boleh menempatkan token/API key pada URL. Gunakan header autentikasi.'},400);
+  }
   await c.env.DB.prepare('INSERT INTO whatsapp_otp_providers(id,provider_name,provider_type,api_url,method,token_encrypted,enabled,priority,created_at,updated_at,config_json) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
     .bind(id,name,type,endpoint,method,encrypted,body.enabled===false?0:1,Math.max(1,Math.min(999,Number(body.priority)||100)),now,now,JSON.stringify(config)).run();
   await audit(c,'whatsapp.otp_provider_added','whatsapp_otp_provider',id,{provider:type,name});
@@ -238,6 +248,9 @@ adminRoutes.patch('/providers/:id', async c => {
     if (body.content_type !== undefined) config.content_type = String(body.content_type).slice(0,100);
     if (body.body_template !== undefined) config.body_template = String(body.body_template).slice(0,4000);
     if (body.query_template !== undefined) config.query_template = String(body.query_template).slice(0,2000);
+  }
+  if (current.provider_type === 'generic_http' && method === 'GET' && !isSafeProviderQueryTemplate(String(config.query_template || ''))) {
+    return c.json({error:'Metode GET tidak boleh menempatkan token/API key pada URL. Gunakan header autentikasi.'},400);
   }
   const encrypted = token ? await encryptSecret(token,c.env.SESSION_SECRET) : current.token_encrypted;
   const name = body.provider_name === undefined ? current.provider_name : String(body.provider_name).trim().slice(0,60);
