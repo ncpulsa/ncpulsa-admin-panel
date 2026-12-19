@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ConfirmDialog from './ConfirmDialog';
 import { HardDrive, Link2, RefreshCw, Save, ShieldCheck, Unplug } from 'lucide-react';
 
 type Props = { request: (path: string, opts?: RequestInit) => Promise<any> };
@@ -11,6 +12,7 @@ export default function GoogleDriveSettingsPanel({ request }: Props) {
   const [clientSecret, setClientSecret] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
   async function load() {
     try {
@@ -58,7 +60,6 @@ export default function GoogleDriveSettingsPanel({ request }: Props) {
   }
 
   async function disconnect() {
-    if (!window.confirm('Lepaskan akun Google Drive dari NcPulsa? File yang sudah ada di Google Drive tidak akan dihapus.')) return;
     setBusy(true);
     try {
       const result = await request('/api/drive/disconnect', { method: 'POST', body: '{}' });
@@ -107,7 +108,7 @@ export default function GoogleDriveSettingsPanel({ request }: Props) {
           <Link2 size={16} /> Hubungkan Akun Google
         </a>
         <button className="secondary" disabled={busy || !ready} onClick={refresh}><RefreshCw size={16} /> Periksa Koneksi</button>
-        {connected && <button className="secondary" disabled={busy} onClick={disconnect}><Unplug size={16} /> Lepaskan Akun</button>}
+        {connected && <button className="secondary" disabled={busy} onClick={() => setConfirmDisconnect(true)}><Unplug size={16} /> Lepaskan Akun</button>}
       </div>
 
       <div className="quote" style={{ marginTop: 16 }}>
@@ -122,6 +123,7 @@ export default function GoogleDriveSettingsPanel({ request }: Props) {
         <small>{status.google_email ? 'Akun: ' + status.google_email + ' · ' : ''}{status.message || 'Simpan kredensial lalu hubungkan akun Google.'}</small>
       </div>}
       {message && <p className="muted" role="status">{message}</p>}
+      <ConfirmDialog open={confirmDisconnect} title="Lepaskan Google Drive?" message="Akun Google Drive akan dilepaskan dari NcPulsa. File yang sudah tersimpan di Google Drive tidak akan dihapus." confirmLabel="Lepaskan Akun" danger busy={busy} onCancel={() => setConfirmDisconnect(false)} onConfirm={() => { setConfirmDisconnect(false); void disconnect(); }} />
     </div>
   );
 }

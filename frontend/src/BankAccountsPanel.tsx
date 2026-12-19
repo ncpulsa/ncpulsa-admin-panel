@@ -11,7 +11,9 @@ export default function BankAccountsPanel({request}:Props) {
   const [editing,setEditing]=useState<string|null>(null);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
-  async function load(){const x=await request('/api/bank-accounts');setItems(x.items||[]);}
+  const [page,setPage]=useState(1);
+  const pageSize=10,totalPages=Math.max(1,Math.ceil(items.length/pageSize)),visibleItems=items.slice((page-1)*pageSize,page*pageSize);
+  async function load(){const x=await request('/api/bank-accounts');setItems(x.items||[]);setPage(1);}
   useEffect(()=>{load().catch(e=>setMessage(e.message));},[]);
   function reset(){setForm({bank_name:'',account_number:'',account_name:''});setEditing(null);}
   async function save(e:FormEvent){e.preventDefault();setBusy(true);setMessage('');try{
@@ -38,10 +40,11 @@ export default function BankAccountsPanel({request}:Props) {
     <section className="panel">
       <div className="panel-head"><h3>Daftar rekening</h3><span className="pill">{items.filter(x=>x.is_active).length} AKTIF</span></div>
       {!items.length?<p className="muted">Belum ada rekening. Tambahkan rekening resmi NcPulsa di atas.</p>:<div style={{display:'grid',gap:10}}>
-        {items.map(row=><div key={row.id} style={{border:'1px solid #e2e8f0',borderRadius:12,padding:14,display:'flex',gap:12,alignItems:'center',justifyContent:'space-between',flexWrap:'wrap'}}>
+        {visibleItems.map(row=><div key={row.id} style={{border:'1px solid #e2e8f0',borderRadius:12,padding:14,display:'flex',gap:12,alignItems:'center',justifyContent:'space-between',flexWrap:'wrap'}}>
           <div><b>{row.bank_name}</b><div style={{fontSize:18,fontWeight:700,letterSpacing:'.04em',margin:'4px 0'}}>{row.account_number}</div><div className="muted">{row.account_name}</div><span className={row.is_active?'pill':'pill warn'}>{row.is_active?'AKTIF':'NONAKTIF'}</span></div>
           <div style={{display:'flex',gap:8}}><button className="mini-action" disabled={busy} onClick={()=>edit(row)}>Ubah</button><button className="mini-action" disabled={busy} onClick={()=>toggle(row)}>{row.is_active?<ToggleRight size={15}/>:<ToggleLeft size={15}/>} {row.is_active?'Nonaktifkan':'Aktifkan'}</button></div>
         </div>)}
+        <div className="pagination"><span className="muted tiny">Menampilkan {items.length?((page-1)*pageSize+1):0}–{Math.min(page*pageSize,items.length)} dari {items.length} rekening</span><div className="heading-actions"><button className="mini-action" disabled={page<=1} onClick={()=>setPage(p=>Math.max(1,p-1))}>Sebelumnya</button><span className="muted tiny">Halaman {page} / {totalPages}</span><button className="mini-action" disabled={page>=totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>Berikutnya</button></div></div>
       </div>}
     </section>
   </div>;

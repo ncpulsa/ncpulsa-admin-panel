@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import ConfirmDialog from './ConfirmDialog';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
 async function request(path: string, options: RequestInit = {}) {
@@ -20,6 +21,8 @@ async function request(path: string, options: RequestInit = {}) {
 }
 const rupiah = (value: unknown) => 'Rp ' + Number(value || 0).toLocaleString('id-ID');
 
+type PendingConfirm = { title: string; message: string; confirmLabel: string; danger?: boolean; onConfirm: () => void };
+
 type Product = {
   id: string; provider_sku?: string; name: string; category_id: string; brand?: string;
   cost_price: number; selling_price: number; effective_selling_price?: number; effective_margin?: number; pricing_mode: string; status: string;
@@ -39,11 +42,12 @@ export default function ProductPanel() {
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 20;
+  const pageSize = 10;
   const [statusFilter, setStatusFilter] = useState('all');
   const [availabilityFilter, setAvailabilityFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [message, setMessage] = useState('');
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [summary, setSummary] = useState<any>(null);
   const [editing, setEditing] = useState<Product | null>(null);
   const [editForm, setEditForm] = useState({ name: '', brand: '', cost_price: '', selling_price: '', pricing_mode: 'automatic', status: 'active', requires_identity_verification: false });
@@ -93,7 +97,7 @@ export default function ProductPanel() {
   const pageProducts = visible.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const rangeStart = visible.length ? (currentPage - 1) * pageSize + 1 : 0;
   const rangeEnd = Math.min(currentPage * pageSize, visible.length);
-  useEffect(() => { setCurrentPage(1); }, [query, statusFilter, typeFilter, categoryFilter]);
+  useEffect(() => { setCurrentPage(1); }, [query, statusFilter, availabilityFilter, typeFilter, categoryFilter]);
   useEffect(() => { if (currentPage > pageCount) setCurrentPage(pageCount); }, [currentPage, pageCount]);
   const activeCount = products.filter(p => p.status === 'active').length;
   const healthCount = (status: string) => products.filter(p => (p.availability_status || 'tidak_diketahui') === status).length;
@@ -121,9 +125,17 @@ export default function ProductPanel() {
     } catch (e: any) { setMessage(e.message); }
     finally { setSaving(false); }
   }
-  async function toggleProductStatus(product: Product) {
+  function toggleProductStatus(product: Product) {
     const next = product.status === 'active' ? 'inactive' : 'active';
-    if (!window.confirm((next === 'active' ? 'Aktifkan' : 'Nonaktifkan') + ' produk ' + product.name + '?')) return;
+    setPendingConfirm({
+      title: next === 'active' ? 'Aktifkan produk' : 'Nonaktifkan produk',
+      message: (next === 'active' ? 'Aktifkan ' : 'Nonaktifkan ') + 'produk "' + product.name + '"?',
+      confirmLabel: next === 'active' ? 'Aktifkan' : 'Nonaktifkan',
+      danger: next === 'inactive',
+      onConfirm: () => { void applyProductStatus(product, next); }
+    });
+  }
+  async function applyProductStatus(product: Product, next: string) {
     try {
       await request('/api/products/' + encodeURIComponent(product.id), {
         method: 'PATCH', body: JSON.stringify({ status: next })
@@ -133,9 +145,17 @@ export default function ProductPanel() {
     } catch (e: any) { setMessage(e.message); }
   }
 
-  async function setAllProductStatus(status: 'active' | 'inactive') {
+  function setAllProductStatus(status: 'active' | 'inactive') {
     const label = status === 'active' ? 'mengaktifkan' : 'menonaktifkan';
-    if (!window.confirm('Yakin ' + label + ' SEMUA produk yang tersedia dari Digiflazz dan produk manual?')) return;
+    setPendingConfirm({
+      title: status === 'active' ? 'Aktifkan semua produk' : 'Nonaktifkan semua produk',
+      message: 'Yakin ' + label + ' SEMUA produk yang tersedia dari Digiflazz dan produk manual?',
+      confirmLabel: status === 'active' ? 'Aktifkan semua' : 'Nonaktifkan semua',
+      danger: status === 'inactive',
+      onConfirm: () => { void applyAllProductStatus(status); }
+    });
+  }
+  async function applyAllProductStatus(status: 'active' | 'inactive') {
     setBulkBusy(true); setMessage('');
     try {
       const result = await request('/api/products/bulk-status', { method: 'PATCH', body: JSON.stringify({ status }) });
@@ -145,8 +165,16 @@ export default function ProductPanel() {
     finally { setBulkBusy(false); }
   }
 
-  async function deleteProduct(product: Product) {
-    if (!window.confirm('Hapus produk "' + product.name + '" secara permanen? Produk yang masih memiliki transaksi atau inquiry pascabayar akan dipertahankan.')) return;
+  function deleteProduct(product: Product) {
+    setPendingConfirm({
+      title: 'Hapus produk',
+      message: 'Hapus produk "' + product.name + '" secara permanen? Produk yang masih memiliki transaksi atau inquiry pascabayar akan dipertahankan.',
+      confirmLabel: 'Hapus produk',
+      danger: true,
+      onConfirm: () => { void applyDeleteProduct(product); }
+    });
+  }
+  async function applyDeleteProduct(product: Product) {
     setBulkBusy(true); setMessage('');
     try {
       await request('/api/products/' + encodeURIComponent(product.id), { method: 'DELETE' });
@@ -155,8 +183,16 @@ export default function ProductPanel() {
     finally { setBulkBusy(false); }
   }
 
-  async function deleteAllProducts() {
-    if (!window.confirm('PERINGATAN: Hapus SEMUA produk dari database panel? Produk yang memiliki riwayat transaksi atau inquiry pascabayar akan dipertahankan agar histori tetap aman. Tindakan ini tidak dapat dibatalkan.')) return;
+  function deleteAllProducts() {
+    setPendingConfirm({
+      title: 'Hapus semua produk',
+      message: 'PERINGATAN: Hapus SEMUA produk dari database panel? Produk yang memiliki riwayat transaksi atau inquiry pascabayar akan dipertahankan agar histori tetap aman. Tindakan ini tidak dapat dibatalkan.',
+      confirmLabel: 'Hapus semua produk',
+      danger: true,
+      onConfirm: () => { void applyDeleteAllProducts(); }
+    });
+  }
+  async function applyDeleteAllProducts() {
     setBulkBusy(true); setMessage('');
     try {
       const result = await request('/api/products', { method: 'DELETE' });
@@ -166,12 +202,19 @@ export default function ProductPanel() {
     finally { setBulkBusy(false); }
   }
 
-  async function syncCatalog() {
+  function syncCatalog() {
     if (!configured) {
       setMessage('Kredensial katalog Production belum disimpan. Buka Pengaturan Provider untuk mengisinya terlebih dahulu.');
       return;
     }
-    if (!window.confirm('Sinkronkan katalog Production sekarang? Hanya daftar produk dan harga modal yang diperbarui. Tidak ada transaksi pembelian dan tidak ada pemotongan saldo.')) return;
+    setPendingConfirm({
+      title: 'Sinkronkan katalog Production',
+      message: 'Sinkronkan katalog Production sekarang? Hanya daftar produk dan harga modal yang diperbarui. Tidak ada transaksi pembelian dan tidak ada pemotongan saldo.',
+      confirmLabel: 'Sinkronkan katalog',
+      onConfirm: () => { void applySyncCatalog(); }
+    });
+  }
+  async function applySyncCatalog() {
     setSyncing(true); setMessage('Mengambil katalog Production…'); setSummary(null);
     try {
       const result = await request('/api/provider/catalog/sync', { method: 'POST', body: '{}' });
@@ -281,5 +324,19 @@ export default function ProductPanel() {
         <div className="product-modal-actions"><button className="secondary" disabled={saving} onClick={() => setEditing(null)}>Batal</button><button className="primary" disabled={saving || !editForm.name.trim()} onClick={saveEdit}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button></div>
       </section>
     </div>, document.body)}
+    <ConfirmDialog
+      open={!!pendingConfirm}
+      title={pendingConfirm?.title || ''}
+      message={pendingConfirm?.message || ''}
+      confirmLabel={pendingConfirm?.confirmLabel || 'Konfirmasi'}
+      danger={pendingConfirm?.danger}
+      busy={bulkBusy || syncing}
+      onCancel={() => setPendingConfirm(null)}
+      onConfirm={() => {
+        const action = pendingConfirm?.onConfirm;
+        action?.();
+        setPendingConfirm(null);
+      }}
+    />
   </div>;
 }
