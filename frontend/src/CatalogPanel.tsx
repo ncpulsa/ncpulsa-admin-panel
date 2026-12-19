@@ -82,7 +82,7 @@ export default function CatalogPanel() {
     </div>
     <div className="heading-actions">
       <button className="primary" disabled={!loaded || saving || !username.trim() || (!configured && !apiKey.trim())} onClick={save}>{saving ? 'Menyimpan…' : 'Simpan API Katalog'}</button>
-      <button className="primary" disabled={!loaded || !configured || saving || syncing} onClick={sync}>{syncing ? 'Mengimpor katalog…' : 'Impor / Sinkronkan Produk'}</button>
+      <button className="primary" disabled={!loaded || !configured || saving || syncing} onClick={sync}>{syncing ? 'Mengimpor katalog…' : 'Sinkron Produk'}</button>
     </div>
     {message && <p className="muted tiny">{message}</p>}
     {summary && <div className="secret-help">
