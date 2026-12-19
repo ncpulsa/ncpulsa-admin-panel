@@ -322,6 +322,150 @@ function duplicateMemberIdentifierMessage(error: unknown): string {
   return 'Username, nomor HP, atau email sudah terdaftar. Periksa kembali data akun Anda.';
 }
 
+type MemberAuthOtpPayload = {
+  flow: 'login' | 'register';
+  identifier: string;
+  payload_json: string;
+  code_hash: string;
+  expires_at: string;
+  created_at: string;
+};
+function authOtpDigest(id: string, otp: string, secret: string): Promise<ArrayBuffer> {
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(id + ':' + otp + ':' + secret));
+}
+async function deliverMemberAuthOtp(env: Env, member: Member, channel: string, otp: string, purpose: string): Promise<string> {
+  const channels = await memberOtpChannels(env, member);
+  if (channel === 'whatsapp') {
+    if (!channels.whatsapp) throw new Error('AUTH_OTP_CHANNEL_UNAVAILABLE');
+    try {
+      await sendWhatsAppOtp(env, String(member.phone || ''), otp, purpose);
+      return 'whatsapp';
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      if (reason === 'WHATSAPP_OTP_DELIVERY_UNCERTAIN') throw error;
+      if (!channels.email) throw new Error('AUTH_OTP_DELIVERY_FAILED');
+      // Email fallback is safe only after WhatsApp providers definitively reject.
+      await sendMail(env, String(member.email || '').trim().toLowerCase(), 'Kode OTP NcPulsa',
+        'Kode OTP Anda: ' + otp + '. Berlaku 10 menit, maksimal 5 percobaan, dan hanya dapat digunakan satu kali. Jangan berikan kode ini kepada siapa pun.');
+      return 'email';
+    }
+  }
+  if (channel !== 'email' || !channels.email) throw new Error('AUTH_OTP_CHANNEL_UNAVAILABLE');
+  await sendMail(env, String(member.email || '').trim().toLowerCase(), 'Kode OTP NcPulsa',
+    'Kode OTP Anda: ' + otp + '. Berlaku 10 menit, maksimal 5 percobaan, dan hanya dapat digunakan satu kali. Jangan berikan kode ini kepada siapa pun.');
+  return 'email';
+}
+async function createMemberAuthOtp(c: Context<{ Bindings: Env }>, flow: 'login'|'register', identifier: string, payload: Record<string, unknown>, member: Member, channel: string) {
+  const now = new Date(), nowIso = now.toISOString(), since = new Date(now.getTime()-60*60*1000).toISOString();
+  const rateKey = 'member-auth-otp:' + flow + ':' + identifier.toLowerCase();
+  const rate = await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>?').bind(rateKey,since).first<any>();
+  if (Number(rate?.n||0)>=5) return c.json({error:'Terlalu banyak permintaan OTP. Coba lagi satu jam.'},429);
+  await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,0,?)').bind(rateKey,nowIso).run();
+  const otp = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6,'0');
+  const id=crypto.randomUUID(), expires=new Date(now.getTime()+10*60*1000).toISOString();
+  const digest=await authOtpDigest(id,otp,c.env.SESSION_SECRET);
+  const hash=pinHex(new Uint8Array(digest));
+  // New requests invalidate prior unused challenges for the same flow and identifier.
+  await c.env.DB.prepare('UPDATE member_auth_otp_challenges SET used_at=? WHERE flow=? AND identifier=? AND used_at IS NULL')
+    .bind(nowIso,flow,identifier.toLowerCase()).run();
+  await c.env.DB.prepare('INSERT INTO member_auth_otp_challenges(id,flow,identifier,payload_json,code_hash,expires_at,attempts,used_at,created_at) VALUES(?,?,?,?,?,?,0,NULL,?)')
+    .bind(id,flow,identifier.toLowerCase(),JSON.stringify(payload),hash,expires,nowIso).run();
+  try {
+    const delivered=await deliverMemberAuthOtp(c.env,member,channel,otp,flow==='login'?'login akun':'pendaftaran akun');
+    c.header('Cache-Control','no-store, max-age=0');
+    return c.json({ok:true,challenge_id:id,delivery:delivered,expires_in:600,attempts_remaining:5,message:'Kode OTP telah dikirim.'});
+  } catch(error) {
+    await c.env.DB.prepare('UPDATE member_auth_otp_challenges SET used_at=? WHERE id=? AND used_at IS NULL').bind(new Date().toISOString(),id).run();
+    const reason=error instanceof Error?error.message:'unknown';
+    console.error('MEMBER_AUTH_OTP_DELIVERY_FAILED',reason);
+    return c.json({error:reason==='WHATSAPP_OTP_DELIVERY_UNCERTAIN'?'Status pengiriman WhatsApp belum dapat dipastikan. Jangan meminta pengiriman ulang dulu; periksa pesan masuk.':'OTP belum dapat dikirim melalui saluran yang dipilih.'},503);
+  }
+}
+routes.post('/auth/login/request-otp', async c => {
+  const body=await c.req.json().catch(()=>({})) as Record<string,unknown>;
+  const who=String(body.username||'').trim(), password=String(body.password||''), channel=String(body.channel||'email').toLowerCase();
+  if(!who||!password) return c.json({error:'Username/nomor HP/email dan password wajib diisi.'},400);
+  const row=await c.env.DB.prepare('SELECT id,username,name,phone,email,level,status,password_hash,is_demo FROM users WHERE username=? OR phone=? OR email=? COLLATE NOCASE')
+    .bind(who,who,who.toLowerCase()).first<any>();
+  const valid=!!row&&row.status==='active'&&!!row.password_hash&&await verifyPassword(password,row.password_hash);
+  if(!valid) return c.json({error:'Akun atau password salah.'},401);
+  const member=row as Member;
+  const channels=await memberOtpChannels(c.env,member);
+  if(channel==='whatsapp'&&!channels.whatsapp) return c.json({error:'OTP WhatsApp tidak tersedia untuk akun ini.',refresh_channels:true},409);
+  if(channel==='email'&&!channels.email) return c.json({error:'Email akun belum tersedia. Hubungi Customer Service.'},409);
+  if(!['email','whatsapp'].includes(channel)) return c.json({error:'Saluran OTP tidak valid.'},400);
+  return createMemberAuthOtp(c,'login',member.id,{member_id:member.id},member,channel);
+});
+routes.post('/auth/login/verify-otp', async c => {
+  const body=await c.req.json().catch(()=>({})) as Record<string,unknown>;
+  const id=String(body.challenge_id||''),otp=String(body.otp||'').trim();
+  if(!id||!/^\d{6}$/.test(otp)) return c.json({error:'Kode OTP tidak valid.'},400);
+  const now=new Date().toISOString();
+  const row=await c.env.DB.prepare("SELECT id,identifier,payload_json,code_hash,expires_at,attempts FROM member_auth_otp_challenges WHERE id=? AND flow='login' AND used_at IS NULL")
+    .bind(id).first<any>();
+  if(!row||row.expires_at<=now||Number(row.attempts||0)>=5) return c.json({error:'Kode OTP salah atau kedaluwarsa. Minta kode baru.'},400);
+  const digest=await authOtpDigest(id,otp,c.env.SESSION_SECRET),supplied=pinHex(new Uint8Array(digest)),expected=String(row.code_hash);
+  let diff=supplied.length^expected.length;for(let i=0;i<Math.min(supplied.length,expected.length);i++)diff|=supplied.charCodeAt(i)^expected.charCodeAt(i);
+  if(diff!==0){await c.env.DB.prepare('UPDATE member_auth_otp_challenges SET attempts=attempts+1,used_at=CASE WHEN attempts+1>=5 THEN ? ELSE used_at END WHERE id=? AND used_at IS NULL AND attempts<5').bind(now,id).run();return c.json({error:'Kode OTP salah atau kedaluwarsa.'},400);}
+  const consumed=await c.env.DB.prepare("UPDATE member_auth_otp_challenges SET used_at=? WHERE id=? AND flow='login' AND code_hash=? AND used_at IS NULL AND expires_at>? AND attempts<5")
+    .bind(now,id,supplied,now).run();
+  if(Number(consumed.meta?.changes||0)!==1)return c.json({error:'Kode OTP sudah digunakan atau kedaluwarsa.'},409);
+  let payload:Record<string,unknown>={};try{payload=JSON.parse(String(row.payload_json||'{}'));}catch{return c.json({error:'Permintaan OTP tidak valid.'},400);}
+  const member=await c.env.DB.prepare("SELECT id,username,name,phone,email,level,status,is_demo FROM users WHERE id=? AND status='active'")
+    .bind(String(payload.member_id||'')).first<Member>();
+  if(!member)return c.json({error:'Akun tidak ditemukan atau tidak aktif.'},403);
+  const token=await createSession(c.env,member.id,'member');
+  try{await notifyMember(c.env,member.id,'Login berhasil','Anda berhasil masuk ke akun NcPulsa.',{event:'login'});}catch(error){console.error('MEMBER_LOGIN_NOTIFICATION_ERROR',error instanceof Error?error.message:String(error));}
+  return c.json({token,member:safeMember(member)});
+});
+routes.post('/auth/register/request-otp', async c => {
+  const body=await c.req.json().catch(()=>({})) as Record<string,unknown>;
+  const username=String(body.username||'').trim(),name=String(body.name||'').trim(),email=String(body.email||'').trim().toLowerCase(),password=String(body.password||''),referralCode=String(body.referral_code||'').trim(),channel=String(body.channel||'email').toLowerCase();
+  let phone='';try{phone=normalizeIndonesianMobilePhone(body.phone);}catch(error){return c.json({error:error instanceof Error?error.message:'Nomor HP tidak valid.'},400);}
+  if(!/^[A-Za-z0-9_.-]{3,40}$/.test(username))return c.json({error:'Username harus 3-40 karakter dan hanya berisi huruf, angka, titik, garis bawah, atau strip.'},400);
+  if(name.length<2||name.length>100)return c.json({error:'Nama wajib 2-100 karakter.'},400);
+  if(!email||email.length>190||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return c.json({error:'Email wajib diisi dengan alamat email yang valid.'},400);
+  if(password.length<8||password.length>128)return c.json({error:'Password minimal 8 karakter.'},400);
+  if(!['email','whatsapp'].includes(channel))return c.json({error:'Saluran OTP tidak valid.'},400);
+  const duplicate=await c.env.DB.prepare('SELECT id FROM users WHERE username=? OR phone=? OR email=? COLLATE NOCASE').bind(username,phone,email).first<any>();
+  if(duplicate)return c.json({error:'Username, nomor HP, atau email sudah terdaftar. Periksa kembali data akun Anda.'},409);
+  let uplineId:string|null=null;
+  if(referralCode){if(!/^\d{6}$/.test(referralCode))return c.json({error:'Kode referral harus terdiri dari 6 angka.'},400);const referrer=await c.env.DB.prepare("SELECT id FROM users WHERE referral_code=? AND status='active'").bind(referralCode).first<{id:string}>();if(!referrer)return c.json({error:'Kode referral tidak ditemukan atau akun pengundang tidak aktif.'},400);uplineId=referrer.id;}
+  const tempMember:Member={id:'pending:'+email,username,name,phone,email,level:'user',status:'active'};
+  const channels=await memberOtpChannels(c.env,tempMember);
+  if(channel==='whatsapp'&&!channels.whatsapp)return c.json({error:'OTP WhatsApp tidak tersedia. Pilih email.',refresh_channels:true},409);
+  if(channel==='email'&&!channels.email)return c.json({error:'Email belum valid.'},400);
+  const passwordHash=await hashPassword(password);
+  const payload={username,name,phone,email,password_hash:passwordHash,upline_id:uplineId,referral_code:referralCode};
+  return createMemberAuthOtp(c,'register',email,payload,tempMember,channel);
+});
+routes.post('/auth/register/verify-otp', async c => {
+  const body=await c.req.json().catch(()=>({})) as Record<string,unknown>;
+  const id=String(body.challenge_id||''),otp=String(body.otp||'').trim();
+  if(!id||!/^\d{6}$/.test(otp))return c.json({error:'Kode OTP tidak valid.'},400);
+  const now=new Date().toISOString();
+  const row=await c.env.DB.prepare("SELECT id,payload_json,code_hash,expires_at,attempts FROM member_auth_otp_challenges WHERE id=? AND flow='register' AND used_at IS NULL").bind(id).first<any>();
+  if(!row||row.expires_at<=now||Number(row.attempts||0)>=5)return c.json({error:'Kode OTP salah atau kedaluwarsa. Minta kode baru.'},400);
+  const digest=await authOtpDigest(id,otp,c.env.SESSION_SECRET),supplied=pinHex(new Uint8Array(digest)),expected=String(row.code_hash);
+  let diff=supplied.length^expected.length;for(let i=0;i<Math.min(supplied.length,expected.length);i++)diff|=supplied.charCodeAt(i)^expected.charCodeAt(i);
+  if(diff!==0){await c.env.DB.prepare('UPDATE member_auth_otp_challenges SET attempts=attempts+1,used_at=CASE WHEN attempts+1>=5 THEN ? ELSE used_at END WHERE id=? AND used_at IS NULL AND attempts<5').bind(now,id).run();return c.json({error:'Kode OTP salah atau kedaluwarsa.'},400);}
+  let payload:Record<string,unknown>;try{payload=JSON.parse(String(row.payload_json||'{}'));}catch{return c.json({error:'Data pendaftaran tidak valid.'},400);}
+  const consumed=await c.env.DB.prepare("UPDATE member_auth_otp_challenges SET used_at=? WHERE id=? AND flow='register' AND code_hash=? AND used_at IS NULL AND expires_at>? AND attempts<5").bind(now,id,supplied,now).run();
+  if(Number(consumed.meta?.changes||0)!==1)return c.json({error:'Kode OTP sudah digunakan atau kedaluwarsa.'},409);
+  const username=String(payload.username||''),name=String(payload.name||''),phone=String(payload.phone||''),email=String(payload.email||''),passwordHash=String(payload.password_hash||''),uplineId=payload.upline_id?String(payload.upline_id):null;
+  if(!username||!name||!phone||!email||!passwordHash)return c.json({error:'Data pendaftaran tidak lengkap.'},400);
+  const idUser=crypto.randomUUID(),walletId=crypto.randomUUID();
+  try{
+    await c.env.DB.batch([
+      c.env.DB.prepare('INSERT INTO users(id,username,email,phone,name,password_hash,level,status,upline_id,created_at,updated_at) VALUES(?,?,?,?,?,?,\"user\",\"active\",?,?,?)').bind(idUser,username,email,phone,name,passwordHash,uplineId,now,now),
+      c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,0,?)').bind(walletId,idUser,now)
+    ]);
+  }catch(error){return c.json({error:duplicateMemberIdentifierMessage(error)},409);}
+  const token=await createSession(c.env,idUser,'member');
+  const member:Member={id:idUser,username,name,phone,email,level:'user',status:'active'};
+  return c.json({token,member:safeMember(member)},201);
+});
+
 routes.post('/auth/register', async c => {
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const username = String(body.username || '').trim();
