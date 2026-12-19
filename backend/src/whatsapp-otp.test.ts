@@ -38,3 +38,23 @@ describe('WhatsApp generic provider header guard', () => {
     expect(validHeaderValue('x'.repeat(2049))).toBe(false);
   });
 });
+
+describe('WhatsApp generic provider query template', () => {
+  it('substitutes and URL-encodes phone, OTP, message, and token', async () => {
+    const { renderProviderQueryTemplate } = await import('./whatsapp-otp');
+    const rendered = renderProviderQueryTemplate(
+      'to={{phone}}&text={{message}}&code={{otp}}&key={{token}}',
+      { phone: '628123456789', otp: '123456', message: 'Kode OTP: 123456 & aman', token: 'secret+token' }
+    );
+    expect(rendered).toBe('to=628123456789&text=Kode%20OTP%3A%20123456%20%26%20aman&code=123456&key=secret%2Btoken');
+  });
+
+  it('does not leave supported placeholders unresolved', async () => {
+    const { renderProviderQueryTemplate } = await import('./whatsapp-otp');
+    const rendered = renderProviderQueryTemplate(
+      'phone={{phone}}&otp={{otp}}&message={{message}}&token={{token}}',
+      { phone: '628123456789', otp: '654321', message: 'Pesan', token: 'api-key' }
+    );
+    expect(rendered).not.toMatch(/\\{\\{(?:phone|otp|message|token)\\}\\}/);
+  });
+});
