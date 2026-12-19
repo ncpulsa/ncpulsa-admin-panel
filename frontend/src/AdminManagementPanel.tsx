@@ -8,6 +8,8 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<Row | null>(null);
@@ -37,7 +39,10 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
   }
   useEffect(() => { refresh(); }, [kind]);
 
-  const visible = rows.filter(row => JSON.stringify(row).toLowerCase().includes(query.toLowerCase()));
+  const filtered = rows.filter(row => JSON.stringify(row).toLowerCase().includes(query.toLowerCase()));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  useEffect(() => { setCurrentPage(1); }, [query, kind]);
   function openEdit(row: Row) {
     setEditing(row);
     setForm(isCategory
@@ -155,7 +160,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
     </div>
     <div className="heading-actions" style={{ margin: '12px 0', flexWrap: 'wrap' }}>
       <input placeholder={isCategory ? 'Cari kategori…' : 'Cari username, nama, email, nomor HP…'} value={query} onChange={e => setQuery(e.target.value)} />
-      <span className="pill">{rows.length} data</span>
+      <span className="pill">{filtered.length.toLocaleString('id-ID')} data</span>
     </div>
     {message && <div className="alert">{message}</div>}
     {loading ? <div className="center">Memuat data…</div> : !visible.length ? <div className="empty">Data tidak ditemukan.</div> :
@@ -182,6 +187,14 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
         </>}
         </div></td>
       </tr>)}</tbody></table></div>}
+    <div className="heading-actions" style={{justifyContent:'space-between',marginTop:14,flexWrap:'wrap'}}>
+      <span className="muted tiny">Menampilkan {filtered.length ? ((currentPage-1)*pageSize+1).toLocaleString('id-ID') : 0}–{Math.min(currentPage*pageSize,filtered.length).toLocaleString('id-ID')} dari {filtered.length.toLocaleString('id-ID')} data</span>
+      <div className="heading-actions" style={{gap:8}}>
+        <button className="mini-action" disabled={currentPage<=1} onClick={()=>setCurrentPage(p=>Math.max(1,p-1))}>Sebelumnya</button>
+        <span className="pill">Halaman {currentPage} / {totalPages}</span>
+        <button className="mini-action" disabled={currentPage>=totalPages} onClick={()=>setCurrentPage(p=>Math.min(totalPages,p+1))}>Berikutnya</button>
+      </div>
+    </div>
     {balanceTarget && <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-head"><div><h3>{balanceDirection === 'credit' ? 'Tambah Saldo Member' : 'Kurangi Saldo Member'}</h3><p className="muted tiny">Member: <b>@{balanceTarget.username}</b> · {balanceTarget.email || balanceTarget.phone || balanceTarget.name}</p></div><button className="mini-action" onClick={() => setBalanceTarget(null)}>Tutup</button></div>
       <p className="muted tiny">Saldo saat ini: <b>{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(balanceTarget.balance || 0))}</b></p>
