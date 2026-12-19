@@ -10,7 +10,7 @@ const FONNTE_URL = 'https://api.fonnte.com/send';
 // Generic providers are fail-closed: hostname must be explicitly allowlisted
 // by the deployment operator. DNS resolution is managed by Workers; DNS rebinding
 // still requires infrastructure-level egress controls and is not claimed as solved.
-function isSafeProviderUrl(value: string, allowedHosts: string): boolean {
+export function isSafeProviderUrl(value: string, allowedHosts: string): boolean {
   try {
     const u = new URL(value);
     if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443')) return false;
@@ -26,11 +26,11 @@ function isSafeProviderUrl(value: string, allowedHosts: string): boolean {
     return allowed.includes(host);
   } catch { return false; }
 }
-function validHeaderName(value: string): boolean {
+export function validHeaderName(value: string): boolean {
   return /^[A-Za-z0-9-]{1,64}$/.test(value) &&
     !/^(host|content-length|connection|transfer-encoding|proxy-authorization|proxy-connection|te|trailer|upgrade|cookie|set-cookie)$/i.test(value);
 }
-function validHeaderValue(value: string): boolean {
+export function validHeaderValue(value: string): boolean {
   return value.length <= 2048 && !/[\r\n\0]/.test(value);
 }
 
