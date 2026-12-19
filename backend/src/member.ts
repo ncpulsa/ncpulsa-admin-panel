@@ -591,7 +591,7 @@ async function allowMemberGoogleOtpRequest(c: any): Promise<boolean> {
   const ip = c.req.header('CF-Connecting-IP') || 'unknown';
   const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
   const key = 'member-google-otp-ip:' + ip;
-  const rate = await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>?').bind(key, since).first<any>();
+  const rate = await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>?').bind(key, since).first() as { n?: number } | null;
   if (Number(rate?.n || 0) >= 10) return false;
   await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,0,?)').bind(key, new Date().toISOString()).run();
   return true;
