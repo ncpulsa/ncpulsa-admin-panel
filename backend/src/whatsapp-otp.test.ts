@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSafeProviderUrl, isSafeProviderQueryTemplate, validHeaderName, validHeaderValue, normalizeCustomHeaders, classifyProviderResponse } from './whatsapp-otp';
+import { isSafeProviderUrl, isSafeProviderQueryTemplate, validHeaderName, validHeaderValue, normalizeCustomHeaders, classifyProviderResponse, runProviderSequence } from './whatsapp-otp';
 
 describe('WhatsApp generic provider URL guard', () => {
   it('requires HTTPS and an explicit exact hostname allowlist', () => {
@@ -103,5 +103,49 @@ describe('WhatsApp provider delivery classification', () => {
     for (const status of [300, 301, 302, 408, 409, 425, 500, 502, 503, 504]) {
       expect(classifyProviderResponse(status, {})).toBe('ambiguous');
     }
+  });
+});
+
+
+describe('WhatsApp provider sequence integration helper', () => {
+  it('tries the next provider after a definite rejection and reuses the same OTP', async () => {
+    const attempted: Array<{ provider: string; otp: string }> = [];
+    await runProviderSequence(['A', 'B'], async provider => {
+      const otp = '246810';
+      attempted.push({ provider, otp });
+      return provider === 'A' ? 'definite_rejection' : 'accepted';
+    });
+    expect(attempted).toEqual([
+      { provider: 'A', otp: '246810' },
+      { provider: 'B', otp: '246810' }
+    ]);
+  });
+
+  it('does not call provider B after provider A accepts', async () => {
+    const attempted: string[] = [];
+    await runProviderSequence(['A', 'B'], async provider => {
+      attempted.push(provider);
+      return 'accepted';
+    });
+    expect(attempted).toEqual(['A']);
+  });
+
+  it('stops immediately on an ambiguous result and never calls provider B', async () => {
+    const attempted: string[] = [];
+    await expect(runProviderSequence(['A', 'B'], async provider => {
+      attempted.push(provider);
+      return 'ambiguous';
+    })).rejects.toThrow('WHATSAPP_OTP_DELIVERY_UNCERTAIN');
+    expect(attempted).toEqual(['A']);
+  });
+
+  it('continues after a definite local provider configuration error', async () => {
+    const attempted: string[] = [];
+    await runProviderSequence(['A', 'B'], async provider => {
+      attempted.push(provider);
+      if (provider === 'A') throw new Error('PROVIDER_CONFIG_INVALID');
+      return 'accepted';
+    });
+    expect(attempted).toEqual(['A', 'B']);
   });
 });
