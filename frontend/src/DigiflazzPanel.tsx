@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import ConfirmDialog from './ConfirmDialog';
 import { RefreshCw } from 'lucide-react';
-import { RefreshCw } from 'lucide-react';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
 async function request(path: string, options: RequestInit = {}) {
@@ -209,17 +208,12 @@ export default function DigiflazzPanel() {
     ['ID webhook terdaftar', providerStatus?.checks?.webhookId]
   ];
   return <section className="panel provider-settings" style={{ marginTop: 24 }}>
-    <h3>Jalur Transaksi · Digiflazz Buyer API Production</h3>
-    <p className="muted">Seluruh request Buyer API Production—katalog, cek saldo, transaksi prabayar, inquiry dan pembayaran pascabayar—dikirim melalui PHP relay NcPulsa. Webhook status masuk langsung ke Cloudflare Worker.</p>
-
     <div className="secret-help">
       <div className="panel-head">
-        <b>Kontrol Mode Production</b>
-        <span className={productionEnabled ? 'pill' : 'pill warn'}>{productionEnabled ? 'PRODUCTION AKTIF' : 'PRODUCTION NONAKTIF'}</span>
+        <b>Mode Production</b>
+        <span className={productionEnabled ? 'pill success' : 'pill error'}>{productionEnabled ? 'Mode Production Aktif' : 'Mode Production Nonaktif'}</span>
       </div>
-      <p className="muted tiny">Pengaturan ini mengontrol transaksi pembelian sungguhan dari aplikasi member. Mode katalog LIVE dan 557 data produk tidak dihapus atau dinonaktifkan saat Production dimatikan.</p>
       <div className="panel-head">
-        <b>{productionEnabled ? 'Transaksi Production sedang dibuka' : 'Transaksi Production sedang dikunci'}</b>
         <button className={productionEnabled ? 'mini-action reject' : 'mini-action approve'}
           disabled={switchLoading || (!productionEnabled && !providerStatus?.connectionReady)}
           onClick={() => setProductionMode(!productionEnabled)}>
