@@ -195,7 +195,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
       <span className="pill">{filtered.length.toLocaleString('id-ID')} data</span>
     </div>
     {message && <div className="alert">{message}</div>}
-    {loading ? <div className="center">Memuat data…</div> : !visible.length ? <div className="empty">Data tidak ditemukan.</div> :
+    {loading ? <div className="center" role="status" aria-label="Memuat data"><span className="loading-spinner" /></div> : !visible.length ? <div className="empty">Data tidak ditemukan.</div> :
       <div className="table-wrap"><table><thead><tr>
         {isCategory ? <><th>Nama kategori</th><th>Slug</th><th>Ikon</th><th>Urutan</th></> : <><th>Username</th><th>Nama</th><th>Email / HP</th><th>Level</th></>}
         {!isCategory && <><th>Saldo</th><th>PIN Transaksi</th></>}<th>Status</th><th>Aksi</th>
