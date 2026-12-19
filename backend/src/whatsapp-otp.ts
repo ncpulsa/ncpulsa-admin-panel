@@ -7,6 +7,23 @@ adminRoutes.use('*', auth);
 const isSuperAdmin = (c: any) => c.get('admin')?.role === 'Super Admin';
 const FONNTE_URL = 'https://api.fonnte.com/send';
 
+// Host-level SSRF guard. IPv6 literals are intentionally rejected; endpoints
+// must use a DNS hostname. DNS resolution/rebinding protection remains a gate.
+function isSafeProviderUrl(value: string): boolean {
+  try {
+    const u = new URL(value);
+    if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443')) return false;
+    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+    if (!host || host.includes(':')) return false;
+    if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') ||
+        host.endsWith('.internal') || host.endsWith('.lan') || host === 'metadata' ||
+        host === 'metadata.google.internal' || host === 'instance-data.ec2.internal') return false;
+    if (/^(?:0x[0-9a-f]+|[0-9]+)$/i.test(host) || /^\d+(?:\.\d+){1,3}$/.test(host)) return false;
+    if (!/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(host)) return false;
+    return true;
+  } catch { return false; }
+}
+
 type Provider = { id:string; provider_name:string; provider_type:string; api_url:string; method:string; token_encrypted:string; enabled:number; priority:number; config_json?:string };
 function normalizePhone(value: unknown): string {
   const digits = String(value || '').replace(/\D/g, '');
@@ -37,8 +54,7 @@ export async function sendWhatsAppOtp(env: Env, phone: string, otp: string, purp
         const config = JSON.parse(provider.config_json || '{}') as Record<string, any>;
         endpoint = String(provider.api_url || '');
         method = String(provider.method || 'POST').toUpperCase();
-        const parsed = new URL(endpoint);
-        if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.hostname === 'localhost' || parsed.hostname.endsWith('.localhost') || parsed.hostname.endsWith('.local') || /^\d{1,3}(\.\d{1,3}){3}$/.test(parsed.hostname) || !['GET','POST'].includes(method)) throw new Error('GENERIC_PROVIDER_URL_INVALID');
+        if (!isSafeProviderUrl(endpoint) || !['GET','POST'].includes(method)) throw new Error('GENERIC_PROVIDER_URL_INVALID');
         const safeHeaders = config.headers && typeof config.headers === 'object' ? config.headers : {};
         for (const [key,value] of Object.entries(safeHeaders)) {
           if (!/^[A-Za-z0-9-]{1,64}$/.test(key) || /^(host|content-length|connection|transfer-encoding)$/i.test(key)) continue;
@@ -109,7 +125,7 @@ adminRoutes.post('/providers', async c => {
   if (type !== 'fonnte' && type !== 'generic_http') return c.json({error:'Jenis provider tidak didukung.'},400);
   if (type === 'fonnte' && (endpoint !== FONNTE_URL || method !== 'POST')) return c.json({error:'Konfigurasi Fonnte harus menggunakan endpoint resmi dan POST.'},400);
   if (type === 'generic_http') {
-    try { const u=new URL(endpoint); if(u.protocol!=='https:'||u.username||u.password||u.hostname==='localhost'||u.hostname.endsWith('.localhost')||u.hostname.endsWith('.local')||/^\d{1,3}(\.\d{1,3}){3}$/.test(u.hostname)||!['GET','POST'].includes(method)) throw new Error(); }
+    try { if(!isSafeProviderUrl(endpoint)||!['GET','POST'].includes(method)) throw new Error(); }
     catch { return c.json({error:'URL wajib HTTPS publik yang valid dan metode GET atau POST.'},400); }
   }
   const id=crypto.randomUUID(),now=new Date().toISOString(),encrypted=await encryptSecret(token,c.env.SESSION_SECRET);
@@ -138,8 +154,7 @@ adminRoutes.patch('/providers/:id', async c => {
   if (current.provider_type === 'fonnte' && (endpoint !== FONNTE_URL || method !== 'POST')) return c.json({error:'Konfigurasi Fonnte harus menggunakan endpoint resmi dan POST.'},400);
   if (current.provider_type === 'generic_http') {
     try {
-      const u = new URL(endpoint);
-      if (u.protocol !== 'https:' || u.username || u.password || u.hostname === 'localhost' || u.hostname.endsWith('.localhost') || u.hostname.endsWith('.local') || /^\d{1,3}(\.\d{1,3}){3}$/.test(u.hostname) || !['GET','POST'].includes(method)) throw new Error();
+      if (!isSafeProviderUrl(endpoint) || !['GET','POST'].includes(method)) throw new Error();
     } catch { return c.json({error:'URL wajib HTTPS publik yang valid dan metode GET atau POST.'},400); }
   }
   let config: Record<string, any> = {};
