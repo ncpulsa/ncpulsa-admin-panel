@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import './CustomerServicePanel.css';
-import {ArrowLeft,Search,Send,CheckCheck,MessageCircle,Trash2} from 'lucide-react';
+import {ArrowLeft,Search,Send,CheckCheck,MessageCircle,CheckCircle2} from 'lucide-react';
 
 type Ticket={id:string;user_id:string;subject:string;status:string;created_at:string;updated_at:string;username:string;name:string;phone:string|null;email:string|null;last_message?:string;last_message_at?:string};
 type Message={id:string;sender_type:string;sender_id:string;message:string;created_at:string};
@@ -59,16 +59,18 @@ export default function CustomerServicePanel({request}:Props){
   const el=messagesRef.current;
   if(el&&shouldStickToBottom.current)el.scrollTop=el.scrollHeight;
  },[messages,selected?.id]);
- async function closeTicket(){
-  if(!selected||busy)return;
+ async function resolveTicket(){
+  if(!selected||busy||selected.status==='resolved'||selected.status==='closed')return;
   const ticket=selected;
-  if(!window.confirm('Tutup dan hapus permanen percakapan ini beserta seluruh pesannya? Tindakan ini tidak dapat dibatalkan.'))return;
+  if(!window.confirm('Selesaikan percakapan ini? Riwayat chat dan seluruh pesan akan tetap tersimpan.'))return;
   setBusy(true);setError('');
   try{
-   await request('/api/support/tickets/'+encodeURIComponent(ticket.id)+'/close',{method:'POST'});
-   setSelected(null);setMessages([]);setDraft('');setMobileChatOpen(false);
+   await request('/api/support/tickets/'+encodeURIComponent(ticket.id)+'/resolve',{method:'POST'});
+   setSelected({...ticket,status:'resolved'});
+   setTickets(current=>current.map(item=>item.id===ticket.id?{...item,status:'resolved'}:item));
    await loadTickets();
-  }catch(e:any){setError(e.message||'Percakapan gagal dihapus');}
+   await loadMessages(ticket.id);
+  }catch(e:any){setError(e.message||'Percakapan gagal diselesaikan');}
   finally{setBusy(false);}
  }
  async function send(){
@@ -106,7 +108,7 @@ export default function CustomerServicePanel({request}:Props){
     <button className="cs-mobile-back" aria-label="Kembali ke daftar chat" onClick={()=>setMobileChatOpen(false)}><ArrowLeft size={21}/></button>
     <span className="cs-chat-avatar">{initials(selected.name||selected.username)}</span>
     <div className="cs-chat-person"><b>{selected.name||selected.username}</b><small>@{selected.username} · {selected.phone||'Tanpa nomor HP'}</small></div>
-    <div className="cs-chat-actions"><span className={'cs-status '+selected.status}>{selected.status==='new'?'Baru':selected.status==='processing'?'Diproses':selected.status==='resolved'?'Selesai':selected.status==='closed'?'Ditutup':selected.status}</span><button className="cs-close-button" type="button" onClick={closeTicket} disabled={busy} title="Tutup dan hapus permanen"><Trash2 size={15}/><span>{busy?'Memproses…':'Tutup chat'}</span></button></div>
+    <div className="cs-chat-actions"><span className={'cs-status '+selected.status}>{selected.status==='new'?'Baru':selected.status==='processing'?'Diproses':selected.status==='resolved'?'Selesai':selected.status==='closed'?'Ditutup':selected.status}</span>{selected.status!=='resolved'&&selected.status!=='closed'&&<button className="cs-resolve-button" type="button" onClick={resolveTicket} disabled={busy} title="Selesaikan chat tanpa menghapus riwayat"><CheckCircle2 size={15}/><span>{busy?'Memproses…':'Selesaikan'}</span></button>}</div>
    </header>
    <div className="cs-chat-topic">{selected.subject}</div>
    {error&&mobileChatOpen&&<div className="cs-inline-error">{error}</div>}
