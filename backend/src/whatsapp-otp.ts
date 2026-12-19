@@ -41,7 +41,7 @@ export function validHeaderName(value: string): boolean {
 export function validHeaderValue(value: string): boolean {
   return value.length <= 2048 && !/[\r\n\0]/.test(value);
 }
-function normalizeCustomHeaders(value: unknown): Record<string, string> | null {
+export function normalizeCustomHeaders(value: unknown): Record<string, string> | null {
   if (value === undefined || value === null) return {};
   if (typeof value !== 'object' || Array.isArray(value)) return null;
   const entries = Object.entries(value as Record<string, unknown>);
