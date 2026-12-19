@@ -102,7 +102,8 @@ export default function ProductPanel() {
   const openEdit = (p: Product) => {
     setEditing(p);
     setEditForm({ name: p.name || '', brand: p.brand || '', cost_price: String(p.cost_price ?? 0),
-      selling_price: String(p.selling_price ?? 0), pricing_mode: p.pricing_mode || 'automatic', status: p.status || 'active', requires_identity_verification: Number(p.requires_identity_verification || 0) === 1 });
+      // Match the effective price shown in the product list; retain the stored base price when unchanged.
+      selling_price: String(p.effective_selling_price ?? p.selling_price ?? 0), pricing_mode: p.pricing_mode || 'automatic', status: p.status || 'active', requires_identity_verification: Number(p.requires_identity_verification || 0) === 1 });
   };
   async function saveEdit() {
     if (!editing) return;
@@ -111,7 +112,9 @@ export default function ProductPanel() {
       await request('/api/products/' + encodeURIComponent(editing.id), {
         method: 'PATCH',
         body: JSON.stringify({ name: editForm.name.trim(), brand: editForm.brand.trim(),
-          cost_price: Number(editForm.cost_price), selling_price: Number(editForm.selling_price),
+          cost_price: Number(editForm.cost_price),
+          selling_price: editForm.selling_price === String(editing.effective_selling_price ?? editing.selling_price)
+            ? Number(editing.selling_price) : Number(editForm.selling_price),
           pricing_mode: editForm.pricing_mode, status: editForm.status, requires_identity_verification: editForm.requires_identity_verification })
       });
       setEditing(null); setMessage('Perubahan produk berhasil disimpan.'); await refresh();
