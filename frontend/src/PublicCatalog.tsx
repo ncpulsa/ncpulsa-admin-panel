@@ -18,7 +18,7 @@ export default function PublicCatalog() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const limit = 50;
+  const limit = 10;
 
   useEffect(() => {
     let active = true;
