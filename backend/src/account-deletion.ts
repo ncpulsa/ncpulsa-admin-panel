@@ -10,18 +10,20 @@ const hex=(b:Uint8Array)=>Array.from(b,v=>v.toString(16).padStart(2,'0')).join('
 async function digest(id:string,otp:string,secret:string){const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id+':'+otp+':'+secret));return hex(new Uint8Array(d));}
 function equal(a:string,b:string){if(a.length!==b.length)return false;let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0;}
 async function deletionBlockers(env:Env,uid:string):Promise<string[]>{
- const [wallet,tx,deposits,payments,commission,pendingCommission]=await Promise.all([
+ const [wallet,tx,deposits,payments,commission,pendingCommission,pendingWithdrawal]=await Promise.all([
   env.DB.prepare('SELECT balance FROM wallets WHERE user_id=?').bind(uid).first<any>(),
   env.DB.prepare("SELECT COUNT(*) n FROM transactions WHERE user_id=? AND status='pending'").bind(uid).first<any>(),
   env.DB.prepare("SELECT COUNT(*) n FROM deposits WHERE user_id=? AND status='pending'").bind(uid).first<any>(),
   env.DB.prepare("SELECT COUNT(*) n FROM payment_transactions WHERE user_id=? AND status IN('pending','processing','waiting')").bind(uid).first<any>(),
   env.DB.prepare(`SELECT COALESCE((SELECT SUM(amount) FROM commissions WHERE user_id=? AND status='approved'),0)-COALESCE((SELECT SUM(cw.amount) FROM commission_withdrawals cw WHERE cw.user_id=? AND cw.status='paid' AND EXISTS(SELECT 1 FROM wallet_ledger wl WHERE wl.reference_type='commission_exchange' AND wl.reference_id=cw.id)),0) balance`).bind(uid,uid).first<any>(),
-  env.DB.prepare("SELECT COUNT(*) n FROM commissions WHERE user_id=? AND status='pending'").bind(uid).first<any>()
+  env.DB.prepare("SELECT COUNT(*) n FROM commissions WHERE user_id=? AND status='pending'").bind(uid).first<any>(),
+  env.DB.prepare("SELECT COUNT(*) n FROM commission_withdrawals WHERE user_id=? AND status NOT IN('paid','rejected','cancelled')").bind(uid).first<any>()
  ]);
  const blockers:string[]=[];
  if(Number(wallet?.balance||0)>0)blockers.push('Saldo wallet belum nol: '+Number(wallet.balance).toLocaleString('id-ID')+' rupiah.');
  if(Number(commission?.balance||0)>0)blockers.push('Komisi tersedia belum diselesaikan: '+Number(commission.balance).toLocaleString('id-ID')+' rupiah.');
  if(Number(pendingCommission?.n||0)>0)blockers.push('Masih ada komisi yang menunggu penyelesaian.');
+ if(Number(pendingWithdrawal?.n||0)>0)blockers.push('Masih ada pengajuan penarikan komisi yang belum selesai.');
  if(Number(tx?.n||0)>0)blockers.push('Masih ada transaksi berjalan.');
  if(Number(deposits?.n||0)>0)blockers.push('Masih ada deposit menunggu.');
  if(Number(payments?.n||0)>0)blockers.push('Masih ada pembayaran belum selesai.');
