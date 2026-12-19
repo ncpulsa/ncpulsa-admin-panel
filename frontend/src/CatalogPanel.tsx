@@ -22,6 +22,10 @@ export default function CatalogPanel() {
   const [message, setMessage] = useState('');
   const [summary, setSummary] = useState<any>(null);
   const [logs, setLogs] = useState<any[]>([]);
+  const [logPage, setLogPage] = useState(1);
+  const logPageSize = 10;
+  const logTotalPages = Math.max(1, Math.ceil(logs.length / logPageSize));
+  const visibleLogs = logs.slice((logPage - 1) * logPageSize, logPage * logPageSize);
   async function refresh() {
     const [credentials, history] = await Promise.all([
       request('/api/provider/catalog/credentials'),
@@ -29,7 +33,7 @@ export default function CatalogPanel() {
     ]);
     setUsername(credentials.username || '');
     setConfigured(!!credentials.configured);
-    setLogs(history.items || []);
+    setLogs(history.items || []); setLogPage(1);
   }
   useEffect(() => { refresh().catch(e => setMessage(e.message)).finally(() => setLoaded(true)); }, []);
   async function save() {
@@ -81,9 +85,9 @@ export default function CatalogPanel() {
     </div>}
     <div className="secret-help">
       <b>Riwayat impor katalog</b>
-      {logs.length ? <div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Status</th><th>Ringkasan</th></tr></thead><tbody>
-        {logs.slice(0, 8).map(log => <tr key={log.id}><td>{new Date(log.created_at).toLocaleString('id-ID')}</td><td>{log.status}</td><td>{String(log.summary || '—').slice(0, 180)}</td></tr>)}
-      </tbody></table></div> : <p className="muted tiny">Belum ada riwayat sinkronisasi.</p>}
+      {logs.length ? <><div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Status</th><th>Ringkasan</th></tr></thead><tbody>
+        {visibleLogs.map(log => <tr key={log.id}><td>{new Date(log.created_at).toLocaleString('id-ID')}</td><td>{log.status}</td><td>{String(log.summary || '—').slice(0, 180)}</td></tr>)}
+      </tbody></table></div><div className="pagination"><span className="muted tiny">Menampilkan {(logPage - 1) * logPageSize + 1}–{Math.min(logPage * logPageSize, logs.length)} dari {logs.length} riwayat</span><div className="heading-actions"><button className="mini-action" disabled={logPage <= 1} onClick={() => setLogPage(p => Math.max(1, p - 1))}>Sebelumnya</button><span className="muted tiny">Halaman {logPage} / {logTotalPages}</span><button className="mini-action" disabled={logPage >= logTotalPages} onClick={() => setLogPage(p => Math.min(logTotalPages, p + 1))}>Berikutnya</button></div></div></> : <p className="muted tiny">Belum ada riwayat sinkronisasi.</p>}
       <p className="muted tiny">Batas API daftar harga: maksimal satu sinkronisasi katalog setiap 5 menit. Harga modal diperbarui, tetapi harga jual manual dan aturan margin NcPulsa tidak ditimpa. Produk yang dinyatakan tidak aktif oleh Buyer atau Seller dinonaktifkan di NcPulsa.</p>
     </div>
   </section>;
