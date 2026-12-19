@@ -1478,3 +1478,5 @@ button,a.mini-action,button.primary,button.secondary,.heading-actions>button,.pr
 .data-loading{position:fixed;top:82px;right:22px;z-index:40;width:34px;height:34px;display:grid;place-items:center;background:#fff;border:1px solid #e0e8f5;border-radius:50%;box-shadow:0 3px 12px #193d7418;pointer-events:none}
 .data-loading .loading-spinner{width:19px;height:19px}
 @media(prefers-reduced-motion:reduce){.loading-spinner{animation:none;border-top-color:#1769ee}}
+
+.integration b.red{color:#f07178}
