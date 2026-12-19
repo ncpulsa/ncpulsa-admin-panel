@@ -1068,3 +1068,33 @@ button.secondary,.secondary,.mini-action{background:#e5f3f6!important;color:#145
 .transaction-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}.transaction-detail-head h3{margin:0;color:#172b3a}.transaction-detail-head p{margin:5px 0 0;color:#334e62;font-weight:700;overflow-wrap:anywhere}.transaction-detail-head-actions{display:flex;align-items:center;gap:8px}
 .transaction-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.transaction-detail-grid>div{min-width:0;padding:12px;border:1px solid #dce6ed;border-radius:10px;background:#f7fafc}.transaction-detail-grid small,.transaction-provider-message small{display:block;margin-bottom:6px;color:#52697b;font-size:12px}.transaction-detail-grid b{display:block;color:#102a3d;font-size:14px;overflow-wrap:anywhere}.transaction-provider-message{margin-top:12px;padding:12px;border-radius:10px;background:#f7fafc;border:1px solid #dce6ed}.transaction-provider-message p{margin:0;color:#172b3a;overflow-wrap:anywhere}.transaction-detail-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}.transaction-copy-notice{margin:10px 0 0;color:#087a52;font-weight:600;font-size:13px}
 @media(max-width:560px){.transaction-detail-modal{padding:15px}.transaction-detail-grid{grid-template-columns:1fr}.transaction-detail-head{flex-direction:column}.transaction-detail-head-actions{width:100%;justify-content:space-between}}
+
+
+/* Fix dashboard summary cards: explicit saturated surfaces and readable dark text.
+   Keep these selectors more specific than earlier legacy white-text rules. */
+.stat-grid>.stat:nth-child(6n+1),
+.stat-grid>.stat:nth-child(6n+1):hover{background:#d9efff!important;border:1px solid #8fc9ef!important}
+.stat-grid>.stat:nth-child(6n+2),
+.stat-grid>.stat:nth-child(6n+2):hover{background:#d9f5e7!important;border:1px solid #91d9b4!important}
+.stat-grid>.stat:nth-child(6n+3),
+.stat-grid>.stat:nth-child(6n+3):hover{background:#ffedcc!important;border:1px solid #edc875!important}
+.stat-grid>.stat:nth-child(6n+4),
+.stat-grid>.stat:nth-child(6n+4):hover{background:#ebe2ff!important;border:1px solid #c2a9f5!important}
+.stat-grid>.stat:nth-child(6n+5),
+.stat-grid>.stat:nth-child(6n+5):hover{background:#d9f2fb!important;border:1px solid #91d3e8!important}
+.stat-grid>.stat:nth-child(6n),
+.stat-grid>.stat:nth-child(6n):hover{background:#ffe0e8!important;border:1px solid #eca8ba!important}
+.stat-grid>.stat .stat-top,
+.stat-grid>.stat .stat-top span,
+.stat-grid>.stat strong,
+.stat-grid>.stat small,
+.stat-grid>.stat .stat-icon,
+.stat-grid>.stat .stat-icon *{
+  color:#17384b!important;
+  opacity:1!important;
+  text-shadow:none!important;
+}
+.stat-grid>.stat .stat-top{font-weight:750!important}
+.stat-grid>.stat strong{font-weight:850!important}
+.stat-grid>.stat small{font-weight:650!important}
+.stat-grid>.stat .stat-icon{background:rgba(255,255,255,.78)!important;border:1px solid rgba(23,56,75,.10)!important}
