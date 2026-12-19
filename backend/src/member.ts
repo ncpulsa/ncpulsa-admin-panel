@@ -322,14 +322,6 @@ function duplicateMemberIdentifierMessage(error: unknown): string {
   return 'Username, nomor HP, atau email sudah terdaftar. Periksa kembali data akun Anda.';
 }
 
-type MemberAuthOtpPayload = {
-  flow: 'login' | 'register';
-  identifier: string;
-  payload_json: string;
-  code_hash: string;
-  expires_at: string;
-  created_at: string;
-};
 function authOtpDigest(id: string, otp: string, secret: string): Promise<ArrayBuffer> {
   return crypto.subtle.digest('SHA-256', new TextEncoder().encode(id + ':' + otp + ':' + secret));
 }
@@ -375,8 +367,12 @@ async function createMemberAuthOtp(c: Context<{ Bindings: Env }>, flow: 'login'|
     c.header('Cache-Control','no-store, max-age=0');
     return c.json({ok:true,challenge_id:id,delivery:delivered,expires_in:600,attempts_remaining:5,message:'Kode OTP telah dikirim.'});
   } catch(error) {
-    await c.env.DB.prepare('UPDATE member_auth_otp_challenges SET used_at=? WHERE id=? AND used_at IS NULL').bind(new Date().toISOString(),id).run();
     const reason=error instanceof Error?error.message:'unknown';
+    // Keep a challenge usable when WhatsApp delivery is ambiguous: the provider
+    // may already have accepted and delivered this exact OTP.
+    if(reason!=='WHATSAPP_OTP_DELIVERY_UNCERTAIN') {
+      await c.env.DB.prepare('UPDATE member_auth_otp_challenges SET used_at=? WHERE id=? AND used_at IS NULL').bind(new Date().toISOString(),id).run();
+    }
     console.error('MEMBER_AUTH_OTP_DELIVERY_FAILED',reason);
     return c.json({error:reason==='WHATSAPP_OTP_DELIVERY_UNCERTAIN'?'Status pengiriman WhatsApp belum dapat dipastikan. Jangan meminta pengiriman ulang dulu; periksa pesan masuk.':'OTP belum dapat dikirim melalui saluran yang dipilih.'},503);
   }
