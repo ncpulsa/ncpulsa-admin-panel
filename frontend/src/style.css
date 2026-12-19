@@ -1018,3 +1018,20 @@ button.secondary,.secondary,.mini-action{background:#e5f3f6!important;color:#145
 .table-wrap th{background:#e8f4f7!important;color:#24485b!important}
 .table-wrap td{color:#29475b!important}
 .pill,.cs-status{opacity:1!important}
+
+
+/* NcPulsa business summary cards: vivid, flat surfaces and unobstructed text */
+.stat-grid>.stat{position:relative;isolation:isolate;overflow:hidden;box-shadow:0 5px 16px rgba(25,65,90,.08)!important;border:1px solid transparent!important}
+.stat-grid>.stat::before,.stat-grid>.stat::after{content:none!important;display:none!important}
+.stat-grid>.stat:nth-child(6n+1){background:#dff5ff!important;border-color:#a9dff1!important}
+.stat-grid>.stat:nth-child(6n+2){background:#e2f8ed!important;border-color:#b2e5c9!important}
+.stat-grid>.stat:nth-child(6n+3){background:#fff1d9!important;border-color:#f0d39a!important}
+.stat-grid>.stat:nth-child(6n+4){background:#f0e9ff!important;border-color:#d3c1f5!important}
+.stat-grid>.stat:nth-child(6n+5){background:#ffe8ed!important;border-color:#f2bdca!important}
+.stat-grid>.stat:nth-child(6n){background:#e3efff!important;border-color:#b9d0f5!important}
+.stat-grid>.stat .stat-top,.stat-grid>.stat strong,.stat-grid>.stat small{position:relative;z-index:1;color:#17384b!important;opacity:1!important;text-shadow:none!important}
+.stat-grid>.stat .stat-top{font-weight:750}
+.stat-grid>.stat strong{font-weight:850;letter-spacing:-.45px}
+.stat-grid>.stat small{font-weight:600}
+.stat-grid>.stat .stat-icon{width:30px;height:30px;border-radius:7px!important;background:rgba(255,255,255,.72)!important;color:#12647a!important;box-shadow:none!important}
+.stat-grid>.stat .stat-icon::before,.stat-grid>.stat .stat-icon::after{content:none!important;display:none!important}
