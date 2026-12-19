@@ -1429,3 +1429,9 @@ button,a.mini-action,button.primary,button.secondary,.heading-actions>button,.pr
 .row-actions .mini-action{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:58px;min-height:30px;padding:7px 10px;line-height:1.15;white-space:nowrap;text-align:center;box-sizing:border-box}
 .row-actions .proof-link{margin:0}
 @media(max-width:520px){.action-cell{min-width:160px}.row-actions{gap:5px}.row-actions .mini-action{min-width:56px;padding:7px 8px;font-size:10px}}
+
+
+/* Product edit popup: keep Cancel and Save side by side on every screen. */
+.product-modal .product-modal-actions{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-end!important;gap:10px!important;width:100%;}
+.product-modal .product-modal-actions>button{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important;height:44px!important;min-height:44px!important;white-space:nowrap!important;}
+@media(max-width:560px){.product-modal .product-modal-actions{flex-direction:row!important;gap:8px!important;}.product-modal .product-modal-actions>button{flex:1 1 0!important;width:0!important;padding-inline:8px!important;font-size:12px!important;}}
