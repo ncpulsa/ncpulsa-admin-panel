@@ -14,7 +14,6 @@ export default function CustomerServicePanel({request}:Props){
  const [filter,setFilter]=useState('all');
  const [ticketPage,setTicketPage]=useState(1);
  const ticketPageSize=10,totalTicketPages=Math.max(1,Math.ceil(tickets.length/ticketPageSize)),visibleTickets=tickets.slice((ticketPage-1)*ticketPageSize,ticketPage*ticketPageSize);
- useEffect(()=>{setTicketPage(current=>Math.min(current,totalTicketPages));},[totalTicketPages]);
  const loadTickets=useCallback(async()=>{try{const q=filter==='all'?'':'?status='+encodeURIComponent(filter);const data=await request('/api/support/tickets'+q);setTickets(data.items||[]);setSelected(current=>current?(data.items||[]).find((x:Ticket)=>x.id===current.id)||current:((data.items||[])[0]||null));}catch(e:any){setError(e.message||'Gagal memuat percakapan');}},[request,filter]);
  const loadMessages=useCallback(async(id:string)=>{try{const data=await request('/api/support/tickets/'+encodeURIComponent(id)+'/messages');setMessages(data.items||[]);}catch(e:any){setError(e.message||'Gagal memuat pesan');}},[request]);
  useEffect(()=>{setTicketPage(1);},[filter]);
