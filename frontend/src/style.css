@@ -1480,3 +1480,14 @@ button,a.mini-action,button.primary,button.secondary,.heading-actions>button,.pr
 @media(prefers-reduced-motion:reduce){.loading-spinner{animation:none;border-top-color:#1769ee}}
 
 .integration b.red{color:#f07178}
+
+
+/* Sidebar balance is positioned directly below the brand and above MENU UTAMA. */
+.sidebar-digiflazz-balance{width:100%;flex:0 0 auto;margin:0 0 18px;padding:12px 13px}
+.sidebar-digiflazz-balance>strong{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:clamp(16px,1.25vw,19px)}
+/* Keep action labels inside their buttons and prevent collisions in narrow tables. */
+.action-cell{min-width:150px;white-space:normal!important}
+.row-actions{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px;min-width:0}
+.row-actions .mini-action{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:58px;min-height:30px;padding:7px 10px;line-height:1.15;white-space:nowrap;text-align:center;box-sizing:border-box}
+.row-actions .proof-link{margin:0}
+@media(max-width:520px){.action-cell{min-width:160px}.row-actions{gap:5px}.row-actions .mini-action{min-width:56px;padding:7px 8px;font-size:10px}}
