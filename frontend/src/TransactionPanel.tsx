@@ -9,8 +9,8 @@ type Transaction = {
   profit: number; status: 'pending' | 'success' | 'failed'; serial_number: string | null;
   provider_message: string | null; created_at: string; updated_at: string;
 };
-const money = (value: number) => 'Rp ' + Number(value || 0).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',timeZone:'Asia/Jakarta'});
-const stamp = (value: string) => value ? new Date(value).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',timeZone:'Asia/Jakarta'}) : '—';
+const money = (value: number) => 'Rp ' + Number(value || 0).toLocaleString('id-ID');
+const stamp = (value: string) => value ? new Date(value).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) : '—';
 
 export default function TransactionPanel({ request }: Props) {
   const [rows, setRows] = useState<Transaction[]>([]);
@@ -86,7 +86,7 @@ export default function TransactionPanel({ request }: Props) {
       <label>Sampai tanggal<input type="date" value={to} onChange={e => setTo(e.target.value)}/></label>
       <div style={{display:'flex',alignItems:'end',gap:8}}><button className="primary" onClick={applyFilter} disabled={loading}>Terapkan filter</button><button className="mini-action" onClick={() => {setStatus('');setFrom('');setTo('');setSelected(null);setTimeout(() => refresh(0), 0);}} disabled={loading}>Reset</button></div>
     </div>
-    <div className="heading-actions" style={{margin:'14px 0'}}><span className="pill">{total.toLocaleString('id-ID',{timeZone:'Asia/Jakarta',timeZone:'Asia/Jakarta'})} transaksi</span><span className="muted tiny">Menampilkan {rows.length ? offset + 1 : 0}–{offset + rows.length} dari {total}</span></div>
+    <div className="heading-actions" style={{margin:'14px 0'}}><span className="pill">{total.toLocaleString('id-ID')} transaksi</span><span className="muted tiny">Menampilkan {rows.length ? offset + 1 : 0}–{offset + rows.length} dari {total}</span></div>
     {error && <div className="alert error">{error}</div>}
     {notice && <div className="alert success">{notice}</div>}
     {loading ? <div className="center" role="status" aria-label="Memuat transaksi"><span className="loading-spinner" /></div> : !rows.length ? <div className="empty">Belum ada transaksi pada filter ini.</div> :
