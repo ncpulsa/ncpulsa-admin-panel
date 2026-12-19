@@ -195,8 +195,9 @@ object NcPulsaApi {
     suspend fun transactionPinOtpOptions(token: String) =
         request("/api/member/transaction-pin/otp-options", token = token)
 
-    suspend fun requestTransactionPinOtp(token: String, channel: String = "email") =
-        request("/api/member/transaction-pin/request-otp", "POST", JSONObject().put("channel", channel), token)
+    suspend fun requestTransactionPinOtp(token: String, channel: String = "email", purpose: String = "") =
+        request("/api/member/transaction-pin/request-otp", "POST",
+            JSONObject().put("channel", channel).apply { if (purpose.isNotBlank()) put("purpose", purpose) }, token)
 
     suspend fun setTransactionPin(otp: String, pin: String, confirmPin: String, token: String) =
         request("/api/member/transaction-pin/set", "POST",
