@@ -65,6 +65,13 @@ export default function DigiflazzPanel() {
   const [webhookPingLoading, setWebhookPingLoading] = useState(false);
   const [logs, setLogs] = useState<any[]>([]);
   const [callbacks, setCallbacks] = useState<any[]>([]);
+  const [callbackPage, setCallbackPage] = useState(1);
+  const [logPage, setLogPage] = useState(1);
+  const pageSize = 10;
+  const callbackPages = Math.max(1, Math.ceil(callbacks.length / pageSize));
+  const logPages = Math.max(1, Math.ceil(logs.length / pageSize));
+  const visibleCallbacks = callbacks.slice((callbackPage - 1) * pageSize, callbackPage * pageSize);
+  const visibleLogs = logs.slice((logPage - 1) * pageSize, logPage * pageSize);
   const [loading, setLoading] = useState(true);
   const [balanceLoading, setBalanceLoading] = useState(false);
   const [message, setMessage] = useState('');
@@ -76,6 +83,8 @@ export default function DigiflazzPanel() {
     ]);
     setLogs(logData.items || []);
     setCallbacks(callbackData.recent || []);
+    setLogPage(1);
+    setCallbackPage(1);
   }
 
   async function refresh() {
@@ -265,6 +274,7 @@ export default function DigiflazzPanel() {
             </td>
           </tr>)}
         </tbody></table></div>}
+      {callbacks.length > pageSize && <div className="panel-head" style={{marginTop:12}}><small className="muted">Menampilkan {(callbackPage-1)*pageSize+1}–{Math.min(callbackPage*pageSize,callbacks.length)} dari {callbacks.length} callback</small><div style={{display:'flex',gap:8,alignItems:'center'}}><button className="secondary" disabled={callbackPage<=1} onClick={()=>setCallbackPage(p=>Math.max(1,p-1))}>Sebelumnya</button><small>{callbackPage}/{callbackPages}</small><button className="secondary" disabled={callbackPage>=callbackPages} onClick={()=>setCallbackPage(p=>Math.min(callbackPages,p+1))}>Berikutnya</button></div></div>}
     </div>
 
     <div className="secret-help">
@@ -277,6 +287,7 @@ export default function DigiflazzPanel() {
             <td style={{maxWidth:360,whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{logDisplay(String(item.response_body || ''))}</td>
           </tr>)}
         </tbody></table></div>}
+      {logs.length > pageSize && <div className="panel-head" style={{marginTop:12}}><small className="muted">Menampilkan {(logPage-1)*pageSize+1}–{Math.min(logPage*pageSize,logs.length)} dari {logs.length} log</small><div style={{display:'flex',gap:8,alignItems:'center'}}><button className="secondary" disabled={logPage<=1} onClick={()=>setLogPage(p=>Math.max(1,p-1))}>Sebelumnya</button><small>{logPage}/{logPages}</small><button className="secondary" disabled={logPage>=logPages} onClick={()=>setLogPage(p=>Math.min(logPages,p+1))}>Berikutnya</button></div></div>}
     </div>
     {message && <p className="muted tiny">{message}</p>}
   </section>;
