@@ -15,14 +15,14 @@ function isSafeProviderUrl(value: string, allowedHosts: string): boolean {
     const u = new URL(value);
     if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443')) return false;
     if (u.hash || u.href.length > 2048) return false;
-    const host = u.hostname.toLowerCase().replace(/^\\[|\\]$/g, '').replace(/\\.$/, '');
+    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
     if (!host || host.includes(':')) return false;
     if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') ||
         host.endsWith('.internal') || host.endsWith('.lan') || host.endsWith('.home') ||
         host === 'metadata' || host === 'metadata.google.internal' || host === 'instance-data.ec2.internal') return false;
-    if (/^(?:0x[0-9a-f]+|[0-9]+)$/i.test(host) || /^\\d+(?:\\.\\d+){1,3}$/.test(host)) return false;
-    if (!/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(host)) return false;
-    const allowed = allowedHosts.split(',').map(x => x.trim().toLowerCase().replace(/\\.$/, '')).filter(Boolean);
+    if (/^(?:0x[0-9a-f]+|[0-9]+)$/i.test(host) || /^\d+(?:\.\d+){1,3}$/.test(host)) return false;
+    if (!/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(host)) return false;
+    const allowed = allowedHosts.split(',').map(x => x.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean);
     return allowed.includes(host);
   } catch { return false; }
 }
@@ -31,7 +31,7 @@ function validHeaderName(value: string): boolean {
     !/^(host|content-length|connection|transfer-encoding|proxy-authorization|proxy-connection|te|trailer|upgrade|cookie|set-cookie)$/i.test(value);
 }
 function validHeaderValue(value: string): boolean {
-  return value.length <= 2048 && !/[\\r\\n\\0]/.test(value);
+  return value.length <= 2048 && !/[\r\n\0]/.test(value);
 }
 
 type Provider = { id:string; provider_name:string; provider_type:string; api_url:string; method:string; token_encrypted:string; enabled:number; priority:number; config_json?:string };
