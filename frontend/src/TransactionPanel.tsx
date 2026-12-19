@@ -22,7 +22,7 @@ export default function TransactionPanel({ request }: Props) {
   const [selected, setSelected] = useState<Transaction | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [notice, setNotice] = useState('');
-  const limit = 25;
+  const limit = 10;
 
   async function refresh(nextOffset = offset) {
     setLoading(true); setError('');
