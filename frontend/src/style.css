@@ -1319,3 +1319,58 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media(prefers-reduced-motion:no-preference){
   button,.nav-item,.nav-parent,.panel,.stat{transition:background-color .16s ease,color .16s ease,border-color .16s ease}
 }
+
+
+/* Audit Log: white header with dark, readable column labels */
+.audit-history thead th,
+.audit-history th {
+  color: #172341 !important;
+  background: #ffffff !important;
+  font-weight: 700;
+  border-bottom: 1px solid #dce5f4;
+}
+.audit-history td { color: #34435f; }
+.audit-refresh-button {
+  width: 40px !important;
+  min-width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  border: 1px solid #dce5f4 !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+  color: #1769ee !important;
+}
+.audit-refresh-button:disabled { opacity: .55; cursor: wait; }
+.audit-refresh-spinning { animation: audit-refresh-rotate .9s linear infinite; }
+@keyframes audit-refresh-rotate { to { transform: rotate(360deg); } }
+
+/* Consistent action-button sizing, especially modal decisions */
+.confirm-dialog-actions,
+.category-modal-actions,
+.heading-actions { align-items: center; }
+.confirm-dialog-actions > button,
+.category-modal-actions > button,
+.heading-actions > button {
+  min-height: 40px;
+  height: 40px;
+  min-width: 132px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+}
+button.primary,
+button.secondary {
+  min-height: 40px;
+  box-sizing: border-box;
+}
+@media (max-width: 520px) {
+  .confirm-dialog-actions > button,
+  .category-modal-actions > button,
+  .heading-actions > button { min-width: 0; flex: 1 1 0; }
+}
