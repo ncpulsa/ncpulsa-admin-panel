@@ -196,10 +196,10 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
     {message && <div className="alert">{message}</div>}
     {loading ? <div className="center">Memuat data…</div> : !visible.length ? <div className="empty">Data tidak ditemukan.</div> :
       <div className="table-wrap"><table><thead><tr>
-        <th>{isCategory ? 'ID Kategori' : 'ID Member'}</th>{isCategory ? <><th>Nama kategori</th><th>Slug</th><th>Ikon</th><th>Urutan</th></> : <><th>Username</th><th>Nama</th><th>Email / HP</th><th>Level</th></>}
+        {isCategory && <th>ID Kategori</th>}{isCategory ? <><th>Nama kategori</th><th>Slug</th><th>Ikon</th><th>Urutan</th></> : <><th>Username</th><th>Nama</th><th>Email / HP</th><th>Level</th></>}
         {!isCategory && <><th>Saldo</th><th>PIN Transaksi</th></>}<th>Status</th><th>Aksi</th>
       </tr></thead><tbody>{visible.map((row, index) => <tr key={row.id}>
-        <td><code>{row.id}</code></td>
+        {isCategory && <td><code>{row.id}</code></td>}
         {isCategory ? <><td><b>{row.name}</b></td><td>{row.slug}</td><td>{row.icon || '—'}</td><td>{row.sort_order ?? 0}</td></> :
           <><td><b>{row.username}</b></td><td>{row.name}</td><td>{row.email || row.phone || '—'}</td><td>{row.level}</td><td><b>{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(row.balance || 0))}</b></td></>}
         {!isCategory && <td>
@@ -226,13 +226,13 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
         <button className="mini-action" disabled={currentPage>=totalPages} onClick={()=>setCurrentPage(p=>Math.min(totalPages,p+1))}>Berikutnya</button>
       </div>
     </div>
-    {balanceTarget && <div className="panel" style={{ marginTop: 18 }}>
-      <div className="panel-head"><div><h3>{balanceDirection === 'credit' ? 'Tambah Saldo Member' : 'Kurangi Saldo Member'}</h3><p className="muted tiny">Member: <b>@{balanceTarget.username}</b> · {balanceTarget.email || balanceTarget.phone || balanceTarget.name}</p></div><button className="mini-action" onClick={() => setBalanceTarget(null)}>Tutup</button></div>
+    {balanceTarget && <div role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !balanceSaving) setBalanceTarget(null); }} style={{ position: 'fixed', inset: 0, zIndex: 1350, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, background: 'rgba(8, 18, 34, .68)', backdropFilter: 'blur(3px)' }}><section className="panel" role="dialog" aria-modal="true" aria-labelledby="member-balance-title" style={{ width: 'min(620px, calc(100vw - 32px))', maxHeight: '88dvh', overflowY: 'auto', margin: 0, padding: 22, background: '#fff', borderRadius: 14, boxShadow: '0 24px 80px rgba(0,0,0,.32)' }}>
+      <div className="panel-head"><div><h3 id="member-balance-title">{balanceDirection === 'credit' ? 'Tambah Saldo Member' : 'Kurangi Saldo Member'}</h3><p className="muted tiny">Member: <b>@{balanceTarget.username}</b> · {balanceTarget.email || balanceTarget.phone || balanceTarget.name}</p></div><button className="mini-action" onClick={() => setBalanceTarget(null)}>Tutup</button></div>
       <p className="muted tiny">Saldo saat ini: <b>{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(balanceTarget.balance || 0))}</b></p>
       <div className="heading-actions" style={{ margin: '10px 0', flexWrap: 'wrap' }}><button className={balanceDirection === 'credit' ? 'primary' : 'mini-action'} onClick={() => setBalanceDirection('credit')}>Tambah Saldo</button><button className={balanceDirection === 'debit' ? 'primary' : 'mini-action'} onClick={() => setBalanceDirection('debit')}>Kurangi Saldo</button></div>
       <div className="form-grid"><label>Nominal (Rp)<input type="number" min="1" step="1" inputMode="numeric" value={balanceAmount} onChange={e => setBalanceAmount(e.target.value)} placeholder="Contoh: 50000" /></label><label>Alasan perubahan saldo<input value={balanceReason} onChange={e => setBalanceReason(e.target.value)} placeholder="Contoh: Penyesuaian saldo manual" maxLength={180}/></label></div>
       <button className="primary" disabled={balanceSaving || !balanceAmount || Number(balanceAmount) <= 0 || balanceReason.trim().length < 5} onClick={saveBalance}>{balanceSaving ? 'Memproses…' : balanceDirection === 'credit' ? 'Konfirmasi Tambah Saldo' : 'Konfirmasi Kurangi Saldo'}</button>
-    </div>}
+    </section></div>}
     {editing && (isCategory
       ? <div className="panel" style={{ marginTop: 18 }}>
           <div className="panel-head"><h3>Edit Kategori</h3><button className="mini-action" onClick={() => setEditing(null)}>Tutup</button></div>
@@ -268,11 +268,13 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
             </div>
           </section>
         </div>)}
-    {passwordTarget && <div className="panel" style={{ marginTop: 18 }}>
-      <div className="panel-head"><h3>Ganti Password · {passwordTarget.username}</h3><button className="mini-action" onClick={() => setPasswordTarget(null)}>Tutup</button></div>
-      <label>Password baru<input type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Minimal 8 karakter"/></label>
-      <p className="muted tiny">Password disimpan dalam bentuk hash. Password lama tidak dapat dilihat oleh admin.</p>
-      <button className="primary" disabled={saving || newPassword.length < 8} onClick={savePassword}>{saving ? 'Menyimpan…' : 'Simpan Password Baru'}</button>
+    {passwordTarget && <div role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !saving) setPasswordTarget(null); }} style={{ position: 'fixed', inset: 0, zIndex: 1350, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, background: 'rgba(8, 18, 34, .68)', backdropFilter: 'blur(3px)' }}>
+      <section className="panel" role="dialog" aria-modal="true" aria-labelledby="member-password-title" style={{ width: 'min(460px, calc(100vw - 32px))', margin: 0, padding: 22, background: '#fff', borderRadius: 14, boxShadow: '0 24px 80px rgba(0,0,0,.32)' }}>
+        <div className="panel-head"><div><h3 id="member-password-title">Ganti Password · {passwordTarget.username}</h3><p className="muted tiny">Buat password baru untuk member.</p></div><button type="button" className="mini-action" onClick={() => setPasswordTarget(null)} disabled={saving}>Tutup</button></div>
+        <label>Password baru<input type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Minimal 8 karakter"/></label>
+        <p className="muted tiny">Password disimpan dalam bentuk hash. Password lama tidak dapat dilihat oleh admin.</p>
+        <div style={{display:'flex',justifyContent:'flex-end',gap:10,marginTop:18}}><button type="button" className="mini-action" onClick={() => setPasswordTarget(null)} disabled={saving}>Batal</button><button className="primary" disabled={saving || newPassword.length < 8} onClick={savePassword}>{saving ? 'Menyimpan…' : 'Simpan Password Baru'}</button></div>
+      </section>
     </div>}
     <ConfirmDialog
       open={!!pendingConfirm}
