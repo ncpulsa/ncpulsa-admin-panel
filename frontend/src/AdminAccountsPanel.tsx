@@ -5,6 +5,7 @@ export default function AdminAccountsPanel({request}:Props){
  const [admins,setAdmins]=useState<Admin[]>([]),[roles,setRoles]=useState<any[]>([]),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [form,setForm]=useState({username:'',display_name:'',email:'',password:'',role_id:''});
  const [page,setPage]=useState(1); const pageSize=10; const totalPages=Math.max(1,Math.ceil(admins.length/pageSize)); const visibleAdmins=admins.slice((page-1)*pageSize,page*pageSize);
+ useEffect(()=>{setPage(current=>Math.min(current,totalPages));},[totalPages]);
  async function refresh(){setLoading(true);setError('');try{const d=await request('/api/admin-management');setAdmins(d.admins||[]);setRoles(d.roles||[]);setForm(v=>({...v,role_id:v.role_id||d.roles?.[0]?.id||''}));}catch(e:any){setError(e.message||'Gagal memuat admin');}finally{setLoading(false);}}
  useEffect(()=>{refresh();},[]);
  async function create(){setSaving(true);setError('');setNotice('');try{await request('/api/admin-management',{method:'POST',body:JSON.stringify(form)});setForm({username:'',display_name:'',email:'',password:'',role_id:roles[0]?.id||''});setNotice('Akun admin berhasil dibuat. Sampaikan password awal melalui saluran aman.');await refresh();}catch(e:any){setError(e.message||'Gagal membuat admin');}finally{setSaving(false);}}
