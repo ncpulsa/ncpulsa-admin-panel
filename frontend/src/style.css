@@ -1038,3 +1038,12 @@ button.secondary,.secondary,.mini-action{background:#e5f3f6!important;color:#145
 
 /* Mobile: hide fixed bottom shortcuts; keep the sidebar navigation. */
 @media(max-width:900px){.mobile-dock{display:none!important}.main{padding-bottom:0!important}.content{padding-bottom:24px!important}footer{margin-bottom:0!important}}
+
+
+/* NcPulsa contrast correction v1.1.66 */
+.sidebar .nav-item,.sidebar .nav-item span,.sidebar .nav-parent,.sidebar .nav-parent span,
+.sidebar .nav-submenu .nav-item,.sidebar .nav-submenu .nav-item span,
+.sidebar .nav-item.active,.sidebar .nav-item.active span,
+.sidebar .nav-submenu .nav-item.active,.sidebar .nav-submenu .nav-item.active span{color:#fff!important}
+.stat-grid>.stat,.stat-grid>.stat .stat-top,.stat-grid>.stat strong,.stat-grid>.stat small,.stat-grid>.stat *{color:#172b3a!important;text-shadow:none!important;opacity:1!important}
+.identity-verification-toggle,.identity-verification-toggle strong,.identity-verification-toggle small,.identity-verification-toggle span{color:#172b3a!important;opacity:1!important}
