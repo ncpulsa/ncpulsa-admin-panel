@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import ConfirmDialog from './ConfirmDialog';
+import { RefreshCw } from 'lucide-react';
 type Props={request:(path:string,options?:RequestInit)=>Promise<any>};
 type Admin={id:string;username:string;email:string|null;display_name:string;status:string;role_id:string;role_name:string;last_login_at:string|null};
 export default function AdminAccountsPanel({request}:Props){
@@ -11,7 +12,7 @@ export default function AdminAccountsPanel({request}:Props){
  useEffect(()=>{refresh();},[]);
  async function create(){setSaving(true);setError('');setNotice('');try{await request('/api/admin-management',{method:'POST',body:JSON.stringify(form)});setForm({username:'',display_name:'',email:'',password:'',role_id:roles[0]?.id||''});setNotice('Akun admin berhasil dibuat. Sampaikan password awal melalui saluran aman.');setCreateOpen(false);await refresh();}catch(e:any){setError(e.message||'Gagal membuat admin');}finally{setSaving(false);}}
  async function update(id:string,patch:any){setSaving(true);setError('');setNotice('');try{await request('/api/admin-management/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify(patch)});setNotice('Perubahan akun admin tersimpan.');await refresh();}catch(e:any){setError(e.message||'Gagal memperbarui admin');}finally{setSaving(false);}}
- return <div className="panel"><div className="panel-head"><div><h3>Manajemen Akun Admin</h3><p className="muted tiny">Buat akun staf, tetapkan role, dan nonaktifkan akses. Password tidak pernah ditampilkan kembali.</p></div><button className="mini-action" onClick={refresh} disabled={loading}>Muat ulang</button></div>
+ return <div className="panel"><div className="panel-head"><div><h3>Manajemen Akun Admin</h3><p className="muted tiny">Buat akun staf, tetapkan role, dan nonaktifkan akses. Password tidak pernah ditampilkan kembali.</p></div><button className="refresh-icon-button" type="button" onClick={refresh} disabled={loading} title="Muat ulang daftar admin" aria-label="Muat ulang daftar admin"><RefreshCw size={17} className={loading ? 'refresh-icon-spinning' : ''}/></button></div>
  {error&&<div className="alert error">{error}</div>}{notice&&<div className="alert success">{notice}</div>}
  <div className="heading-actions" style={{justifyContent:"flex-end",marginBottom:12}}><button className="primary" onClick={()=>setCreateOpen(true)}>Tambah Admin</button></div>
  {createOpen&&<div className="confirm-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)setCreateOpen(false);}}><section className="panel" role="dialog" aria-modal="true" aria-label="Tambah admin baru" style={{width:"min(620px,calc(100vw - 28px))",maxHeight:"88dvh",overflowY:"auto",margin:0,background:"#fff"}}><div className="panel-head"><h3>Tambah admin baru</h3><button className="mini-action" disabled={saving} onClick={()=>setCreateOpen(false)}>Tutup</button></div><div className="secret-help"><div className="form-grid">
