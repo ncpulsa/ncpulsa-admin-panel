@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ConfirmDialog from './ConfirmDialog';
+import { RefreshCw, Pencil, Power, Trash2 } from 'lucide-react';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
 async function request(path: string, options: RequestInit = {}) {
@@ -228,7 +229,7 @@ export default function ProductPanel() {
       <div><h3>Database Produk · Production</h3><p className="muted tiny">Data langsung dari Cloudflare D1, bukan daftar contoh atau mode testing.</p></div>
       <div className="heading-actions">
         <a className="mini-action" href="/katalog" target="_blank" rel="noreferrer">Lihat Katalog Publik</a>
-        <button className="mini-action" disabled={loading || syncing} onClick={refresh}>Muat ulang</button>
+        <button className="refresh-icon-button" type="button" disabled={loading || syncing} onClick={refresh} title="Muat ulang produk" aria-label="Muat ulang produk"><RefreshCw size={17} className={loading ? 'refresh-icon-spinning' : ''}/></button>
         <button className="primary" disabled={loading || syncing} onClick={syncCatalog}>{syncing ? 'Mengimpor…' : 'Impor Katalog Production'}</button>
       </div>
     </div>
@@ -256,7 +257,7 @@ export default function ProductPanel() {
     {summary && <div className="secret-help"><b>Hasil impor Production</b><p className="muted tiny">Prabayar {summary.prepaid} · Pascabayar {summary.postpaid} · Baru {summary.inserted} · Diperbarui {summary.updated} · Nonaktif di Digiflazz {summary.inactive} · Dilewati {summary.skipped}</p></div>}
     <div className="product-results">
       {loading ? (
-        <div className="center">Memuat katalog dari database…</div>
+        <div className="center" role="status" aria-label="Memuat katalog"><span className="loading-spinner" /></div>
       ) : visible.length === 0 ? (
         <div className="empty">Belum ada produk yang cocok. Atur kredensial katalog Production di Pengaturan Provider, lalu impor katalog.</div>
       ) : (
@@ -275,9 +276,9 @@ export default function ProductPanel() {
                 <td>{rupiah(p.cost_price)}</td>
                 <td>{rupiah(p.effective_selling_price ?? p.selling_price)}<small style={{ display: 'block' }}>{p.pricing_mode === 'manual' ? 'Manual' : 'Efektif dari aturan harga'}</small></td>
                 <td>{rupiah(p.effective_margin ?? (Number(p.selling_price) - Number(p.cost_price)))}</td>
-                <td><span className={`pill ${healthClass(p.availability_status)}`}>{healthLabel(p.availability_status)}</span><small style={{ display: 'block' }}>{p.availability_checked_at ? 'Dicek ' + new Date(p.availability_checked_at).toLocaleString('id-ID') : 'Belum ada pemeriksaan'}</small>{p.availability_message && <small style={{ display: 'block' }}>{p.availability_message}</small>}</td>
+                <td><span className={`pill ${healthClass(p.availability_status)}`}>{healthLabel(p.availability_status)}</span><small style={{ display: 'block' }}>{p.availability_checked_at ? 'Dicek ' + new Date(p.availability_checked_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) : 'Belum ada pemeriksaan'}</small>{p.availability_message && <small style={{ display: 'block' }}>{p.availability_message}</small>}</td>
                 <td><span className="pill">{p.status === 'active' ? 'Aktif' : 'Nonaktif'}</span></td>
-                <td><div className="heading-actions product-row-actions"><button className="mini-action" disabled={bulkBusy} onClick={() => openEdit(p)}>Edit</button><button className="mini-action" disabled={bulkBusy} onClick={() => toggleProductStatus(p)}>{p.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button><button className="mini-action" disabled={bulkBusy} onClick={() => deleteProduct(p)}>Hapus</button></div></td>
+                <td><div className="heading-actions product-row-actions"><button className="icon-action" type="button" disabled={bulkBusy} onClick={() => openEdit(p)} title="Edit produk" aria-label="Edit produk"><Pencil size={16}/></button><button className="icon-action" type="button" disabled={bulkBusy} onClick={() => toggleProductStatus(p)} title={p.status === 'active' ? 'Nonaktifkan produk' : 'Aktifkan produk'} aria-label={p.status === 'active' ? 'Nonaktifkan produk' : 'Aktifkan produk'}><Power size={16}/></button><button className="icon-action danger" type="button" disabled={bulkBusy} onClick={() => deleteProduct(p)} title="Hapus produk" aria-label="Hapus produk"><Trash2 size={16}/></button></div></td>
               </tr>)}</tbody>
             </table>
           </div>
@@ -295,9 +296,9 @@ export default function ProductPanel() {
                   <div><small>Margin</small><b>{rupiah(p.effective_margin ?? (Number(p.selling_price) - Number(p.cost_price)))}</b></div>
                 </div>
                 <div className="product-card-actions">
-                  <button className="mini-action" disabled={bulkBusy} onClick={() => openEdit(p)}>Edit</button>
-                  <button className="mini-action" disabled={bulkBusy} onClick={() => toggleProductStatus(p)}>{p.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button>
-                  <button className="mini-action" disabled={bulkBusy} onClick={() => deleteProduct(p)}>Hapus</button>
+                  <button className="icon-action" type="button" disabled={bulkBusy} onClick={() => openEdit(p)} title="Edit produk" aria-label="Edit produk"><Pencil size={16}/></button>
+                  <button className="icon-action" type="button" disabled={bulkBusy} onClick={() => toggleProductStatus(p)} title={p.status === 'active' ? 'Nonaktifkan produk' : 'Aktifkan produk'} aria-label={p.status === 'active' ? 'Nonaktifkan produk' : 'Aktifkan produk'}><Power size={16}/></button>
+                  <button className="icon-action danger" type="button" disabled={bulkBusy} onClick={() => deleteProduct(p)} title="Hapus produk" aria-label="Hapus produk"><Trash2 size={16}/></button>
                 </div>
               </article>
             ))}

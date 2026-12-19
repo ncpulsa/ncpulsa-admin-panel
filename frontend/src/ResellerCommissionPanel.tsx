@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Activity, RefreshCw, Save, Users, Wallet } from 'lucide-react';
+import { Activity, Pencil, RefreshCw, Save, Users, Wallet } from 'lucide-react';
 
-type Props = { request: (path: string, options?: RequestInit) => Promise<any> };
+type Props = { request: (path: string, options?: RequestInit) => Promise<any>; view?: 'resellers' | 'history' | 'exchange' };
 type Row = Record<string, any>;
 const rupiah = (value: any) => 'Rp ' + Number(value || 0).toLocaleString('id-ID');
 
-export default function ResellerCommissionPanel({ request }: Props) {
+export default function ResellerCommissionPanel({ request, view = 'resellers' }: Props) {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
@@ -55,6 +55,7 @@ export default function ResellerCommissionPanel({ request }: Props) {
   const filter = (rows: Row[]) => (rows || []).filter(row => JSON.stringify(row).toLowerCase().includes(search.toLowerCase()));
   const summary = data?.summary || {};
   return <div>
+    {view === 'resellers' && <>
     <div className="stat-grid">
       <div className="stat"><div className="stat-top"><span>Total komisi tercatat</span><Activity size={17}/></div><strong>{summary.commission_count ?? 0}</strong><small>Semua status</small></div>
       <div className="stat"><div className="stat-top"><span>Komisi disetujui</span><Wallet size={17}/></div><strong>{rupiah(summary.approved_amount)}</strong><small>Belum dikurangi penarikan</small></div>
@@ -67,9 +68,9 @@ export default function ResellerCommissionPanel({ request }: Props) {
           <h3>Nominal komisi per transaksi sukses</h3>
           <p className="muted tiny">Atur nominal tetap untuk setiap level. Komisi hanya diberikan jika transaksi downline sukses dengan pembelian minimal Rp5.000. Penukaran ke saldo utama dapat dilakukan berulang mulai Rp500.</p>
         </div>
-        <button className="mini-action" onClick={refresh} disabled={loading}><RefreshCw size={14}/> Muat ulang</button>
+        <button className="refresh-icon-button" type="button" onClick={refresh} disabled={loading} title="Muat ulang data reseller dan komisi" aria-label="Muat ulang data reseller dan komisi"><RefreshCw size={17} className={loading ? 'refresh-icon-spinning' : ''}/></button>
       </div>
-      <div className="heading-actions" style={{justifyContent:"flex-end"}}><button className="primary" onClick={()=>setSettingsOpen(true)}>Ubah nominal komisi</button></div>
+      <div className="heading-actions" style={{justifyContent:"flex-end"}}><button className="icon-action" type="button" onClick={()=>setSettingsOpen(true)} title="Atur nominal komisi" aria-label="Atur nominal komisi"><Pencil size={16}/></button></div>
       {settingsOpen&&<div className="confirm-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&saving!=="settings")setSettingsOpen(false);}}><section className="panel" role="dialog" aria-modal="true" aria-label="Ubah nominal komisi" style={{width:"min(560px,calc(100vw - 28px))",maxHeight:"88dvh",overflowY:"auto",margin:0,background:"#fff"}}><div className="panel-head"><h3>Ubah nominal komisi</h3><button className="mini-action" disabled={saving==="settings"} onClick={()=>setSettingsOpen(false)}>Tutup</button></div>
       <div className="table-wrap">
         <table>
@@ -92,16 +93,19 @@ export default function ResellerCommissionPanel({ request }: Props) {
     <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-head"><div><h3>Jaringan referral</h3><p className="muted tiny">Member User, Agen, atau Reseller yang memiliki downline referral.</p></div><span className="pill">{data?.resellers?.length || 0} member</span></div>
       <input style={{ maxWidth: 360, marginBottom: 12 }} placeholder="Cari reseller, username, atau nomor HP…" value={search} onChange={e => setSearch(e.target.value)}/>
-      {loading ? <div className="center">Memuat data…</div> : <Rows resetKey={search} rows={filter(data?.resellers || [])} columns={[['username','Username'],['name','Nama'],['phone','Nomor HP'],['level','Level'],['downline_count','Downline'],['commission_total','Komisi disetujui']]} moneyColumns={['commission_total']}/>}
+      {loading ? <div className="center" role="status" aria-label="Memuat data komisi"><span className="loading-spinner" /></div> : <Rows resetKey={search} rows={filter(data?.resellers || [])} columns={[['username','Username'],['name','Nama'],['phone','Nomor HP'],['level','Level'],['downline_count','Downline'],['commission_total','Komisi disetujui']]} moneyColumns={['commission_total']}/>}
     </div>
-    <div className="panel" style={{ marginTop: 18 }}>
+    </>}
+    {view === 'history' && <div className="panel" style={{ marginTop: 0 }}>
       <div className="panel-head"><div><h3>Riwayat komisi</h3><p className="muted tiny">Komisi yang tercatat dari transaksi sukses.</p></div><span className="pill">{data?.items?.length || 0} data</span></div>
-      <Rows resetKey={search} rows={filter(data?.items || [])} columns={[['created_at','Tanggal'],['username','Penerima'],['user_level','Level'],['provider_ref','Ref transaksi'],['product_name','Produk'],['amount','Nominal'],['status','Status']]} moneyColumns={['amount']}/>
-    </div>
-    <div className="panel" style={{ marginTop: 18 }}>
+      <input style={{ maxWidth: 360, marginBottom: 12 }} placeholder="Cari penerima, produk, atau referensi transaksi…" value={search} onChange={e => setSearch(e.target.value)}/>
+      {loading ? <div className="center" role="status" aria-label="Memuat data komisi"><span className="loading-spinner" /></div> : <Rows resetKey={search} rows={filter(data?.items || [])} columns={ [['created_at','Tanggal'],['username','Penerima'],['user_level','Level'],['provider_ref','Ref transaksi'],['product_name','Produk'],['amount','Nominal'],['status','Status']] } moneyColumns={['amount']}/>}
+    </div>}
+    {view === 'exchange' && <div className="panel" style={{ marginTop: 0 }}> 
       <div className="panel-head"><div><h3>Riwayat penukaran ke saldo utama</h3><p className="muted tiny">Penukaran yang berhasil langsung dikreditkan ke wallet member. Tidak memerlukan persetujuan admin.</p></div><span className="pill">{data?.exchanges?.length || 0} penukaran</span></div>
-      <Rows resetKey={search} rows={filter(data?.exchanges || [])} columns={ [['created_at','Tanggal'],['username','Member'],['phone','Nomor HP'],['amount','Nominal'],['status','Status']] } moneyColumns={['amount']}/>
-    </div>
+      <input style={{ maxWidth: 360, marginBottom: 12 }} placeholder="Cari member atau nomor HP…" value={search} onChange={e => setSearch(e.target.value)}/>
+      {loading ? <div className="center" role="status" aria-label="Memuat data komisi"><span className="loading-spinner" /></div> : <Rows resetKey={search} rows={filter(data?.exchanges || [])} columns={ [['created_at','Tanggal'],['username','Member'],['phone','Nomor HP'],['amount','Nominal'],['status','Status']] } moneyColumns={['amount']}/>}
+    </div>}
     {error && <div className="alert error" style={{ marginTop: 14 }}>{error}</div>}
     {message && <div className="alert success" style={{ marginTop: 14 }}>{message}</div>}
   </div>;

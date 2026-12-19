@@ -12,7 +12,7 @@ type Verification = {
 };
 type Preview = { url: string; title: string };
 
-const stamp = (value: string | null) => value ? new Date(value).toLocaleString('id-ID') : '—';
+const stamp = (value: string | null) => value ? new Date(value).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) : '—';
 const statusLabel = (value: Verification['status']) =>
   value === 'approved' ? 'Premium · Disetujui' : value === 'rejected' ? 'Ditolak' : 'Menunggu review';
 
@@ -117,9 +117,7 @@ export default function IdentityVerificationPanel({ request }: Props) {
         <h3><ShieldCheck size={19} style={{ verticalAlign: 'middle', marginRight: 8 }} />Verifikasi Identitas Member</h3>
         <p className="muted">Periksa kecocokan KTP dan selfie sebelum menyetujui akun. Foto hanya diambil dari Google Drive privat melalui Worker, bukan tautan publik.</p>
       </div>
-      <button className="secondary" onClick={load} disabled={busy}>
-        <RefreshCw size={16} /> {busy ? 'Memuat…' : 'Muat ulang'}
-      </button>
+      <button className="refresh-icon-button" type="button" onClick={load} disabled={busy} title="Muat ulang verifikasi identitas" aria-label="Muat ulang verifikasi identitas"><RefreshCw size={17} className={busy ? 'refresh-icon-spinning' : ''}/></button>
     </div>
 
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '14px 0' }}>
@@ -130,7 +128,7 @@ export default function IdentityVerificationPanel({ request }: Props) {
     </div>
 
     {message && <p className="muted" role="status">{message}</p>}
-    {busy && !items.length ? <div className="center">Memuat data verifikasi…</div> : !items.length ?
+    {busy && !items.length ? <div className="center" role="status" aria-label="Memuat verifikasi identitas"><span className="loading-spinner" /></div> : !items.length ?
       <div className="empty"><ShieldCheck size={28} /><p>Tidak ada pengajuan pada filter ini.</p></div> :
       <div style={{ display: 'grid', gap: 14 }}>
         {visibleItems.map(row => (

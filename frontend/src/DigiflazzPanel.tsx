@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import ConfirmDialog from './ConfirmDialog';
+import { RefreshCw } from 'lucide-react';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
 async function request(path: string, options: RequestInit = {}) {
@@ -207,17 +208,12 @@ export default function DigiflazzPanel() {
     ['ID webhook terdaftar', providerStatus?.checks?.webhookId]
   ];
   return <section className="panel provider-settings" style={{ marginTop: 24 }}>
-    <h3>Jalur Transaksi · Digiflazz Buyer API Production</h3>
-    <p className="muted">Seluruh request Buyer API Production—katalog, cek saldo, transaksi prabayar, inquiry dan pembayaran pascabayar—dikirim melalui PHP relay NcPulsa. Webhook status masuk langsung ke Cloudflare Worker.</p>
-
     <div className="secret-help">
       <div className="panel-head">
-        <b>Kontrol Mode Production</b>
-        <span className={productionEnabled ? 'pill' : 'pill warn'}>{productionEnabled ? 'PRODUCTION AKTIF' : 'PRODUCTION NONAKTIF'}</span>
+        <b>Mode Production</b>
+        <span className={productionEnabled ? 'pill success' : 'pill error'}>{productionEnabled ? 'Mode Production Aktif' : 'Mode Production Nonaktif'}</span>
       </div>
-      <p className="muted tiny">Pengaturan ini mengontrol transaksi pembelian sungguhan dari aplikasi member. Mode katalog LIVE dan 557 data produk tidak dihapus atau dinonaktifkan saat Production dimatikan.</p>
       <div className="panel-head">
-        <b>{productionEnabled ? 'Transaksi Production sedang dibuka' : 'Transaksi Production sedang dikunci'}</b>
         <button className={productionEnabled ? 'mini-action reject' : 'mini-action approve'}
           disabled={switchLoading || (!productionEnabled && !providerStatus?.connectionReady)}
           onClick={() => setProductionMode(!productionEnabled)}>
@@ -229,7 +225,7 @@ export default function DigiflazzPanel() {
     </div>
 
     <div className="secret-help">
-      <div className="panel-head"><b>Status jalur transaksi utama</b><button className="mini-action" disabled={loading} onClick={() => { setLoading(true); refresh().catch(e => setMessage(e.message)).finally(() => setLoading(false)); }}>{loading ? 'Memeriksa…' : 'Periksa ulang'}</button></div>
+      <div className="panel-head"><b>Status jalur transaksi utama</b><button className="refresh-icon-button" type="button" disabled={loading} onClick={() => { setLoading(true); refresh().catch(e => setMessage(e.message)).finally(() => setLoading(false)); }} title="Perbarui status jalur transaksi" aria-label="Perbarui status jalur transaksi"><RefreshCw size={17} className={loading ? 'refresh-icon-spinning' : ''}/></button></div>
       <p><b>{providerStatus?.workerChecksReady ? 'Jalur API siap' : 'Belum siap'}</b></p>
       {checks.map(([label, ready]: any) => <p className="muted tiny" key={label}>{label}: <b>{ready ? 'Siap' : 'Belum siap'}</b></p>)}
       <p className="muted tiny">{providerStatus?.message || 'Status belum diperiksa.'}</p>
@@ -240,7 +236,7 @@ export default function DigiflazzPanel() {
     <div className="secret-help">
       <div className="panel-head"><b>Saldo Digiflazz (live)</b><button className="mini-action" disabled={balanceLoading} onClick={loadBalance}>{balanceLoading ? 'Memuat…' : 'Cek saldo sekarang'}</button></div>
       {balance?.balance !== null && balance?.balance !== undefined
-        ? <><h2>{rupiah(Number(balance.balance))}</h2><p className="muted tiny">Saldo provider diperiksa melalui endpoint cek-saldo lewat PHP relay pada {balance.observed_at ? new Date(balance.observed_at).toLocaleString('id-ID') : '—'}.</p></>
+        ? <><h2>{rupiah(Number(balance.balance))}</h2><p className="muted tiny">Saldo provider diperiksa melalui endpoint cek-saldo lewat PHP relay pada {balance.observed_at ? new Date(balance.observed_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) : '—'}.</p></>
         : <p className="muted tiny">{balance?.message || 'Saldo belum dapat dibaca.'}</p>}
     </div>
 
@@ -267,13 +263,13 @@ export default function DigiflazzPanel() {
     <div className="secret-help">
       <div className="panel-head">
         <b>Riwayat Callback Masuk Digiflazz</b>
-        <button className="mini-action" disabled={loading} onClick={() => refreshLogs().catch(e => setMessage(e.message))}>Periksa callback</button>
+        <button className="refresh-icon-button" type="button" disabled={loading} onClick={() => refreshLogs().catch(e => setMessage(e.message))} title="Muat ulang riwayat callback" aria-label="Muat ulang riwayat callback"><RefreshCw size={17}/></button>
       </div>
       <p className="muted tiny">Daftar ini hanya menampilkan request yang benar-benar masuk ke endpoint webhook Worker, terpisah dari permintaan API keluar seperti Tes Ping.</p>
       {!callbacks.length ? <p className="muted tiny">Belum ada callback masuk yang tercatat.</p> :
         <div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Ref / Jenis</th><th>HTTP</th><th>Hasil pemeriksaan</th></tr></thead><tbody>
           {visibleCallbacks.map((item: any) => <tr key={item.id}>
-            <td>{new Date(item.created_at).toLocaleString('id-ID')}</td>
+            <td>{new Date(item.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})}</td>
             <td>{item.request_ref}</td>
             <td><b>{item.http_status}</b></td>
             <td style={{minWidth:240,maxWidth:420,whiteSpace:'normal',overflowWrap:'anywhere'}}>
@@ -293,7 +289,7 @@ export default function DigiflazzPanel() {
       {!logs.length ? <p className="muted tiny">Belum ada request API yang tercatat.</p> :
         <div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Ref ID</th><th>HTTP</th><th>Detail / alasan</th></tr></thead><tbody>
           {visibleLogs.map((item: any) => <tr key={item.id}>
-            <td>{new Date(item.created_at).toLocaleString('id-ID')}</td>
+            <td>{new Date(item.created_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})}</td>
             <td>{item.request_ref}</td><td>{item.http_status}</td>
             <td style={{maxWidth:360,whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{logDisplay(String(item.response_body || ''))}</td>
           </tr>)}

@@ -1092,7 +1092,7 @@ routes.get('/transactions', async c => {
 routes.get('/wallet/ledger', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
-  const rows = await c.env.DB.prepare(`SELECT wl.id,wl.amount,wl.direction,wl.reference_type,wl.reference_id,wl.description,wl.created_at,t.destination,t.selling_price transaction_selling_price,p.name product_name,p.product_type FROM wallet_ledger wl LEFT JOIN transactions t ON t.id=wl.reference_id LEFT JOIN products p ON p.id=t.product_id WHERE wl.user_id=? ORDER BY wl.created_at DESC LIMIT 100`).bind(member.id).all();
+  const rows = await c.env.DB.prepare(`SELECT wl.id,wl.amount,wl.direction,wl.reference_type,wl.reference_id,wl.description,wl.created_at,CASE WHEN wl.reference_type='deposit' THEN 'Sukses' ELSE t.destination END destination,t.selling_price transaction_selling_price,p.name product_name,p.product_type FROM wallet_ledger wl LEFT JOIN transactions t ON t.id=wl.reference_id LEFT JOIN products p ON p.id=t.product_id WHERE wl.user_id=? ORDER BY wl.created_at DESC LIMIT 100`).bind(member.id).all();
   return c.json({ items: rows.results });
 });
 
@@ -1127,14 +1127,18 @@ routes.post('/deposits', async c => {
   const createdAt = now.toISOString();
   const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
 
+  // Expire this member's old pending deposits before enforcing the one-active-deposit rule.
+  await c.env.DB.prepare("UPDATE deposits SET status='expired',updated_at=?,admin_note=CASE WHEN admin_note IS NULL OR admin_note='' THEN 'Kode deposit kedaluwarsa otomatis setelah 24 jam.' ELSE admin_note || ' | Kode deposit kedaluwarsa otomatis setelah 24 jam.' END WHERE user_id=? AND status='pending' AND julianday(COALESCE(expires_at,datetime(created_at,\'+24 hours\')))<=julianday(?)")
+    .bind(createdAt, member.id, createdAt).run();
+
   for (let attempt = 0; attempt < 20; attempt++) {
     const code = newDepositCode();
     const id = crypto.randomUUID();
     const referenceCode = `DEP-${now.getTime()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
     const transferAmount = baseAmount + Number(code);
     const result = await c.env.DB.prepare(
-      'INSERT INTO deposits(id,user_id,amount,method,reference_code,status,created_at,updated_at,base_amount,unique_code,expires_at) SELECT ?,?,?,\'bank_transfer\',?,\'pending\',?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM deposits WHERE unique_code=? AND status=\'pending\' AND expires_at>?) AND NOT EXISTS(SELECT 1 FROM deposits WHERE user_id=? AND status=\'pending\')'
-    ).bind(id, member.id, transferAmount, referenceCode, createdAt, createdAt, baseAmount, code, expiresAt, code, createdAt, member.id).run();
+      'INSERT INTO deposits(id,user_id,amount,method,reference_code,status,created_at,updated_at,base_amount,unique_code,expires_at) SELECT ?,?,?,\'bank_transfer\',?,\'pending\',?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM deposits WHERE unique_code=? AND status=\'pending\' AND expires_at>?) AND NOT EXISTS(SELECT 1 FROM deposits WHERE user_id=? AND status=\'pending\' AND julianday(COALESCE(expires_at,datetime(created_at,\'+24 hours\'))) > julianday(?))'
+    ).bind(id, member.id, transferAmount, referenceCode, createdAt, createdAt, baseAmount, code, expiresAt, code, createdAt, member.id, createdAt).run();
 
     if (result.meta.changes === 1) {
       try {
@@ -1172,6 +1176,9 @@ routes.post('/deposits', async c => {
 routes.get('/deposits', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const now = new Date().toISOString();
+  await c.env.DB.prepare("UPDATE deposits SET status='expired',updated_at=?,admin_note=CASE WHEN admin_note IS NULL OR admin_note='' THEN 'Kode deposit kedaluwarsa otomatis setelah 24 jam.' ELSE admin_note || ' | Kode deposit kedaluwarsa otomatis setelah 24 jam.' END WHERE user_id=? AND status='pending' AND julianday(COALESCE(expires_at,datetime(created_at,'+24 hours')))<=julianday(?)")
+    .bind(now, member.id, now).run();
   const rows = await c.env.DB.prepare(
     'SELECT id,reference_code,base_amount,unique_code,amount transfer_amount,status,admin_note,created_at,updated_at,expires_at FROM deposits WHERE user_id=? ORDER BY created_at DESC LIMIT 50'
   ).bind(member.id).all();

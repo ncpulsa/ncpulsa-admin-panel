@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import ConfirmDialog from './ConfirmDialog';
 
 type Props = { request: (path: string, options?: RequestInit) => Promise<any> };
@@ -9,7 +10,7 @@ type Transaction = {
   provider_message: string | null; created_at: string; updated_at: string;
 };
 const money = (value: number) => 'Rp ' + Number(value || 0).toLocaleString('id-ID');
-const stamp = (value: string) => value ? new Date(value).toLocaleString('id-ID') : '—';
+const stamp = (value: string) => value ? new Date(value).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) : '—';
 
 export default function TransactionPanel({ request }: Props) {
   const [rows, setRows] = useState<Transaction[]>([]);
@@ -77,7 +78,7 @@ export default function TransactionPanel({ request }: Props) {
   return <div className="panel">
     <div className="panel-head">
       <div><h3>Riwayat Transaksi</h3><p className="muted tiny">Detail status, nomor tujuan, SKU provider, harga modal, harga jual, dan pesan Digiflazz API.</p></div>
-      <button className="mini-action" onClick={() => refresh()} disabled={loading}>{loading ? 'Memuat…' : 'Muat ulang'}</button>
+      <button className="refresh-icon-button" type="button" onClick={() => refresh()} disabled={loading} title="Muat ulang transaksi" aria-label="Muat ulang transaksi"><RefreshCw size={17} className={loading ? 'refresh-icon-spinning' : ''}/></button>
     </div>
     <div className="form-grid">
       <label>Status transaksi<select value={status} onChange={e => setStatus(e.target.value)}><option value="">Semua status</option><option value="pending">Menunggu</option><option value="success">Berhasil</option><option value="failed">Gagal</option></select></label>
@@ -88,7 +89,7 @@ export default function TransactionPanel({ request }: Props) {
     <div className="heading-actions" style={{margin:'14px 0'}}><span className="pill">{total.toLocaleString('id-ID')} transaksi</span><span className="muted tiny">Menampilkan {rows.length ? offset + 1 : 0}–{offset + rows.length} dari {total}</span></div>
     {error && <div className="alert error">{error}</div>}
     {notice && <div className="alert success">{notice}</div>}
-    {loading ? <div className="center">Memuat transaksi…</div> : !rows.length ? <div className="empty">Belum ada transaksi pada filter ini.</div> :
+    {loading ? <div className="center" role="status" aria-label="Memuat transaksi"><span className="loading-spinner" /></div> : !rows.length ? <div className="empty">Belum ada transaksi pada filter ini.</div> :
       <div className="table-wrap"><table><thead><tr><th>ID transaksi</th><th>Waktu</th><th>Member</th><th>Produk</th><th>Tujuan</th><th>Harga jual</th><th>Status</th><th>Detail</th></tr></thead><tbody>
         {rows.map(row => <tr key={row.id}>
           <td><b>{row.provider_ref}</b></td><td>{stamp(row.created_at)}</td><td>{row.username}</td><td>{row.product_name}<small className="muted" style={{display:'block'}}>{row.provider_sku || 'SKU —'}</small></td>

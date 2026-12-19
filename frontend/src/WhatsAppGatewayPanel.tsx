@@ -137,9 +137,7 @@ export default function WhatsAppGatewayPanel({ request }: Props) {
         <button className="secondary" disabled={busy || !config?.configured} onClick={testConnection}>
           <Wifi size={16} /> Tes Koneksi
         </button>
-        <button className="secondary" disabled={busy} onClick={loadConfig}>
-          <RefreshCw size={16} /> Muat Ulang
-        </button>
+        <button className="refresh-icon-button" type="button" disabled={busy} onClick={loadConfig} title="Muat ulang pengaturan WhatsApp Gateway" aria-label="Muat ulang pengaturan WhatsApp Gateway"><RefreshCw size={17} className={busy ? 'refresh-icon-spinning' : ''}/></button>
       </div>
 
       <div className="quote" style={{ marginTop: 16 }}>
@@ -165,7 +163,7 @@ export default function WhatsAppGatewayPanel({ request }: Props) {
           {connected
             ? <button className="secondary" disabled={busy} onClick={() => setConfirmDisconnect(true)}><Unplug size={16} /> Putuskan WhatsApp</button>
             : <button className="primary" disabled={busy} onClick={connect}>Hubungkan WhatsApp</button>}
-          <button className="secondary" disabled={busy} onClick={refreshStatus}><RefreshCw size={16} /> Perbarui Status</button>
+          <button className="refresh-icon-button" type="button" disabled={busy} onClick={refreshStatus} title="Perbarui status WhatsApp" aria-label="Perbarui status WhatsApp"><RefreshCw size={17}/></button>
         </div>
       </>}
 
