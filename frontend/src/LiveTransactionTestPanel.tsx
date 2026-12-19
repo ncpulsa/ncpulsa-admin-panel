@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 
 type Props = { request: (path: string, options?: RequestInit) => Promise<any> };
 type Product = { id: string; provider_sku: string; name: string; product_type: string };
