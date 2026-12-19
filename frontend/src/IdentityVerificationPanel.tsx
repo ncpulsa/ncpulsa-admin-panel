@@ -12,7 +12,7 @@ type Verification = {
 };
 type Preview = { url: string; title: string };
 
-const stamp = (value: string | null) => value ? new Date(value).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',timeZone:'Asia/Jakarta'}) : '—';
+const stamp = (value: string | null) => value ? new Date(value).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) : '—';
 const statusLabel = (value: Verification['status']) =>
   value === 'approved' ? 'Premium · Disetujui' : value === 'rejected' ? 'Ditolak' : 'Menunggu review';
 
