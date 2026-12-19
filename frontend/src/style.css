@@ -1000,3 +1000,21 @@ button:focus-visible,a:focus-visible{outline:3px solid #17a2b84a!important;outli
 .nav-item.nav-subitem.active{background:linear-gradient(100deg,#18b5c7,#0e98b1)!important;color:#fff!important}
 @media(max-width:900px){.nav-parent{min-height:44px}.nav-subitem{min-height:40px!important}}
 @media(max-width:560px){.product-modal-backdrop,.category-modal-backdrop{align-items:center!important;padding:10px!important}.product-modal{width:100%!important;max-height:calc(100dvh - 20px)!important;overflow:auto!important;padding:16px!important}.product-modal-head{position:sticky;top:-16px;z-index:2;background:#fff;padding:4px 0 12px}.product-modal-form{grid-template-columns:1fr!important;gap:11px!important}.product-modal-actions{position:sticky;bottom:-16px;z-index:2;display:flex!important;flex-direction:column-reverse!important;padding:12px 0 0!important;margin-top:14px!important}.product-modal-actions button{width:100%!important;min-height:46px!important}.product-modal-form label{font-size:12px!important}.product-modal-form input,.product-modal-form select{min-height:44px!important}}
+
+
+/* NcPulsa readability pass: strong contrast across all admin pages */
+:root{color-scheme:light}
+body,.app,.main,.content{background:#f3f8fa;color:#183247}
+.main{color:#183247}
+.page-heading h1,.panel h3,.panel h4,.panel-head h3,.stat strong,.nav-item span,.table-wrap td,.cs-ticket b,.cs-chat-head h3{color:#183247}
+.muted,.tiny,.breadcrumb,.page-heading .muted,.panel .muted,.cs-ticket small,.cs-chat-meta{color:#536b7b!important;opacity:1!important}
+label,.form-grid label,.deposit-note-label{color:#29475b!important;font-weight:650}
+input,select,textarea{background:#fff!important;color:#183247!important;border:1px solid #b8cbd4!important}
+input::placeholder,textarea::placeholder{color:#647b89!important;opacity:1!important}
+input:focus,select:focus,textarea:focus{border-color:#078fa7!important;box-shadow:0 0 0 3px #17a2b822!important;outline:none}
+button.primary,.primary{background:linear-gradient(110deg,#17a2b8,#087f99)!important;color:#fff!important;border:1px solid #087f99!important}
+button.secondary,.secondary,.mini-action{background:#e5f3f6!important;color:#14566a!important;border:1px solid #b8dce4!important}
+.panel,.stat,.cs-inbox,.cs-chat,.cs-ticket{background:#fff;color:#183247;border-color:#d5e3e9}
+.table-wrap th{background:#e8f4f7!important;color:#24485b!important}
+.table-wrap td{color:#29475b!important}
+.pill,.cs-status{opacity:1!important}
