@@ -40,6 +40,10 @@ export default function TransactionPanel({ request }: Props) {
     finally { setLoading(false); }
   }
   useEffect(() => { refresh(0); }, []);
+  useEffect(() => {
+    const lastPageOffset = Math.max(0, Math.ceil(total / limit) - 1) * limit;
+    if (offset > lastPageOffset) void refresh(lastPageOffset);
+  }, [total, offset]);
 
   async function transactionAction(action: 'recheck' | 'success' | 'cancel') {
     if (!selected || actionBusy) return;
