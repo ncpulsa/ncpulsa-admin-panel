@@ -87,24 +87,25 @@ export default function ResellerCommissionPanel({ request }: Props) {
     <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-head"><div><h3>Jaringan referral</h3><p className="muted tiny">Member User, Agen, atau Reseller yang memiliki downline referral.</p></div><span className="pill">{data?.resellers?.length || 0} member</span></div>
       <input style={{ maxWidth: 360, marginBottom: 12 }} placeholder="Cari reseller, username, atau nomor HP…" value={search} onChange={e => setSearch(e.target.value)}/>
-      {loading ? <div className="center">Memuat data…</div> : <Rows rows={filter(data?.resellers || [])} columns={[['username','Username'],['name','Nama'],['phone','Nomor HP'],['level','Level'],['downline_count','Downline'],['commission_total','Komisi disetujui']]} moneyColumns={['commission_total']}/>}
+      {loading ? <div className="center">Memuat data…</div> : <Rows resetKey={search} rows={filter(data?.resellers || [])} columns={[['username','Username'],['name','Nama'],['phone','Nomor HP'],['level','Level'],['downline_count','Downline'],['commission_total','Komisi disetujui']]} moneyColumns={['commission_total']}/>}
     </div>
     <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-head"><div><h3>Riwayat komisi</h3><p className="muted tiny">Komisi yang tercatat dari transaksi sukses.</p></div><span className="pill">{data?.items?.length || 0} data</span></div>
-      <Rows rows={filter(data?.items || [])} columns={[['created_at','Tanggal'],['username','Penerima'],['user_level','Level'],['provider_ref','Ref transaksi'],['product_name','Produk'],['amount','Nominal'],['status','Status']]} moneyColumns={['amount']}/>
+      <Rows resetKey={search} rows={filter(data?.items || [])} columns={[['created_at','Tanggal'],['username','Penerima'],['user_level','Level'],['provider_ref','Ref transaksi'],['product_name','Produk'],['amount','Nominal'],['status','Status']]} moneyColumns={['amount']}/>
     </div>
     <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-head"><div><h3>Riwayat penukaran ke saldo utama</h3><p className="muted tiny">Penukaran yang berhasil langsung dikreditkan ke wallet member. Tidak memerlukan persetujuan admin.</p></div><span className="pill">{data?.exchanges?.length || 0} penukaran</span></div>
-      <Rows rows={filter(data?.exchanges || [])} columns={ [['created_at','Tanggal'],['username','Member'],['phone','Nomor HP'],['amount','Nominal'],['status','Status']] } moneyColumns={['amount']}/>
+      <Rows resetKey={search} rows={filter(data?.exchanges || [])} columns={ [['created_at','Tanggal'],['username','Member'],['phone','Nomor HP'],['amount','Nominal'],['status','Status']] } moneyColumns={['amount']}/>
     </div>
     {error && <div className="alert error" style={{ marginTop: 14 }}>{error}</div>}
     {message && <div className="alert success" style={{ marginTop: 14 }}>{message}</div>}
   </div>;
 }
 
-function Rows({ rows, columns, moneyColumns = [], actions }: { rows: Row[]; columns: [string,string][]; moneyColumns?: string[]; actions?: (row: Row) => React.ReactNode }) {
+function Rows({ rows, columns, moneyColumns = [], actions, resetKey }: { rows: Row[]; columns: [string,string][]; moneyColumns?: string[]; actions?: (row: Row) => React.ReactNode; resetKey: string }) {
   const [page,setPage] = useState(1); const pageSize=10; const totalPages=Math.max(1,Math.ceil(rows.length/pageSize));
-  useEffect(()=>setPage(1),[rows]);
+  useEffect(()=>setPage(1),[resetKey]);
+  useEffect(()=>{const maxPage=Math.max(1,Math.ceil(rows.length/pageSize));setPage(current=>Math.min(current,maxPage));},[rows.length]);
   if (!rows.length) return <div className="empty">Belum ada data.</div>;
   const visible=rows.slice((page-1)*pageSize,page*pageSize);
   return <><div className="table-wrap"><table><thead><tr>{columns.map(([key,label]) => <th key={key}>{label}</th>)}{actions && <th>Aksi</th>}</tr></thead><tbody>{visible.map((row: Row) => <tr key={row.id}>{columns.map(([key]) => <td key={key}>{moneyColumns.includes(key) ? rupiah(row[key]) : String(row[key] ?? '—')}</td>)}{actions && <td>{actions(row)}</td>}</tr>)}</tbody></table></div><div className="heading-actions" style={{justifyContent:'space-between',marginTop:12,flexWrap:'wrap'}}><span className="muted tiny">Menampilkan {(page-1)*pageSize+1}–{Math.min(page*pageSize,rows.length)} dari {rows.length} data</span><div className="heading-actions" style={{gap:8}}><button className="mini-action" disabled={page<=1} onClick={()=>setPage(p=>Math.max(1,p-1))}>Sebelumnya</button><span className="pill">Halaman {page} / {totalPages}</span><button className="mini-action" disabled={page>=totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>Berikutnya</button></div></div></>;
