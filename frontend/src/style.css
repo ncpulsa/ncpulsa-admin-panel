@@ -1406,3 +1406,66 @@ button.secondary {
 .icon-action:disabled{opacity:.5!important;cursor:not-allowed}
 button,a.mini-action,button.primary,button.secondary,.heading-actions>button,.product-row-actions>button,.product-card-actions>button{white-space:nowrap!important;word-break:keep-all!important;overflow-wrap:normal!important;line-height:1.2!important}
 .heading-actions,.product-row-actions,.product-card-actions{align-items:center!important;flex-wrap:wrap}
+
+
+/* Modal footer actions: equal button dimensions and concise single-line labels. */
+.confirm-dialog-actions,
+.category-modal-actions,
+.product-modal-actions,
+.modal-actions,
+.dialog-actions,
+.confirm-backdrop .heading-actions {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  flex-wrap:nowrap;
+  gap:10px;
+}
+.confirm-dialog-actions > button,
+.category-modal-actions > button,
+.product-modal-actions > button,
+.modal-actions > button,
+.dialog-actions > button,
+.confirm-backdrop .heading-actions > button {
+  box-sizing:border-box!important;
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  flex:0 0 144px!important;
+  width:144px!important;
+  min-width:144px!important;
+  max-width:144px!important;
+  height:40px!important;
+  min-height:40px!important;
+  max-height:40px!important;
+  padding:0 10px!important;
+  white-space:nowrap!important;
+  word-break:keep-all!important;
+  overflow-wrap:normal!important;
+  line-height:1!important;
+  font-size:13px!important;
+}
+@media(max-width:520px) {
+  .confirm-dialog-actions,
+  .category-modal-actions,
+  .product-modal-actions,
+  .modal-actions,
+  .dialog-actions,
+  .confirm-backdrop .heading-actions {
+    flex-wrap:nowrap!important;
+    gap:8px!important;
+  }
+  .confirm-dialog-actions > button,
+  .category-modal-actions > button,
+  .product-modal-actions > button,
+  .modal-actions > button,
+  .dialog-actions > button,
+  .confirm-backdrop .heading-actions > button {
+    flex:1 1 0!important;
+    width:0!important;
+    min-width:0!important;
+    max-width:none!important;
+    padding-inline:6px!important;
+    font-size:12px!important;
+  }
+}
