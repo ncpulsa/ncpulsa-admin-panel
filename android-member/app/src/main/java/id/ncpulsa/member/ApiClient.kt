@@ -90,6 +90,10 @@ object NcPulsaApi {
     suspend fun login(username: String, password: String) =
         request("/api/member/auth/login", "POST", JSONObject().put("username", username).put("password", password))
 
+    suspend fun authOtpOptionsForGoogle(firebaseIdToken: String) =
+        request("/api/member/auth/google/otp-options", "POST",
+            JSONObject().put("id_token", firebaseIdToken))
+
     suspend fun requestGoogleLoginOtp(firebaseIdToken: String, channel: String = "email") =
         request("/api/member/auth/google/request-otp", "POST",
             JSONObject().put("id_token", firebaseIdToken).put("channel", channel))
