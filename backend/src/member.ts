@@ -169,7 +169,7 @@ routes.get('/transaction-pin/status', async c => {
 });
 routes.post('/transaction-pin/request-otp', async c => {
   const member=await memberAuth(c); if(!member) return c.json({error:'Autentikasi member diperlukan.'},401);
-  const email=String(member.email||'').trim().toLowerCase(), phone=String(member.phone||'').trim(); const hasEmail=/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email); if(!phone&&!hasEmail) return c.json({error:'Nomor WhatsApp atau email akun belum tersedia.'},400);
+  const email=String(member.email||'').trim().toLowerCase(), phone=String(member.phone||'').trim(); const hasEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email); if(!phone&&!hasEmail) return c.json({error:'Nomor WhatsApp atau email akun belum tersedia.'},400);
   const now=new Date(), nowIso=now.toISOString(), since=new Date(now.getTime()-60*60*1000).toISOString(), rateKey='transaction-pin-otp:'+member.id;
   const attempts=await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>?').bind(rateKey,since).first<any>();
   if(Number(attempts?.n||0)>=5) return c.json({error:'Terlalu banyak permintaan OTP. Coba lagi satu jam.'},429);
