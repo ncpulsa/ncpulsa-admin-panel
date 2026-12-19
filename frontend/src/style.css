@@ -1060,3 +1060,11 @@ button.secondary,.secondary,.mini-action{background:#e5f3f6!important;color:#145
 }
 .table-wrap.audit-history table tbody tr td{background:#111827!important}
 .table-wrap.audit-history table tbody tr:hover td{background:#1e293b!important}
+
+
+/* Transaction detail popup and copy-ready text */
+.transaction-detail-backdrop{position:fixed;inset:0;z-index:1300;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,8,18,.72);backdrop-filter:blur(4px)}
+.transaction-detail-modal{width:min(680px,100%);max-height:90dvh;overflow:auto;margin:0;padding:20px;background:#fff;color:#172b3a;border:1px solid #dbe5ec;border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.28)}
+.transaction-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}.transaction-detail-head h3{margin:0;color:#172b3a}.transaction-detail-head p{margin:5px 0 0;color:#334e62;font-weight:700;overflow-wrap:anywhere}.transaction-detail-head-actions{display:flex;align-items:center;gap:8px}
+.transaction-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.transaction-detail-grid>div{min-width:0;padding:12px;border:1px solid #dce6ed;border-radius:10px;background:#f7fafc}.transaction-detail-grid small,.transaction-provider-message small{display:block;margin-bottom:6px;color:#52697b;font-size:12px}.transaction-detail-grid b{display:block;color:#102a3d;font-size:14px;overflow-wrap:anywhere}.transaction-provider-message{margin-top:12px;padding:12px;border-radius:10px;background:#f7fafc;border:1px solid #dce6ed}.transaction-provider-message p{margin:0;color:#172b3a;overflow-wrap:anywhere}.transaction-detail-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}.transaction-copy-notice{margin:10px 0 0;color:#087a52;font-weight:600;font-size:13px}
+@media(max-width:560px){.transaction-detail-modal{padding:15px}.transaction-detail-grid{grid-template-columns:1fr}.transaction-detail-head{flex-direction:column}.transaction-detail-head-actions{width:100%;justify-content:space-between}}

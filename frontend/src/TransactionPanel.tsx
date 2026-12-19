@@ -21,6 +21,7 @@ export default function TransactionPanel({ request }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<Transaction | null>(null);
+  const [copyNotice, setCopyNotice] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [confirmAction, setConfirmAction] = useState<null | {title:string;message:string;label:string;danger?:boolean;action:'success'|'cancel'}>(null);
@@ -93,7 +94,7 @@ export default function TransactionPanel({ request }: Props) {
           <td><b>{row.provider_ref}</b></td><td>{stamp(row.created_at)}</td><td>{row.username}</td><td>{row.product_name}<small className="muted" style={{display:'block'}}>{row.provider_sku || 'SKU —'}</small></td>
           <td>{row.destination}</td><td>{money(row.selling_price)}</td>
           <td><span className={'pill ' + (row.status === 'success' ? 'success' : row.status === 'failed' ? 'danger' : 'warn')}>{row.status === 'success' ? 'Berhasil' : row.status === 'failed' ? 'Gagal' : 'Menunggu'}</span></td>
-          <td><button className="mini-action" onClick={() => setSelected(selected?.id === row.id ? null : row)}>{selected?.id === row.id ? 'Tutup' : 'Lihat'}</button></td>
+          <td><button className="mini-action" onClick={() => setCopyNotice(''); setSelected(selected?.id === row.id ? null : row)}>{selected?.id === row.id ? 'Tutup' : 'Lihat'}</button></td>
         </tr>)}
       </tbody></table></div>}
     <div className="heading-actions" style={{justifyContent:'space-between',marginTop:14}}>
@@ -101,25 +102,35 @@ export default function TransactionPanel({ request }: Props) {
       <span className="muted tiny">Halaman {Math.floor(offset / limit) + 1} / {Math.max(1, Math.ceil(total / limit))}</span>
       <button className="mini-action" disabled={loading || offset + limit >= total} onClick={() => changePage(offset + limit)}>Berikutnya</button>
     </div>
-    {selected && <div className="secret-help" style={{marginTop:18}}>
-      <div className="panel-head"><b>Detail transaksi · {selected.provider_ref}</b><span className="pill">{selected.status.toUpperCase()}</span></div>
-      <div className="form-grid">
-        <div><small className="muted">Referensi provider</small><b>{selected.provider_ref}</b></div>
-        <div><small className="muted">Harga modal</small><b>{money(selected.cost_price)}</b></div>
-        <div><small className="muted">Harga jual</small><b>{money(selected.selling_price)}</b></div>
-        <div><small className="muted">Keuntungan</small><b>{money(selected.profit)}</b></div>
-        <div><small className="muted">Serial number</small><b>{selected.serial_number || 'Belum tersedia'}</b></div>
-        <div><small className="muted">Terakhir diperbarui</small><b>{stamp(selected.updated_at)}</b></div>
-      </div>
-      <p className="muted tiny">Pesan provider</p><p>{selected.provider_message || 'Belum ada pesan dari provider.'}</p>
-      {selected.status === 'pending' && <>
-        <p className="muted tiny">Cek Status mengirim permintaan dengan ref_id transaksi yang sama. Minimal jeda 1 menit; transaksi di atas 90 hari tidak dapat dicek ulang. Sukseskan atau Batalkan hanya jika sudah dipastikan secara manual.</p>
-        <div className="heading-actions" style={{marginTop:12,flexWrap:'wrap'}}>
-          <button className="mini-action" disabled={actionBusy} onClick={() => transactionAction('recheck')}>{actionBusy ? 'Memproses…' : 'Cek Status Digiflazz'}</button>
-          <button className="mini-action approve" disabled={actionBusy} onClick={() => transactionAction('success')}>Sukseskan</button>
-          <button className="mini-action reject" disabled={actionBusy} onClick={() => transactionAction('cancel')}>Batalkan</button>
+    {selected && <div className="transaction-detail-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!actionBusy)setSelected(null);}}>
+      <section className="transaction-detail-modal" role="dialog" aria-modal="true" aria-labelledby="transaction-detail-title">
+        <div className="transaction-detail-head">
+          <div><h3 id="transaction-detail-title">Detail transaksi</h3><p>{selected.provider_ref}</p></div>
+          <div className="transaction-detail-head-actions"><span className={'pill '+(selected.status==='success'?'success':selected.status==='failed'?'danger':'warn')}>{selected.status==='success'?'Transaksi sukses':selected.status==='failed'?'Transaksi gagal':'Menunggu'}</span><button className="icon-btn" aria-label="Tutup detail" onClick={()=>setSelected(null)}>×</button></div>
         </div>
-      </>}
+        <div className="transaction-detail-grid">
+          <div><small>Referensi provider</small><b>{selected.provider_ref}</b></div>
+          <div><small>Harga modal</small><b>{money(selected.cost_price)}</b></div>
+          <div><small>Harga jual</small><b>{money(selected.selling_price)}</b></div>
+          <div><small>Keuntungan</small><b>{money(selected.profit)}</b></div>
+          <div className="serial-detail"><small>Serial number</small><b>{selected.serial_number || 'Belum tersedia'}</b></div>
+          <div><small>Terakhir diperbarui</small><b>{stamp(selected.updated_at)}</b></div>
+        </div>
+        <div className="transaction-provider-message"><small>Pesan provider</small><p>{selected.provider_message || 'Belum ada pesan dari provider.'}</p></div>
+        <div className="transaction-detail-actions">
+          <button className="secondary" onClick={async()=>{const value=['Referensi provider: '+selected.provider_ref,'Harga modal: '+money(selected.cost_price),'Harga jual: '+money(selected.selling_price),'Keuntungan: '+money(selected.profit),'Serial number: '+(selected.serial_number||'Belum tersedia'),'Terakhir diperbarui: '+stamp(selected.updated_at),'Status: '+(selected.status==='success'?'Transaksi sukses':selected.status==='failed'?'Transaksi gagal':'Menunggu'),'Pesan provider: '+(selected.provider_message||'Belum ada pesan dari provider.')].join('\\n');try{await navigator.clipboard.writeText(value);setCopyNotice('Detail transaksi berhasil disalin.');}catch{setCopyNotice('Tidak dapat menyalin otomatis. Izinkan akses clipboard pada browser.');}}}>Salin Detail</button>
+          <button className="mini-action" onClick={()=>setSelected(null)}>Tutup</button>
+        </div>
+        {copyNotice&&<p className="transaction-copy-notice" role="status">{copyNotice}</p>}
+        {selected.status === 'pending' && <>
+          <p className="muted tiny">Cek Status mengirim permintaan dengan ref_id transaksi yang sama. Minimal jeda 1 menit; transaksi di atas 90 hari tidak dapat dicek ulang. Sukseskan atau Batalkan hanya jika sudah dipastikan secara manual.</p>
+          <div className="heading-actions" style={{marginTop:12,flexWrap:'wrap'}}>
+            <button className="mini-action" disabled={actionBusy} onClick={() => transactionAction('recheck')}>{actionBusy ? 'Memproses…' : 'Cek Status Digiflazz'}</button>
+            <button className="mini-action approve" disabled={actionBusy} onClick={() => transactionAction('success')}>Sukseskan</button>
+            <button className="mini-action reject" disabled={actionBusy} onClick={() => transactionAction('cancel')}>Batalkan</button>
+          </div>
+        </>}
+      </section>
     </div>}
     <ConfirmDialog open={!!confirmAction} title={confirmAction?.title||''} message={confirmAction?.message||''} confirmLabel={confirmAction?.label||'Konfirmasi'} danger={confirmAction?.danger} busy={actionBusy} onCancel={()=>setConfirmAction(null)} onConfirm={()=>{const action=confirmAction?.action;setConfirmAction(null);if(action)void applyTransactionAction(action);}} />
   </div>;
