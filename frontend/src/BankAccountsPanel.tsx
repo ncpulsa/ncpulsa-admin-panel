@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, CSSProperties } from 'react';
+import ConfirmDialog from './ConfirmDialog';
 import { Landmark, Plus, Save, ToggleLeft, ToggleRight } from 'lucide-react';
 
 type BankAccount = { id:string; bank_name:string; account_number:string; account_name:string; is_active:number };
@@ -10,7 +11,7 @@ export default function BankAccountsPanel({request}:Props) {
   const [form,setForm]=useState({bank_name:'',account_number:'',account_name:''});
   const [editing,setEditing]=useState<string|null>(null),[formOpen,setFormOpen]=useState(false);
   const [busy,setBusy]=useState(false);
-  const [message,setMessage]=useState('');
+  const [message,setMessage]=useState(''),[pendingToggle,setPendingToggle]=useState<BankAccount|null>(null);
   const [page,setPage]=useState(1);
   const pageSize=10,totalPages=Math.max(1,Math.ceil(items.length/pageSize)),visibleItems=items.slice((page-1)*pageSize,page*pageSize);
   async function load(){const x=await request('/api/bank-accounts');setItems(x.items||[]);setPage(1);}
@@ -21,7 +22,8 @@ export default function BankAccountsPanel({request}:Props) {
     await request(path,{method:editing?'PATCH':'POST',body:JSON.stringify(form)});
     await load();reset();setMessage(editing?'Rekening berhasil diperbarui.':'Rekening berhasil ditambahkan.');
   }catch(e:any){setMessage(e.message);}finally{setBusy(false);}}
-  async function toggle(row:BankAccount){setBusy(true);setMessage('');try{await request('/api/bank-accounts/'+row.id,{method:'PATCH',body:JSON.stringify({is_active:!row.is_active})});await load();setMessage('Status rekening diperbarui.');}catch(e:any){setMessage(e.message);}finally{setBusy(false);}}
+  async function toggle(row:BankAccount){setPendingToggle(row);}
+  async function applyToggle(){if(!pendingToggle)return;const row=pendingToggle;setPendingToggle(null);setBusy(true);setMessage('');try{await request('/api/bank-accounts/'+row.id,{method:'PATCH',body:JSON.stringify({is_active:!row.is_active})});await load();setMessage('Status rekening diperbarui.');}catch(e:any){setMessage(e.message);}finally{setBusy(false);}}
   function edit(row:BankAccount){setEditing(row.id);setForm({bank_name:row.bank_name,account_number:row.account_number,account_name:row.account_name});setFormOpen(true);}
   const field:CSSProperties={display:'block',width:'100%',padding:'12px',marginTop:6,border:'1px solid #dbe4f0',borderRadius:10,background:'#fff',color:'#172b4d',boxSizing:'border-box'};
   const label:React.CSSProperties={display:'block',fontSize:13,fontWeight:600,color:'#334155',marginBottom:12};
@@ -48,5 +50,6 @@ export default function BankAccountsPanel({request}:Props) {
         <div className="pagination"><span className="muted tiny">Menampilkan {items.length?((page-1)*pageSize+1):0}–{Math.min(page*pageSize,items.length)} dari {items.length} rekening</span><div className="heading-actions"><button className="mini-action" disabled={page<=1} onClick={()=>setPage(p=>Math.max(1,p-1))}>Sebelumnya</button><span className="muted tiny">Halaman {page} / {totalPages}</span><button className="mini-action" disabled={page>=totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>Berikutnya</button></div></div>
       </div>}
     </section>
+    <ConfirmDialog open={!!pendingToggle} title={pendingToggle?.is_active?'Nonaktifkan rekening bank?':'Aktifkan rekening bank?'} message={pendingToggle?.is_active?'Rekening ini tidak lagi ditampilkan kepada member pada menu Deposit.':'Rekening ini akan ditampilkan kepada member pada menu Deposit.'} confirmLabel={pendingToggle?.is_active?'Nonaktifkan':'Aktifkan'} busy={busy} onCancel={()=>setPendingToggle(null)} onConfirm={()=>{void applyToggle();}} />
   </div>;
 }
