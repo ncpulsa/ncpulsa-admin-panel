@@ -15,3 +15,9 @@ CREATE INDEX IF NOT EXISTS idx_member_auth_otp_identifier
   ON member_auth_otp_challenges(flow, identifier, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_member_auth_otp_expiry
   ON member_auth_otp_challenges(expires_at);
+
+-- Database-level guard: at most one unused challenge per flow and identifier.
+-- This also rejects concurrent requests that race after the D1 batch invalidation.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_member_auth_otp_one_active
+  ON member_auth_otp_challenges(flow, identifier)
+  WHERE used_at IS NULL;
