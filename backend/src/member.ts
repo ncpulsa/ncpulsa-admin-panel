@@ -368,11 +368,15 @@ async function createMemberAuthOtp(c: Context<{ Bindings: Env }>, flow: 'login'|
   const id=crypto.randomUUID(), expires=new Date(now.getTime()+10*60*1000).toISOString();
   const digest=await authOtpDigest(id,otp,c.env.SESSION_SECRET);
   const hash=pinHex(new Uint8Array(digest));
-  // New requests invalidate prior unused challenges for the same flow and identifier.
-  await c.env.DB.prepare('UPDATE member_auth_otp_challenges SET used_at=? WHERE flow=? AND identifier=? AND used_at IS NULL')
-    .bind(nowIso,flow,identifier.toLowerCase()).run();
-  await c.env.DB.prepare('INSERT INTO member_auth_otp_challenges(id,flow,identifier,payload_json,code_hash,expires_at,attempts,used_at,created_at) VALUES(?,?,?,?,?,?,0,NULL,?)')
-    .bind(id,flow,identifier.toLowerCase(),JSON.stringify(payload),hash,expires,nowIso).run();
+  // Invalidate the previous challenge and insert its replacement in one
+  // D1 batch transaction. Separate writes could interleave under concurrent
+  // requests and leave more than one unused challenge for this identity.
+  await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE member_auth_otp_challenges SET used_at=? WHERE flow=? AND identifier=? AND used_at IS NULL')
+      .bind(nowIso,flow,identifier.toLowerCase()),
+    c.env.DB.prepare('INSERT INTO member_auth_otp_challenges(id,flow,identifier,payload_json,code_hash,expires_at,attempts,used_at,created_at) VALUES(?,?,?,?,?,?,0,NULL,?)')
+      .bind(id,flow,identifier.toLowerCase(),JSON.stringify(payload),hash,expires,nowIso)
+  ]);
   try {
     const delivered=await deliverMemberAuthOtp(c.env,member,channel,otp,flow==='login'?'login akun':'pendaftaran akun');
     c.header('Cache-Control','no-store, max-age=0');
