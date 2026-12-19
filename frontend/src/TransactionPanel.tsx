@@ -94,7 +94,7 @@ export default function TransactionPanel({ request }: Props) {
           <td><b>{row.provider_ref}</b></td><td>{stamp(row.created_at)}</td><td>{row.username}</td><td>{row.product_name}<small className="muted" style={{display:'block'}}>{row.provider_sku || 'SKU —'}</small></td>
           <td>{row.destination}</td><td>{money(row.selling_price)}</td>
           <td><span className={'pill ' + (row.status === 'success' ? 'success' : row.status === 'failed' ? 'danger' : 'warn')}>{row.status === 'success' ? 'Berhasil' : row.status === 'failed' ? 'Gagal' : 'Menunggu'}</span></td>
-          <td><button className="mini-action" onClick={() => setCopyNotice(''); setSelected(selected?.id === row.id ? null : row)}>{selected?.id === row.id ? 'Tutup' : 'Lihat'}</button></td>
+          <td><button className="mini-action" onClick={() => {setCopyNotice('');setSelected(selected?.id === row.id ? null : row);}}>{selected?.id === row.id ? 'Tutup' : 'Lihat'}</button></td>
         </tr>)}
       </tbody></table></div>}
     <div className="heading-actions" style={{justifyContent:'space-between',marginTop:14}}>
