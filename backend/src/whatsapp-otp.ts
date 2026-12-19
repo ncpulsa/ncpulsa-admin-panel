@@ -26,6 +26,20 @@ export function isSafeProviderUrl(value: string, allowedHosts: string): boolean 
     return allowed.includes(host);
   } catch { return false; }
 }
+export type ProviderResponseDisposition = 'accepted' | 'definite_rejection' | 'ambiguous';
+export function classifyProviderResponse(status: number, body: unknown): ProviderResponseDisposition {
+  if (status >= 200 && status < 300) {
+    const data = body && typeof body === 'object' ? body as Record<string, unknown> : {};
+    // A negative 2xx may represent an accepted/queued request with an application warning.
+    if (data.status === false || data.success === false) return 'ambiguous';
+    return 'accepted';
+  }
+  // Only these explicit client rejection responses are treated as not accepted.
+  if ([400, 401, 403, 404, 413, 415, 422, 429].includes(status)) return 'definite_rejection';
+  // Redirects, timeouts, conflicts, rate-limit intermediaries and server errors are ambiguous.
+  return 'ambiguous';
+}
+
 export function renderProviderQueryTemplate(template: string, values: { phone: string; otp: string; message: string; token: string }): string {
   return template
     .replaceAll('{{phone}}', encodeURIComponent(values.phone))
@@ -127,19 +141,13 @@ export async function sendWhatsAppOtp(env: Env, phone: string, otp: string, purp
         throw new Error('WHATSAPP_OTP_DELIVERY_UNCERTAIN');
       }
       const data = await response.json().catch(() => ({})) as Record<string, any>;
-      if (!response.ok) {
-        // Only explicit client-side rejection statuses are considered safe for fallback.
-        // 408/409/425/5xx and redirects can have uncertain delivery semantics.
-        if ([400,401,403,404,413,415,422,429].includes(response.status)) {
-          lastError = 'PROVIDER_REJECTED_' + response.status;
-          continue;
-        }
-        console.error('WHATSAPP_OTP_DELIVERY_UNCERTAIN', provider.provider_name, 'HTTP_' + response.status);
-        throw new Error('WHATSAPP_OTP_DELIVERY_UNCERTAIN');
+      const disposition = classifyProviderResponse(response.status, data);
+      if (disposition === 'definite_rejection') {
+        lastError = 'PROVIDER_REJECTED_' + response.status;
+        continue;
       }
-      if (data.status === false || data.success === false) {
-        // A 2xx response with a negative body is provider-specific and may still mean accepted/queued.
-        console.error('WHATSAPP_OTP_DELIVERY_UNCERTAIN', provider.provider_name, 'NEGATIVE_2XX_RESPONSE');
+      if (disposition === 'ambiguous') {
+        console.error('WHATSAPP_OTP_DELIVERY_UNCERTAIN', provider.provider_name, 'HTTP_' + response.status);
         throw new Error('WHATSAPP_OTP_DELIVERY_UNCERTAIN');
       }
       return;
