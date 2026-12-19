@@ -29,6 +29,7 @@ export default function IdentityVerificationPanel({ request }: Props) {
   const pageSize = 10;
   const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
   const visibleItems = items.slice((page - 1) * pageSize, page * pageSize);
+  useEffect(() => { setPage(current => Math.min(current, totalPages)); }, [totalPages]);
 
   async function load() {
     setBusy(true);
