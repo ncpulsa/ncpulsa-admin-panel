@@ -1298,32 +1298,36 @@ private fun AuthScreen(
                         Text("Masukkan kode 6 digit yang dikirim melalui ${if (authOtpChannel == "whatsapp") "WhatsApp" else "email"}. Kode berlaku 10 menit.")
                         if (authOtpWhatsappAvailable || authOtpEmailAvailable) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(enabled = !authOtpBusy && authOtpChannel != "whatsapp", onClick = {
-                                    authScope.launch {
-                                        authOtpBusy = true
-                                        try {
-                                            val challenge = when (authOtpFlow) { "register" -> NcPulsaApi.requestRegisterOtp(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim(), "whatsapp"); "google_login" -> NcPulsaApi.requestGoogleLoginOtp(googleFirebaseToken, "whatsapp"); else -> NcPulsaApi.requestLoginOtp(username.trim(), password, "whatsapp") }
-                                            authOtpChallengeId = challenge.getString("challenge_id"); authOtpChannel = "whatsapp"; authOtpCode = ""
-                                            authOtpMessage = challenge.optString("message", "Kode OTP dikirim ke WhatsApp.")
-                                        } catch (e: Exception) {
-                                            authOtpMessage = e.message ?: "Gagal mengirim OTP WhatsApp."
-                                            if (authOtpMessage.contains("WhatsApp", ignoreCase = true) || authOtpMessage.contains("saluran OTP", ignoreCase = true)) {
-                                                try { refreshAuthOtpAvailability() } catch (_: Exception) { authOtpWhatsappAvailable = false }
-                                            }
-                                        } finally { authOtpBusy = false }
-                                    }
-                                }) { Text("WhatsApp") }
-                                OutlinedButton(enabled = !authOtpBusy && authOtpChannel != "email", onClick = {
-                                    authScope.launch {
-                                        authOtpBusy = true
-                                        try {
-                                            val challenge = when (authOtpFlow) { "register" -> NcPulsaApi.requestRegisterOtp(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim(), "email"); "google_login" -> NcPulsaApi.requestGoogleLoginOtp(googleFirebaseToken, "email"); else -> NcPulsaApi.requestLoginOtp(username.trim(), password, "email") }
-                                            authOtpChallengeId = challenge.getString("challenge_id"); authOtpChannel = "email"; authOtpCode = ""
-                                            authOtpMessage = challenge.optString("message", "Kode OTP dikirim ke email.")
-                                        } catch (e: Exception) { authOtpMessage = e.message ?: "Gagal mengirim OTP email." }
-                                        finally { authOtpBusy = false }
-                                    }
-                                }) { Text("Email") }
+                                if (authOtpWhatsappAvailable) {
+                                    OutlinedButton(enabled = !authOtpBusy && authOtpChannel != "whatsapp", onClick = {
+                                        authScope.launch {
+                                            authOtpBusy = true
+                                            try {
+                                                val challenge = when (authOtpFlow) { "register" -> NcPulsaApi.requestRegisterOtp(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim(), "whatsapp"); "google_login" -> NcPulsaApi.requestGoogleLoginOtp(googleFirebaseToken, "whatsapp"); else -> NcPulsaApi.requestLoginOtp(username.trim(), password, "whatsapp") }
+                                                authOtpChallengeId = challenge.getString("challenge_id"); authOtpChannel = "whatsapp"; authOtpCode = ""
+                                                authOtpMessage = challenge.optString("message", "Kode OTP dikirim ke WhatsApp.")
+                                            } catch (e: Exception) {
+                                                authOtpMessage = e.message ?: "Gagal mengirim OTP WhatsApp."
+                                                if (authOtpMessage.contains("WhatsApp", ignoreCase = true) || authOtpMessage.contains("saluran OTP", ignoreCase = true)) {
+                                                    try { refreshAuthOtpAvailability() } catch (_: Exception) { authOtpWhatsappAvailable = false }
+                                                }
+                                            } finally { authOtpBusy = false }
+                                        }
+                                    }) { Text("WhatsApp") }
+                                }
+                                if (authOtpEmailAvailable) {
+                                    OutlinedButton(enabled = !authOtpBusy && authOtpChannel != "email", onClick = {
+                                        authScope.launch {
+                                            authOtpBusy = true
+                                            try {
+                                                val challenge = when (authOtpFlow) { "register" -> NcPulsaApi.requestRegisterOtp(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim(), "email"); "google_login" -> NcPulsaApi.requestGoogleLoginOtp(googleFirebaseToken, "email"); else -> NcPulsaApi.requestLoginOtp(username.trim(), password, "email") }
+                                                authOtpChallengeId = challenge.getString("challenge_id"); authOtpChannel = "email"; authOtpCode = ""
+                                                authOtpMessage = challenge.optString("message", "Kode OTP dikirim ke email.")
+                                            } catch (e: Exception) { authOtpMessage = e.message ?: "Gagal mengirim OTP email." }
+                                            finally { authOtpBusy = false }
+                                        }
+                                    }) { Text("Email") }
+                                }
                             }
                         }
                         OutlinedTextField(value = authOtpCode, onValueChange = { authOtpCode = it.filter(Char::isDigit).take(6) }, label = { Text("Kode OTP 6 digit") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
