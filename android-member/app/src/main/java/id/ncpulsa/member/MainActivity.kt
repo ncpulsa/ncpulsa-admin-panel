@@ -1210,10 +1210,10 @@ private fun AuthScreen(
                                 finally { authOtpBusy = false }
                             }
                         },
-                        enabled = !loading && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank() && android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() && termsAccepted)),
+                        enabled = !loading && !authOtpBusy && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank() && android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() && termsAccepted)),
                         modifier = Modifier.fillMaxWidth().height(50.dp)
                     ) {
-                        if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                        if (loading || authOtpBusy) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                         else Text(if (registerMode) "Daftar sekarang" else "Masuk")
                     }
                     if (!registerMode && !forgotMode) {
@@ -1235,7 +1235,7 @@ private fun AuthScreen(
                                     googleSignInLauncher.launch(GoogleSignIn.getClient(context, options).signInIntent)
                                 }
                             },
-                            enabled = !loading,
+                            enabled = !loading && !authOtpBusy,
                             modifier = Modifier.fillMaxWidth().height(50.dp),
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, Color(0xFFD7E0EA))
