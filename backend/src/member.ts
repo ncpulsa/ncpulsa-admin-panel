@@ -398,7 +398,7 @@ routes.post('/auth/otp-options', async c => {
     const email = String(body.email || '').trim().toLowerCase();
     let phone = '';
     try { phone = normalizeIndonesianMobilePhone(body.phone); } catch { return c.json({ error: 'Nomor HP tidak valid.' }, 400); }
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return c.json({ error: 'Email wajib diisi dengan alamat yang valid.' }, 400);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return c.json({ error: 'Email wajib diisi dengan alamat yang valid.' }, 400);
     const duplicate = await c.env.DB.prepare('SELECT id FROM users WHERE phone=? OR email=? COLLATE NOCASE').bind(phone, email).first<any>();
     if (duplicate) return c.json({ error: 'Nomor HP atau email sudah terdaftar.' }, 409);
     let providerEnabled = false;
