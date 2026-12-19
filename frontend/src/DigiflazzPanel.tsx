@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import ConfirmDialog from './ConfirmDialog';
+import { RefreshCw } from 'lucide-react';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
 async function request(path: string, options: RequestInit = {}) {
@@ -267,7 +268,7 @@ export default function DigiflazzPanel() {
     <div className="secret-help">
       <div className="panel-head">
         <b>Riwayat Callback Masuk Digiflazz</b>
-        <button className="mini-action" disabled={loading} onClick={() => refreshLogs().catch(e => setMessage(e.message))}>Periksa callback</button>
+        <button className="refresh-icon-button" type="button" disabled={loading} onClick={() => refreshLogs().catch(e => setMessage(e.message))} title="Muat ulang riwayat callback" aria-label="Muat ulang riwayat callback"><RefreshCw size={17}/></button>
       </div>
       <p className="muted tiny">Daftar ini hanya menampilkan request yang benar-benar masuk ke endpoint webhook Worker, terpisah dari permintaan API keluar seperti Tes Ping.</p>
       {!callbacks.length ? <p className="muted tiny">Belum ada callback masuk yang tercatat.</p> :
