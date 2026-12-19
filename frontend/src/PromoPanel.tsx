@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import ConfirmDialog from './ConfirmDialog';
+import { RefreshCw } from 'lucide-react';
 
 type Props={request:(path:string,opts?:RequestInit)=>Promise<any>};
 type HistoryItem={id:string;title:string;message:string;status:string;created_at:string};
@@ -59,7 +60,7 @@ export default function PromoPanel({request}:Props){
   <p className="muted tiny">URL gambar tidak wajib. Jika dikosongkan, notifikasi tetap dikirim tanpa gambar. Gunakan tautan HTTPS langsung yang dapat diakses publik.</p>
   <div className="heading-actions" style={{justifyContent:"flex-end"}}><button className="mini-action" disabled={busy} onClick={()=>setComposerOpen(false)}>Batal</button><button className="primary" disabled={busy||!form.title.trim()||!form.message.trim()} onClick={send}>{busy?'Mengirim…':'Kirim Notifikasi'}</button></div></section></div>}
   <hr/>
-  <div className="panel-head"><h3>Riwayat notifikasi</h3><button className="mini-action" onClick={()=>load().catch(e=>setError(e.message))}>Muat ulang</button></div>
+  <div className="panel-head"><h3>Riwayat notifikasi</h3><button className="refresh-icon-button" type="button" onClick={()=>load().catch(e=>setError(e.message))} title="Muat ulang riwayat notifikasi" aria-label="Muat ulang riwayat notifikasi"><RefreshCw size={17}/></button></div>
   {!items.length?<p className="muted">Belum ada notifikasi yang dikirim.</p>:<div className="table-wrap"><table><thead><tr><th>Judul</th><th>Pesan</th><th>Status</th><th>Waktu</th><th>Aksi</th></tr></thead><tbody>{visibleItems.map(item=><tr key={item.id}><td>{item.title}</td><td>{item.message}</td><td>{item.status==='sent'?'Terkirim':item.status==='failed'?'Gagal':'Diproses'}</td><td>{new Date(item.created_at).toLocaleString('id-ID')}</td><td><button className="mini-action reject" disabled={deletingId!==null} onClick={()=>remove(item)}>{deletingId===item.id?'Menghapus…':'Hapus'}</button></td></tr>)}</tbody></table></div>}
   {items.length>pageSize&&<div className="panel-head" style={{marginTop:12}}><small className="muted">Menampilkan {(page-1)*pageSize+1}–{Math.min(page*pageSize,items.length)} dari {items.length} notifikasi</small><div style={{display:'flex',gap:8,alignItems:'center'}}><button className="secondary" disabled={page<=1} onClick={()=>setPage(p=>Math.max(1,p-1))}>Sebelumnya</button><small>{page}/{totalPages}</small><button className="secondary" disabled={page>=totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>Berikutnya</button></div></div>}
   <ConfirmDialog open={!!confirmAction} title={confirmAction?.title||''} message={confirmAction?.message||''} confirmLabel={confirmAction?.label||'Konfirmasi'} danger={confirmAction?.danger} busy={busy||deletingId!==null} onCancel={()=>setConfirmAction(null)} onConfirm={()=>{const action=confirmAction?.run;setConfirmAction(null);action?.();}} />
