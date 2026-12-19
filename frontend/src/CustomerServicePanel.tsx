@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
+import './CustomerServicePanel.css';
 import {ArrowLeft,Search,Send,CheckCheck,MessageCircle} from 'lucide-react';
 
 type Ticket={id:string;user_id:string;subject:string;status:string;created_at:string;updated_at:string;username:string;name:string;phone:string|null;email:string|null;last_message?:string;last_message_at?:string};
