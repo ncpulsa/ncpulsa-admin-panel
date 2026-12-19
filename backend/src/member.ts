@@ -567,6 +567,40 @@ routes.post('/auth/login', async c => {
 
 // Google sign-in must complete the same one-time OTP challenge as password login.
 // This endpoint validates the Firebase ID token server-side and never creates a session.
+// Return channel availability for a server-validated Google identity without sending an OTP.
+routes.post('/auth/google/otp-options', async c => {
+  const apiKey = String(c.env.FIREBASE_WEB_API_KEY || '').trim();
+  if (!apiKey) return c.json({ error: 'Login Google belum dikonfigurasi di server NcPulsa.' }, 503);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const idToken = String(body.id_token || '').trim();
+  if (!idToken || idToken.length > 10000) return c.json({ error: 'Token Google/Firebase tidak valid.' }, 400);
+  let identity: any;
+  try {
+    const response = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(apiKey), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken })
+    });
+    const payload = await response.json().catch(() => ({})) as any;
+    if (!response.ok) return c.json({ error: 'Sesi Google tidak valid atau sudah kedaluwarsa. Silakan coba lagi.' }, 401);
+    identity = payload.users?.[0];
+  } catch {
+    return c.json({ error: 'Layanan verifikasi Google sedang tidak tersedia. Coba lagi.' }, 503);
+  }
+  const email = String(identity?.email || '').trim().toLowerCase();
+  const verified = identity?.emailVerified === true;
+  const googleProvider = Array.isArray(identity?.providerUserInfo) &&
+    identity.providerUserInfo.some((provider: any) => provider?.providerId === 'google.com');
+  if (!identity?.localId || !email || !verified || !googleProvider)
+    return c.json({ error: 'Gunakan akun Google dengan email terverifikasi.' }, 403);
+  const member = await c.env.DB.prepare(
+    'SELECT id,username,name,phone,email,level,status,is_demo FROM users WHERE email=? COLLATE NOCASE'
+  ).bind(email).first<Member>();
+  if (!member) return c.json({ error: 'Akun Google ini belum terdaftar sebagai member NcPulsa. Silakan daftar manual.', code: 'MEMBER_NOT_FOUND' }, 404);
+  if (member.status !== 'active') return c.json({ error: 'Akun NcPulsa tidak aktif. Hubungi admin.' }, 403);
+  const channels = await memberOtpChannels(c.env, member);
+  c.header('Cache-Control', 'no-store, max-age=0');
+  return c.json({ whatsapp_enabled: channels.whatsapp, email_enabled: channels.email });
+});
+
 routes.post('/auth/google/request-otp', async c => {
   const apiKey = String(c.env.FIREBASE_WEB_API_KEY || '').trim();
   if (!apiKey) return c.json({ error: 'Login Google belum dikonfigurasi di server NcPulsa.' }, 503);
