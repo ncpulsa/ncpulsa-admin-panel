@@ -129,14 +129,36 @@ adminRoutes.post('/providers', async c => {
 adminRoutes.patch('/providers/:id', async c => {
   if (!isSuperAdmin(c)) return c.json({ error: 'Hanya Super Admin.' }, 403);
   const id = c.req.param('id'), body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  const current = await c.env.DB.prepare('SELECT id,token_encrypted FROM whatsapp_otp_providers WHERE id=?').bind(id).first<any>();
+  const current = await c.env.DB.prepare('SELECT id,provider_name,provider_type,api_url,method,token_encrypted,enabled,priority,config_json FROM whatsapp_otp_providers WHERE id=?').bind(id).first<Provider>();
   if (!current) return c.json({ error:'Provider tidak ditemukan.' },404);
   const token = String(body.token || '');
+  if (token && (token.length < 10 || token.length > 2048)) return c.json({error:'Token tidak valid.'},400);
+  const endpoint = body.api_url === undefined ? current.api_url : String(body.api_url).trim();
+  const method = body.method === undefined ? current.method : String(body.method).toUpperCase();
+  if (current.provider_type === 'fonnte' && (endpoint !== FONNTE_URL || method !== 'POST')) return c.json({error:'Konfigurasi Fonnte harus menggunakan endpoint resmi dan POST.'},400);
+  if (current.provider_type === 'generic_http') {
+    try {
+      const u = new URL(endpoint);
+      if (u.protocol !== 'https:' || u.username || u.password || u.hostname === 'localhost' || u.hostname.endsWith('.localhost') || u.hostname.endsWith('.local') || /^\\d{1,3}(\\.\\d{1,3}){3}$/.test(u.hostname) || !['GET','POST'].includes(method)) throw new Error();
+    } catch { return c.json({error:'URL wajib HTTPS publik yang valid dan metode GET atau POST.'},400); }
+  }
+  let config: Record<string, any> = {};
+  try { config = JSON.parse(current.config_json || '{}'); } catch { config = {}; }
+  if (current.provider_type === 'generic_http') {
+    if (body.auth_header !== undefined) config.auth_header = String(body.auth_header).slice(0,64);
+    if (body.auth_prefix !== undefined) config.auth_prefix = String(body.auth_prefix).slice(0,80);
+    if (body.content_type !== undefined) config.content_type = String(body.content_type).slice(0,100);
+    if (body.headers !== undefined && body.headers && typeof body.headers === 'object' && !Array.isArray(body.headers)) config.headers = body.headers;
+    if (body.body_template !== undefined) config.body_template = String(body.body_template).slice(0,4000);
+    if (body.query_template !== undefined) config.query_template = String(body.query_template).slice(0,2000);
+  }
   const encrypted = token ? await encryptSecret(token,c.env.SESSION_SECRET) : current.token_encrypted;
-  if (token && (token.length < 10 || token.length > 512)) return c.json({error:'Token tidak valid.'},400);
-  await c.env.DB.prepare('UPDATE whatsapp_otp_providers SET provider_name=?,token_encrypted=?,enabled=?,priority=?,updated_at=? WHERE id=?')
-    .bind(String(body.provider_name || 'Fonnte').trim().slice(0,60),encrypted,body.enabled === false ? 0 : 1,Math.max(1,Math.min(999,Number(body.priority)||100)),new Date().toISOString(),id).run();
-  await audit(c,'whatsapp.otp_provider_updated','whatsapp_otp_provider',id,{tokenUpdated:Boolean(token)});
+  const name = body.provider_name === undefined ? current.provider_name : String(body.provider_name).trim().slice(0,60);
+  const enabled = body.enabled === undefined ? current.enabled : body.enabled === false ? 0 : 1;
+  const priority = body.priority === undefined ? current.priority : Math.max(1,Math.min(999,Number(body.priority)||100));
+  await c.env.DB.prepare('UPDATE whatsapp_otp_providers SET provider_name=?,api_url=?,method=?,token_encrypted=?,enabled=?,priority=?,config_json=?,updated_at=? WHERE id=?')
+    .bind(name,endpoint,method,encrypted,enabled,priority,JSON.stringify(config),new Date().toISOString(),id).run();
+  await audit(c,'whatsapp.otp_provider_updated','whatsapp_otp_provider',id,{tokenUpdated:Boolean(token),configurationUpdated:body.api_url!==undefined||body.method!==undefined||body.body_template!==undefined||body.query_template!==undefined});
   return c.json({ok:true,message:'Pengaturan provider diperbarui.'});
 });
 adminRoutes.delete('/providers/:id', async c => {
