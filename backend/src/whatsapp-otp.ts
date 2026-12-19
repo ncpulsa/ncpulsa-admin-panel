@@ -7,7 +7,7 @@ adminRoutes.use('*', auth);
 const isSuperAdmin = (c: any) => c.get('admin')?.role === 'Super Admin';
 const FONNTE_URL = 'https://api.fonnte.com/send';
 
-type Provider = { id:string; provider_name:string; provider_type:string; api_url:string; method:string; token_encrypted:string; enabled:number; priority:number };
+type Provider = { id:string; provider_name:string; provider_type:string; api_url:string; method:string; token_encrypted:string; enabled:number; priority:number; config_json?:string };
 function normalizePhone(value: unknown): string {
   const digits = String(value || '').replace(/\\D/g, '');
   const normalized = digits.startsWith('0') ? '62' + digits.slice(1) : digits;
@@ -15,7 +15,7 @@ function normalizePhone(value: unknown): string {
   return normalized;
 }
 async function providers(env: Env): Promise<Provider[]> {
-  const rows = await env.DB.prepare('SELECT id,provider_name,provider_type,api_url,method,token_encrypted,enabled,priority FROM whatsapp_otp_providers WHERE enabled=1 ORDER BY priority ASC,created_at ASC').all<Provider>();
+  const rows = await env.DB.prepare('SELECT id,provider_name,provider_type,api_url,method,token_encrypted,enabled,priority,config_json FROM whatsapp_otp_providers WHERE enabled=1 ORDER BY priority ASC,created_at ASC').all<Provider>();
   return rows.results || [];
 }
 export async function sendWhatsAppOtp(env: Env, phone: string, otp: string, purpose = 'verifikasi akun'): Promise<void> {
@@ -26,18 +26,39 @@ export async function sendWhatsAppOtp(env: Env, phone: string, otp: string, purp
   let lastError = 'Tidak ada provider OTP yang berhasil.';
   for (const provider of list) {
     try {
-      // Fonnte endpoint is fixed to prevent server-side request forgery.
-      if (provider.provider_type !== 'fonnte' || provider.api_url !== FONNTE_URL || provider.method !== 'POST') continue;
+      const text = 'Kode OTP NcPulsa Anda: ' + otp + '. Berlaku 10 menit. Gunakan hanya untuk ' + purpose + '. Jangan berikan kode ini kepada siapa pun.';
       const token = await decryptSecret(provider.token_encrypted, env.SESSION_SECRET);
-      const response = await fetch(FONNTE_URL, {
-        method: 'POST',
-        headers: { Authorization: token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ target, message: 'Kode OTP NcPulsa Anda: ' + otp + '. Berlaku 10 menit. Gunakan hanya untuk ' + purpose + '. Jangan berikan kode ini kepada siapa pun.' }),
-        redirect: 'manual',
-        signal: AbortSignal.timeout(12000)
-      });
+      let endpoint = FONNTE_URL, method = 'POST', headers: Record<string,string> = {}, body: BodyInit | undefined;
+      if (provider.provider_type === 'fonnte') {
+        if (provider.api_url !== FONNTE_URL || provider.method !== 'POST') throw new Error('FONNTE_CONFIG_INVALID');
+        headers = { Authorization: token, 'Content-Type': 'application/json' };
+        body = JSON.stringify({ target, message: text });
+      } else if (provider.provider_type === 'generic_http') {
+        const config = JSON.parse(provider.config_json || '{}') as Record<string, any>;
+        endpoint = String(provider.api_url || '');
+        method = String(provider.method || 'POST').toUpperCase();
+        const parsed = new URL(endpoint);
+        if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.hostname === 'localhost' || parsed.hostname.endsWith('.localhost') || parsed.hostname.endsWith('.local') || /^\\d{1,3}(\\.\\d{1,3}){3}$/.test(parsed.hostname) || !['GET','POST'].includes(method)) throw new Error('GENERIC_PROVIDER_URL_INVALID');
+        const safeHeaders = config.headers && typeof config.headers === 'object' ? config.headers : {};
+        for (const [key,value] of Object.entries(safeHeaders)) {
+          if (!/^[A-Za-z0-9-]{1,64}$/.test(key) || /^(host|content-length|connection|transfer-encoding)$/i.test(key)) continue;
+          headers[key] = String(value).replaceAll('{{token}}',token).replaceAll('{{phone}}',target).replaceAll('{{otp}}',otp).replaceAll('{{message}}',text);
+        }
+        if (config.auth_header) headers[String(config.auth_header)] = String(config.auth_prefix || '') + token;
+        if (method === 'GET') {
+          const query = String(config.query_template || 'phone={{phone}}&message={{message}}').replaceAll('{{phone}}',encodeURIComponent(target)).replaceAll('{{otp}}',encodeURIComponent(otp)).replaceAll('{{message}}',encodeURIComponent(text));
+          const suffix = query.replace(/^\\?/,'');
+          if (suffix) endpoint += (endpoint.includes('?') ? '&' : '?') + suffix;
+        } else {
+          const template = String(config.body_template || '{"phone":"{{phone}}","message":"{{message}}"}');
+          const rendered = template.replaceAll('{{phone}}',JSON.stringify(target).slice(1,-1)).replaceAll('{{otp}}',JSON.stringify(otp).slice(1,-1)).replaceAll('{{message}}',JSON.stringify(text).slice(1,-1)).replaceAll('{{token}}',JSON.stringify(token).slice(1,-1));
+          body = rendered;
+          headers['Content-Type'] = String(config.content_type || 'application/json');
+        }
+      } else continue;
+      const response = await fetch(endpoint, { method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(12000) });
       const data = await response.json().catch(() => ({})) as Record<string, any>;
-      if (!response.ok || data.status === false) throw new Error('FONNTE_HTTP_' + response.status);
+      if (!response.ok || data.status === false || data.success === false) throw new Error('PROVIDER_HTTP_' + response.status);
       return;
     } catch (error) {
       lastError = error instanceof Error ? error.message : 'provider_error';
