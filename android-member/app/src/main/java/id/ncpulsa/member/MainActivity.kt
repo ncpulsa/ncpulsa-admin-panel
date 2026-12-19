@@ -861,6 +861,7 @@ private fun AuthScreen(
     var authOtpBusy by remember { mutableStateOf(false) }
     var authOtpMessage by remember { mutableStateOf("") }
     var authOtpCode by remember { mutableStateOf("") }
+    var googleFirebaseToken by remember { mutableStateOf("") }
     var googleError by remember { mutableStateOf("") }
     var googleAccountEmail by remember { mutableStateOf("") }
     var showUnregisteredAccount by remember { mutableStateOf(false) }
@@ -906,16 +907,19 @@ private fun AuthScreen(
                                 val firebaseToken = tokenResult.token
                                 if (!firebaseToken.isNullOrBlank()) {
                                     googleAccountEmail = account.email?.trim().orEmpty()
+                                    googleFirebaseToken = firebaseToken
                                     authScope.launch {
                                         authOtpBusy = true
                                         googleError = ""
                                         try {
-                                            val challenge = NcPulsaApi.requestGoogleLoginOtp(firebaseToken, "email")
+                                            val options = NcPulsaApi.authOtpOptionsForGoogle(firebaseToken)
+                                            authOtpEmailAvailable = options.optBoolean("email_enabled", false)
+                                            authOtpWhatsappAvailable = options.optBoolean("whatsapp_enabled", false)
+                                            if (!authOtpEmailAvailable && !authOtpWhatsappAvailable) throw IllegalStateException("Belum ada saluran OTP yang tersedia untuk akun Google ini.")
+                                            authOtpChannel = if (authOtpWhatsappAvailable) "whatsapp" else "email"
+                                            val challenge = NcPulsaApi.requestGoogleLoginOtp(firebaseToken, authOtpChannel)
                                             authOtpChallengeId = challenge.getString("challenge_id")
-                                            authOtpFlow = "login"
-                                            authOtpChannel = "email"
-                                            authOtpEmailAvailable = true
-                                            authOtpWhatsappAvailable = false
+                                            authOtpFlow = "google_login"
                                             authOtpCode = ""
                                             authOtpMessage = challenge.optString("message", "Kode OTP telah dikirim.")
                                         } catch (e: Exception) {
@@ -1277,7 +1281,7 @@ private fun AuthScreen(
                                     authScope.launch {
                                         authOtpBusy = true
                                         try {
-                                            val challenge = if (authOtpFlow == "register") NcPulsaApi.requestRegisterOtp(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim(), "whatsapp") else NcPulsaApi.requestLoginOtp(username.trim(), password, "whatsapp")
+                                            val challenge = when (authOtpFlow) { "register" -> NcPulsaApi.requestRegisterOtp(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim(), "whatsapp"); "google_login" -> NcPulsaApi.requestGoogleLoginOtp(googleFirebaseToken, "whatsapp"); else -> NcPulsaApi.requestLoginOtp(username.trim(), password, "whatsapp") }
                                             authOtpChallengeId = challenge.getString("challenge_id"); authOtpChannel = "whatsapp"; authOtpCode = ""
                                             authOtpMessage = challenge.optString("message", "Kode OTP dikirim ke WhatsApp.")
                                         } catch (e: Exception) { authOtpMessage = e.message ?: "Gagal mengirim OTP WhatsApp." }
@@ -1288,7 +1292,7 @@ private fun AuthScreen(
                                     authScope.launch {
                                         authOtpBusy = true
                                         try {
-                                            val challenge = if (authOtpFlow == "register") NcPulsaApi.requestRegisterOtp(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim(), "email") else NcPulsaApi.requestLoginOtp(username.trim(), password, "email")
+                                            val challenge = when (authOtpFlow) { "register" -> NcPulsaApi.requestRegisterOtp(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim(), "email"); "google_login" -> NcPulsaApi.requestGoogleLoginOtp(googleFirebaseToken, "email"); else -> NcPulsaApi.requestLoginOtp(username.trim(), password, "email") }
                                             authOtpChallengeId = challenge.getString("challenge_id"); authOtpChannel = "email"; authOtpCode = ""
                                             authOtpMessage = challenge.optString("message", "Kode OTP dikirim ke email.")
                                         } catch (e: Exception) { authOtpMessage = e.message ?: "Gagal mengirim OTP email." }
@@ -1309,7 +1313,7 @@ private fun AuthScreen(
                             try {
                                 val verified = if (authOtpFlow == "register") NcPulsaApi.verifyRegisterOtp(authOtpChallengeId, authOtpCode) else NcPulsaApi.verifyLoginOtp(authOtpChallengeId, authOtpCode)
                                 val newToken = verified.getString("token")
-                                authOtpChallengeId = ""; authOtpCode = ""; authOtpMessage = ""
+                                authOtpChallengeId = ""; authOtpCode = ""; authOtpMessage = ""; googleFirebaseToken = ""
                                 onOtpAuthenticated(newToken)
                             } catch (e: Exception) { authOtpMessage = e.message ?: "Verifikasi OTP gagal." }
                             finally { authOtpBusy = false }
