@@ -1,24 +1,9 @@
 
 
-/* NcPulsa contrast correction v1.1.49: remove pale text from every panel surface */
-:root{color-scheme:light}
-body,.app,.main,.content,.panel,.modal,.dialog,.product-modal,.category-modal{color:#183247}
-.muted,.tiny,.empty,.integration,.activity small,.stat small,.stat-card small,
-.panel small,.panel p,.panel label,.page-heading .muted,.breadcrumb,
-.login-card .muted,.login-card>small,.login-card form label,
-.login-card small,.pagination>span,.pagination>.muted,footer,
-.search,.search input::placeholder,input::placeholder,textarea::placeholder{
- color:#526b7b!important;opacity:1!important
+/* Mobile: hide the fixed bottom shortcut bar; use the sidebar menu instead. */
+@media(max-width:900px){
+  .mobile-dock{display:none!important}
+  .main{padding-bottom:0!important}
+  .content{padding-bottom:24px!important}
+  footer{margin-bottom:0!important}
 }
-.stat small,.stat-card small,.activity small,.integration small{font-weight:600!important}
-.login-card .muted{color:#526b7b!important}
-.login-card>small,.login-card small{color:#526b7b!important}
-.stat-card,.stats-grid .stat-card{color:#183247!important}
-.stat-card strong,.stats-grid .stat-card strong{color:#183247!important}
-th,.table-wrap th{color:#24485b!important}
-td,.table-wrap td{color:#29475b!important}
-label,.form-grid label,.product-modal-form label,.category-modal-form label{color:#29475b!important}
-input[readonly],.product-modal-form input[readonly]{color:#425f70!important}
-button:disabled,.mini-action:disabled,.secondary:disabled{opacity:.62!important}
-.pill,.cs-status,.status-badge{opacity:1!important;font-weight:750!important}
-footer{color:#526b7b!important}
