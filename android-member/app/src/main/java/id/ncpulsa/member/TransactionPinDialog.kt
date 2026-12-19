@@ -479,26 +479,20 @@ fun TransactionPinDisableDialog(
     var otpRequested by remember { mutableStateOf(false) }
     var otp by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
-    var whatsappEnabled by remember { mutableStateOf(false) }
     var emailEnabled by remember { mutableStateOf(false) }
-    var selectedChannel by remember { mutableStateOf("email") }
 
     LaunchedEffect(visible) {
         if (visible) {
             otpRequested = false
             otp = ""
             message = ""
-            whatsappEnabled = false
             emailEnabled = false
-            selectedChannel = "email"
             onErrorChange("")
             try {
                 val options = NcPulsaApi.transactionPinOtpOptions(token)
-                whatsappEnabled = options.optBoolean("whatsapp_enabled", false)
                 emailEnabled = options.optBoolean("email_enabled", false)
-                if (!emailEnabled && whatsappEnabled) selectedChannel = "whatsapp"
             } catch (_: Exception) {
-                // Fail closed: hide WhatsApp until backend confirms availability.
+                // Fail closed: email availability must be confirmed by the server.
             }
         }
     }
@@ -540,20 +534,13 @@ fun TransactionPinDisableDialog(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     if (otpRequested) "Masukkan kode OTP 6 digit untuk mengonfirmasi penonaktifan PIN."
-                    else "Pilih saluran pengiriman OTP untuk mengonfirmasi penonaktifan PIN.",
+                    else "Kode konfirmasi penonaktifan PIN hanya dikirim ke email akun Anda.",
                     fontSize = 12.sp,
                     color = Color(0xFF718096),
                     textAlign = TextAlign.Center
                 )
-                if (!otpRequested) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        if (whatsappEnabled) TextButton(onClick = { selectedChannel = "whatsapp" }, enabled = !busy) {
-                            Text(if (selectedChannel == "whatsapp") "✓ Kirim ke WhatsApp" else "Kirim ke WhatsApp")
-                        }
-                        if (emailEnabled) TextButton(onClick = { selectedChannel = "email" }, enabled = !busy) {
-                            Text(if (selectedChannel == "email") "✓ Kirim ke Email" else "Kirim ke Email")
-                        }
-                    }
+                if (!otpRequested && !emailEnabled) {
+                    Text("Email akun belum tersedia. Perbarui data akun sebelum menonaktifkan PIN.", color = Color(0xFFB42318), fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
                 if (otpRequested) {
                     Spacer(Modifier.height(16.dp))
@@ -583,43 +570,26 @@ fun TransactionPinDisableDialog(
                             message = ""
                             try {
                                 if (!otpRequested) {
-                                    if (selectedChannel == "whatsapp" && !whatsappEnabled) {
-                                        val options = NcPulsaApi.transactionPinOtpOptions(token)
-                                        whatsappEnabled = options.optBoolean("whatsapp_enabled", false)
-                                        emailEnabled = options.optBoolean("email_enabled", false)
-                                        if (!whatsappEnabled) selectedChannel = "email"
-                                        onErrorChange("Pilihan OTP telah diperbarui. Silakan pilih saluran yang tersedia.")
+                                    if (!emailEnabled) {
+                                        onErrorChange("Email akun belum tersedia. Perbarui data akun sebelum menonaktifkan PIN.")
                                         return@launch
                                     }
-                                    val sent = NcPulsaApi.requestTransactionPinOtp(token, selectedChannel)
+                                    NcPulsaApi.requestTransactionPinOtp(token, "email", "disable")
                                     otpRequested = true
-                                    message = if (sent.optBoolean("delivery_uncertain", false)) sent.optString("message", "Status pengiriman WhatsApp belum dapat dipastikan. Jika kode diterima, masukkan kode tersebut.") else "OTP berhasil dikirim melalui " + sent.optString("delivery", selectedChannel) + "."
+                                    message = "Kode konfirmasi telah dikirim ke email akun Anda."
                                 } else {
                                     NcPulsaApi.disableTransactionPin(otp, token)
                                     onSuccess()
                                 }
                             } catch (e: Exception) {
                                 val detail = e.message ?: "Permintaan gagal. Silakan coba lagi."
-                                if (detail.contains("OTP WhatsApp sedang tidak tersedia", ignoreCase = true)) {
-                                    try {
-                                        val options = NcPulsaApi.transactionPinOtpOptions(token)
-                                        whatsappEnabled = options.optBoolean("whatsapp_enabled", false)
-                                        emailEnabled = options.optBoolean("email_enabled", false)
-                                        if (!whatsappEnabled && selectedChannel == "whatsapp") selectedChannel = "email"
-                                        onErrorChange("Ketersediaan OTP berubah. Pilihan saluran telah diperbarui.")
-                                    } catch (_: Exception) {
-                                        whatsappEnabled = false
-                                        onErrorChange("WhatsApp OTP tidak tersedia. Silakan coba lagi atau gunakan email.")
-                                    }
-                                } else {
-                                    onErrorChange(detail)
-                                }
-                            } finally {
+                                onErrorChange(detail)
+} finally {
                                 onBusyChange(false)
                             }
                         }
                     },
-                    enabled = !busy && (!otpRequested || otp.length == 6),
+                    enabled = !busy && (if (otpRequested) otp.length == 6 else emailEnabled),
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
@@ -628,7 +598,7 @@ fun TransactionPinDisableDialog(
                         when {
                             busy -> "Memproses..."
                             otpRequested -> "Konfirmasi Nonaktifkan PIN"
-                            else -> if (selectedChannel == "whatsapp") "Kirim ke WhatsApp" else "Kirim ke Email"
+                            else -> "Kirim OTP ke Email"
                         },
                         fontWeight = FontWeight.Bold
                     )
@@ -641,26 +611,13 @@ fun TransactionPinDisableDialog(
                                 onErrorChange("")
                                 message = ""
                                 try {
-                                    val sent = NcPulsaApi.requestTransactionPinOtp(token, selectedChannel)
+                                    NcPulsaApi.requestTransactionPinOtp(token, "email", "disable")
                                     otp = ""
-                                    message = if (sent.optBoolean("delivery_uncertain", false)) sent.optString("message", "Status pengiriman WhatsApp belum dapat dipastikan. Jika kode diterima, masukkan kode tersebut.") else "OTP baru berhasil dikirim melalui " + sent.optString("delivery", selectedChannel) + "."
+                                    message = "Kode konfirmasi baru telah dikirim ke email akun Anda."
                                 } catch (e: Exception) {
                                     val detail = e.message ?: "OTP baru gagal dikirim."
-                                    if (detail.contains("OTP WhatsApp sedang tidak tersedia", ignoreCase = true)) {
-                                        try {
-                                            val options = NcPulsaApi.transactionPinOtpOptions(token)
-                                            whatsappEnabled = options.optBoolean("whatsapp_enabled", false)
-                                            emailEnabled = options.optBoolean("email_enabled", false)
-                                            if (!whatsappEnabled && selectedChannel == "whatsapp") selectedChannel = "email"
-                                            onErrorChange("Ketersediaan OTP berubah. Pilihan saluran telah diperbarui.")
-                                        } catch (_: Exception) {
-                                            whatsappEnabled = false
-                                            onErrorChange("WhatsApp OTP tidak tersedia. Silakan coba lagi atau gunakan email.")
-                                        }
-                                    } else {
-                                        onErrorChange(detail)
-                                    }
-                                } finally {
+                                onErrorChange(detail)
+} finally {
                                     onBusyChange(false)
                                 }
                             }
