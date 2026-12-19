@@ -260,7 +260,7 @@ routes.post('/auth/register', async c => {
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const username = String(body.username || '').trim();
   const name = String(body.name || '').trim();
-  const phone = String(body.phone || '').trim();
+  let phone = '';\n  try { phone = normalizeIndonesianMobilePhone(body.phone); } catch (error) { return c.json({ error: error instanceof Error ? error.message : 'Nomor HP tidak valid.' }, 400); }
   const email = String(body.email || '').trim().toLowerCase();
   const password = String(body.password || '');
   const referralCode = String(body.referral_code || '').trim();
