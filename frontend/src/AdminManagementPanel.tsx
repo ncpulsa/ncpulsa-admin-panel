@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import ConfirmDialog from './ConfirmDialog';
 
 type Props = { kind: 'categories' | 'members'; request: (path: string, options?: RequestInit) => Promise<any>; isSuperAdmin?: boolean };
 type Row = Record<string, any>;
+type PendingConfirm = { title: string; message: string; confirmLabel: string; danger?: boolean; onConfirm: () => void };
 
 export default function AdminManagementPanel({ kind, request, isSuperAdmin = false }: Props) {
   const isCategory = kind === 'categories';
@@ -22,6 +24,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
   const [balanceReason, setBalanceReason] = useState('');
   const [balanceSaving, setBalanceSaving] = useState(false);
   const [pinSavingId, setPinSavingId] = useState('');
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
 
   async function refresh() {
     setLoading(true);
@@ -65,10 +68,18 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
     } catch (e: any) { setMessage(e.message || 'Gagal menyimpan perubahan'); }
     finally { setSaving(false); }
   }
-  async function toggleStatus(row: Row) {
+  function toggleStatus(row: Row) {
     const next = row.status === 'active' ? 'inactive' : 'active';
     const label = isCategory ? 'kategori' : 'akun member';
-    if (!window.confirm((next === 'active' ? 'Aktifkan ' : 'Nonaktifkan ') + label + ' ini?')) return;
+    setPendingConfirm({
+      title: next === 'active' ? 'Aktifkan ' + label : 'Nonaktifkan ' + label,
+      message: (next === 'active' ? 'Yakin ingin mengaktifkan ' : 'Yakin ingin menonaktifkan ') + label + (isCategory ? ' ini?' : ' @' + row.username + '?'),
+      confirmLabel: next === 'active' ? 'Aktifkan' : 'Nonaktifkan',
+      danger: next !== 'active',
+      onConfirm: () => { void applyToggleStatus(row, next); }
+    });
+  }
+  async function applyToggleStatus(row: Row, next: string) {
     try {
       await request('/api/' + (isCategory ? 'categories/' : 'users/') + encodeURIComponent(row.id), {
         method: 'PATCH', body: JSON.stringify({ status: next })
@@ -91,12 +102,21 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
     finally { setSaving(false); }
   }
 
-  async function manageTransactionPin(row: Row, action: 'unlock' | 'reset') {
+  function manageTransactionPin(row: Row, action: 'unlock' | 'reset') {
     const isReset = action === 'reset';
     const prompt = isReset
       ? 'Reset PIN transaksi untuk @' + row.username + '? PIN yang tersimpan akan dihapus, perlindungan PIN dinonaktifkan, dan biometrik lokal akan dicabut saat aplikasi memeriksa status berikutnya. Member perlu mengatur PIN baru melalui OTP email. Saldo dan transaksi tidak berubah.'
       : 'Buka kunci PIN transaksi @' + row.username + '? PIN lama tetap berlaku.';
-    if (!window.confirm(prompt)) return;
+    setPendingConfirm({
+      title: isReset ? 'Reset PIN transaksi' : 'Buka kunci PIN transaksi',
+      message: prompt,
+      confirmLabel: isReset ? 'Reset PIN' : 'Buka kunci',
+      danger: isReset,
+      onConfirm: () => { void applyManageTransactionPin(row, action); }
+    });
+  }
+  async function applyManageTransactionPin(row: Row, action: 'unlock' | 'reset') {
+    const isReset = action === 'reset';
     setPinSavingId(row.id);
     setMessage('');
     try {
@@ -134,13 +154,23 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
       return;
     }
     const actionLabel = balanceDirection === 'credit' ? 'menambah' : 'mengurangi';
-    if (!window.confirm('Yakin ' + actionLabel + ' saldo @' + balanceTarget.username + ' sebesar Rp' + amount.toLocaleString('id-ID') + '?')) return;
+    const target = balanceTarget;
+    const direction = balanceDirection;
+    setPendingConfirm({
+      title: direction === 'credit' ? 'Konfirmasi tambah saldo' : 'Konfirmasi kurangi saldo',
+      message: 'Yakin ' + actionLabel + ' saldo @' + target.username + ' sebesar Rp' + amount.toLocaleString('id-ID') + '? Alasan: ' + reason,
+      confirmLabel: direction === 'credit' ? 'Tambah saldo' : 'Kurangi saldo',
+      danger: direction === 'debit',
+      onConfirm: () => { void commitBalance(target, direction, amount, reason); }
+    });
+  }
+  async function commitBalance(target: Row, direction: 'credit' | 'debit', amount: number, reason: string) {
     setBalanceSaving(true);
     setMessage('');
     try {
       const result = await request('/api/wallet/adjust', {
         method: 'POST',
-        body: JSON.stringify({ user_id: balanceTarget.id, amount, direction: balanceDirection, reason })
+        body: JSON.stringify({ user_id: target.id, amount, direction, reason })
       });
       setBalanceTarget(null);
       setBalanceAmount('');
@@ -244,5 +274,18 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
       <p className="muted tiny">Password disimpan dalam bentuk hash. Password lama tidak dapat dilihat oleh admin.</p>
       <button className="primary" disabled={saving || newPassword.length < 8} onClick={savePassword}>{saving ? 'Menyimpan…' : 'Simpan Password Baru'}</button>
     </div>}
+    <ConfirmDialog
+      open={!!pendingConfirm}
+      title={pendingConfirm?.title || ''}
+      message={pendingConfirm?.message || ''}
+      confirmLabel={pendingConfirm?.confirmLabel || 'Konfirmasi'}
+      danger={pendingConfirm?.danger}
+      onCancel={() => setPendingConfirm(null)}
+      onConfirm={() => {
+        const action = pendingConfirm?.onConfirm;
+        setPendingConfirm(null);
+        action?.();
+      }}
+    />
   </div>;
 }
