@@ -17,6 +17,7 @@ export default function PromoPanel({request}:Props){
  const pageSize=10;
  const totalPages=Math.max(1,Math.ceil(items.length/pageSize));
  const visibleItems=items.slice((page-1)*pageSize,page*pageSize);
+ useEffect(()=>{setPage(current=>Math.min(current,totalPages));},[totalPages]);
  async function load(){const result=await request('/api/promotions');setItems(result.items||[]);setPage(1);}
  useEffect(()=>{load().catch(e=>setError(e.message||'Gagal memuat riwayat notifikasi.'));},[]);
  async function remove(item:HistoryItem){

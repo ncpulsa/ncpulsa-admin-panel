@@ -14,6 +14,7 @@ export default function BankAccountsPanel({request}:Props) {
   const [message,setMessage]=useState(''),[pendingToggle,setPendingToggle]=useState<BankAccount|null>(null);
   const [page,setPage]=useState(1);
   const pageSize=10,totalPages=Math.max(1,Math.ceil(items.length/pageSize)),visibleItems=items.slice((page-1)*pageSize,page*pageSize);
+  useEffect(()=>{setPage(current=>Math.min(current,totalPages));},[totalPages]);
   async function load(){const x=await request('/api/bank-accounts');setItems(x.items||[]);setPage(1);}
   useEffect(()=>{load().catch(e=>setMessage(e.message));},[]);
   function reset(){setForm({bank_name:'',account_number:'',account_name:''});setEditing(null);setFormOpen(false);}
