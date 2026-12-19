@@ -67,7 +67,7 @@ export default function ResellerCommissionPanel({ request }: Props) {
           <h3>Nominal komisi per transaksi sukses</h3>
           <p className="muted tiny">Atur nominal tetap untuk setiap level. Komisi hanya diberikan jika transaksi downline sukses dengan pembelian minimal Rp5.000. Penukaran ke saldo utama dapat dilakukan berulang mulai Rp500.</p>
         </div>
-        <button className="mini-action" onClick={refresh} disabled={loading}><RefreshCw size={14}/> Muat ulang</button>
+        <button className="refresh-icon-button" type="button" onClick={refresh} disabled={loading} title="Muat ulang data reseller dan komisi" aria-label="Muat ulang data reseller dan komisi"><RefreshCw size={17} className={loading ? 'refresh-icon-spinning' : ''}/></button>
       </div>
       <div className="heading-actions" style={{justifyContent:"flex-end"}}><button className="primary" onClick={()=>setSettingsOpen(true)}>Ubah nominal komisi</button></div>
       {settingsOpen&&<div className="confirm-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&saving!=="settings")setSettingsOpen(false);}}><section className="panel" role="dialog" aria-modal="true" aria-label="Ubah nominal komisi" style={{width:"min(560px,calc(100vw - 28px))",maxHeight:"88dvh",overflowY:"auto",margin:0,background:"#fff"}}><div className="panel-head"><h3>Ubah nominal komisi</h3><button className="mini-action" disabled={saving==="settings"} onClick={()=>setSettingsOpen(false)}>Tutup</button></div>
