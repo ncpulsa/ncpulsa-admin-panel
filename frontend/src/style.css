@@ -600,25 +600,6 @@ button:disabled{color:#65748d}
 }
 
 
-/* Audit Log data: match the dark, white-text provider history treatment */
-.audit-history{
-  background:#111827!important;
-  border:1px solid #263449!important;
-  border-radius:8px!important;
-  overflow:auto;
-}
-.audit-history table{background:#111827!important;color:#f8fafc!important}
-.audit-history th{
-  background:#1f2937!important;
-  color:#f8fafc!important;
-  border-bottom:1px solid #475569!important;
-}
-.audit-history td{
-  background:#111827!important;
-  color:#f8fafc!important;
-  border-bottom:1px solid #334155!important;
-}
-.audit-history tr:hover td{background:#1e293b!important}
 
 
 /* Centered category edit popup, scoped to the category editor only */
@@ -1321,31 +1302,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 
 
-/* Audit Log: white header with dark, readable column labels */
-.audit-history thead th,
-.audit-history th {
-  color: #172341 !important;
-  background: #ffffff !important;
-  font-weight: 700;
-  border-bottom: 1px solid #dce5f4;
-}
-.audit-history td { color: #34435f; }
-.audit-refresh-button {
-  width: 40px !important;
-  min-width: 40px !important;
-  height: 40px !important;
-  min-height: 40px !important;
-  padding: 0 !important;
-  display: inline-grid !important;
-  place-items: center !important;
-  border: 1px solid #dce5f4 !important;
-  border-radius: 10px !important;
-  background: #ffffff !important;
-  color: #1769ee !important;
-}
-.audit-refresh-button:disabled { opacity: .55; cursor: wait; }
-.audit-refresh-spinning { animation: audit-refresh-rotate .9s linear infinite; }
-@keyframes audit-refresh-rotate { to { transform: rotate(360deg); } }
 
 /* Consistent action-button sizing, especially modal decisions */
 .confirm-dialog-actions,
