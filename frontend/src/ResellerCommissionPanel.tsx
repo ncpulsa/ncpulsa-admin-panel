@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, RefreshCw, Save, Users, Wallet } from 'lucide-react';
+import { Activity, Pencil, RefreshCw, Save, Users, Wallet } from 'lucide-react';
 
 type Props = { request: (path: string, options?: RequestInit) => Promise<any> };
 type Row = Record<string, any>;
@@ -69,7 +69,7 @@ export default function ResellerCommissionPanel({ request }: Props) {
         </div>
         <button className="refresh-icon-button" type="button" onClick={refresh} disabled={loading} title="Muat ulang data reseller dan komisi" aria-label="Muat ulang data reseller dan komisi"><RefreshCw size={17} className={loading ? 'refresh-icon-spinning' : ''}/></button>
       </div>
-      <div className="heading-actions" style={{justifyContent:"flex-end"}}><button className="primary" onClick={()=>setSettingsOpen(true)}>Ubah nominal komisi</button></div>
+      <div className="heading-actions" style={{justifyContent:"flex-end"}}><button className="icon-action" type="button" onClick={()=>setSettingsOpen(true)} title="Atur nominal komisi" aria-label="Atur nominal komisi"><Pencil size={16}/></button></div>
       {settingsOpen&&<div className="confirm-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&saving!=="settings")setSettingsOpen(false);}}><section className="panel" role="dialog" aria-modal="true" aria-label="Ubah nominal komisi" style={{width:"min(560px,calc(100vw - 28px))",maxHeight:"88dvh",overflowY:"auto",margin:0,background:"#fff"}}><div className="panel-head"><h3>Ubah nominal komisi</h3><button className="mini-action" disabled={saving==="settings"} onClick={()=>setSettingsOpen(false)}>Tutup</button></div>
       <div className="table-wrap">
         <table>
