@@ -41,3 +41,42 @@ Kedua repository wajib saling menyinkronkan setiap perubahan. Tidak ada reposito
 Setiap pekerjaan berikutnya yang mengubah salah satu repository harus menyertakan pemeriksaan sinkronisasi dua arah sebagai bagian dari penyelesaian tugas. Jika sinkronisasi belum selesai, nyatakan dengan jelas repository mana yang masih tertinggal dan alasannya.
 
 **Prinsip:** perubahan dari mana pun harus hadir di kedua repository; tidak boleh ada perubahan yang hilang, tertimpa diam-diam, atau dibiarkan berbeda tanpa alasan yang dicatat.
+
+
+## 6. Gerbang wajib sebelum masuk ke `main` (NON-NEGOTIABLE)
+
+**DILARANG menggabungkan PR, melakukan push langsung, atau memasukkan perubahan ke `main` pada salah satu repository sebelum sinkronisasi dua arah selesai dan diverifikasi.**
+
+Urutan wajib untuk SETIAP perubahan:
+
+1. Buat branch kerja; jangan mengerjakan perubahan langsung di `main`.
+2. Sebelum PR disetujui, ambil kondisi terbaru `main` dari KEDUA repository.
+3. Bandingkan kedua repository dan selaraskan seluruh perubahan yang belum tercermin di sisi lain. Sinkronisasi harus mencakup perubahan dari kedua arah, bukan sekadar menyalin satu sisi.
+4. Jalankan pemeriksaan konflik, daftar file, dan diff. Perubahan unik dari kedua sisi harus tetap ada.
+5. Pastikan hasil akhir pada branch kandidat kedua repository sudah memuat perubahan yang sama. Perbedaan metadata yang memang disengaja harus dicatat secara eksplisit.
+6. Jalankan pemeriksaan/build yang tersedia. Jika pemeriksaan wajib gagal atau tidak dapat dijalankan karena limit, PR tidak boleh dianggap lolos; minta pemeriksaan alternatif dan catat keterbatasannya.
+7. Buka/ perbarui PR untuk kedua repository. Cantumkan tautan PR pasangan, commit sumber, commit tujuan, ringkasan diff, hasil pemeriksaan, dan bukti bahwa sinkronisasi dua arah telah selesai.
+8. **Kedua PR harus siap dan saling cocok sebelum salah satunya digabungkan.** Jika salah satu PR belum siap, tertinggal, konflik, atau gagal diverifikasi, TIDAK BOLEH merge PR yang lain.
+9. Setelah kedua PR digabungkan, bandingkan kembali branch `main` kedua repository. Jika tidak cocok, hentikan perubahan berikutnya dan selesaikan ketidaksesuaian terlebih dahulu.
+
+### Syarat penolakan PR
+
+PR wajib ditahan/ditolak apabila:
+- Tidak menyertakan PR pasangan atau bukti sinkronisasi dua arah.
+- Salah satu repository masih tertinggal.
+- Ada konflik, file hilang/ekstra yang tidak dijelaskan, atau perubahan unik tertimpa.
+- Pemeriksaan wajib belum selesai atau statusnya tidak jelas.
+- Perubahan melanggar perlindungan produksi pada Bagian 4.
+
+### Format bukti sinkronisasi pada deskripsi PR
+
+- Repository pasangan dan tautan PR:
+- Base commit kedua repository:
+- Head commit kedua repository:
+- File berubah/ditambah/dihapus:
+- Hasil perbandingan dua arah:
+- Konflik: tidak ada / rincian:
+- Build dan pemeriksaan: lulus / gagal / tidak tersedia beserta alasan:
+- Konfirmasi kedua PR siap digabung: ya / tidak:
+
+Tidak ada pengecualian karena terburu-buru atau karena satu akun terkena limit. Jika sinkronisasi belum dapat diverifikasi, perubahan tetap berada di branch/PR dan **tidak boleh masuk ke `main`**.
