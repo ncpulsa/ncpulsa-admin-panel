@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ConfirmDialog from './ConfirmDialog';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
 async function request(path: string, options: RequestInit = {}) {
@@ -51,6 +52,8 @@ function logDisplay(raw: string) {
   return raw;
 }
 
+type PendingConfirm = { title: string; message: string; confirmLabel: string; danger?: boolean; onConfirm: () => void };
+
 export default function DigiflazzPanel() {
   const [credentials, setCredentials] = useState<any>(null);
   const [providerStatus, setProviderStatus] = useState<any>(null);
@@ -75,6 +78,7 @@ export default function DigiflazzPanel() {
   const [loading, setLoading] = useState(true);
   const [balanceLoading, setBalanceLoading] = useState(false);
   const [message, setMessage] = useState('');
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
 
   async function refreshLogs() {
     const [logData, callbackData] = await Promise.all([
@@ -107,15 +111,22 @@ export default function DigiflazzPanel() {
     finally { await refreshLogs().catch(() => undefined); }
   }
   useEffect(() => { refresh().catch(e => setMessage(e.message)).finally(() => setLoading(false)); }, []);
-  async function setProductionMode(enabled: boolean) {
+  function setProductionMode(enabled: boolean) {
     if (enabled && !providerStatus?.connectionReady) {
       setMessage('Production belum bisa diaktifkan. Pastikan seluruh pemeriksaan koneksi Digiflazz berstatus Siap.');
       return;
     }
-    const prompt = enabled
-      ? 'Aktifkan Production? Pembelian member akan dikirim sebagai transaksi sungguhan dan dapat memotong saldo Digiflazz.'
-      : 'Matikan Production? Pembelian baru akan langsung ditolak, katalog tetap tersedia.';
-    if (!window.confirm(prompt)) return;
+    setPendingConfirm({
+      title: enabled ? 'Aktifkan Mode Production' : 'Matikan Mode Production',
+      message: enabled
+        ? 'Pembelian member akan dikirim sebagai transaksi sungguhan dan dapat memotong saldo Digiflazz. Pastikan seluruh pengaturan sudah benar.'
+        : 'Pembelian baru akan langsung ditolak, sementara katalog tetap tersedia.',
+      confirmLabel: enabled ? 'Aktifkan Production' : 'Matikan Production',
+      danger: !enabled,
+      onConfirm: () => { void applyProductionMode(enabled); }
+    });
+  }
+  async function applyProductionMode(enabled: boolean) {
     setSwitchLoading(true); setMessage('');
     try {
       const result = await request('/api/provider/digiflazz/control', {
@@ -290,5 +301,6 @@ export default function DigiflazzPanel() {
       {logs.length > pageSize && <div className="panel-head" style={{marginTop:12}}><small className="muted">Menampilkan {(logPage-1)*pageSize+1}–{Math.min(logPage*pageSize,logs.length)} dari {logs.length} log</small><div style={{display:'flex',gap:8,alignItems:'center'}}><button className="secondary" disabled={logPage<=1} onClick={()=>setLogPage(p=>Math.max(1,p-1))}>Sebelumnya</button><small>{logPage}/{logPages}</small><button className="secondary" disabled={logPage>=logPages} onClick={()=>setLogPage(p=>Math.min(logPages,p+1))}>Berikutnya</button></div></div>}
     </div>
     {message && <p className="muted tiny">{message}</p>}
+    <ConfirmDialog open={!!pendingConfirm} title={pendingConfirm?.title || ''} message={pendingConfirm?.message || ''} confirmLabel={pendingConfirm?.confirmLabel || 'Konfirmasi'} danger={pendingConfirm?.danger} busy={switchLoading} onCancel={() => setPendingConfirm(null)} onConfirm={() => { const action = pendingConfirm?.onConfirm; setPendingConfirm(null); action?.(); }} />
   </section>;
 }
