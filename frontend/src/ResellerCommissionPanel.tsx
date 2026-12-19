@@ -103,6 +103,9 @@ export default function ResellerCommissionPanel({ request }: Props) {
 }
 
 function Rows({ rows, columns, moneyColumns = [], actions }: { rows: Row[]; columns: [string,string][]; moneyColumns?: string[]; actions?: (row: Row) => React.ReactNode }) {
+  const [page,setPage] = useState(1); const pageSize=10; const totalPages=Math.max(1,Math.ceil(rows.length/pageSize));
+  useEffect(()=>setPage(1),[rows]);
   if (!rows.length) return <div className="empty">Belum ada data.</div>;
-  return <div className="table-wrap"><table><thead><tr>{columns.map(([key,label]) => <th key={key}>{label}</th>)}{actions && <th>Aksi</th>}</tr></thead><tbody>{rows.map((row: Row) => <tr key={row.id}>{columns.map(([key]) => <td key={key}>{moneyColumns.includes(key) ? rupiah(row[key]) : String(row[key] ?? '—')}</td>)}{actions && <td>{actions(row)}</td>}</tr>)}</tbody></table></div>;
+  const visible=rows.slice((page-1)*pageSize,page*pageSize);
+  return <><div className="table-wrap"><table><thead><tr>{columns.map(([key,label]) => <th key={key}>{label}</th>)}{actions && <th>Aksi</th>}</tr></thead><tbody>{visible.map((row: Row) => <tr key={row.id}>{columns.map(([key]) => <td key={key}>{moneyColumns.includes(key) ? rupiah(row[key]) : String(row[key] ?? '—')}</td>)}{actions && <td>{actions(row)}</td>}</tr>)}</tbody></table></div><div className="heading-actions" style={{justifyContent:'space-between',marginTop:12,flexWrap:'wrap'}}><span className="muted tiny">Menampilkan {(page-1)*pageSize+1}–{Math.min(page*pageSize,rows.length)} dari {rows.length} data</span><div className="heading-actions" style={{gap:8}}><button className="mini-action" disabled={page<=1} onClick={()=>setPage(p=>Math.max(1,p-1))}>Sebelumnya</button><span className="pill">Halaman {page} / {totalPages}</span><button className="mini-action" disabled={page>=totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>Berikutnya</button></div></div></>;
 }
