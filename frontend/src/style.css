@@ -973,3 +973,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #17a2b84a!important;outli
  .confirm-dialog-actions{display:grid;grid-template-columns:1fr 1fr}
  .confirm-dialog-actions button{width:100%;padding-inline:8px}
 }
+
+.deposit-confirm-dialog{grid-template-columns:42px minmax(0,1fr)}
+.deposit-note-label{grid-column:1/-1;display:flex;flex-direction:column;gap:7px;color:#36576a;font-size:12px;font-weight:750}
+.deposit-note-label textarea{width:100%;min-height:82px;padding:11px 12px;border:1px solid #cfe0e7;border-radius:10px;background:#fbfdff;color:#173b50;font:inherit;font-weight:450;resize:vertical}
+.deposit-note-label textarea:focus{outline:2px solid #17a2b844;border-color:#17a2b8}
