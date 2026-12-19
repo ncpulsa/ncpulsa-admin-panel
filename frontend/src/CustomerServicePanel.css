@@ -70,7 +70,6 @@
 .cs-confirm-overlay{position:fixed;inset:0;z-index:12000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(12,31,43,.48);backdrop-filter:blur(3px);animation:cs-confirm-fade .16s ease-out}
 .cs-confirm-modal{display:grid;grid-template-columns:48px minmax(0,1fr);column-gap:14px;row-gap:20px;width:min(440px,100%);padding:23px;border:1px solid #e1eaed;border-radius:18px;background:#fff;box-shadow:0 22px 70px rgba(10,36,48,.24);animation:cs-confirm-rise .18s ease-out}
 .cs-confirm-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:#e8f7f1;color:#087f68}
-.cs-confirm-modal.danger .cs-confirm-icon{background:#fff0f0;color:#c12d3b}
 .cs-confirm-copy h3{margin:2px 0 7px;color:#183247;font-size:16px;font-weight:800;letter-spacing:-.2px}
 .cs-confirm-copy p{margin:0;color:#667d89;font-size:12px;line-height:1.65}
 .cs-confirm-field{display:flex;flex-direction:column;gap:7px;margin-top:16px;color:#526b78;font-size:11px}
