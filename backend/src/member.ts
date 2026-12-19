@@ -1137,7 +1137,7 @@ routes.post('/deposits', async c => {
     const referenceCode = `DEP-${now.getTime()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
     const transferAmount = baseAmount + Number(code);
     const result = await c.env.DB.prepare(
-      'INSERT INTO deposits(id,user_id,amount,method,reference_code,status,created_at,updated_at,base_amount,unique_code,expires_at) SELECT ?,?,?,\'bank_transfer\',?,\'pending\',?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM deposits WHERE unique_code=? AND status=\'pending\' AND expires_at>?) AND NOT EXISTS(SELECT 1 FROM deposits WHERE user_id=? AND status=\'pending\' AND julianday(COALESCE(expires_at,datetime(created_at,'+24 hours'))) > julianday(?))'
+      'INSERT INTO deposits(id,user_id,amount,method,reference_code,status,created_at,updated_at,base_amount,unique_code,expires_at) SELECT ?,?,?,\'bank_transfer\',?,\'pending\',?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM deposits WHERE unique_code=? AND status=\'pending\' AND expires_at>?) AND NOT EXISTS(SELECT 1 FROM deposits WHERE user_id=? AND status=\'pending\' AND julianday(COALESCE(expires_at,datetime(created_at,\'+24 hours\'))) > julianday(?))'
     ).bind(id, member.id, transferAmount, referenceCode, createdAt, createdAt, baseAmount, code, expiresAt, code, createdAt, member.id, createdAt).run();
 
     if (result.meta.changes === 1) {
