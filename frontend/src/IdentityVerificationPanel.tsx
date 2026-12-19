@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ConfirmDialog from './ConfirmDialog';
 import { CheckCircle2, ExternalLink, RefreshCw, ShieldCheck, XCircle } from 'lucide-react';
 
 type Props = { request: (path: string, options?: RequestInit) => Promise<any> };
@@ -22,6 +23,9 @@ export default function IdentityVerificationPanel({ request }: Props) {
   const [message, setMessage] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
   const [page, setPage] = useState(1);
+  const [decisionDraft, setDecisionDraft] = useState<{row:Verification;decision:'approved'|'rejected'}|null>(null);
+  const [decisionNote, setDecisionNote] = useState('');
+  const [confirmDecision, setConfirmDecision] = useState(false);
   const pageSize = 10;
   const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
   const visibleItems = items.slice((page - 1) * pageSize, page * pageSize);
@@ -68,24 +72,29 @@ export default function IdentityVerificationPanel({ request }: Props) {
     }
   }
 
-  async function decide(row: Verification, decision: 'approved' | 'rejected') {
-    const note = decision === 'rejected'
-      ? window.prompt('Tuliskan alasan penolakan (wajib):')
-      : window.prompt('Catatan admin (opsional):') || '';
-    if (decision === 'rejected' && (!note || note.trim().length < 3)) return;
-    const confirmText = decision === 'approved'
-      ? 'Setujui verifikasi identitas ' + row.username + '?'
-      : 'Tolak verifikasi identitas ' + row.username + '?';
-    if (!window.confirm(confirmText)) return;
+  function decide(row: Verification, decision: 'approved' | 'rejected') {
+    setDecisionDraft({row,decision});
+    setDecisionNote('');
+    setConfirmDecision(false);
+  }
 
+  async function submitDecision() {
+    if (!decisionDraft || busy) return;
+    const {row,decision} = decisionDraft;
+    if (decision === 'rejected' && decisionNote.trim().length < 3) {
+      setMessage('Alasan penolakan wajib diisi minimal 3 karakter.');
+      return;
+    }
     setBusy(true);
     setMessage('');
     try {
       await request('/api/verification/' + encodeURIComponent(row.id) + '/decision', {
         method: 'POST',
-        body: JSON.stringify({ status: decision, note: note || '' })
+        body: JSON.stringify({ status: decision, note: decisionNote.trim() })
       });
       setMessage(decision === 'approved' ? 'Verifikasi berhasil disetujui.' : 'Verifikasi berhasil ditolak.');
+      setDecisionDraft(null);
+      setConfirmDecision(false);
       await load();
     } catch (error: any) {
       setMessage(error.message || 'Keputusan gagal disimpan.');
@@ -168,6 +177,21 @@ export default function IdentityVerificationPanel({ request }: Props) {
       </div>}
       {items.length > pageSize && <div className="panel-head" style={{ marginTop: 14 }}><small className="muted">Menampilkan {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, items.length)} dari {items.length} pengajuan</small><div style={{ display: 'flex', gap: 8 }}><button className="secondary" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>Sebelumnya</button><span className="muted">{page}/{totalPages}</span><button className="secondary" disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>Berikutnya</button></div></div>}
 
+    {decisionDraft && <div role="dialog" aria-modal="true" aria-label={decisionDraft.decision === 'approved' ? 'Setujui verifikasi' : 'Tolak verifikasi'}
+      style={{position:'fixed',inset:0,zIndex:1000,background:'rgba(8,20,30,.62)',display:'grid',placeItems:'center',padding:16}}>
+      <div className="panel" style={{width:'min(100%,480px)',padding:20}}>
+        <div className="panel-head"><h3>{decisionDraft.decision === 'approved' ? 'Setujui Verifikasi Premium' : 'Tolak Verifikasi Identitas'}</h3><button className="secondary" onClick={()=>setDecisionDraft(null)} disabled={busy}>Tutup</button></div>
+        <p className="muted">Member: <b>{decisionDraft.row.username}</b></p>
+        <label style={{display:'grid',gap:6}}>Catatan admin {decisionDraft.decision === 'rejected' ? '(wajib)' : '(opsional)'}
+          <textarea rows={4} maxLength={500} value={decisionNote} onChange={e=>setDecisionNote(e.target.value)} placeholder={decisionDraft.decision === 'rejected' ? 'Tuliskan alasan penolakan minimal 3 karakter…' : 'Catatan untuk member (opsional)…'} />
+        </label>
+        {decisionDraft.decision === 'rejected' && <small className="muted">Alasan penolakan akan disimpan bersama keputusan verifikasi.</small>}
+        <div className="heading-actions" style={{justifyContent:'flex-end',marginTop:16}}>
+          <button className="secondary" onClick={()=>setDecisionDraft(null)} disabled={busy}>Batal</button>
+          <button className={decisionDraft.decision === 'rejected' ? 'mini-action reject' : 'primary'} onClick={()=>void submitDecision()} disabled={busy || (decisionDraft.decision === 'rejected' && decisionNote.trim().length < 3)}>{busy?'Menyimpan…':decisionDraft.decision === 'approved'?'Setujui Premium':'Tolak Verifikasi'}</button>
+        </div>
+      </div>
+    </div>}
     {preview && <div role="dialog" aria-modal="true" aria-label={preview.title}
       onClick={() => setPreview(null)}
       style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(8, 20, 30, .82)', display: 'grid', placeItems: 'center', padding: 16 }}>
