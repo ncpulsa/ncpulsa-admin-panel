@@ -140,8 +140,21 @@ export async function sendWhatsAppOtp(env: Env, phone: string, otp: string, purp
 
 adminRoutes.get('/providers', async c => {
   if (!isSuperAdmin(c)) return c.json({ error: 'Hanya Super Admin.' }, 403);
-  const rows = await c.env.DB.prepare('SELECT id,provider_name,provider_type,api_url,method,enabled,priority,1 AS token_saved FROM whatsapp_otp_providers ORDER BY priority ASC,created_at ASC').all();
-  return c.json({ items: rows.results || [] });
+  const rows = await c.env.DB.prepare('SELECT id,provider_name,provider_type,api_url,method,enabled,priority,config_json,1 AS token_saved FROM whatsapp_otp_providers ORDER BY priority ASC,created_at ASC').all<Record<string, any>>();
+  const items = (rows.results || []).map(row => {
+    let config: Record<string, any> = {};
+    try { config = JSON.parse(String(row.config_json || '{}')); } catch { config = {}; }
+    const { config_json: _privateConfig, ...safeRow } = row;
+    return { ...safeRow, config: {
+      auth_header: String(config.auth_header || 'Authorization'),
+      auth_prefix: String(config.auth_prefix || ''),
+      content_type: String(config.content_type || 'application/json'),
+      headers: config.headers && typeof config.headers === 'object' && !Array.isArray(config.headers) ? config.headers : {},
+      body_template: String(config.body_template || '{\"phone\":\"{{phone}}\",\"message\":\"{{message}}\"}'),
+      query_template: String(config.query_template || 'phone={{phone}}&message={{message}}')
+    }};
+  });
+  return c.json({ items });
 });
 adminRoutes.post('/providers', async c => {
   if (!isSuperAdmin(c)) return c.json({ error: 'Hanya Super Admin.' }, 403);
