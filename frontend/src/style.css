@@ -1388,3 +1388,7 @@ button.secondary {
 .sidebar-balance-spinning{animation:sidebar-balance-rotate .9s linear infinite}
 @keyframes sidebar-balance-rotate{to{transform:rotate(360deg)}}
 @media(max-width:900px){.sidebar-digiflazz-balance{margin-bottom:10px}}
+
+
+/* Consistent icon-only refresh controls across admin pages. */
+.refresh-icon-button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;height:36px;padding:0;border:1px solid #cbdde3;border-radius:10px;background:#fff;color:#176b7b;cursor:pointer;transition:background .16s ease,border-color .16s ease,transform .16s ease}.refresh-icon-button:hover:not(:disabled){background:#eaf8fa;border-color:#17a2b8}.refresh-icon-button:focus-visible{outline:3px solid rgba(23,162,184,.28);outline-offset:2px}.refresh-icon-button:disabled{opacity:.55;cursor:not-allowed}.refresh-icon-spinning{animation:refresh-icon-rotate .8s linear infinite}@keyframes refresh-icon-rotate{to{transform:rotate(360deg)}}
