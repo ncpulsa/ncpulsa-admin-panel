@@ -922,3 +922,18 @@ button:focus-visible,a:focus-visible{outline:3px solid #17a2b84a!important;outli
  .pagination .heading-actions{width:100%;justify-content:space-between}
  .pagination .mini-action{min-height:40px;flex:1}
 }
+
+/* Dashboard and shared pagination controls */
+.pagination .secondary{
+ min-height:38px;padding:8px 14px;border:1px solid #cfe2e9!important;
+ border-radius:9px;background:#fff!important;color:#087f96!important;
+ font-size:11px;font-weight:750;
+}
+.pagination .secondary:hover:not(:disabled){background:#e8f7fa!important;border-color:#9fd4df!important}
+.pagination .secondary:disabled{opacity:.42;cursor:not-allowed}
+.pagination>span{font-size:11px;color:#60798a}
+@media(max-width:560px){
+ .pagination{gap:9px}
+ .pagination .secondary{min-height:40px;flex:1}
+ .pagination>span{text-align:center;flex-basis:100%;order:-1}
+}
