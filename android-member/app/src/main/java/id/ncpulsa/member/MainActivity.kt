@@ -862,6 +862,16 @@ private fun AuthScreen(
     var authOtpMessage by remember { mutableStateOf("") }
     var authOtpCode by remember { mutableStateOf("") }
     var googleFirebaseToken by remember { mutableStateOf("") }
+    suspend fun refreshAuthOtpAvailability() {
+        val options = when (authOtpFlow) {
+            "register" -> NcPulsaApi.authOtpOptionsForRegister(phone.trim(), email.trim())
+            "google_login" -> NcPulsaApi.authOtpOptionsForGoogle(googleFirebaseToken)
+            else -> NcPulsaApi.authOtpOptionsForLogin(username.trim(), password)
+        }
+        authOtpWhatsappAvailable = options.optBoolean("whatsapp_enabled", false)
+        authOtpEmailAvailable = options.optBoolean("email_enabled", false)
+        if (!authOtpWhatsappAvailable && authOtpChannel == "whatsapp" && authOtpEmailAvailable) authOtpChannel = "email"
+    }
     var googleError by remember { mutableStateOf("") }
     var googleAccountEmail by remember { mutableStateOf("") }
     var showUnregisteredAccount by remember { mutableStateOf(false) }
@@ -1275,7 +1285,7 @@ private fun AuthScreen(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Masukkan kode 6 digit yang dikirim melalui ${if (authOtpChannel == "whatsapp") "WhatsApp" else "email"}. Kode berlaku 10 menit.")
-                        if (authOtpWhatsappAvailable && authOtpEmailAvailable) {
+                        if (authOtpWhatsappAvailable || authOtpEmailAvailable) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(enabled = !authOtpBusy && authOtpChannel != "whatsapp", onClick = {
                                     authScope.launch {
@@ -1284,8 +1294,12 @@ private fun AuthScreen(
                                             val challenge = when (authOtpFlow) { "register" -> NcPulsaApi.requestRegisterOtp(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim(), "whatsapp"); "google_login" -> NcPulsaApi.requestGoogleLoginOtp(googleFirebaseToken, "whatsapp"); else -> NcPulsaApi.requestLoginOtp(username.trim(), password, "whatsapp") }
                                             authOtpChallengeId = challenge.getString("challenge_id"); authOtpChannel = "whatsapp"; authOtpCode = ""
                                             authOtpMessage = challenge.optString("message", "Kode OTP dikirim ke WhatsApp.")
-                                        } catch (e: Exception) { authOtpMessage = e.message ?: "Gagal mengirim OTP WhatsApp." }
-                                        finally { authOtpBusy = false }
+                                        } catch (e: Exception) {
+                                            authOtpMessage = e.message ?: "Gagal mengirim OTP WhatsApp."
+                                            if (authOtpMessage.contains("WhatsApp", ignoreCase = true) || authOtpMessage.contains("saluran OTP", ignoreCase = true)) {
+                                                try { refreshAuthOtpAvailability() } catch (_: Exception) { authOtpWhatsappAvailable = false }
+                                            }
+                                        } finally { authOtpBusy = false }
                                     }
                                 }) { Text("WhatsApp") }
                                 OutlinedButton(enabled = !authOtpBusy && authOtpChannel != "email", onClick = {
