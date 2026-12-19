@@ -117,9 +117,7 @@ export default function IdentityVerificationPanel({ request }: Props) {
         <h3><ShieldCheck size={19} style={{ verticalAlign: 'middle', marginRight: 8 }} />Verifikasi Identitas Member</h3>
         <p className="muted">Periksa kecocokan KTP dan selfie sebelum menyetujui akun. Foto hanya diambil dari Google Drive privat melalui Worker, bukan tautan publik.</p>
       </div>
-      <button className="secondary" onClick={load} disabled={busy}>
-        <RefreshCw size={16} /> {busy ? 'Memuat…' : 'Muat ulang'}
-      </button>
+      <button className="refresh-icon-button" type="button" onClick={load} disabled={busy} title="Muat ulang verifikasi identitas" aria-label="Muat ulang verifikasi identitas"><RefreshCw size={17} className={busy ? 'refresh-icon-spinning' : ''}/></button>
     </div>
 
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '14px 0' }}>
