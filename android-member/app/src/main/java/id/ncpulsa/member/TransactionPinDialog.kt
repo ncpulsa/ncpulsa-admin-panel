@@ -410,7 +410,7 @@ fun TransactionPinResetDialog(
                                 }
                                 val sent = NcPulsaApi.requestTransactionPinOtp(token, selectedChannel)
                                 otpRequested = true
-                                message = "OTP berhasil dikirim melalui " + sent.optString("delivery", selectedChannel) + "."
+                                message = if (sent.optBoolean("delivery_uncertain", false)) sent.optString("message", "Status pengiriman WhatsApp belum dapat dipastikan. Jika kode diterima, masukkan kode tersebut.") else "OTP berhasil dikirim melalui " + sent.optString("delivery", selectedChannel) + "."
                             } else {
                                 if (newPin != confirmPin) {
                                     error = "Konfirmasi PIN tidak sama."
@@ -593,7 +593,7 @@ fun TransactionPinDisableDialog(
                                     }
                                     val sent = NcPulsaApi.requestTransactionPinOtp(token, selectedChannel)
                                     otpRequested = true
-                                    message = "OTP berhasil dikirim melalui " + sent.optString("delivery", selectedChannel) + "."
+                                    message = if (sent.optBoolean("delivery_uncertain", false)) sent.optString("message", "Status pengiriman WhatsApp belum dapat dipastikan. Jika kode diterima, masukkan kode tersebut.") else "OTP berhasil dikirim melalui " + sent.optString("delivery", selectedChannel) + "."
                                 } else {
                                     NcPulsaApi.disableTransactionPin(otp, token)
                                     onSuccess()
@@ -643,7 +643,7 @@ fun TransactionPinDisableDialog(
                                 try {
                                     val sent = NcPulsaApi.requestTransactionPinOtp(token, selectedChannel)
                                     otp = ""
-                                    message = "OTP baru berhasil dikirim melalui " + sent.optString("delivery", selectedChannel) + "."
+                                    message = if (sent.optBoolean("delivery_uncertain", false)) sent.optString("message", "Status pengiriman WhatsApp belum dapat dipastikan. Jika kode diterima, masukkan kode tersebut.") else "OTP baru berhasil dikirim melalui " + sent.optString("delivery", selectedChannel) + "."
                                 } catch (e: Exception) {
                                     val detail = e.message ?: "OTP baru gagal dikirim."
                                     if (detail.contains("OTP WhatsApp sedang tidak tersedia", ignoreCase = true)) {
