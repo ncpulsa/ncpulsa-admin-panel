@@ -385,11 +385,23 @@ async function createMemberAuthOtp(c: Context<{ Bindings: Env }>, flow: 'login'|
     const reason=error instanceof Error?error.message:'unknown';
     // Keep a challenge usable when WhatsApp delivery is ambiguous: the provider
     // may already have accepted and delivered this exact OTP.
-    if(reason!=='WHATSAPP_OTP_DELIVERY_UNCERTAIN') {
-      await c.env.DB.prepare('UPDATE member_auth_otp_challenges SET used_at=? WHERE id=? AND used_at IS NULL').bind(new Date().toISOString(),id).run();
+    if(reason==='WHATSAPP_OTP_DELIVERY_UNCERTAIN') {
+      // Keep the challenge available and return its ID so Android can open the
+      // OTP entry dialog. The provider may already have accepted this exact code.
+      c.header('Cache-Control','no-store, max-age=0');
+      return c.json({
+        ok:true,
+        challenge_id:id,
+        delivery:channel,
+        delivery_uncertain:true,
+        expires_in:600,
+        attempts_remaining:5,
+        message:'Status pengiriman WhatsApp belum dapat dipastikan. Jika kode diterima, masukkan kode tersebut. Jangan meminta kode baru dulu.'
+      });
     }
+    await c.env.DB.prepare('UPDATE member_auth_otp_challenges SET used_at=? WHERE id=? AND used_at IS NULL').bind(new Date().toISOString(),id).run();
     console.error('MEMBER_AUTH_OTP_DELIVERY_FAILED',reason);
-    return c.json({error:reason==='WHATSAPP_OTP_DELIVERY_UNCERTAIN'?'Status pengiriman WhatsApp belum dapat dipastikan. Jangan meminta pengiriman ulang dulu; periksa pesan masuk.':'OTP belum dapat dikirim melalui saluran yang dipilih.'},503);
+    return c.json({error:'OTP belum dapat dikirim melalui saluran yang dipilih.'},503);
   }
 }
 // Return OTP channel availability only after validating the submitted login credentials,
