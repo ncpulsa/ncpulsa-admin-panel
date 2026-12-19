@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Activity, Pencil, RefreshCw, Save, Users, Wallet } from 'lucide-react';
 
-type Props = { request: (path: string, options?: RequestInit) => Promise<any> };
+type Props = { request: (path: string, options?: RequestInit) => Promise<any>; view?: 'resellers' | 'history' | 'exchange' };
 type Row = Record<string, any>;
 const rupiah = (value: any) => 'Rp ' + Number(value || 0).toLocaleString('id-ID');
 
-export default function ResellerCommissionPanel({ request }: Props) {
+export default function ResellerCommissionPanel({ request, view = 'resellers' }: Props) {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
@@ -55,6 +55,7 @@ export default function ResellerCommissionPanel({ request }: Props) {
   const filter = (rows: Row[]) => (rows || []).filter(row => JSON.stringify(row).toLowerCase().includes(search.toLowerCase()));
   const summary = data?.summary || {};
   return <div>
+    {view === 'resellers' && <>
     <div className="stat-grid">
       <div className="stat"><div className="stat-top"><span>Total komisi tercatat</span><Activity size={17}/></div><strong>{summary.commission_count ?? 0}</strong><small>Semua status</small></div>
       <div className="stat"><div className="stat-top"><span>Komisi disetujui</span><Wallet size={17}/></div><strong>{rupiah(summary.approved_amount)}</strong><small>Belum dikurangi penarikan</small></div>
@@ -94,14 +95,17 @@ export default function ResellerCommissionPanel({ request }: Props) {
       <input style={{ maxWidth: 360, marginBottom: 12 }} placeholder="Cari reseller, username, atau nomor HP…" value={search} onChange={e => setSearch(e.target.value)}/>
       {loading ? <div className="center">Memuat data…</div> : <Rows resetKey={search} rows={filter(data?.resellers || [])} columns={[['username','Username'],['name','Nama'],['phone','Nomor HP'],['level','Level'],['downline_count','Downline'],['commission_total','Komisi disetujui']]} moneyColumns={['commission_total']}/>}
     </div>
-    <div className="panel" style={{ marginTop: 18 }}>
+    </>}
+    {view === 'history' && <div className="panel" style={{ marginTop: 0 }}>
       <div className="panel-head"><div><h3>Riwayat komisi</h3><p className="muted tiny">Komisi yang tercatat dari transaksi sukses.</p></div><span className="pill">{data?.items?.length || 0} data</span></div>
-      <Rows resetKey={search} rows={filter(data?.items || [])} columns={[['created_at','Tanggal'],['username','Penerima'],['user_level','Level'],['provider_ref','Ref transaksi'],['product_name','Produk'],['amount','Nominal'],['status','Status']]} moneyColumns={['amount']}/>
-    </div>
-    <div className="panel" style={{ marginTop: 18 }}>
+      <input style={{ maxWidth: 360, marginBottom: 12 }} placeholder="Cari penerima, produk, atau referensi transaksi…" value={search} onChange={e => setSearch(e.target.value)}/>
+      {loading ? <div className="center">Memuat data…</div> : <Rows resetKey={search} rows={filter(data?.items || [])} columns={ [['created_at','Tanggal'],['username','Penerima'],['user_level','Level'],['provider_ref','Ref transaksi'],['product_name','Produk'],['amount','Nominal'],['status','Status']] } moneyColumns={['amount']}/>}
+    </div>}
+    {view === 'exchange' && <div className="panel" style={{ marginTop: 0 }}> 
       <div className="panel-head"><div><h3>Riwayat penukaran ke saldo utama</h3><p className="muted tiny">Penukaran yang berhasil langsung dikreditkan ke wallet member. Tidak memerlukan persetujuan admin.</p></div><span className="pill">{data?.exchanges?.length || 0} penukaran</span></div>
-      <Rows resetKey={search} rows={filter(data?.exchanges || [])} columns={ [['created_at','Tanggal'],['username','Member'],['phone','Nomor HP'],['amount','Nominal'],['status','Status']] } moneyColumns={['amount']}/>
-    </div>
+      <input style={{ maxWidth: 360, marginBottom: 12 }} placeholder="Cari member atau nomor HP…" value={search} onChange={e => setSearch(e.target.value)}/>
+      {loading ? <div className="center">Memuat data…</div> : <Rows resetKey={search} rows={filter(data?.exchanges || [])} columns={ [['created_at','Tanggal'],['username','Member'],['phone','Nomor HP'],['amount','Nominal'],['status','Status']] } moneyColumns={['amount']}/>}
+    </div>}
     {error && <div className="alert error" style={{ marginTop: 14 }}>{error}</div>}
     {message && <div className="alert success" style={{ marginTop: 14 }}>{message}</div>}
   </div>;
