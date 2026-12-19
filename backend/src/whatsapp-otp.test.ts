@@ -67,7 +67,7 @@ describe('WhatsApp custom provider headers', () => {
   it('rejects plaintext credential headers and unsafe values', () => {
     expect(normalizeCustomHeaders({ Authorization: 'secret-token' })).toBeNull();
     expect(normalizeCustomHeaders({ 'X-API-Key': 'secret-token' })).toBeNull();
-    expect(normalizeCustomHeaders({ 'X-Trace': 'safe\\r\\nInjected: yes' })).toBeNull();
+    expect(normalizeCustomHeaders({ 'X-Trace': 'safe\r\nInjected: yes' })).toBeNull();
     expect(normalizeCustomHeaders({ 'X-Trace': 'x'.repeat(2049) })).toBeNull();
   });
 
