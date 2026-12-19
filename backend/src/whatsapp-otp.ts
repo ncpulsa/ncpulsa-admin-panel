@@ -87,14 +87,33 @@ async function providers(env: Env): Promise<Provider[]> {
   const rows = await env.DB.prepare('SELECT id,provider_name,provider_type,api_url,method,token_encrypted,enabled,priority,config_json FROM whatsapp_otp_providers WHERE enabled=1 ORDER BY priority ASC,created_at ASC').all<Provider>();
   return rows.results || [];
 }
+export async function runProviderSequence<T>(
+  items: T[],
+  attempt: (item: T) => Promise<ProviderResponseDisposition>
+): Promise<void> {
+  let lastError = 'Tidak ada provider OTP yang berhasil.';
+  for (const item of items) {
+    try {
+      const disposition = await attempt(item);
+      if (disposition === 'accepted') return;
+      if (disposition === 'ambiguous') throw new Error('WHATSAPP_OTP_DELIVERY_UNCERTAIN');
+      lastError = 'PROVIDER_REJECTED';
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : 'provider_error';
+      if (lastError === 'WHATSAPP_OTP_DELIVERY_UNCERTAIN') throw error;
+      // Configuration/decryption errors are definite local failures; try the next provider.
+    }
+  }
+  console.error('WHATSAPP_OTP_DELIVERY_FAILED', lastError);
+  throw new Error('WHATSAPP_OTP_DELIVERY_FAILED');
+}
+
 export async function sendWhatsAppOtp(env: Env, phone: string, otp: string, purpose = 'verifikasi akun'): Promise<void> {
   if (!/^\d{6}$/.test(otp)) throw new Error('OTP tidak valid.');
   const target = normalizePhone(phone);
   const list = await providers(env);
   if (!list.length) throw new Error('WHATSAPP_OTP_NOT_CONFIGURED');
-  let lastError = 'Tidak ada provider OTP yang berhasil.';
-  for (const provider of list) {
-    try {
+  await runProviderSequence(list, async provider => {
       const text = 'Kode OTP NcPulsa Anda: ' + otp + '. Berlaku 10 menit. Gunakan hanya untuk ' + purpose + '. Jangan berikan kode ini kepada siapa pun.';
       const token = await decryptSecret(provider.token_encrypted, env.SESSION_SECRET);
       let endpoint = FONNTE_URL, method = 'POST', headers: Record<string,string> = {}, body: BodyInit | undefined;
@@ -151,21 +170,15 @@ export async function sendWhatsAppOtp(env: Env, phone: string, otp: string, purp
       const disposition = classifyProviderResponse(response.status, data);
       if (disposition === 'definite_rejection') {
         lastError = 'PROVIDER_REJECTED_' + response.status;
-        continue;
+        return 'definite_rejection';
       }
       if (disposition === 'ambiguous') {
         console.error('WHATSAPP_OTP_DELIVERY_UNCERTAIN', provider.provider_name, 'HTTP_' + response.status);
         throw new Error('WHATSAPP_OTP_DELIVERY_UNCERTAIN');
       }
-      return;
-    } catch (error) {
-      lastError = error instanceof Error ? error.message : 'provider_error';
-      if (lastError === 'WHATSAPP_OTP_DELIVERY_UNCERTAIN') throw error;
-      // Configuration/decryption errors and explicit provider rejection can safely continue.
-    }
-  }
-  console.error('WHATSAPP_OTP_DELIVERY_FAILED', lastError);
-  throw new Error('WHATSAPP_OTP_DELIVERY_FAILED');
+      return 'accepted';
+
+  });
 }
 
 adminRoutes.get('/providers', async c => {
