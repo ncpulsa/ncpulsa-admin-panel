@@ -923,6 +923,7 @@ private fun AuthScreen(
                                         googleError = ""
                                         try {
                                             val options = NcPulsaApi.authOtpOptionsForGoogle(firebaseToken)
+                                            authOtpFlow = "google_login"
                                             authOtpEmailAvailable = options.optBoolean("email_enabled", false)
                                             authOtpWhatsappAvailable = options.optBoolean("whatsapp_enabled", false)
                                             if (!authOtpEmailAvailable && !authOtpWhatsappAvailable) throw IllegalStateException("Belum ada saluran OTP yang tersedia untuk akun Google ini.")
@@ -937,7 +938,12 @@ private fun AuthScreen(
                                             if (message.contains("belum terdaftar", ignoreCase = true)) {
                                                 showUnregisteredAccount = true
                                                 googleError = ""
-                                            } else googleError = message
+                                            } else {
+                                                googleError = message
+                                                if (message.contains("WhatsApp", ignoreCase = true) || message.contains("saluran OTP", ignoreCase = true)) {
+                                                    try { refreshAuthOtpAvailability() } catch (_: Exception) { authOtpWhatsappAvailable = false }
+                                                }
+                                            }
                                         } finally { authOtpBusy = false }
                                     }
                                 } else googleError = "Token autentikasi Firebase kosong."
@@ -1212,6 +1218,7 @@ private fun AuthScreen(
                                 authOtpMessage = ""
                                 try {
                                     val flow = if (registerMode) "register" else "login"
+                                    authOtpFlow = flow
                                     val options = if (registerMode) NcPulsaApi.authOtpOptionsForRegister(phone.trim(), email.trim())
                                         else NcPulsaApi.authOtpOptionsForLogin(username.trim(), password)
                                     authOtpWhatsappAvailable = options.optBoolean("whatsapp_enabled", false)
@@ -1224,8 +1231,12 @@ private fun AuthScreen(
                                     authOtpFlow = flow
                                     authOtpCode = ""
                                     authOtpMessage = challenge.optString("message", "Kode OTP telah dikirim.")
-                                } catch (e: Exception) { authOtpMessage = e.message ?: "Gagal meminta kode OTP." }
-                                finally { authOtpBusy = false }
+                                } catch (e: Exception) {
+                                    authOtpMessage = e.message ?: "Gagal meminta kode OTP."
+                                    if (authOtpMessage.contains("WhatsApp", ignoreCase = true) || authOtpMessage.contains("saluran OTP", ignoreCase = true)) {
+                                        try { refreshAuthOtpAvailability() } catch (_: Exception) { authOtpWhatsappAvailable = false }
+                                    }
+                                } finally { authOtpBusy = false }
                             }
                         },
                         enabled = !loading && !authOtpBusy && username.isNotBlank() && password.isNotBlank() && (!registerMode || (name.isNotBlank() && phone.isNotBlank() && android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() && termsAccepted)),
