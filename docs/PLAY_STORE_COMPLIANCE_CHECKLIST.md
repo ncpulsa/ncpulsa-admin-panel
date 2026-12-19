@@ -128,3 +128,15 @@ Jangan menyalin atau mempublikasikan nilai key jika mengandung informasi interna
 - [x] Pemeriksaan read-only setelah cleanup: `support_messages` yang lebih tua dari 30 hari = 0; `support_tickets` yang tidak diperbarui lebih dari 30 hari = 0. Tidak ada baris lama yang perlu dibersihkan saat pemeriksaan ini.
 - [x] Pemeriksaan agregat verifikasi identitas: 3 record terhubung ke akun berstatus `active`; ketiganya memiliki key KTP dan selfie. Tidak ada ID akun, NIK, nama, atau key yang dimasukkan ke catatan ini.
 - [ ] Jangan hapus 3 record atau file Google Drive tersebut; semuanya saat ini terkait akun aktif. Penghapusan hanya diuji nanti menggunakan akun uji khusus yang memang boleh dihapus.
+
+
+### Audit lanjutan alur penghapusan akun — 19 Desember 2026
+- [x] Kode verifikasi email: hash OTP disimpan, masa berlaku 10 menit, percobaan dibatasi maksimal 5, dan kode yang dipakai ditandai terpakai.
+- [x] Keputusan admin dan penyelesaian penghapusan dibatasi untuk role Super Admin.
+- [x] Penghapusan file Drive dilakukan sebelum anonimisasi profil; kegagalan Drive menghentikan proses dan mengembalikan 503.
+- [x] Penghapusan file Drive menerima respons 404 sebagai kondisi file sudah tidak ada; ini memungkinkan retry setelah sebagian file berhasil dihapus pada percobaan sebelumnya.
+- [x] Operasi pembersihan profil dilakukan dalam batch D1; tabel wallet, wallet ledger, commissions, commission_withdrawals, transactions, dan deposits tidak dihapus oleh batch tersebut.
+- [ ] Verifikasi apakah ada jenis penarikan/permintaan pencairan komisi berstatus pending/processing yang harus menjadi penghalang penghapusan. Pemeriksaan kode saat ini menghitung komisi tersedia dan komisi pending, tetapi query blocker yang terlihat hanya menghitung commission_withdrawals berstatus paid untuk mengurangi komisi yang telah ditukar; belum terlihat pemeriksaan eksplisit status penarikan yang masih berjalan.
+- [ ] Periksa status aktual commission_withdrawals secara agregat (GROUP BY status) sebelum memutuskan apakah perlu menambah blocker. Jangan menampilkan user_id, nominal individual, rekening, atau detail pribadi.
+- [ ] Jangan menguji penghapusan atau mengubah status penarikan pada tiga akun aktif. Jangan melakukan migrasi atau deploy sebelum audit status penarikan dan pengujian terkontrol selesai.
+- [ ] Uji konkurensi dan retry penghapusan hanya di lingkungan uji: dua permintaan complete bersamaan, kegagalan setelah file pertama terhapus, serta pemulihan setelah error Drive/D1. Belum ada uji tersebut yang dijalankan pada produksi.
