@@ -60,6 +60,25 @@ object NcPulsaApi {
         return safeMessage.ifBlank { "Permintaan gagal (HTTP $httpCode)" }
     }
 
+    // OTP authentication endpoints. Legacy login/register methods remain available
+    // until the complete OTP UI and Google flow are enabled in a coordinated APK release.
+    suspend fun requestLoginOtp(username: String, password: String, channel: String = "email") =
+        request("/api/member/auth/login/request-otp", "POST",
+            JSONObject().put("username", username).put("password", password).put("channel", channel))
+
+    suspend fun verifyLoginOtp(challengeId: String, otp: String) =
+        request("/api/member/auth/login/verify-otp", "POST",
+            JSONObject().put("challenge_id", challengeId).put("otp", otp.trim()))
+
+    suspend fun requestRegisterOtp(username: String, name: String, phone: String, email: String, password: String, referralCode: String = "", channel: String = "email") =
+        request("/api/member/auth/register/request-otp", "POST",
+            JSONObject().put("username", username).put("name", name).put("phone", phone).put("email", email)
+                .put("password", password).put("referral_code", referralCode).put("channel", channel))
+
+    suspend fun verifyRegisterOtp(challengeId: String, otp: String) =
+        request("/api/member/auth/register/verify-otp", "POST",
+            JSONObject().put("challenge_id", challengeId).put("otp", otp.trim()))
+
     suspend fun login(username: String, password: String) =
         request("/api/member/auth/login", "POST", JSONObject().put("username", username).put("password", password))
 
