@@ -86,7 +86,9 @@ export async function sendWhatsAppOtp(env: Env, phone: string, otp: string, purp
           const template = String(config.body_template || '{"phone":"{{phone}}","message":"{{message}}"}');
           const rendered = template.replaceAll('{{phone}}',JSON.stringify(target).slice(1,-1)).replaceAll('{{otp}}',JSON.stringify(otp).slice(1,-1)).replaceAll('{{message}}',JSON.stringify(text).slice(1,-1)).replaceAll('{{token}}',JSON.stringify(token).slice(1,-1));
           body = rendered;
-          headers['Content-Type'] = String(config.content_type || 'application/json');
+          const contentType = String(config.content_type || 'application/json');
+          if (!validHeaderValue(contentType) || !contentType.trim()) throw new Error('GENERIC_PROVIDER_HEADER_INVALID');
+          headers['Content-Type'] = contentType;
         }
       } else continue;
       let response: Response;
