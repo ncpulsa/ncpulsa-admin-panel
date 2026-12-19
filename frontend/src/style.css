@@ -1038,3 +1038,33 @@ button.secondary,.secondary,.mini-action{background:#e5f3f6!important;color:#145
 
 /* Mobile: hide fixed bottom shortcuts; keep the sidebar navigation. */
 @media(max-width:900px){.mobile-dock{display:none!important}.main{padding-bottom:0!important}.content{padding-bottom:24px!important}footer{margin-bottom:0!important}}
+
+
+/* NcPulsa contrast correction v1.1.66 */
+.sidebar .nav-item,.sidebar .nav-item span,.sidebar .nav-parent,.sidebar .nav-parent span,
+.sidebar .nav-submenu .nav-item,.sidebar .nav-submenu .nav-item span,
+.sidebar .nav-item.active,.sidebar .nav-item.active span,
+.sidebar .nav-submenu .nav-item.active,.sidebar .nav-submenu .nav-item.active span{color:#fff!important}
+.stat-grid>.stat,.stat-grid>.stat .stat-top,.stat-grid>.stat strong,.stat-grid>.stat small,.stat-grid>.stat *{color:#172b3a!important;text-shadow:none!important;opacity:1!important}
+.identity-verification-toggle,.identity-verification-toggle strong,.identity-verification-toggle small,.identity-verification-toggle span{color:#172b3a!important;opacity:1!important}
+
+
+/* Audit Log: force crisp white text on the dark history surface */
+.table-wrap.audit-history table,
+.table-wrap.audit-history table thead tr th,
+.table-wrap.audit-history table tbody tr td,
+.table-wrap.audit-history table tbody tr td *{
+  color:#ffffff!important;
+  opacity:1!important;
+  text-shadow:none!important;
+}
+.table-wrap.audit-history table tbody tr td{background:#111827!important}
+.table-wrap.audit-history table tbody tr:hover td{background:#1e293b!important}
+
+
+/* Transaction detail popup and copy-ready text */
+.transaction-detail-backdrop{position:fixed;inset:0;z-index:1300;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,8,18,.72);backdrop-filter:blur(4px)}
+.transaction-detail-modal{width:min(680px,100%);max-height:90dvh;overflow:auto;margin:0;padding:20px;background:#fff;color:#172b3a;border:1px solid #dbe5ec;border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.28)}
+.transaction-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}.transaction-detail-head h3{margin:0;color:#172b3a}.transaction-detail-head p{margin:5px 0 0;color:#334e62;font-weight:700;overflow-wrap:anywhere}.transaction-detail-head-actions{display:flex;align-items:center;gap:8px}
+.transaction-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.transaction-detail-grid>div{min-width:0;padding:12px;border:1px solid #dce6ed;border-radius:10px;background:#f7fafc}.transaction-detail-grid small,.transaction-provider-message small{display:block;margin-bottom:6px;color:#52697b;font-size:12px}.transaction-detail-grid b{display:block;color:#102a3d;font-size:14px;overflow-wrap:anywhere}.transaction-provider-message{margin-top:12px;padding:12px;border-radius:10px;background:#f7fafc;border:1px solid #dce6ed}.transaction-provider-message p{margin:0;color:#172b3a;overflow-wrap:anywhere}.transaction-detail-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}.transaction-copy-notice{margin:10px 0 0;color:#087a52;font-weight:600;font-size:13px}
+@media(max-width:560px){.transaction-detail-modal{padding:15px}.transaction-detail-grid{grid-template-columns:1fr}.transaction-detail-head{flex-direction:column}.transaction-detail-head-actions{width:100%;justify-content:space-between}}
