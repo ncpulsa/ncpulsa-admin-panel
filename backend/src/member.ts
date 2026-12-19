@@ -587,7 +587,17 @@ routes.post('/auth/login', async c => {
 // Google sign-in must complete the same one-time OTP challenge as password login.
 // This endpoint validates the Firebase ID token server-side and never creates a session.
 // Return channel availability for a server-validated Google identity without sending an OTP.
+async function allowMemberGoogleOtpRequest(c: any): Promise<boolean> {
+  const ip = c.req.header('CF-Connecting-IP') || 'unknown';
+  const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const key = 'member-google-otp-ip:' + ip;
+  const rate = await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>?').bind(key, since).first<any>();
+  if (Number(rate?.n || 0) >= 10) return false;
+  await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,0,?)').bind(key, new Date().toISOString()).run();
+  return true;
+}
 routes.post('/auth/google/otp-options', async c => {
+  if (!(await allowMemberGoogleOtpRequest(c))) return c.json({ error: 'Terlalu banyak percobaan Google OTP. Coba lagi 15 menit.' }, 429);
   const apiKey = String(c.env.FIREBASE_WEB_API_KEY || '').trim();
   if (!apiKey) return c.json({ error: 'Login Google belum dikonfigurasi di server NcPulsa.' }, 503);
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
@@ -621,6 +631,7 @@ routes.post('/auth/google/otp-options', async c => {
 });
 
 routes.post('/auth/google/request-otp', async c => {
+  if (!(await allowMemberGoogleOtpRequest(c))) return c.json({ error: 'Terlalu banyak percobaan Google OTP. Coba lagi 15 menit.' }, 429);
   const apiKey = String(c.env.FIREBASE_WEB_API_KEY || '').trim();
   if (!apiKey) return c.json({ error: 'Login Google belum dikonfigurasi di server NcPulsa.' }, 503);
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
