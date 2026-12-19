@@ -136,7 +136,7 @@ export default function CustomerServicePanel({request,isSuperAdmin=false}:Props)
    <div className="cs-chat-topic">{selected.subject}</div>
    {error&&mobileChatOpen&&<div className="cs-inline-error">{error}</div>}
    <div className="cs-messages" ref={messagesRef} onScroll={e=>{const el=e.currentTarget;shouldStickToBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<90;}}>
-    {messages.length?messages.map(m=><div key={m.id} className={'cs-message '+(m.sender_type==='admin'?'admin':'member')}><div className="cs-message-text">{m.message}</div><small>{m.sender_type==='admin'?'Admin':m.sender_type==='ai'?'NcPulsa AI':'Member'} · {formatTime(m.created_at)} {m.sender_type==='admin'&&<CheckCheck size={13}/>}</small></div>):<div className="cs-empty">Belum ada pesan pada percakapan ini.</div>}
+    {messages.length?messages.map(m=><div key={m.id} className={'cs-message '+(m.sender_type==='admin'?'admin':m.sender_type==='ai'?'ai':'member')}><div className="cs-message-text">{m.message}</div><small>{m.sender_type==='admin'?'Admin':m.sender_type==='ai'?'NcPulsa AI':'Member'} · {formatTime(m.created_at)} {m.sender_type==='admin'&&<CheckCheck size={13}/>}</small></div>):<div className="cs-empty">Belum ada pesan pada percakapan ini.</div>}
    </div>
    {selected.status!=='resolved'&&selected.status!=='closed'?<><form className="cs-compose" onSubmit={e=>{e.preventDefault();send();}}>
     <textarea value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Ketik pesan..." aria-label="Tulis balasan" maxLength={5000} rows={1} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}}}/>
