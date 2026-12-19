@@ -273,7 +273,7 @@ export default function ProductPanel() {
           <label>Nama produk<input value={editForm.name} onChange={e => setEditForm({ ...editForm, name: e.target.value })}/></label>
           <label>Brand<input value={editForm.brand} onChange={e => setEditForm({ ...editForm, brand: e.target.value })}/></label>
           <label>Harga modal<input type="number" min="0" value={editForm.cost_price} onChange={e => setEditForm({ ...editForm, cost_price: e.target.value })}/></label>
-          <label>Harga jual<input type="number" min="0" value={editForm.selling_price} onChange={e => setEditForm({ ...editForm, selling_price: e.target.value })}/></label>
+          <label>Harga jual{editing.pricing_mode !== 'manual' ? ' (efektif)' : ''}<input type="number" min="0" value={editForm.selling_price} onChange={e => setEditForm({ ...editForm, selling_price: e.target.value })}/></label>
           <label>Mode harga<select value={editForm.pricing_mode} onChange={e => setEditForm({ ...editForm, pricing_mode: e.target.value })}><option value="automatic">Otomatis</option><option value="manual">Manual</option></select></label>
           <label>Status<select value={editForm.status} onChange={e => setEditForm({ ...editForm, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
         </div>
