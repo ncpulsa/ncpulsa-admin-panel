@@ -257,7 +257,7 @@ export default function ProductPanel() {
     {summary && <div className="secret-help"><b>Hasil impor Production</b><p className="muted tiny">Prabayar {summary.prepaid} · Pascabayar {summary.postpaid} · Baru {summary.inserted} · Diperbarui {summary.updated} · Nonaktif di Digiflazz {summary.inactive} · Dilewati {summary.skipped}</p></div>}
     <div className="product-results">
       {loading ? (
-        <div className="center">Memuat katalog dari database…</div>
+        <div className="center" role="status" aria-label="Memuat katalog"><span className="loading-spinner" /></div>
       ) : visible.length === 0 ? (
         <div className="empty">Belum ada produk yang cocok. Atur kredensial katalog Production di Pengaturan Provider, lalu impor katalog.</div>
       ) : (
