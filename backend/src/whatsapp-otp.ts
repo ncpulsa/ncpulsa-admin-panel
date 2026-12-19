@@ -7,21 +7,31 @@ adminRoutes.use('*', auth);
 const isSuperAdmin = (c: any) => c.get('admin')?.role === 'Super Admin';
 const FONNTE_URL = 'https://api.fonnte.com/send';
 
-// Host-level SSRF guard. IPv6 literals are intentionally rejected; endpoints
-// must use a DNS hostname. DNS resolution/rebinding protection remains a gate.
-function isSafeProviderUrl(value: string): boolean {
+// Generic providers are fail-closed: hostname must be explicitly allowlisted
+// by the deployment operator. DNS resolution is managed by Workers; DNS rebinding
+// still requires infrastructure-level egress controls and is not claimed as solved.
+function isSafeProviderUrl(value: string, allowedHosts: string): boolean {
   try {
     const u = new URL(value);
     if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443')) return false;
-    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+    if (u.hash || u.href.length > 2048) return false;
+    const host = u.hostname.toLowerCase().replace(/^\\[|\\]$/g, '').replace(/\\.$/, '');
     if (!host || host.includes(':')) return false;
     if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') ||
-        host.endsWith('.internal') || host.endsWith('.lan') || host === 'metadata' ||
-        host === 'metadata.google.internal' || host === 'instance-data.ec2.internal') return false;
-    if (/^(?:0x[0-9a-f]+|[0-9]+)$/i.test(host) || /^\d+(?:\.\d+){1,3}$/.test(host)) return false;
-    if (!/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(host)) return false;
-    return true;
+        host.endsWith('.internal') || host.endsWith('.lan') || host.endsWith('.home') ||
+        host === 'metadata' || host === 'metadata.google.internal' || host === 'instance-data.ec2.internal') return false;
+    if (/^(?:0x[0-9a-f]+|[0-9]+)$/i.test(host) || /^\\d+(?:\\.\\d+){1,3}$/.test(host)) return false;
+    if (!/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(host)) return false;
+    const allowed = allowedHosts.split(',').map(x => x.trim().toLowerCase().replace(/\\.$/, '')).filter(Boolean);
+    return allowed.includes(host);
   } catch { return false; }
+}
+function validHeaderName(value: string): boolean {
+  return /^[A-Za-z0-9-]{1,64}$/.test(value) &&
+    !/^(host|content-length|connection|transfer-encoding|proxy-authorization|proxy-connection|te|trailer|upgrade|cookie|set-cookie)$/i.test(value);
+}
+function validHeaderValue(value: string): boolean {
+  return value.length <= 2048 && !/[\\r\\n\\0]/.test(value);
 }
 
 type Provider = { id:string; provider_name:string; provider_type:string; api_url:string; method:string; token_encrypted:string; enabled:number; priority:number; config_json?:string };
@@ -54,13 +64,20 @@ export async function sendWhatsAppOtp(env: Env, phone: string, otp: string, purp
         const config = JSON.parse(provider.config_json || '{}') as Record<string, any>;
         endpoint = String(provider.api_url || '');
         method = String(provider.method || 'POST').toUpperCase();
-        if (!isSafeProviderUrl(endpoint) || !['GET','POST'].includes(method)) throw new Error('GENERIC_PROVIDER_URL_INVALID');
+        if (!isSafeProviderUrl(endpoint, env.WHATSAPP_OTP_ALLOWED_HOSTS || '') || !['GET','POST'].includes(method)) throw new Error('GENERIC_PROVIDER_URL_INVALID');
         const safeHeaders = config.headers && typeof config.headers === 'object' ? config.headers : {};
         for (const [key,value] of Object.entries(safeHeaders)) {
-          if (!/^[A-Za-z0-9-]{1,64}$/.test(key) || /^(host|content-length|connection|transfer-encoding)$/i.test(key)) continue;
-          headers[key] = String(value).replaceAll('{{token}}',token).replaceAll('{{phone}}',target).replaceAll('{{otp}}',otp).replaceAll('{{message}}',text);
+          if (!validHeaderName(key)) continue;
+          const renderedHeader = String(value).replaceAll('{{token}}',token).replaceAll('{{phone}}',target).replaceAll('{{otp}}',otp).replaceAll('{{message}}',text);
+          if (!validHeaderValue(renderedHeader)) throw new Error('GENERIC_PROVIDER_HEADER_INVALID');
+          headers[key] = renderedHeader;
         }
-        if (config.auth_header) headers[String(config.auth_header)] = String(config.auth_prefix || '') + token;
+        if (config.auth_header) {
+          const authName = String(config.auth_header);
+          const authValue = String(config.auth_prefix || '') + token;
+          if (!validHeaderName(authName) || !validHeaderValue(authValue)) throw new Error('GENERIC_PROVIDER_HEADER_INVALID');
+          headers[authName] = authValue;
+        }
         if (method === 'GET') {
           const query = String(config.query_template || 'phone={{phone}}&message={{message}}').replaceAll('{{phone}}',encodeURIComponent(target)).replaceAll('{{otp}}',encodeURIComponent(otp)).replaceAll('{{message}}',encodeURIComponent(text));
           const suffix = query.replace(/^\?/,'');
@@ -125,7 +142,7 @@ adminRoutes.post('/providers', async c => {
   if (type !== 'fonnte' && type !== 'generic_http') return c.json({error:'Jenis provider tidak didukung.'},400);
   if (type === 'fonnte' && (endpoint !== FONNTE_URL || method !== 'POST')) return c.json({error:'Konfigurasi Fonnte harus menggunakan endpoint resmi dan POST.'},400);
   if (type === 'generic_http') {
-    try { if(!isSafeProviderUrl(endpoint)||!['GET','POST'].includes(method)) throw new Error(); }
+    try { if(!isSafeProviderUrl(endpoint,c.env.WHATSAPP_OTP_ALLOWED_HOSTS || '')||!['GET','POST'].includes(method)) throw new Error(); }
     catch { return c.json({error:'URL wajib HTTPS publik yang valid dan metode GET atau POST.'},400); }
   }
   const id=crypto.randomUUID(),now=new Date().toISOString(),encrypted=await encryptSecret(token,c.env.SESSION_SECRET);
@@ -154,7 +171,7 @@ adminRoutes.patch('/providers/:id', async c => {
   if (current.provider_type === 'fonnte' && (endpoint !== FONNTE_URL || method !== 'POST')) return c.json({error:'Konfigurasi Fonnte harus menggunakan endpoint resmi dan POST.'},400);
   if (current.provider_type === 'generic_http') {
     try {
-      if (!isSafeProviderUrl(endpoint) || !['GET','POST'].includes(method)) throw new Error();
+      if (!isSafeProviderUrl(endpoint,c.env.WHATSAPP_OTP_ALLOWED_HOSTS || '') || !['GET','POST'].includes(method)) throw new Error();
     } catch { return c.json({error:'URL wajib HTTPS publik yang valid dan metode GET atau POST.'},400); }
   }
   let config: Record<string, any> = {};
