@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSafeProviderUrl, validHeaderName, validHeaderValue, normalizeCustomHeaders } from './whatsapp-otp';
+import { isSafeProviderUrl, validHeaderName, validHeaderValue, normalizeCustomHeaders, classifyProviderResponse } from './whatsapp-otp';
 
 describe('WhatsApp generic provider URL guard', () => {
   it('requires HTTPS and an explicit exact hostname allowlist', () => {
@@ -74,5 +74,27 @@ describe('WhatsApp custom provider headers', () => {
   it('rejects excessive or malformed header collections', () => {
     expect(normalizeCustomHeaders([])).toBeNull();
     expect(normalizeCustomHeaders(Object.fromEntries(Array.from({ length: 21 }, (_, i) => ['X-' + i, 'v'])))).toBeNull();
+  });
+});
+
+
+describe('WhatsApp provider delivery classification', () => {
+  it('accepts successful responses unless provider explicitly returns a negative 2xx body', () => {
+    expect(classifyProviderResponse(200, { status: true })).toBe('accepted');
+    expect(classifyProviderResponse(201, {})).toBe('accepted');
+    expect(classifyProviderResponse(200, { success: false })).toBe('ambiguous');
+    expect(classifyProviderResponse(202, { status: false })).toBe('ambiguous');
+  });
+
+  it('allows failover only for explicit client rejections', () => {
+    for (const status of [400, 401, 403, 404, 413, 415, 422, 429]) {
+      expect(classifyProviderResponse(status, {})).toBe('definite_rejection');
+    }
+  });
+
+  it('stops failover for redirects, timeouts, conflicts and server errors', () => {
+    for (const status of [300, 301, 302, 408, 409, 425, 500, 502, 503, 504]) {
+      expect(classifyProviderResponse(status, {})).toBe('ambiguous');
+    }
   });
 });
