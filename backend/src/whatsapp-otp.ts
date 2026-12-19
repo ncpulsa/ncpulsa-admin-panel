@@ -139,7 +139,7 @@ adminRoutes.patch('/providers/:id', async c => {
   if (current.provider_type === 'generic_http') {
     try {
       const u = new URL(endpoint);
-      if (u.protocol !== 'https:' || u.username || u.password || u.hostname === 'localhost' || u.hostname.endsWith('.localhost') || u.hostname.endsWith('.local') || /^\d{1,3}(\.\d{1,3}){3}$.test(u.hostname) || !['GET','POST'].includes(method)) throw new Error();
+      if (u.protocol !== 'https:' || u.username || u.password || u.hostname === 'localhost' || u.hostname.endsWith('.localhost') || u.hostname.endsWith('.local') || /^\d{1,3}(\.\d{1,3}){3}$/.test(u.hostname) || !['GET','POST'].includes(method)) throw new Error();
     } catch { return c.json({error:'URL wajib HTTPS publik yang valid dan metode GET atau POST.'},400); }
   }
   let config: Record<string, any> = {};
