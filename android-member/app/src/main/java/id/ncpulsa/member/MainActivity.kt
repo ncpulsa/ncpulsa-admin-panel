@@ -941,7 +941,7 @@ private fun AuthScreen(
                                             } else {
                                                 googleError = message
                                                 if (message.contains("WhatsApp", ignoreCase = true) || message.contains("saluran OTP", ignoreCase = true)) {
-                                                    try { refreshAuthOtpAvailability(phone, email, username, password) } catch (_: Exception) { authOtpWhatsappAvailable = false }
+                                                    try { refreshAuthOtpAvailability(phone, email, "", "") } catch (_: Exception) { authOtpWhatsappAvailable = false }
                                                 }
                                             }
                                         } finally { authOtpBusy = false }
