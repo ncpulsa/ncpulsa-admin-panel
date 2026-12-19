@@ -21,6 +21,10 @@ export default function IdentityVerificationPanel({ request }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const visibleItems = items.slice((page - 1) * pageSize, page * pageSize);
 
   async function load() {
     setBusy(true);
@@ -37,7 +41,7 @@ export default function IdentityVerificationPanel({ request }: Props) {
     }
   }
 
-  useEffect(() => { load(); }, [filter]);
+  useEffect(() => { setPage(1); load(); }, [filter]);
   useEffect(() => {
     if (!preview) return;
     return () => URL.revokeObjectURL(preview.url);
@@ -119,7 +123,7 @@ export default function IdentityVerificationPanel({ request }: Props) {
     {busy && !items.length ? <div className="center">Memuat data verifikasi…</div> : !items.length ?
       <div className="empty"><ShieldCheck size={28} /><p>Tidak ada pengajuan pada filter ini.</p></div> :
       <div style={{ display: 'grid', gap: 14 }}>
-        {items.map(row => (
+        {visibleItems.map(row => (
           <article key={row.id} className="quote" style={{ gap: 10 }}>
             <div className="panel-head">
               <div>
@@ -162,6 +166,7 @@ export default function IdentityVerificationPanel({ request }: Props) {
           </article>
         ))}
       </div>}
+      {items.length > pageSize && <div className="panel-head" style={{ marginTop: 14 }}><small className="muted">Menampilkan {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, items.length)} dari {items.length} pengajuan</small><div style={{ display: 'flex', gap: 8 }}><button className="secondary" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>Sebelumnya</button><span className="muted">{page}/{totalPages}</span><button className="secondary" disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>Berikutnya</button></div></div>}
 
     {preview && <div role="dialog" aria-modal="true" aria-label={preview.title}
       onClick={() => setPreview(null)}
