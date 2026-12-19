@@ -87,7 +87,8 @@ export default function ResellerCommissionPanel({ request }: Props) {
 
       <div className="heading-actions" style={{ marginTop: 12,justifyContent:"flex-end" }}>
         <button className="mini-action" onClick={()=>setSettingsOpen(false)} disabled={saving==="settings"}>Batal</button><button className="primary" disabled={saving === "settings"} onClick={saveAmounts}><Save size={14}/> {saving === "settings" ? "Menyimpan…" : "Simpan nominal komisi"}</button>
-      </div></section></div>    </div>
+      </div></section></div>}
+    </div>
     <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-head"><div><h3>Jaringan referral</h3><p className="muted tiny">Member User, Agen, atau Reseller yang memiliki downline referral.</p></div><span className="pill">{data?.resellers?.length || 0} member</span></div>
       <input style={{ maxWidth: 360, marginBottom: 12 }} placeholder="Cari reseller, username, atau nomor HP…" value={search} onChange={e => setSearch(e.target.value)}/>
