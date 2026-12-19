@@ -39,7 +39,7 @@ export default function ProductPanel() {
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 20;
+  const pageSize = 10;
   const [statusFilter, setStatusFilter] = useState('all');
   const [availabilityFilter, setAvailabilityFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
