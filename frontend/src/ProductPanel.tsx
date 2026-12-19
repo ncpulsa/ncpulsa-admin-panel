@@ -20,7 +20,7 @@ async function request(path: string, options: RequestInit = {}) {
   if (mutating) window.dispatchEvent(new CustomEvent('ncpulsa:toast', { detail: { type: 'success', message: method === 'DELETE' ? 'Produk berhasil dihapus' : 'Perubahan produk berhasil disimpan' } }));
   return data;
 }
-const rupiah = (value: unknown) => 'Rp ' + Number(value || 0).toLocaleString('id-ID');
+const rupiah = (value: unknown) => 'Rp ' + Number(value || 0).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',timeZone:'Asia/Jakarta'});
 
 type PendingConfirm = { title: string; message: string; confirmLabel: string; danger?: boolean; onConfirm: () => void };
 
@@ -276,7 +276,7 @@ export default function ProductPanel() {
                 <td>{rupiah(p.cost_price)}</td>
                 <td>{rupiah(p.effective_selling_price ?? p.selling_price)}<small style={{ display: 'block' }}>{p.pricing_mode === 'manual' ? 'Manual' : 'Efektif dari aturan harga'}</small></td>
                 <td>{rupiah(p.effective_margin ?? (Number(p.selling_price) - Number(p.cost_price)))}</td>
-                <td><span className={`pill ${healthClass(p.availability_status)}`}>{healthLabel(p.availability_status)}</span><small style={{ display: 'block' }}>{p.availability_checked_at ? 'Dicek ' + new Date(p.availability_checked_at).toLocaleString('id-ID') : 'Belum ada pemeriksaan'}</small>{p.availability_message && <small style={{ display: 'block' }}>{p.availability_message}</small>}</td>
+                <td><span className={`pill ${healthClass(p.availability_status)}`}>{healthLabel(p.availability_status)}</span><small style={{ display: 'block' }}>{p.availability_checked_at ? 'Dicek ' + new Date(p.availability_checked_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',timeZone:'Asia/Jakarta'}) : 'Belum ada pemeriksaan'}</small>{p.availability_message && <small style={{ display: 'block' }}>{p.availability_message}</small>}</td>
                 <td><span className="pill">{p.status === 'active' ? 'Aktif' : 'Nonaktif'}</span></td>
                 <td><div className="heading-actions product-row-actions"><button className="icon-action" type="button" disabled={bulkBusy} onClick={() => openEdit(p)} title="Edit produk" aria-label="Edit produk"><Pencil size={16}/></button><button className="icon-action" type="button" disabled={bulkBusy} onClick={() => toggleProductStatus(p)} title={p.status === 'active' ? 'Nonaktifkan produk' : 'Aktifkan produk'} aria-label={p.status === 'active' ? 'Nonaktifkan produk' : 'Aktifkan produk'}><Power size={16}/></button><button className="icon-action danger" type="button" disabled={bulkBusy} onClick={() => deleteProduct(p)} title="Hapus produk" aria-label="Hapus produk"><Trash2 size={16}/></button></div></td>
               </tr>)}</tbody>
