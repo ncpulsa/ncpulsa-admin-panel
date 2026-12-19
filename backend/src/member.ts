@@ -10,6 +10,7 @@ import { markDigiflazzProductFailure } from './product-health';
 import { generateGeminiContent } from './gemini-support';
 import { uploadPrivateDriveFile, deletePrivateDriveFile } from './google-drive';
 import { sendMail } from './email';
+import { sendWhatsAppOtp } from './whatsapp-otp';
 
 async function productionGate(db: D1Database): Promise<boolean> {
   try {
@@ -168,7 +169,7 @@ routes.get('/transaction-pin/status', async c => {
 });
 routes.post('/transaction-pin/request-otp', async c => {
   const member=await memberAuth(c); if(!member) return c.json({error:'Autentikasi member diperlukan.'},401);
-  const email=String(member.email||'').trim().toLowerCase(); if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return c.json({error:'Email akun belum tersedia. Perbarui email akun sebelum mengatur PIN.'},400);
+  const email=String(member.email||'').trim().toLowerCase(), phone=String(member.phone||'').trim(); const hasEmail=/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email); if(!phone&&!hasEmail) return c.json({error:'Nomor WhatsApp atau email akun belum tersedia.'},400);
   const now=new Date(), nowIso=now.toISOString(), since=new Date(now.getTime()-60*60*1000).toISOString(), rateKey='transaction-pin-otp:'+member.id;
   const attempts=await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>?').bind(rateKey,since).first<any>();
   if(Number(attempts?.n||0)>=5) return c.json({error:'Terlalu banyak permintaan OTP. Coba lagi satu jam.'},429);
@@ -178,9 +179,11 @@ routes.post('/transaction-pin/request-otp', async c => {
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id+':'+otp+':'+c.env.SESSION_SECRET)), codeHash=pinHex(new Uint8Array(digest));
   await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE user_id=? AND used_at IS NULL').bind(nowIso,member.id).run();
   await c.env.DB.prepare('INSERT INTO member_transaction_pin_otps(id,user_id,purpose,code_hash,expires_at,attempts,used_at,created_at) VALUES(?,?,?,?,?,0,NULL,?)').bind(id,member.id,purpose,codeHash,expires,nowIso).run();
-  try { await sendMail(c.env,email,purpose==='reset'?'Kode Reset PIN Transaksi NcPulsa':'Kode Pengaturan PIN Transaksi NcPulsa','Halo '+String(member.name||'Member NcPulsa')+',\n\nKode OTP Anda: '+otp+'\nKode berlaku 10 menit dan hanya dapat digunakan satu kali. Maksimal 5 percobaan.\n\nJika Anda tidak meminta kode ini, abaikan email ini.'); }
-  catch(error) { console.error('TRANSACTION_PIN_OTP_MAIL_FAILED',error instanceof Error?error.message:String(error)); await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE id=?').bind(new Date().toISOString(),id).run(); return c.json({error:'Email OTP belum dapat dikirim. Silakan hubungi Customer Service.'},503); }
-  return c.json({ok:true,purpose,message:'Kode OTP pengaturan PIN telah dikirim ke email akun.'});
+  let deliveredBy='';
+  if(phone){ try { await sendWhatsAppOtp(c.env,phone,otp,purpose==='reset'?'reset PIN transaksi':'pengaturan PIN transaksi'); deliveredBy='WhatsApp'; } catch(error) { console.error('TRANSACTION_PIN_OTP_WHATSAPP_FAILED',error instanceof Error?error.message:String(error)); } }
+  if(!deliveredBy&&hasEmail){ try { await sendMail(c.env,email,purpose==='reset'?'Kode Reset PIN Transaksi NcPulsa':'Kode Pengaturan PIN Transaksi NcPulsa','Halo '+String(member.name||'Member NcPulsa')+',\n\nKode OTP Anda: '+otp+'\nKode berlaku 10 menit dan hanya dapat digunakan satu kali. Maksimal 5 percobaan.\n\nJika Anda tidak meminta kode ini, abaikan email ini.'); deliveredBy='email'; } catch(error) { console.error('TRANSACTION_PIN_OTP_MAIL_FAILED',error instanceof Error?error.message:String(error)); } }
+  if(!deliveredBy){ await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE id=?').bind(new Date().toISOString(),id).run(); return c.json({error:'OTP belum dapat dikirim melalui WhatsApp maupun email. Silakan hubungi Customer Service.'},503); }
+  return c.json({ok:true,purpose,delivery:deliveredBy,message:'Kode OTP pengaturan PIN telah dikirim melalui '+deliveredBy+'.'});
 });
 routes.post('/transaction-pin/set', async c => {
   const member=await memberAuth(c); if(!member) return c.json({error:'Autentikasi member diperlukan.'},401);
