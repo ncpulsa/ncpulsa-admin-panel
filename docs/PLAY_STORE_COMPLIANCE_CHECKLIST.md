@@ -122,5 +122,6 @@ Jangan menyalin atau mempublikasikan nilai key jika mengandung informasi interna
 - [x] Audit log keputusan hanya mencatat apakah catatan diberikan (`note_provided`), bukan menyalin isi catatan admin.
 - [x] Tidak ada perubahan pada wallet, wallet ledger, komisi, transaksi, deposit, atau riwayat keuangan.
 - [ ] Uji end-to-end penghapusan akun pada akun uji setelah perubahan melewati CI dan ditinjau; jangan menguji pada akun owner/member aktif.
-- [x] Query retensi `login_attempts` menunjukkan 27 baris: 9 lebih tua dari 2 hari dan 18 dalam 2 hari terakhir. Ini snapshot sebelum verifikasi cron berikutnya, bukan bukti kegagalan cron.
-- [ ] Setelah cron terjadwal berjalan, ulangi query jumlah log lebih dari 2 hari dan periksa riwayat eksekusi Worker. Jangan hapus log manual.
+- [x] Snapshot awal `login_attempts`: 27 baris, terdiri dari 9 lebih tua dari 2 hari dan 18 dalam 2 hari terakhir.
+- [x] Setelah jadwal cleanup harian pukul 10.00 WIB berjalan pada 19 Desember 2026, pemilik mengulang query read-only: 13 baris tersisa dan 0 baris lebih tua dari 2 hari.
+- [x] Kesimpulan: cleanup otomatis `login_attempts` terverifikasi bekerja; tidak diperlukan penghapusan manual atau perubahan jadwal Cron.
