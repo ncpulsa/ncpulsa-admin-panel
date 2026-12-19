@@ -1,7 +1,6 @@
 import {useEffect,useState} from 'react';
 import ConfirmDialog from './ConfirmDialog';
 import { RefreshCw } from 'lucide-react';
-import { RefreshCw } from 'lucide-react';
 
 type Props={request:(path:string,opts?:RequestInit)=>Promise<any>};
 type HistoryItem={id:string;title:string;message:string;status:string;created_at:string};
