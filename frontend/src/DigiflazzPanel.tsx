@@ -231,7 +231,7 @@ export default function DigiflazzPanel() {
     </div>
 
     <div className="secret-help">
-      <div className="panel-head"><b>Status jalur transaksi utama</b><button className="mini-action" disabled={loading} onClick={() => { setLoading(true); refresh().catch(e => setMessage(e.message)).finally(() => setLoading(false)); }}>{loading ? 'Memeriksa…' : 'Periksa ulang'}</button></div>
+      <div className="panel-head"><b>Status jalur transaksi utama</b><button className="refresh-icon-button" type="button" disabled={loading} onClick={() => { setLoading(true); refresh().catch(e => setMessage(e.message)).finally(() => setLoading(false)); }} title="Perbarui status jalur transaksi" aria-label="Perbarui status jalur transaksi"><RefreshCw size={17} className={loading ? 'refresh-icon-spinning' : ''}/></button></div>
       <p><b>{providerStatus?.workerChecksReady ? 'Jalur API siap' : 'Belum siap'}</b></p>
       {checks.map(([label, ready]: any) => <p className="muted tiny" key={label}>{label}: <b>{ready ? 'Siap' : 'Belum siap'}</b></p>)}
       <p className="muted tiny">{providerStatus?.message || 'Status belum diperiksa.'}</p>
