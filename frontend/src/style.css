@@ -1469,3 +1469,12 @@ button,a.mini-action,button.primary,button.secondary,.heading-actions>button,.pr
     font-size:12px!important;
   }
 }
+
+
+/* Lightweight loading indicator: CSS-only, no image or animation library. */
+.loading-spinner{display:inline-block;width:22px;height:22px;border:2px solid #cfe0f5;border-top-color:#1769ee;border-radius:50%;animation:ncpulsa-spin .7s linear infinite;will-change:transform}
+@keyframes ncpulsa-spin{to{transform:rotate(360deg)}}
+.initial-loading{min-height:100vh;display:grid;place-items:center}
+.data-loading{position:fixed;top:82px;right:22px;z-index:40;width:34px;height:34px;display:grid;place-items:center;background:#fff;border:1px solid #e0e8f5;border-radius:50%;box-shadow:0 3px 12px #193d7418;pointer-events:none}
+.data-loading .loading-spinner{width:19px;height:19px}
+@media(prefers-reduced-motion:reduce){.loading-spinner{animation:none;border-top-color:#1769ee}}
