@@ -128,7 +128,7 @@ export default function IdentityVerificationPanel({ request }: Props) {
     </div>
 
     {message && <p className="muted" role="status">{message}</p>}
-    {busy && !items.length ? <div className="center">Memuat data verifikasi…</div> : !items.length ?
+    {busy && !items.length ? <div className="center" role="status" aria-label="Memuat verifikasi identitas"><span className="loading-spinner" /></div> : !items.length ?
       <div className="empty"><ShieldCheck size={28} /><p>Tidak ada pengajuan pada filter ini.</p></div> :
       <div style={{ display: 'grid', gap: 14 }}>
         {visibleItems.map(row => (
