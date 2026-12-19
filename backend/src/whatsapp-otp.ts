@@ -77,15 +77,31 @@ adminRoutes.get('/providers', async c => {
 adminRoutes.post('/providers', async c => {
   if (!isSuperAdmin(c)) return c.json({ error: 'Hanya Super Admin.' }, 403);
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
-  const name = String(body.provider_name || 'Fonnte').trim().slice(0,60);
+  const type = String(body.provider_type || 'fonnte');
+  const name = String(body.provider_name || (type === 'fonnte' ? 'Fonnte' : 'Provider WhatsApp')).trim().slice(0,60);
   const token = String(body.token || '');
-  if (!token || token.length < 10 || token.length > 512) return c.json({ error: 'Token Fonnte wajib diisi.' }, 400);
-  const id = crypto.randomUUID(), now = new Date().toISOString();
-  const encrypted = await encryptSecret(token, c.env.SESSION_SECRET);
-  await c.env.DB.prepare('INSERT INTO whatsapp_otp_providers(id,provider_name,provider_type,api_url,method,token_encrypted,enabled,priority,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
-    .bind(id,name,'fonnte',FONNTE_URL,'POST',encrypted,body.enabled === false ? 0 : 1,Math.max(1,Math.min(999,Number(body.priority)||100)),now,now).run();
-  await audit(c,'whatsapp.otp_provider_added','whatsapp_otp_provider',id,{provider:'fonnte',name});
-  return c.json({ ok:true,id,message:'Provider Fonnte berhasil ditambahkan. Token tersimpan terenkripsi.' },201);
+  const method = String(body.method || 'POST').toUpperCase();
+  const endpoint = String(body.api_url || (type === 'fonnte' ? FONNTE_URL : '')).trim();
+  if (!token || token.length > 2048) return c.json({ error: 'Token atau API key provider wajib diisi.' }, 400);
+  if (type !== 'fonnte' && type !== 'generic_http') return c.json({error:'Jenis provider tidak didukung.'},400);
+  if (type === 'fonnte' && (endpoint !== FONNTE_URL || method !== 'POST')) return c.json({error:'Konfigurasi Fonnte harus menggunakan endpoint resmi dan POST.'},400);
+  if (type === 'generic_http') {
+    try { const u=new URL(endpoint); if(u.protocol!=='https:'||u.username||u.password||u.hostname==='localhost'||u.hostname.endsWith('.localhost')||u.hostname.endsWith('.local')||/^\\d{1,3}(\\.\\d{1,3}){3}$/.test(u.hostname)||!['GET','POST'].includes(method)) throw new Error(); }
+    catch { return c.json({error:'URL wajib HTTPS publik yang valid dan metode GET atau POST.'},400); }
+  }
+  const id=crypto.randomUUID(),now=new Date().toISOString(),encrypted=await encryptSecret(token,c.env.SESSION_SECRET);
+  const config = type === 'generic_http' ? {
+    auth_header:String(body.auth_header||'Authorization').slice(0,64),
+    auth_prefix:String(body.auth_prefix||'').slice(0,80),
+    content_type:String(body.content_type||'application/json').slice(0,100),
+    headers:body.headers&&typeof body.headers==='object'?body.headers:{},
+    body_template:String(body.body_template||'{"phone":"{{phone}}","message":"{{message}}"}').slice(0,4000),
+    query_template:String(body.query_template||'phone={{phone}}&message={{message}}').slice(0,2000)
+  } : {};
+  await c.env.DB.prepare('INSERT INTO whatsapp_otp_providers(id,provider_name,provider_type,api_url,method,token_encrypted,enabled,priority,created_at,updated_at,config_json) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(id,name,type,endpoint,method,encrypted,body.enabled===false?0:1,Math.max(1,Math.min(999,Number(body.priority)||100)),now,now,JSON.stringify(config)).run();
+  await audit(c,'whatsapp.otp_provider_added','whatsapp_otp_provider',id,{provider:type,name});
+  return c.json({ok:true,id,message:'Provider berhasil ditambahkan. Kredensial tersimpan terenkripsi.'},201);
 });
 adminRoutes.patch('/providers/:id', async c => {
   if (!isSuperAdmin(c)) return c.json({ error: 'Hanya Super Admin.' }, 403);
