@@ -1374,3 +1374,17 @@ button.secondary {
   .category-modal-actions > button,
   .heading-actions > button { min-width: 0; flex: 1 1 0; }
 }
+
+
+/* Sidebar live Digiflazz balance card */
+.sidebar-digiflazz-balance{margin:0 0 12px;padding:12px;border:1px solid rgba(139,210,224,.34);border-radius:12px;background:linear-gradient(145deg,#174765 0%,#12344f 100%);color:#f5fcff;box-shadow:0 5px 16px rgba(0,0,0,.14)}
+.sidebar-balance-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+.sidebar-balance-heading>span{display:inline-flex;align-items:center;gap:7px;color:#d8f5fa;font-size:12px;font-weight:750}
+.sidebar-balance-refresh{width:28px!important;height:28px!important;min-width:28px!important;min-height:28px!important;padding:0!important;display:grid!important;place-items:center!important;border:1px solid rgba(255,255,255,.22)!important;border-radius:8px!important;background:rgba(255,255,255,.10)!important;color:#fff!important}
+.sidebar-balance-refresh:hover:not(:disabled){background:rgba(255,255,255,.2)!important}
+.sidebar-balance-refresh:disabled{opacity:.6!important}
+.sidebar-digiflazz-balance>strong{display:block;color:#fff!important;font-size:clamp(16px,1.4vw,20px);font-weight:850;line-height:1.35;letter-spacing:-.3px;overflow-wrap:anywhere}
+.sidebar-digiflazz-balance>small{display:block;margin-top:5px;color:#c5e1eb!important;font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+.sidebar-balance-spinning{animation:sidebar-balance-rotate .9s linear infinite}
+@keyframes sidebar-balance-rotate{to{transform:rotate(360deg)}}
+@media(max-width:900px){.sidebar-digiflazz-balance{margin-bottom:10px}}
