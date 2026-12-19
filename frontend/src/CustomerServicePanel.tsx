@@ -20,6 +20,8 @@ export default function CustomerServicePanel({request,isSuperAdmin=false}:Props)
  const [draft,setDraft]=useState('');
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
+ const [confirmAction,setConfirmAction]=useState<'resolve'|'delete'|null>(null);
+ const [confirmText,setConfirmText]=useState('');
  const [filter,setFilter]=useState('all');
  const [search,setSearch]=useState('');
  const [mobileChatOpen,setMobileChatOpen]=useState(false);
@@ -59,10 +61,14 @@ export default function CustomerServicePanel({request,isSuperAdmin=false}:Props)
   const el=messagesRef.current;
   if(el&&shouldStickToBottom.current)el.scrollTop=el.scrollHeight;
  },[messages,selected?.id]);
- async function resolveTicket(){
+ function resolveTicket(){
   if(!selected||busy||selected.status==='resolved'||selected.status==='closed')return;
+  setConfirmAction('resolve');
+ }
+ async function confirmResolveTicket(){
+  if(!selected||busy)return;
   const ticket=selected;
-  if(!window.confirm('Selesaikan percakapan ini? Riwayat chat dan seluruh pesan akan tetap tersimpan.'))return;
+  setConfirmAction(null);
   setBusy(true);setError('');
   try{
    await request('/api/support/tickets/'+encodeURIComponent(ticket.id)+'/resolve',{method:'POST'});
@@ -73,11 +79,16 @@ export default function CustomerServicePanel({request,isSuperAdmin=false}:Props)
   }catch(e:any){setError(e.message||'Percakapan gagal diselesaikan');}
   finally{setBusy(false);}
  }
- async function permanentlyDeleteTicket(){
+ function permanentlyDeleteTicket(){
   if(!selected||busy||!isSuperAdmin)return;
+  setConfirmText('');
+  setConfirmAction('delete');
+ }
+ async function confirmPermanentDeleteTicket(){
+  if(!selected||busy||!isSuperAdmin||confirmText!=='HAPUS PERMANEN')return;
   const ticket=selected;
-  const confirmation=window.prompt('Hapus permanen percakapan ini beserta seluruh pesan? Tindakan ini tidak dapat dibatalkan.\n\nKetik HAPUS PERMANEN untuk melanjutkan.');
-  if(confirmation!=='HAPUS PERMANEN')return;
+  const confirmation=confirmText;
+  setConfirmAction(null);
   setBusy(true);setError('');
   try{
    await request('/api/support/tickets/'+encodeURIComponent(ticket.id)+'/permanent-delete',{method:'DELETE',body:JSON.stringify({confirmation})});
@@ -135,5 +146,6 @@ export default function CustomerServicePanel({request,isSuperAdmin=false}:Props)
    <div className="cs-compose-hint">Enter untuk mengirim · Shift + Enter untuk baris baru</div>
    </>:<div className="cs-no-selection"><MessageCircle size={42}/><b>Pilih percakapan</b><span>Pilih pesan dari daftar untuk mulai membalas.</span></div>}
   </section>
+  {confirmAction&&<div className="cs-confirm-overlay" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setConfirmAction(null);}}><section className={'cs-confirm-modal '+(confirmAction==='delete'?'danger':'')} role="dialog" aria-modal="true" aria-labelledby="cs-confirm-title"><div className="cs-confirm-icon">{confirmAction==='delete'?<Trash2 size={23}/>:<CheckCircle2 size={23}/>}</div><div className="cs-confirm-copy"><h3 id="cs-confirm-title">{confirmAction==='delete'?'Hapus Permanen Chat?':'Selesaikan Percakapan?'}</h3><p>{confirmAction==='delete'?'Percakapan ini dan seluruh pesan di dalamnya akan dihapus permanen. Data yang dihapus tidak dapat dipulihkan.':'Percakapan akan dipindahkan ke status Selesai. Seluruh riwayat dan pesan tetap tersimpan.'}</p>{confirmAction==='delete'&&<label className="cs-confirm-field"><span>Ketik <b>HAPUS PERMANEN</b> untuk konfirmasi</span><input autoFocus value={confirmText} onChange={e=>setConfirmText(e.target.value)} placeholder="HAPUS PERMANEN"/></label>}</div><div className="cs-confirm-actions"><button type="button" className="cs-confirm-cancel" onClick={()=>setConfirmAction(null)} disabled={busy}>Batal</button><button type="button" className={'cs-confirm-submit '+(confirmAction==='delete'?'danger':'')} onClick={confirmAction==='delete'?confirmPermanentDeleteTicket:confirmResolveTicket} disabled={busy||(confirmAction==='delete'&&confirmText!=='HAPUS PERMANEN')}>{busy?'Memproses…':confirmAction==='delete'?'Ya, Hapus Permanen':'Ya, Selesaikan'}</button></div></section></div>}
  </div>;
 }
