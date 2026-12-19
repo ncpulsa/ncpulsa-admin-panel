@@ -239,7 +239,7 @@ for(const resource of resources){
   }
   if(resource==='deposits'){
    const expiryNow=new Date().toISOString();
-   await c.env.DB.prepare("UPDATE deposits SET status='expired',updated_at=?,admin_note=CASE WHEN admin_note IS NULL OR admin_note='' THEN 'Kode deposit kedaluwarsa otomatis setelah 24 jam.' ELSE admin_note || ' | Kode deposit kedaluwarsa otomatis setelah 24 jam.' END WHERE status='pending' AND expires_at IS NOT NULL AND expires_at<=?").bind(expiryNow,expiryNow).run();
+   await c.env.DB.prepare("UPDATE deposits SET status='expired',updated_at=?,admin_note=CASE WHEN admin_note IS NULL OR admin_note='' THEN 'Kode deposit kedaluwarsa otomatis setelah 24 jam.' ELSE admin_note || ' | Kode deposit kedaluwarsa otomatis setelah 24 jam.' END WHERE status='pending' AND julianday(COALESCE(expires_at,datetime(created_at,'+24 hours')))<=julianday(?)").bind(expiryNow,expiryNow).run();
    const status=String(c.req.query('status')||'all').trim().toLowerCase();
    if(!['pending','approved','rejected','cancelled','expired','all'].includes(status))return c.json({error:'Filter status deposit tidak valid'},400);
    const rawLimit=Number(c.req.query('limit')||50),rawOffset=Number(c.req.query('offset')||0);
@@ -652,7 +652,7 @@ export default {
   // Pending transaction reconciliation remains on its existing schedule.
   // Catalogue health writes are throttled to every six hours instead of every five minutes.
   // History cleanup runs once daily, avoiding repeated DELETE batches throughout the day.
-  const tasks: Promise<unknown>[] = [reconcilePendingDigiflazzTransactions(env), env.DB.prepare("UPDATE deposits SET status='expired',updated_at=?,admin_note=CASE WHEN admin_note IS NULL OR admin_note='' THEN 'Kode deposit kedaluwarsa otomatis setelah 24 jam.' ELSE admin_note || ' | Kode deposit kedaluwarsa otomatis setelah 24 jam.' END WHERE status='pending' AND expires_at IS NOT NULL AND expires_at<=?").bind(new Date(event.scheduledTime).toISOString(),new Date(event.scheduledTime).toISOString()).run()];
+  const tasks: Promise<unknown>[] = [reconcilePendingDigiflazzTransactions(env), env.DB.prepare("UPDATE deposits SET status='expired',updated_at=?,admin_note=CASE WHEN admin_note IS NULL OR admin_note='' THEN 'Kode deposit kedaluwarsa otomatis setelah 24 jam.' ELSE admin_note || ' | Kode deposit kedaluwarsa otomatis setelah 24 jam.' END WHERE status='pending' AND julianday(COALESCE(expires_at,datetime(created_at,'+24 hours')))<=julianday(?)").bind(new Date(event.scheduledTime).toISOString(),new Date(event.scheduledTime).toISOString()).run()];
   if (event.cron === '*/5 * * * *') {
    const scheduledAt = new Date(event.scheduledTime);
    const hour = scheduledAt.getUTCHours();
