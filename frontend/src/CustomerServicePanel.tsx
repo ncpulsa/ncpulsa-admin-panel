@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import './CustomerServicePanel.css';
-import {ArrowLeft,Search,Send,CheckCheck,MessageCircle,CheckCircle2} from 'lucide-react';
+import {ArrowLeft,Search,Send,CheckCheck,MessageCircle,CheckCircle2,Trash2} from 'lucide-react';
 
 type Ticket={id:string;user_id:string;subject:string;status:string;created_at:string;updated_at:string;username:string;name:string;phone:string|null;email:string|null;last_message?:string;last_message_at?:string};
 type Message={id:string;sender_type:string;sender_id:string;message:string;created_at:string};
-type Props={request:(path:string,opts?:RequestInit)=>Promise<any>};
+type Props={request:(path:string,opts?:RequestInit)=>Promise<any>;isSuperAdmin?:boolean};
 
 function formatTime(value?:string){
  if(!value)return '';
@@ -13,7 +13,7 @@ function formatTime(value?:string){
 }
 function initials(value:string){return (value||'M').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();}
 
-export default function CustomerServicePanel({request}:Props){
+export default function CustomerServicePanel({request,isSuperAdmin=false}:Props){
  const [tickets,setTickets]=useState<Ticket[]>([]);
  const [selected,setSelected]=useState<Ticket|null>(null);
  const [messages,setMessages]=useState<Message[]>([]);
@@ -73,6 +73,19 @@ export default function CustomerServicePanel({request}:Props){
   }catch(e:any){setError(e.message||'Percakapan gagal diselesaikan');}
   finally{setBusy(false);}
  }
+ async function permanentlyDeleteTicket(){
+  if(!selected||busy||!isSuperAdmin)return;
+  const ticket=selected;
+  const confirmation=window.prompt('Hapus permanen percakapan ini beserta seluruh pesan? Tindakan ini tidak dapat dibatalkan.\n\nKetik HAPUS PERMANEN untuk melanjutkan.');
+  if(confirmation!=='HAPUS PERMANEN')return;
+  setBusy(true);setError('');
+  try{
+   await request('/api/support/tickets/'+encodeURIComponent(ticket.id)+'/permanent-delete',{method:'DELETE',body:JSON.stringify({confirmation})});
+   setSelected(null);setMessages([]);
+   await loadTickets();
+  }catch(e:any){setError(e.message||'Percakapan gagal dihapus permanen');}
+  finally{setBusy(false);}
+ }
  async function send(){
   const message=draft.trim();
   if(!selected||!message||busy)return;
@@ -108,7 +121,7 @@ export default function CustomerServicePanel({request}:Props){
     <button className="cs-mobile-back" aria-label="Kembali ke daftar chat" onClick={()=>setMobileChatOpen(false)}><ArrowLeft size={21}/></button>
     <span className="cs-chat-avatar">{initials(selected.name||selected.username)}</span>
     <div className="cs-chat-person"><b>{selected.name||selected.username}</b><small>@{selected.username} · {selected.phone||'Tanpa nomor HP'}</small></div>
-    <div className="cs-chat-actions"><span className={'cs-status '+selected.status}>{selected.status==='new'?'Baru':selected.status==='processing'?'Diproses':selected.status==='resolved'?'Selesai':selected.status==='closed'?'Ditutup':selected.status}</span>{selected.status!=='resolved'&&selected.status!=='closed'&&<button className="cs-resolve-button" type="button" onClick={resolveTicket} disabled={busy} title="Selesaikan chat tanpa menghapus riwayat"><CheckCircle2 size={15}/><span>{busy?'Memproses…':'Selesaikan'}</span></button>}</div>
+    <div className="cs-chat-actions"><span className={'cs-status '+selected.status}>{selected.status==='new'?'Baru':selected.status==='processing'?'Diproses':selected.status==='resolved'?'Selesai':selected.status==='closed'?'Ditutup':selected.status}</span>{selected.status!=='resolved'&&selected.status!=='closed'&&<button className="cs-resolve-button" type="button" onClick={resolveTicket} disabled={busy} title="Selesaikan chat tanpa menghapus riwayat"><CheckCircle2 size={15}/><span>{busy?'Memproses…':'Selesaikan'}</span></button>}{isSuperAdmin&&<button className="cs-delete-button" type="button" onClick={permanentlyDeleteTicket} disabled={busy} title="Hapus permanen chat dan seluruh pesannya"><Trash2 size={15}/><span>Hapus Permanen</span></button>}</div>
    </header>
    <div className="cs-chat-topic">{selected.subject}</div>
    {error&&mobileChatOpen&&<div className="cs-inline-error">{error}</div>}
