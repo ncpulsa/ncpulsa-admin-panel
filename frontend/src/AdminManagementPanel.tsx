@@ -43,6 +43,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   useEffect(() => { setCurrentPage(1); }, [query, kind]);
+  useEffect(() => { setCurrentPage(page => Math.min(page, totalPages)); }, [totalPages]);
   function openEdit(row: Row) {
     setEditing(row);
     setForm(isCategory
