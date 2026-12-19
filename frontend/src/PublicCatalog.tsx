@@ -52,8 +52,8 @@ export default function PublicCatalog() {
 
   return <main className="catalog-page">
     <style>{`
-      .catalog-page{height:100vh;height:100dvh;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;background:#f3f6fb;color:#18263d;font-family:Arial,Helvetica,sans-serif}
-      .catalog-header{position:sticky;top:0;z-index:5;background:#0755a5;color:#fff;box-shadow:0 2px 9px #102b4a20}
+      .catalog-page{height:100vh;height:100dvh;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;background:#f3f8fb;color:#18263d;font-family:Arial,Helvetica,sans-serif}
+      .catalog-header{position:sticky;top:0;z-index:5;background:#17A2B8;color:#fff;box-shadow:0 2px 9px #102b4a20}
       .catalog-header-inner{max-width:920px;margin:auto;padding:17px 16px 15px}
       .catalog-brand{display:flex;align-items:center;gap:10px}
       .catalog-logo{width:38px;height:38px;display:grid;place-items:center;border-radius:10px;background:#ffffff20;font-size:17px;font-weight:800}
@@ -62,7 +62,7 @@ export default function PublicCatalog() {
       .catalog-content{max-width:920px;margin:0 auto;padding:15px 12px 32px}
       .catalog-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(135px,190px);gap:8px;margin-bottom:13px}
       .catalog-tools input,.catalog-tools select{width:100%;height:43px;min-width:0;border:1px solid #d7e0ec;border-radius:8px;background:#fff;color:#24364e;padding:0 12px;font-size:13px;outline:none}
-      .catalog-tools input:focus,.catalog-tools select:focus{border-color:#3985d5;box-shadow:0 0 0 2px #3985d51a}
+      .catalog-tools input:focus,.catalog-tools select:focus{border-color:#17A2B8;box-shadow:0 0 0 2px #17A2B81a}
       .catalog-list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 13px;background:#fff;border:1px solid #e1e8f1;border-bottom:0;border-radius:9px 9px 0 0}
       .catalog-list-head strong{font-size:14px;color:#1c2e48}
       .catalog-list-head span{font-size:11px;color:#718198}
@@ -71,12 +71,12 @@ export default function PublicCatalog() {
       .catalog-row:last-child{border-bottom:0}
       .catalog-product-name{font-size:13px;line-height:1.4;font-weight:700;color:#20334e;overflow-wrap:anywhere}
       .catalog-product-meta{font-size:10px;color:#8190a4;margin-top:4px;line-height:1.4}
-      .catalog-price{font-size:14px;font-weight:800;color:#075db8;text-align:right;white-space:nowrap}
+      .catalog-price{font-size:14px;font-weight:800;color:#11869b;text-align:right;white-space:nowrap}
       .catalog-stock{font-size:10px;color:#1b9867;text-align:right;margin-top:4px}
       .catalog-empty,.catalog-loading,.catalog-error{padding:28px 14px;text-align:center;font-size:12px;color:#74849a}
       .catalog-error{color:#b42332;background:#fff0f0}
       .catalog-pagination{display:flex;align-items:center;justify-content:center;gap:12px;margin:15px 0}
-      .catalog-pagination button{height:36px;padding:0 14px;border:1px solid #d5dfec;border-radius:8px;background:#fff;color:#24405f;font-size:12px;font-weight:700}
+      .catalog-pagination button{height:36px;padding:0 14px;border:1px solid #d7e5ea;border-radius:8px;background:#fff;color:#315568;font-size:12px;font-weight:700}
       .catalog-pagination button:disabled{opacity:.4}
       .catalog-pagination span{font-size:11px;color:#6d7d93}
       .catalog-footer{text-align:center;color:#96a2b2;font-size:10px;padding:10px 0 5px}
