@@ -1396,3 +1396,13 @@ button.secondary {
 
 /* Consistent icon-only refresh controls across admin pages. */
 .refresh-icon-button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;height:36px;padding:0;border:1px solid #cbdde3;border-radius:10px;background:#fff;color:#176b7b;cursor:pointer;transition:background .16s ease,border-color .16s ease,transform .16s ease}.refresh-icon-button:hover:not(:disabled){background:#eaf8fa;border-color:#17a2b8}.refresh-icon-button:focus-visible{outline:3px solid rgba(23,162,184,.28);outline-offset:2px}.refresh-icon-button:disabled{opacity:.55;cursor:not-allowed}.refresh-icon-spinning{animation:refresh-icon-rotate .8s linear infinite}@keyframes refresh-icon-rotate{to{transform:rotate(360deg)}}
+
+
+/* Compact action buttons: icon actions and single-line text actions. */
+.icon-action{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 36px!important;width:36px!important;min-width:36px!important;height:36px!important;min-height:36px!important;padding:0!important;border:1px solid #c5e0e6!important;border-radius:9px!important;background:#e8f4f6!important;color:#15576a!important;white-space:nowrap!important;line-height:1!important;cursor:pointer}
+.icon-action:hover:not(:disabled){background:#d8eef2!important;border-color:#17a2b8!important}
+.icon-action.danger{background:#fff0f0!important;color:#a92735!important;border-color:#f0c5c8!important}
+.icon-action:focus-visible{outline:3px solid rgba(23,162,184,.28)!important;outline-offset:2px}
+.icon-action:disabled{opacity:.5!important;cursor:not-allowed}
+button,a.mini-action,button.primary,button.secondary,.heading-actions>button,.product-row-actions>button,.product-card-actions>button{white-space:nowrap!important;word-break:keep-all!important;overflow-wrap:normal!important;line-height:1.2!important}
+.heading-actions,.product-row-actions,.product-card-actions{align-items:center!important;flex-wrap:wrap}
