@@ -19,8 +19,9 @@ export default function CustomerServicePanel({request}:Props){
  const [aiBusy,setAiBusy]=useState(false);
  const [aiMessage,setAiMessage]=useState('');
  const [aiTestBusy,setAiTestBusy]=useState(false);
- const loadTickets=useCallback(async()=>{try{const q=filter==='all'?'':'?status='+encodeURIComponent(filter);const data=await request('/api/support/tickets'+q);setTickets(data.items||[]);setTicketPage(1);setSelected(current=>current?(data.items||[]).find((x:Ticket)=>x.id===current.id)||current:((data.items||[])[0]||null));}catch(e:any){setError(e.message||'Gagal memuat percakapan');}},[request,filter]);
+ const loadTickets=useCallback(async()=>{try{const q=filter==='all'?'':'?status='+encodeURIComponent(filter);const data=await request('/api/support/tickets'+q);setTickets(data.items||[]);setSelected(current=>current?(data.items||[]).find((x:Ticket)=>x.id===current.id)||current:((data.items||[])[0]||null));}catch(e:any){setError(e.message||'Gagal memuat percakapan');}},[request,filter]);
  const loadMessages=useCallback(async(id:string)=>{try{const data=await request('/api/support/tickets/'+encodeURIComponent(id)+'/messages');setMessages(data.items||[]);}catch(e:any){setError(e.message||'Gagal memuat pesan');}},[request]);
+ useEffect(()=>{setTicketPage(1);},[filter]);
  useEffect(()=>{loadTickets();const timer=window.setInterval(loadTickets,10000);return()=>window.clearInterval(timer);},[loadTickets]);
  useEffect(()=>{request('/api/support/ai-settings').then(x=>setAi({configured:!!x.configured,enabled:!!x.enabled})).catch(()=>{});},[request]);
  useEffect(()=>{if(!selected){setMessages([]);return;}loadMessages(selected.id);const timer=window.setInterval(()=>loadMessages(selected.id),5000);return()=>window.clearInterval(timer);},[selected?.id,loadMessages]);
