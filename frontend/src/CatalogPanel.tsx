@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ConfirmDialog from './ConfirmDialog';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
 async function request(path: string, body?: any) {
@@ -12,6 +13,8 @@ async function request(path: string, body?: any) {
   return data;
 }
 
+type PendingConfirm = { title: string; message: string; confirmLabel: string; onConfirm: () => void };
+
 export default function CatalogPanel() {
   const [username, setUsername] = useState('');
   const [apiKey, setApiKey] = useState('');
@@ -20,6 +23,7 @@ export default function CatalogPanel() {
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [message, setMessage] = useState('');
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [summary, setSummary] = useState<any>(null);
   const [logs, setLogs] = useState<any[]>([]);
   const [logPage, setLogPage] = useState(1);
@@ -45,8 +49,15 @@ export default function CatalogPanel() {
     } catch (e: any) { setMessage(e.message); }
     finally { setSaving(false); }
   }
-  async function sync() {
-    if (!window.confirm('Ambil daftar harga Production prabayar dan pascabayar sekarang? Tindakan ini hanya membaca katalog, tidak melakukan pembelian atau memotong saldo.')) return;
+  function sync() {
+    setPendingConfirm({
+      title: 'Sinkronkan katalog Production',
+      message: 'Ambil daftar harga Production prabayar dan pascabayar sekarang? Tindakan ini hanya membaca katalog, tidak melakukan pembelian atau memotong saldo.',
+      confirmLabel: 'Sinkronkan katalog',
+      onConfirm: () => { void applySync(); }
+    });
+  }
+  async function applySync() {
     setSyncing(true); setMessage('Mengambil katalog Production…'); setSummary(null);
     try {
       const result = await request('/api/provider/catalog/sync', {});
@@ -90,5 +101,6 @@ export default function CatalogPanel() {
       </tbody></table></div><div className="pagination"><span className="muted tiny">Menampilkan {(logPage - 1) * logPageSize + 1}–{Math.min(logPage * logPageSize, logs.length)} dari {logs.length} riwayat</span><div className="heading-actions"><button className="mini-action" disabled={logPage <= 1} onClick={() => setLogPage(p => Math.max(1, p - 1))}>Sebelumnya</button><span className="muted tiny">Halaman {logPage} / {logTotalPages}</span><button className="mini-action" disabled={logPage >= logTotalPages} onClick={() => setLogPage(p => Math.min(logTotalPages, p + 1))}>Berikutnya</button></div></div></> : <p className="muted tiny">Belum ada riwayat sinkronisasi.</p>}
       <p className="muted tiny">Batas API daftar harga: maksimal satu sinkronisasi katalog setiap 5 menit. Harga modal diperbarui, tetapi harga jual manual dan aturan margin NcPulsa tidak ditimpa. Produk yang dinyatakan tidak aktif oleh Buyer atau Seller dinonaktifkan di NcPulsa.</p>
     </div>
+    <ConfirmDialog open={!!pendingConfirm} title={pendingConfirm?.title || ''} message={pendingConfirm?.message || ''} confirmLabel={pendingConfirm?.confirmLabel || 'Konfirmasi'} busy={syncing} onCancel={() => setPendingConfirm(null)} onConfirm={() => { const action = pendingConfirm?.onConfirm; setPendingConfirm(null); action?.(); }} />
   </section>;
 }
