@@ -1030,17 +1030,6 @@ button.secondary,.secondary,.mini-action{background:#e5f3f6!important;color:#145
 .identity-verification-toggle,.identity-verification-toggle strong,.identity-verification-toggle small,.identity-verification-toggle span{color:#172b3a!important;opacity:1!important}
 
 
-/* Audit Log: force crisp white text on the dark history surface */
-.table-wrap.audit-history table,
-.table-wrap.audit-history table thead tr th,
-.table-wrap.audit-history table tbody tr td,
-.table-wrap.audit-history table tbody tr td *{
-  color:#ffffff!important;
-  opacity:1!important;
-  text-shadow:none!important;
-}
-.table-wrap.audit-history table tbody tr td{background:#111827!important}
-.table-wrap.audit-history table tbody tr:hover td{background:#1e293b!important}
 
 
 /* Transaction detail popup and copy-ready text */
@@ -1290,13 +1279,6 @@ button.danger,.danger,.mini-action.reject,.confirm-danger{
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
   outline:3px solid rgba(23,162,184,.32)!important;outline-offset:2px;
 }
-/* Audit Log is intentionally dark, so white text is correct only on this dark surface. */
-.table-wrap.audit-history,.table-wrap.audit-history table,
-.table-wrap.audit-history table tbody tr td{background:#111827!important}
-.table-wrap.audit-history table thead tr th,
-.table-wrap.audit-history table tbody tr td,
-.table-wrap.audit-history table tbody tr td *{color:#fff!important;opacity:1!important}
-.table-wrap.audit-history table tbody tr:hover td{background:#1e293b!important}
 @media(prefers-reduced-motion:no-preference){
   button,.nav-item,.nav-parent,.panel,.stat{transition:background-color .16s ease,color .16s ease,border-color .16s ease}
 }
