@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSafeProviderUrl, validHeaderName, validHeaderValue } from './whatsapp-otp';
+import { isSafeProviderUrl, validHeaderName, validHeaderValue, normalizeCustomHeaders } from './whatsapp-otp';
 
 describe('WhatsApp generic provider URL guard', () => {
   it('requires HTTPS and an explicit exact hostname allowlist', () => {
@@ -56,5 +56,23 @@ describe('WhatsApp generic provider query template', () => {
       { phone: '628123456789', otp: '654321', message: 'Pesan', token: 'api-key' }
     );
     expect(rendered).not.toMatch(/\\{\\{(?:phone|otp|message|token)\\}\\}/);
+  });
+});
+
+describe('WhatsApp custom provider headers', () => {
+  it('allows non-secret custom headers', () => {
+    expect(normalizeCustomHeaders({ 'X-Channel': 'otp', 'X-Locale': 'id-ID' })).toEqual({ 'X-Channel': 'otp', 'X-Locale': 'id-ID' });
+  });
+
+  it('rejects plaintext credential headers and unsafe values', () => {
+    expect(normalizeCustomHeaders({ Authorization: 'secret-token' })).toBeNull();
+    expect(normalizeCustomHeaders({ 'X-API-Key': 'secret-token' })).toBeNull();
+    expect(normalizeCustomHeaders({ 'X-Trace': 'safe\\r\\nInjected: yes' })).toBeNull();
+    expect(normalizeCustomHeaders({ 'X-Trace': 'x'.repeat(2049) })).toBeNull();
+  });
+
+  it('rejects excessive or malformed header collections', () => {
+    expect(normalizeCustomHeaders([])).toBeNull();
+    expect(normalizeCustomHeaders(Object.fromEntries(Array.from({ length: 21 }, (_, i) => ['X-' + i, 'v'])))).toBeNull();
   });
 });
