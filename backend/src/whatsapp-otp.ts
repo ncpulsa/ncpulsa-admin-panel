@@ -26,6 +26,14 @@ export function isSafeProviderUrl(value: string, allowedHosts: string): boolean 
     return allowed.includes(host);
   } catch { return false; }
 }
+export function renderProviderQueryTemplate(template: string, values: { phone: string; otp: string; message: string; token: string }): string {
+  return template
+    .replaceAll('{{phone}}', encodeURIComponent(values.phone))
+    .replaceAll('{{otp}}', encodeURIComponent(values.otp))
+    .replaceAll('{{message}}', encodeURIComponent(values.message))
+    .replaceAll('{{token}}', encodeURIComponent(values.token));
+}
+
 export function validHeaderName(value: string): boolean {
   return /^[A-Za-z0-9-]{1,64}$/.test(value) &&
     !/^(host|content-length|connection|transfer-encoding|proxy-authorization|proxy-connection|te|trailer|upgrade|cookie|set-cookie)$/i.test(value);
@@ -79,7 +87,10 @@ export async function sendWhatsAppOtp(env: Env, phone: string, otp: string, purp
           headers[authName] = authValue;
         }
         if (method === 'GET') {
-          const query = String(config.query_template || 'phone={{phone}}&message={{message}}').replaceAll('{{phone}}',encodeURIComponent(target)).replaceAll('{{otp}}',encodeURIComponent(otp)).replaceAll('{{message}}',encodeURIComponent(text));
+          const query = renderProviderQueryTemplate(
+            String(config.query_template || 'phone={{phone}}&message={{message}}'),
+            { phone: target, otp, message: text, token }
+          );
           const suffix = query.replace(/^\?/,'');
           if (suffix) endpoint += (endpoint.includes('?') ? '&' : '?') + suffix;
         } else {
