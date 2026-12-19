@@ -256,6 +256,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
               <div><h3 id="member-edit-title">Edit Member</h3><p className="muted tiny">Perbarui informasi akun member.</p></div>
               <button type="button" className="mini-action" onClick={() => setEditing(null)} disabled={saving}>Tutup</button>
             </div>
+            {message && <div className="alert" role="alert" style={{ margin: '10px 0' }}>{message}</div>}
             <div className="form-grid">
               <label>Nama member<input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}/></label>
               <label>Email<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })}/></label>
