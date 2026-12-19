@@ -664,3 +664,100 @@ button:disabled{color:#65748d}
 .product-modal-actions .primary{padding:10px 16px}
 @media(max-width:560px){.product-modal{padding:17px}.product-modal-form{grid-template-columns:1fr}.product-modal-actions{flex-direction:column-reverse}.product-modal-actions button{width:100%}}
 .panel-version{display:flex;flex-direction:column;gap:4px;padding:11px 12px;margin:0 0 10px;border:1px solid #29445a;border-radius:10px;background:#102536;color:#9bb4c8}.panel-version span{font-size:9px;font-weight:800;letter-spacing:.12em;color:#72a9b5}.panel-version b{font-size:17px;line-height:1.2;color:#6ce4d2}.panel-version small{font-size:10px;color:#8299ad}
+
+
+/* NcPulsa bright fintech refresh — APK brand teal #17A2B8 */
+:root{
+ color-scheme:light;
+ --bg:#f3f8fb;--surface:#ffffff;--surface-2:#f5fbfd;--line:#dce9ee;
+ --text:#173247;--muted:#718797;--accent:#17a2b8;
+ font-family:'DM Sans',system-ui,sans-serif;color:var(--text);background:var(--bg)
+}
+html,body,#root{background:var(--bg);color:var(--text)}
+body{overflow:hidden}
+.app{background:linear-gradient(135deg,#f4fbfd 0%,#f2f7fc 58%,#eef8fa 100%)}
+.sidebar{background:linear-gradient(180deg,#07566a 0%,#063e52 100%);border-right:1px solid #0b6276;box-shadow:12px 0 34px #0a526014;scrollbar-color:#3d8998 #06465a}
+.logo{color:#fff}
+.logo small{color:#b9e3e9}
+.nav-label{color:#a7d4dc}
+.nav-item{color:#d7edf0;border-radius:11px;min-height:42px;transition:background .18s,color .18s}
+.nav-item:hover{background:#ffffff16;color:#fff}
+.nav-item.active{background:linear-gradient(90deg,#17a2b8,#168aa5);color:#fff;box-shadow:0 6px 18px #001f2b33,inset 3px 0 #b8f2f5}
+.sidebar .panel-version,.sidebar .secure{background:#ffffff12;border:1px solid #ffffff22;color:#e9fbfd}
+.sidebar .panel-version span,.sidebar .panel-version small,.sidebar .secure small{color:#b6dce2}
+.main{background:transparent}
+.topbar{background:#ffffffed;color:#173247;border-bottom:1px solid #dce9ee;box-shadow:0 3px 14px #17465b08;backdrop-filter:blur(14px)}
+.breadcrumb,.muted{color:#718797}
+.profile{background:#f4fafc;border:1px solid #e0edf1;color:#173247;border-radius:13px}
+.profile small{color:#718797}
+.avatar{background:linear-gradient(135deg,#17a2b8,#087d98);color:#fff}
+.content{max-width:1600px;padding:28px 30px 38px}
+.page-heading h1{color:#12354a;letter-spacing:-.55px}
+.page-heading .eyebrow{color:#168da4}
+.stat,.panel{background:#fff;border:1px solid #e0ebef;border-radius:16px;box-shadow:0 7px 24px #17465b0a}
+.stat{min-height:124px}
+.stat-top{color:#617989}
+.stat strong{color:#12354a}
+.stat small{color:#8195a1}
+.stat-icon{background:#e5f7fa;color:#078ba4}
+.panel h3,.panel h4{color:#173b50}
+.panel-head{border-bottom:1px solid #edf3f5;padding-bottom:12px}
+.pill{background:#e3f7f8;color:#087e91}
+.pill.warn{background:#fff4dc;color:#a96a08}
+.activity{border-bottom-color:#edf2f4}
+.activity b{color:#24485b}
+.activity small{color:#8295a0}
+.dot{background:#17a2b8}
+.integration{border-bottom-color:#edf2f4;color:#486274}
+.integration b{color:#a96a08}
+.integration b.green{color:#13976c}
+.primary{background:linear-gradient(135deg,#17a2b8,#0b879f);color:#fff;box-shadow:0 5px 14px #17a2b822;border-radius:10px;min-height:40px}
+.primary:hover{filter:brightness(1.04);box-shadow:0 7px 18px #17a2b833}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #17a2b84a;outline-offset:2px}
+input,select,textarea{color-scheme:light;color:#173247}
+input,select,textarea,.form-grid input,.form-grid select,.panel>label input,.login-card input,.search input{background:#fff;border:1px solid #d7e5ea;color:#173247;border-radius:10px}
+input::placeholder,textarea::placeholder,.search input::placeholder{color:#9aabb4}
+input:focus,select:focus,textarea:focus,.search input:focus{border-color:#17a2b8;box-shadow:0 0 0 3px #17a2b81c;outline:none}
+.search{width:min(320px,100%);background:#f5fafb;border:1px solid #dce9ee;border-radius:11px;padding:4px 10px;color:#6f8794}
+.search input{border:0;background:transparent;box-shadow:none;padding:8px 3px;color:#173247}
+.table-wrap{border:1px solid #dfe9ed;border-radius:13px;background:#fff;overflow:auto}
+table{color:#24485b;min-width:600px}
+th{background:#eaf6f8;color:#426575;border-bottom:1px solid #d8e9ed}
+td{color:#294b5d;border-bottom:1px solid #edf2f4}
+tr:hover td{background:#f4fbfc}
+th,td{padding:13px 12px}
+.empty{color:#8296a1}
+.alert{border-radius:12px;padding:13px 15px}
+.alert.success{background:#e7f8ef;border:1px solid #bdebd0;color:#087c50}
+.alert.error{background:#fff0f0;border:1px solid #f2c9c9;color:#b42332}
+.alert button{color:inherit}
+.login-shell{background:radial-gradient(ellipse at 50% 0,#d9f3f6,#f3f8fb 62%)}
+.login-card{background:#fff;border:1px solid #dce9ee;box-shadow:0 24px 70px #0a53651a;color:#173247}
+.login-card h1{color:#12354a}
+.login-card label{color:#486575}
+.login-card small{color:#8497a1}
+.secret-help,.quote{background:#f2fafb;border:1px solid #dcecef;color:#426575}
+.quote{background:#eaf8fa}
+.mini-action{border-radius:8px}
+.mini-action.approve{background:#e2f7ed;color:#087c50}
+.mini-action.reject{background:#fff0f0;color:#b42332}
+.proof-link{background:#e7f3ff;color:#1765a0}
+.panel hr{border-top-color:#e5eef1}
+footer{border-top-color:#e1ebee;color:#8295a0}
+.mobile-dock{background:#fff;border-color:#dce9ee;box-shadow:0 12px 38px #123b4c22}
+.dock-item{color:#718797}
+.dock-item.active{background:#e5f7fa;color:#087f96}
+.nav-backdrop{background:#082b38a8}
+@media(max-width:900px){
+ .sidebar{box-shadow:22px 0 60px #062f3b55}
+ .content{padding:20px 15px 28px}
+ .topbar{background:#ffffffed}
+ .mobile-dock{background:#fffffff2}
+}
+@media(max-width:520px){
+ .stat{background:#fff}
+ .page-heading h1{font-size:22px}
+ .panel{padding:14px}
+ .heading-actions{gap:8px}
+ .heading-actions .primary{justify-content:center}
+}
