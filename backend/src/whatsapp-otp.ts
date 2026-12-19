@@ -128,21 +128,15 @@ adminRoutes.post('/test', async c => {
   const body=await c.req.json().catch(()=>({})) as Record<string,unknown>;
   let target:string;
   try { target=normalizePhone(body.phone); } catch { return c.json({error:'Nomor tujuan tidak valid.'},400); }
-  const otp='123456';
   try {
+    // This test code is not stored or accepted by any account OTP verifier.
+    await sendWhatsAppOtp(c.env,target,'123456','tes koneksi provider (kode tes, bukan OTP akun)');
     const list=await providers(c.env);
-    if (!list.length) return c.json({error:'Tambahkan dan aktifkan provider terlebih dahulu.'},400);
-    const provider=list.find(p=>p.provider_type==='fonnte');
-    if(!provider)return c.json({error:'Provider Fonnte aktif tidak ditemukan.'},400);
-    const token=await decryptSecret(provider.token_encrypted,c.env.SESSION_SECRET);
-    const response=await fetch(FONNTE_URL,{method:'POST',headers:{Authorization:token,'Content-Type':'application/json'},body:JSON.stringify({target,message:'Tes WhatsApp NcPulsa berhasil. Ini bukan kode OTP untuk transaksi.'}),redirect:'manual',signal:AbortSignal.timeout(12000)});
-    const data=await response.json().catch(()=>({})) as Record<string,any>;
-    if(!response.ok||data.status===false)return c.json({error:'Fonnte menolak pengiriman tes. Periksa token dan perangkat.'},502);
-    await audit(c,'whatsapp.otp_provider_test','whatsapp_otp_provider',provider.id,{phone_last4:target.slice(-4)});
-    return c.json({ok:true,message:'Permintaan tes berhasil diteruskan ke Fonnte.'});
+    await audit(c,'whatsapp.otp_provider_test','whatsapp_otp_provider','multi-provider',{phone_last4:target.slice(-4),provider_count:list.length});
+    return c.json({ok:true,message:'Tes berhasil dikirim melalui provider aktif sesuai urutan prioritas.'});
   } catch(error) {
     console.error('WHATSAPP_OTP_TEST_FAILED',error instanceof Error?error.message:'unknown');
-    return c.json({error:'Tes pengiriman gagal. Periksa token dan koneksi provider.'},502);
+    return c.json({error:'Tes pengiriman gagal. Periksa konfigurasi provider aktif.'},502);
   }
 });
 export default adminRoutes;
