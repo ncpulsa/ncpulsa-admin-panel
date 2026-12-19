@@ -234,6 +234,17 @@ routes.post('/transaction-pin/request-otp', async c => {
       deliveredBy = 'email';
     } catch (error) { console.error('TRANSACTION_PIN_OTP_MAIL_FAILED', error instanceof Error ? error.message : String(error)); }
   }
+  if (!deliveredBy && whatsappDeliveryUncertain) {
+    // Keep this exact challenge usable: the provider may already have accepted the message.
+    // Do not invalidate it and do not fall back to email, which could create duplicate OTPs.
+    return c.json({
+      ok: true,
+      purpose,
+      delivery: 'WhatsApp',
+      delivery_uncertain: true,
+      message: 'Status pengiriman WhatsApp belum dapat dipastikan. Jika kode diterima, masukkan kode tersebut. Jangan meminta kode baru dulu.'
+    });
+  }
   if (!deliveredBy) {
     await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE id=?').bind(new Date().toISOString(), id).run();
     return c.json({ error: 'OTP belum dapat dikirim melalui saluran yang tersedia. Silakan hubungi Customer Service.' }, 503);
