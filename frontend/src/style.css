@@ -1068,3 +1068,254 @@ button.secondary,.secondary,.mini-action{background:#e5f3f6!important;color:#145
 .transaction-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}.transaction-detail-head h3{margin:0;color:#172b3a}.transaction-detail-head p{margin:5px 0 0;color:#334e62;font-weight:700;overflow-wrap:anywhere}.transaction-detail-head-actions{display:flex;align-items:center;gap:8px}
 .transaction-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.transaction-detail-grid>div{min-width:0;padding:12px;border:1px solid #dce6ed;border-radius:10px;background:#f7fafc}.transaction-detail-grid small,.transaction-provider-message small{display:block;margin-bottom:6px;color:#52697b;font-size:12px}.transaction-detail-grid b{display:block;color:#102a3d;font-size:14px;overflow-wrap:anywhere}.transaction-provider-message{margin-top:12px;padding:12px;border-radius:10px;background:#f7fafc;border:1px solid #dce6ed}.transaction-provider-message p{margin:0;color:#172b3a;overflow-wrap:anywhere}.transaction-detail-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}.transaction-copy-notice{margin:10px 0 0;color:#087a52;font-weight:600;font-size:13px}
 @media(max-width:560px){.transaction-detail-modal{padding:15px}.transaction-detail-grid{grid-template-columns:1fr}.transaction-detail-head{flex-direction:column}.transaction-detail-head-actions{width:100%;justify-content:space-between}}
+
+
+/* Fix dashboard summary cards: explicit saturated surfaces and readable dark text.
+   Keep these selectors more specific than earlier legacy white-text rules. */
+.stat-grid>.stat:nth-child(6n+1),
+.stat-grid>.stat:nth-child(6n+1):hover{background:#d9efff!important;border:1px solid #8fc9ef!important}
+.stat-grid>.stat:nth-child(6n+2),
+.stat-grid>.stat:nth-child(6n+2):hover{background:#d9f5e7!important;border:1px solid #91d9b4!important}
+.stat-grid>.stat:nth-child(6n+3),
+.stat-grid>.stat:nth-child(6n+3):hover{background:#ffedcc!important;border:1px solid #edc875!important}
+.stat-grid>.stat:nth-child(6n+4),
+.stat-grid>.stat:nth-child(6n+4):hover{background:#ebe2ff!important;border:1px solid #c2a9f5!important}
+.stat-grid>.stat:nth-child(6n+5),
+.stat-grid>.stat:nth-child(6n+5):hover{background:#d9f2fb!important;border:1px solid #91d3e8!important}
+.stat-grid>.stat:nth-child(6n),
+.stat-grid>.stat:nth-child(6n):hover{background:#ffe0e8!important;border:1px solid #eca8ba!important}
+.stat-grid>.stat .stat-top,
+.stat-grid>.stat .stat-top span,
+.stat-grid>.stat strong,
+.stat-grid>.stat small,
+.stat-grid>.stat .stat-icon,
+.stat-grid>.stat .stat-icon *{
+  color:#17384b!important;
+  opacity:1!important;
+  text-shadow:none!important;
+}
+.stat-grid>.stat .stat-top{font-weight:750!important}
+.stat-grid>.stat strong{font-weight:850!important}
+.stat-grid>.stat small{font-weight:650!important}
+.stat-grid>.stat .stat-icon{background:rgba(255,255,255,.78)!important;border:1px solid rgba(23,56,75,.10)!important}
+
+
+/* Sidebar navigation contrast: keep Pengaturan and all menu labels readable */
+.sidebar .nav-label,
+.sidebar .nav-label *,
+.sidebar .nav-parent,
+.sidebar .nav-parent *,
+.sidebar .nav-item,
+.sidebar .nav-item *,
+.sidebar .nav-submenu,
+.sidebar .nav-submenu *{
+  color:#ffffff!important;
+  opacity:1!important;
+  text-shadow:none!important;
+}
+.sidebar .nav-parent,
+.sidebar button.nav-parent{
+  background:rgba(255,255,255,.08)!important;
+  border:1px solid rgba(255,255,255,.10)!important;
+}
+.sidebar .nav-parent:hover,
+.sidebar .nav-parent.active,
+.sidebar button.nav-parent[aria-expanded="true"]{
+  background:linear-gradient(100deg,#1676f5,#1457dc)!important;
+  color:#ffffff!important;
+}
+.sidebar .nav-submenu{
+  background:rgba(3,20,43,.24)!important;
+  border-left-color:rgba(255,255,255,.48)!important;
+}
+.sidebar .nav-submenu .nav-item{
+  background:transparent!important;
+}
+.sidebar .nav-submenu .nav-item:hover,
+.sidebar .nav-submenu .nav-item.active{
+  background:linear-gradient(100deg,#18b5c7,#0e98b1)!important;
+  color:#ffffff!important;
+}
+.sidebar .nav-item svg,
+.sidebar .nav-parent svg,
+.sidebar .nav-submenu svg{
+  color:#ffffff!important;
+  stroke:currentColor!important;
+}
+
+
+/* ==========================================================
+   NcPulsa unified color and readability layer — v1.1.70
+   Final component contract:
+   - dark text is used on white / soft-tint surfaces
+   - white text is reserved for dark / saturated surfaces
+   - status colors use pale backgrounds with dark readable labels
+   - intentional dark audit history remains white-on-dark
+   ========================================================== */
+:root{
+  color-scheme:light;
+  --nc-page:#f3f8fa;
+  --nc-surface:#ffffff;
+  --nc-surface-soft:#f6fafb;
+  --nc-border:#d8e5e9;
+  --nc-text:#183247;
+  --nc-text-muted:#526b7b;
+  --nc-teal:#17a2b8;
+  --nc-teal-dark:#087f96;
+  --nc-teal-soft:#e6f5f7;
+  --nc-success-bg:#e7f7ee;
+  --nc-success-text:#126b45;
+  --nc-danger-bg:#fff0f0;
+  --nc-danger-text:#a92735;
+  --nc-warning-bg:#fff5df;
+  --nc-warning-text:#80520a;
+  --nc-info-bg:#eaf3ff;
+  --nc-info-text:#2456a6;
+}
+html,body,#root,.app,.main,.content{
+  background:var(--nc-page);
+  color:var(--nc-text);
+}
+body{ -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+.page-heading h1,.panel h3,.panel h4,.panel-head h3,
+.product-list-head,.product-card-top h4,
+.transaction-detail-head h3,.confirm-dialog-copy h3{
+  color:var(--nc-text)!important;
+}
+p,.muted,.tiny,.breadcrumb,.page-heading p,.panel p,
+.panel small,.product-list-head span,.product-pagination>span,
+.cs-chat-meta,.cs-ticket small{
+  color:var(--nc-text-muted)!important;
+  opacity:1!important;
+}
+.stat,.panel,.product-card,.login-card,.modal,.dialog,
+.product-modal,.category-modal,.transaction-detail-modal,
+.confirm-dialog,.profile-menu,.table-wrap{
+  background:var(--nc-surface)!important;
+  color:var(--nc-text)!important;
+  border-color:var(--nc-border)!important;
+}
+.stat-grid>.stat:nth-child(6n+1){background:#e3f4fb!important}
+.stat-grid>.stat:nth-child(6n+2){background:#e8f6ed!important}
+.stat-grid>.stat:nth-child(6n+3){background:#fff4e2!important}
+.stat-grid>.stat:nth-child(6n+4){background:#f0ebfa!important}
+.stat-grid>.stat:nth-child(6n+5){background:#e8f5f7!important}
+.stat-grid>.stat:nth-child(6n){background:#edf1fb!important}
+.stat-grid>.stat *{color:#17384b!important;text-shadow:none!important;opacity:1!important}
+.sidebar{
+  background:linear-gradient(180deg,#153052 0%,#102744 100%)!important;
+  border-right:1px solid #244767!important;
+}
+.sidebar .logo b,.sidebar .logo small,.sidebar .nav-label,
+.sidebar .nav-parent,.sidebar .nav-parent *,
+.sidebar .nav-item,.sidebar .nav-item *,
+.sidebar .nav-submenu,.sidebar .nav-submenu *{
+  color:#f5fbff!important;
+  opacity:1!important;
+}
+.sidebar .nav-label{color:#b9d4e5!important}
+.sidebar .nav-parent{background:rgba(255,255,255,.075)!important}
+.sidebar .nav-parent:hover,.sidebar .nav-parent.active,
+.sidebar .nav-item:hover,.sidebar .nav-item.active,
+.sidebar .nav-submenu .nav-item.active{
+  background:linear-gradient(105deg,#168fa8,#087f99)!important;
+  color:#fff!important;
+}
+.sidebar .nav-submenu{background:rgba(3,20,43,.2)!important}
+.sidebar .nav-submenu .nav-item{background:transparent!important}
+.sidebar .nav-submenu .nav-item:hover{background:rgba(23,162,184,.24)!important}
+.sidebar .secure{background:#173b50!important;border-color:#2d6175!important;color:#baf4e9!important}
+.sidebar .secure small{color:#d0e7ed!important}
+.topbar{background:rgba(255,255,255,.96)!important;color:var(--nc-text)!important;border-color:var(--nc-border)!important}
+.profile,.profile-trigger{color:var(--nc-text)!important;background:#fff!important}
+input,select,textarea,
+.form-grid input,.form-grid select,.product-filters input,
+.product-filters select,.search input,.panel>label input,
+.product-modal-form input,.product-modal-form select{
+  background:#fff!important;
+  color:var(--nc-text)!important;
+  border:1px solid #bfd1d9!important;
+  caret-color:var(--nc-teal-dark);
+}
+input::placeholder,textarea::placeholder{color:#687f8c!important;opacity:1!important}
+input:disabled,select:disabled,textarea:disabled{
+  background:#edf3f5!important;color:#627985!important;opacity:1!important;
+}
+label,.form-grid label,.panel>label,.product-modal-form label,
+.deposit-note-label{color:#29495c!important;opacity:1!important}
+button.primary,.primary,.login-card .primary{
+  background:linear-gradient(110deg,#17a2b8,#087f96)!important;
+  color:#fff!important;border:1px solid #087f96!important;
+}
+button.secondary,.secondary,.mini-action,
+.product-pagination button,.pagination .secondary,
+.pagination .mini-action{
+  background:#e8f4f6!important;color:#15576a!important;
+  border:1px solid #c5e0e6!important;
+}
+button.secondary:hover,.secondary:hover,.mini-action:hover,
+.product-pagination button:hover:not(:disabled){
+  background:#d8eef2!important;color:#10495b!important;
+}
+button:disabled,.mini-action:disabled{opacity:.5!important}
+button.danger,.danger,.mini-action.reject,.confirm-danger{
+  background:#c93645!important;color:#fff!important;border-color:#b72c3b!important;
+}
+.pill,.product-status,.cs-status{
+  opacity:1!important;font-weight:750!important;
+}
+.pill.success,.status-success,.product-status.active,.connected,
+.alert.success{
+  background:var(--nc-success-bg)!important;color:var(--nc-success-text)!important;
+  border-color:#b9e5cc!important;
+}
+.pill.error,.status-error,.product-status.inactive,.alert.error{
+  background:var(--nc-danger-bg)!important;color:var(--nc-danger-text)!important;
+  border-color:#f0c5c8!important;
+}
+.pill.warn,.status-warning,.warning{
+  background:var(--nc-warning-bg)!important;color:var(--nc-warning-text)!important;
+  border-color:#efd8a4!important;
+}
+.pill.info,.status-info,.proof-link{
+  background:var(--nc-info-bg)!important;color:var(--nc-info-text)!important;
+  border-color:#c9dcfa!important;
+}
+.table-wrap{background:#fff!important;border:1px solid var(--nc-border)!important}
+.table-wrap table{background:#fff!important;color:var(--nc-text)!important}
+.table-wrap th{background:#eaf3f6!important;color:#24485b!important}
+.table-wrap td{background:#fff!important;color:#29475b!important}
+.table-wrap tr:hover td{background:#f2f8fa!important}
+.empty,.center{color:#526b7b!important}
+.toast-notice{background:#fff!important;color:var(--nc-text)!important;border:1px solid var(--nc-border)!important}
+.toast-notice *{color:inherit}
+.alert.success,.alert.error{font-weight:650}
+.product-modal-head,.category-modal-head{background:#fff!important;color:var(--nc-text)!important}
+.product-modal-head h3,.category-modal-head h3{color:var(--nc-text)!important}
+.product-modal-actions,.category-modal-actions{background:#fff!important}
+.transaction-detail-grid>div,.transaction-provider-message{
+  background:#f5f9fa!important;border-color:#d8e5e9!important;
+}
+.transaction-detail-grid small,.transaction-provider-message small{color:#526b7b!important}
+.transaction-detail-grid b,.transaction-provider-message p{color:#183247!important}
+.confirm-dialog-copy p{color:#526b7b!important}
+.cs-inbox,.cs-chat,.cs-ticket{background:#fff!important;color:#183247!important;border-color:#d8e5e9!important}
+.cs-inbox-head,.cs-chat-head,.cs-ticket-top{color:#183247!important}
+.cs-messages{color:#183247}
+.cs-compose input,.cs-compose textarea{background:#fff!important;color:#183247!important}
+.cs-whatsapp-preview{background:#f0f7f3!important;color:#183247!important}
+.cs-whatsapp-preview *{color:inherit}
+.secure,.brand-mark,.sidebar-symbol{color:#fff}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:3px solid rgba(23,162,184,.32)!important;outline-offset:2px;
+}
+/* Audit Log is intentionally dark, so white text is correct only on this dark surface. */
+.table-wrap.audit-history,.table-wrap.audit-history table,
+.table-wrap.audit-history table tbody tr td{background:#111827!important}
+.table-wrap.audit-history table thead tr th,
+.table-wrap.audit-history table tbody tr td,
+.table-wrap.audit-history table tbody tr td *{color:#fff!important;opacity:1!important}
+.table-wrap.audit-history table tbody tr:hover td{background:#1e293b!important}
+@media(prefers-reduced-motion:no-preference){
+  button,.nav-item,.nav-parent,.panel,.stat{transition:background-color .16s ease,color .16s ease,border-color .16s ease}
+}
