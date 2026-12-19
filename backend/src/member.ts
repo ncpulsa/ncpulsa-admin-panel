@@ -1128,7 +1128,7 @@ routes.post('/deposits', async c => {
   const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
 
   // Expire this member's old pending deposits before enforcing the one-active-deposit rule.
-  await c.env.DB.prepare("UPDATE deposits SET status='expired',updated_at=?,admin_note=CASE WHEN admin_note IS NULL OR admin_note='' THEN 'Kode deposit kedaluwarsa otomatis setelah 24 jam.' ELSE admin_note || ' | Kode deposit kedaluwarsa otomatis setelah 24 jam.' END WHERE user_id=? AND status='pending' AND julianday(COALESCE(expires_at,datetime(created_at,'+24 hours')))<=julianday(?)")
+  await c.env.DB.prepare("UPDATE deposits SET status='expired',updated_at=?,admin_note=CASE WHEN admin_note IS NULL OR admin_note='' THEN 'Kode deposit kedaluwarsa otomatis setelah 24 jam.' ELSE admin_note || ' | Kode deposit kedaluwarsa otomatis setelah 24 jam.' END WHERE user_id=? AND status='pending' AND julianday(COALESCE(expires_at,datetime(created_at,\'+24 hours\')))<=julianday(?)")
     .bind(createdAt, member.id, createdAt).run();
 
   for (let attempt = 0; attempt < 20; attempt++) {
