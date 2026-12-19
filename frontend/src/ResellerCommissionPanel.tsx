@@ -3,7 +3,7 @@ import { Activity, Pencil, RefreshCw, Save, Users, Wallet } from 'lucide-react';
 
 type Props = { request: (path: string, options?: RequestInit) => Promise<any>; view?: 'resellers' | 'history' | 'exchange' };
 type Row = Record<string, any>;
-const rupiah = (value: any) => 'Rp ' + Number(value || 0).toLocaleString('id-ID');
+const rupiah = (value: any) => 'Rp ' + Number(value || 0).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',timeZone:'Asia/Jakarta'});
 
 export default function ResellerCommissionPanel({ request, view = 'resellers' }: Props) {
   const [data, setData] = useState<any>(null);
