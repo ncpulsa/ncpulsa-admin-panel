@@ -1435,3 +1435,83 @@ button,a.mini-action,button.primary,button.secondary,.heading-actions>button,.pr
 .product-modal .product-modal-actions{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-end!important;gap:10px!important;width:100%;}
 .product-modal .product-modal-actions>button{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important;height:44px!important;min-height:44px!important;white-space:nowrap!important;}
 @media(max-width:560px){.product-modal .product-modal-actions{flex-direction:row!important;gap:8px!important;}.product-modal .product-modal-actions>button{flex:1 1 0!important;width:0!important;padding-inline:8px!important;font-size:12px!important;}}
+
+
+/* Keep action controls inside their cells and preserve complete button labels. */
+.table-wrap td:has(.mini-action, .icon-action, button.primary, button.secondary, a.mini-action) {
+  min-width: 156px;
+  white-space: normal !important;
+  vertical-align: middle;
+}
+.table-wrap td:has(.mini-action, .icon-action, button.primary, button.secondary, a.mini-action) > .heading-actions,
+.table-wrap td:has(.mini-action, .icon-action, button.primary, button.secondary, a.mini-action) > div:has(> button, > a) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.table-wrap td:has(.mini-action, .icon-action, button.primary, button.secondary, a.mini-action) > button,
+.table-wrap td:has(.mini-action, .icon-action, button.primary, button.secondary, a.mini-action) > a,
+.table-wrap td:has(.mini-action, .icon-action, button.primary, button.secondary, a.mini-action) .mini-action {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 7px 10px;
+  line-height: 1.2;
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+  overflow-wrap: normal !important;
+  text-align: center;
+}
+.table-wrap td:has(.icon-action) .icon-action {
+  flex: 0 0 36px;
+  width: 36px;
+  min-width: 36px;
+  max-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+.confirm-dialog-actions,
+.category-modal-actions,
+.product-modal-actions,
+.modal-actions,
+.dialog-actions,
+.confirm-backdrop .heading-actions {
+  width: 100%;
+  min-width: 0;
+}
+.confirm-dialog-actions > button,
+.category-modal-actions > button,
+.product-modal-actions > button,
+.modal-actions > button,
+.dialog-actions > button,
+.confirm-backdrop .heading-actions > button {
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  padding-inline: 8px !important;
+  white-space: nowrap !important;
+}
+@media (max-width: 520px) {
+  .table-wrap td:has(.mini-action, .icon-action, button.primary, button.secondary, a.mini-action) {
+    min-width: 164px;
+  }
+  .table-wrap td:has(.mini-action, .icon-action, button.primary, button.secondary, a.mini-action) > .heading-actions,
+  .table-wrap td:has(.mini-action, .icon-action, button.primary, button.secondary, a.mini-action) > div:has(> button, > a) {
+    gap: 5px;
+  }
+  .table-wrap td:has(.mini-action, .icon-action, button.primary, button.secondary, a.mini-action) .mini-action {
+    padding: 7px 8px;
+    font-size: 10px;
+  }
+}

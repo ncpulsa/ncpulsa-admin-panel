@@ -256,6 +256,14 @@ routes.post('/transaction-pin/verify', async c => {
   }
 });
 
+function duplicateMemberIdentifierMessage(error: unknown): string {
+  const detail = error instanceof Error ? error.message : String(error);
+  if (detail.includes('DUPLICATE_USERNAME') || detail.includes('users.username')) return 'Username sudah digunakan. Silakan pilih username lain.';
+  if (detail.includes('DUPLICATE_EMAIL') || detail.includes('users.email')) return 'Email sudah terdaftar pada akun lain. Gunakan email berbeda.';
+  if (detail.includes('DUPLICATE_PHONE')) return 'Nomor HP sudah terdaftar pada akun lain. Gunakan nomor berbeda.';
+  return 'Username, nomor HP, atau email sudah terdaftar. Periksa kembali data akun Anda.';
+}
+
 routes.post('/auth/register', async c => {
   const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
   const username = String(body.username || '').trim();
@@ -291,8 +299,8 @@ routes.post('/auth/register', async c => {
       c.env.DB.prepare('INSERT INTO users(id,username,email,phone,name,password_hash,level,status,upline_id,created_at,updated_at) VALUES(?,?,?,?,?,?,"user","active",?,?,?)').bind(id, username, email || null, phone, name, await hashPassword(password), uplineId, now, now),
       c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) VALUES(?,?,0,?)').bind(walletId, id, now)
     ]);
-  } catch {
-    return c.json({ error: 'Username, nomor HP, atau email sudah terdaftar.' }, 409);
+  } catch (error) {
+    return c.json({ error: duplicateMemberIdentifierMessage(error) }, 409);
   }
   const token = await createSession(c.env, id, 'member');
   return c.json({ token, member: { id, username, name, phone, email: email || null, level: 'user' } }, 201);

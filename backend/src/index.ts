@@ -306,6 +306,12 @@ app.post('/api/users/demo-account',async c=>{
  await audit(c,'user.demo_account_created','user',id,{username,email,phone,wallet_balance:0,account_type:'read_only_demo'});
  return c.json({ok:true,created:true,username,email,phone,name,level:'user',wallet_balance:0,message:'Akun demo permanen berhasil dibuat. Akun hanya dapat melihat fitur dan tidak dapat bertransaksi.'},201);
 });
+function duplicateMemberUpdateMessage(error: unknown): string {
+ const detail = error instanceof Error ? error.message : String(error);
+ if (detail.includes('DUPLICATE_EMAIL') || detail.includes('users.email')) return 'Email sudah digunakan oleh member lain. Gunakan email berbeda.';
+ if (detail.includes('DUPLICATE_PHONE')) return 'Nomor HP sudah digunakan oleh member lain. Gunakan nomor berbeda.';
+ return 'Nomor HP atau email sudah digunakan member lain. Periksa kembali data member.';
+}
 app.patch('/api/users/:id',async c=>{
  const id=c.req.param('id'),b=await c.req.json<any>(),allowed=['name','email','phone','level','status'],sets=allowed.filter(k=>b[k]!==undefined);
  if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);
@@ -318,7 +324,7 @@ app.patch('/api/users/:id',async c=>{
  const exists=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first();
  if(!exists)return c.json({error:'Member tidak ditemukan'},404);
  try{await c.env.DB.prepare(`UPDATE users SET ${sets.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...sets.map(k=>k==='name'?String(b[k]).trim():k==='email'?(b[k]||null):b[k]),new Date().toISOString(),id).run();}
- catch{return c.json({error:'Username, nomor HP, atau email sudah digunakan member lain.'},409);}
+ catch(error){return c.json({error:duplicateMemberUpdateMessage(error)},409);}
  await audit(c,'user.update','user',id,{fields:sets});return c.json({ok:true});
 });
 app.post('/api/users/:id/password',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),password=String(b.password||'');if(password.length<8||password.length>128)return c.json({error:'Password baru minimal 8 dan maksimal 128 karakter'},400);const exists=await c.env.DB.prepare('SELECT id FROM users WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Member tidak ditemukan'},404);const hash=await hashPassword(password);await c.env.DB.prepare('UPDATE users SET password_hash=?,updated_at=? WHERE id=?').bind(hash,new Date().toISOString(),id).run();await audit(c,'user.password_reset','user',id);return c.json({ok:true});});
