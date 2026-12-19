@@ -381,9 +381,13 @@ routes.post('/auth/login/request-otp', async c => {
   const body=await c.req.json().catch(()=>({})) as Record<string,unknown>;
   const who=String(body.username||'').trim(), password=String(body.password||''), channel=String(body.channel||'email').toLowerCase();
   if(!who||!password) return c.json({error:'Username/nomor HP/email dan password wajib diisi.'},400);
+  const ip=c.req.header('CF-Connecting-IP')||'unknown',since=new Date(Date.now()-15*60*1000).toISOString();
+  const attempts=await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>? AND success=0').bind('member-auth-otp:'+ip,since).first<any>();
+  if(Number(attempts?.n||0)>=8)return c.json({error:'Terlalu banyak percobaan. Coba lagi 15 menit.'},429);
   const row=await c.env.DB.prepare('SELECT id,username,name,phone,email,level,status,password_hash,is_demo FROM users WHERE username=? OR phone=? OR email=? COLLATE NOCASE')
     .bind(who,who,who.toLowerCase()).first<any>();
   const valid=!!row&&row.status==='active'&&!!row.password_hash&&await verifyPassword(password,row.password_hash);
+  await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,?,?)').bind('member-auth-otp:'+ip,valid?1:0,new Date().toISOString()).run();
   if(!valid) return c.json({error:'Akun atau password salah.'},401);
   const member=row as Member;
   const channels=await memberOtpChannels(c.env,member);
