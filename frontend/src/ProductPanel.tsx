@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ConfirmDialog from './ConfirmDialog';
+import { RefreshCw } from 'lucide-react';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
 async function request(path: string, options: RequestInit = {}) {
@@ -228,7 +229,7 @@ export default function ProductPanel() {
       <div><h3>Database Produk · Production</h3><p className="muted tiny">Data langsung dari Cloudflare D1, bukan daftar contoh atau mode testing.</p></div>
       <div className="heading-actions">
         <a className="mini-action" href="/katalog" target="_blank" rel="noreferrer">Lihat Katalog Publik</a>
-        <button className="mini-action" disabled={loading || syncing} onClick={refresh}>Muat ulang</button>
+        <button className="refresh-icon-button" type="button" disabled={loading || syncing} onClick={refresh} title="Muat ulang produk" aria-label="Muat ulang produk"><RefreshCw size={17} className={loading ? 'refresh-icon-spinning' : ''}/></button>
         <button className="primary" disabled={loading || syncing} onClick={syncCatalog}>{syncing ? 'Mengimpor…' : 'Impor Katalog Production'}</button>
       </div>
     </div>
