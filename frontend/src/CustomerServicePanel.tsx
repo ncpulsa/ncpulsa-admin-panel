@@ -1,8 +1,16 @@
-import {useCallback,useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {ArrowLeft,Search,Send,CheckCheck,MessageCircle} from 'lucide-react';
 
 type Ticket={id:string;user_id:string;subject:string;status:string;created_at:string;updated_at:string;username:string;name:string;phone:string|null;email:string|null;last_message?:string;last_message_at?:string};
 type Message={id:string;sender_type:string;sender_id:string;message:string;created_at:string};
 type Props={request:(path:string,opts?:RequestInit)=>Promise<any>};
+
+function formatTime(value?:string){
+ if(!value)return '';
+ const date=new Date(value);
+ return Number.isNaN(date.getTime())?'':date.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+}
+function initials(value:string){return (value||'M').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();}
 
 export default function CustomerServicePanel({request}:Props){
  const [tickets,setTickets]=useState<Ticket[]>([]);
@@ -12,24 +20,92 @@ export default function CustomerServicePanel({request}:Props){
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [filter,setFilter]=useState('all');
+ const [search,setSearch]=useState('');
+ const [mobileChatOpen,setMobileChatOpen]=useState(false);
  const [ticketPage,setTicketPage]=useState(1);
- const ticketPageSize=10,totalTicketPages=Math.max(1,Math.ceil(tickets.length/ticketPageSize)),visibleTickets=tickets.slice((ticketPage-1)*ticketPageSize,ticketPage*ticketPageSize);
- useEffect(()=>{setTicketPage(current=>Math.min(current,totalTicketPages));},[totalTicketPages]);
- const loadTickets=useCallback(async()=>{try{const q=filter==='all'?'':'?status='+encodeURIComponent(filter);const data=await request('/api/support/tickets'+q);setTickets(data.items||[]);setSelected(current=>current?(data.items||[]).find((x:Ticket)=>x.id===current.id)||current:((data.items||[])[0]||null));}catch(e:any){setError(e.message||'Gagal memuat percakapan');}},[request,filter]);
- const loadMessages=useCallback(async(id:string)=>{try{const data=await request('/api/support/tickets/'+encodeURIComponent(id)+'/messages');setMessages(data.items||[]);}catch(e:any){setError(e.message||'Gagal memuat pesan');}},[request]);
- useEffect(()=>{setTicketPage(1);},[filter]);
- useEffect(()=>{loadTickets();const timer=window.setInterval(loadTickets,10000);return()=>window.clearInterval(timer);},[loadTickets]);
+ const messagesRef=useRef<HTMLDivElement|null>(null);
+ const shouldStickToBottom=useRef(true);
+ const ticketPageSize=10;
+ const filteredTickets=tickets.filter(t=>[t.name,t.username,t.subject,t.last_message].some(v=>(v||'').toLowerCase().includes(search.toLowerCase())));
+ const totalTicketPages=Math.max(1,Math.ceil(filteredTickets.length/ticketPageSize));
+ const visibleTickets=filteredTickets.slice((ticketPage-1)*ticketPageSize,ticketPage*ticketPageSize);
 
- useEffect(()=>{if(!selected){setMessages([]);return;}loadMessages(selected.id);const timer=window.setInterval(()=>loadMessages(selected.id),5000);return()=>window.clearInterval(timer);},[selected?.id,loadMessages]);
- async function send(){const message=draft.trim();if(!selected||!message||busy)return;setBusy(true);setError('');try{await request('/api/support/tickets/'+encodeURIComponent(selected.id)+'/reply',{method:'POST',body:JSON.stringify({message})});setDraft('');await loadMessages(selected.id);await loadTickets();}catch(e:any){setError(e.message||'Pesan gagal dikirim');}finally{setBusy(false);}}
- return <><div className="cs-layout">
-  <section className="cs-inbox"><div className="cs-inbox-head"><h3>Inbox percakapan</h3><select aria-label="Filter status" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Semua</option><option value="new">Baru</option><option value="processing">Diproses</option><option value="resolved">Selesai</option><option value="closed">Ditutup</option></select></div>
-   {error&&<div className="alert error">{error}</div>}
-   <div className="cs-ticket-list">{tickets.length?visibleTickets.map(t=><button key={t.id} className={'cs-ticket '+(selected?.id===t.id?'active':'')} onClick={()=>setSelected(t)}><div className="cs-ticket-top"><b>{t.name||t.username}</b><span className={'cs-status '+t.status}>{t.status}</span></div><small>@{t.username} · {new Date(t.updated_at).toLocaleString('id-ID')}</small><p><b>{t.subject}</b> — {t.last_message||'Belum ada pesan'}</p></button>):<div className="cs-empty">Belum ada percakapan masuk.</div>}{tickets.length>ticketPageSize&&<div className="pagination"><span className="muted tiny">{(ticketPage-1)*ticketPageSize+1}–{Math.min(ticketPage*ticketPageSize,tickets.length)} dari {tickets.length} percakapan</span><div className="heading-actions"><button className="mini-action" disabled={ticketPage<=1} onClick={()=>setTicketPage(p=>Math.max(1,p-1))}>Sebelumnya</button><span className="muted tiny">{ticketPage}/{totalTicketPages}</span><button className="mini-action" disabled={ticketPage>=totalTicketPages} onClick={()=>setTicketPage(p=>Math.min(totalTicketPages,p+1))}>Berikutnya</button></div></div>}</div>
+ useEffect(()=>{setTicketPage(current=>Math.min(current,totalTicketPages));},[totalTicketPages]);
+ const loadTickets=useCallback(async()=>{
+  try{
+   const q=filter==='all'?'':'?status='+encodeURIComponent(filter);
+   const data=await request('/api/support/tickets'+q);
+   setTickets(data.items||[]);
+   setSelected(current=>current?(data.items||[]).find((x:Ticket)=>x.id===current.id)||current:((data.items||[])[0]||null));
+  }catch(e:any){setError(e.message||'Gagal memuat percakapan');}
+ },[request,filter]);
+ const loadMessages=useCallback(async(id:string)=>{
+  try{
+   const data=await request('/api/support/tickets/'+encodeURIComponent(id)+'/messages');
+   setMessages(data.items||[]);
+  }catch(e:any){setError(e.message||'Gagal memuat pesan');}
+ },[request]);
+ useEffect(()=>{setTicketPage(1);},[filter,search]);
+ useEffect(()=>{loadTickets();const timer=window.setInterval(loadTickets,10000);return()=>window.clearInterval(timer);},[loadTickets]);
+ useEffect(()=>{
+  if(!selected){setMessages([]);return;}
+  shouldStickToBottom.current=true;
+  loadMessages(selected.id);
+  const timer=window.setInterval(()=>loadMessages(selected.id),5000);
+  return()=>window.clearInterval(timer);
+ },[selected?.id,loadMessages]);
+ useEffect(()=>{
+  const el=messagesRef.current;
+  if(el&&shouldStickToBottom.current)el.scrollTop=el.scrollHeight;
+ },[messages,selected?.id]);
+ async function send(){
+  const message=draft.trim();
+  if(!selected||!message||busy)return;
+  setBusy(true);setError('');
+  try{
+   shouldStickToBottom.current=true;
+   await request('/api/support/tickets/'+encodeURIComponent(selected.id)+'/reply',{method:'POST',body:JSON.stringify({message})});
+   setDraft('');
+   await loadMessages(selected.id);
+   await loadTickets();
+  }catch(e:any){setError(e.message||'Pesan gagal dikirim');}
+  finally{setBusy(false);}
+ }
+ function chooseTicket(ticket:Ticket){setSelected(ticket);setMobileChatOpen(true);setError('');}
+ return <div className={'cs-layout '+(mobileChatOpen?'mobile-chat-open':'')}>
+  <section className="cs-inbox" aria-label="Daftar percakapan">
+   <div className="cs-inbox-head">
+    <div className="cs-inbox-title"><div><h3>Pesan</h3><small>{filteredTickets.length} percakapan</small></div><span className="cs-inbox-mark"><MessageCircle size={19}/></span></div>
+    <label className="cs-search"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari percakapan..." aria-label="Cari percakapan"/></label>
+    <select aria-label="Filter status percakapan" value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Semua percakapan</option><option value="new">Baru</option><option value="processing">Diproses</option><option value="resolved">Selesai</option><option value="closed">Ditutup</option></select>
+   </div>
+   {error&&!mobileChatOpen&&<div className="cs-inline-error">{error}</div>}
+   <div className="cs-ticket-list">
+    {visibleTickets.length?visibleTickets.map(t=><button key={t.id} className={'cs-ticket '+(selected?.id===t.id?'active':'')} onClick={()=>chooseTicket(t)}>
+     <span className="cs-ticket-avatar">{initials(t.name||t.username)}</span>
+     <span className="cs-ticket-copy"><span className="cs-ticket-top"><b>{t.name||t.username}</b><time>{formatTime(t.last_message_at||t.updated_at)}</time></span><span className="cs-ticket-preview"><b>{t.subject}</b><span>{t.last_message||'Belum ada pesan'}</span></span><span className={'cs-status '+t.status}>{t.status==='new'?'Baru':t.status==='processing'?'Diproses':t.status==='resolved'?'Selesai':t.status==='closed'?'Ditutup':t.status}</span></span>
+    </button>):<div className="cs-empty">Belum ada percakapan yang cocok.</div>}
+   </div>
+   {filteredTickets.length>ticketPageSize&&<div className="cs-inbox-pagination"><span>{(ticketPage-1)*ticketPageSize+1}–{Math.min(ticketPage*ticketPageSize,filteredTickets.length)} dari {filteredTickets.length}</span><div><button disabled={ticketPage<=1} onClick={()=>setTicketPage(p=>Math.max(1,p-1))}>‹</button><b>{ticketPage}/{totalTicketPages}</b><button disabled={ticketPage>=totalTicketPages} onClick={()=>setTicketPage(p=>Math.min(totalTicketPages,p+1))}>›</button></div></div>}
   </section>
-  <section className="cs-chat">{selected?<><div className="cs-chat-head"><div><h3>{selected.subject}</h3><div className="cs-chat-meta">{selected.name} (@{selected.username}) · {selected.phone||'Tanpa nomor HP'} · {selected.email||'Tanpa email'}</div></div><span className={'cs-status '+selected.status}>{selected.status}</span></div>
-   <div className="cs-messages">{messages.map(m=><div key={m.id} className={'cs-message '+(m.sender_type==='admin'?'admin':'member')}>{m.message}<small>{m.sender_type==='admin'?'Admin':m.sender_type==='ai'?'NcPulsa AI':'Member'} · {new Date(m.created_at).toLocaleString('id-ID')}</small></div>)}</div>
-   <div className="cs-compose"><textarea value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Tulis balasan untuk member…" maxLength={5000} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}}}/><button className="primary" disabled={!draft.trim()||busy} onClick={send}>{busy?'Mengirim…':'Kirim balasan'}</button></div>
-  </>:<div className="cs-empty">Pilih percakapan dari inbox untuk melihat pesan.</div>}</section>
- </div></>;
+  <section className="cs-chat" aria-label="Ruang percakapan">
+   {selected?<><header className="cs-chat-head">
+    <button className="cs-mobile-back" aria-label="Kembali ke daftar chat" onClick={()=>setMobileChatOpen(false)}><ArrowLeft size={21}/></button>
+    <span className="cs-chat-avatar">{initials(selected.name||selected.username)}</span>
+    <div className="cs-chat-person"><b>{selected.name||selected.username}</b><small>@{selected.username} · {selected.phone||'Tanpa nomor HP'}</small></div>
+    <span className={'cs-status '+selected.status}>{selected.status==='new'?'Baru':selected.status==='processing'?'Diproses':selected.status==='resolved'?'Selesai':selected.status==='closed'?'Ditutup':selected.status}</span>
+   </header>
+   <div className="cs-chat-topic">{selected.subject}</div>
+   {error&&mobileChatOpen&&<div className="cs-inline-error">{error}</div>}
+   <div className="cs-messages" ref={messagesRef} onScroll={e=>{const el=e.currentTarget;shouldStickToBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<90;}}>
+    {messages.length?messages.map(m=><div key={m.id} className={'cs-message '+(m.sender_type==='admin'?'admin':'member')}><div className="cs-message-text">{m.message}</div><small>{m.sender_type==='admin'?'Admin':m.sender_type==='ai'?'NcPulsa AI':'Member'} · {formatTime(m.created_at)} {m.sender_type==='admin'&&<CheckCheck size={13}/>}</small></div>):<div className="cs-empty">Belum ada pesan pada percakapan ini.</div>}
+   </div>
+   <form className="cs-compose" onSubmit={e=>{e.preventDefault();send();}}>
+    <textarea value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Ketik pesan..." aria-label="Tulis balasan" maxLength={5000} rows={1} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}}}/>
+    <button className="cs-send-button" type="submit" disabled={!draft.trim()||busy} aria-label={busy?'Mengirim pesan':'Kirim pesan'} title="Kirim pesan"><Send size={19}/></button>
+   </form>
+   <div className="cs-compose-hint">Enter untuk mengirim · Shift + Enter untuk baris baru</div>
+   </>:<div className="cs-no-selection"><MessageCircle size={42}/><b>Pilih percakapan</b><span>Pilih pesan dari daftar untuk mulai membalas.</span></div>}
+  </section>
+ </div>;
 }
