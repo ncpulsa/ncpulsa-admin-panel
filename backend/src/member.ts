@@ -267,7 +267,7 @@ routes.post('/transaction-pin/set', async c => {
   if(diff!==0) { await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET attempts=attempts+1,used_at=CASE WHEN attempts+1>=5 THEN ? ELSE used_at END WHERE id=? AND user_id=? AND used_at IS NULL AND attempts<5').bind(now,row.id,member.id).run(); return c.json({error:'Kode OTP salah atau kedaluwarsa.'},400); }
   let pinHash:string; try { pinHash=await makeTransactionPinHash(member.id,pin,c.env.SESSION_SECRET); } catch(error) { return c.json({error:error instanceof Error?error.message:'PIN belum dapat disimpan.'},503); }
   const result=await c.env.DB.batch([
-    c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE id=? AND user_id=? AND purpose IN ('setup','reset') AND code_hash=? AND used_at IS NULL AND expires_at>? AND attempts<5').bind(now,row.id,member.id,supplied,now),
+    c.env.DB.prepare("UPDATE member_transaction_pin_otps SET used_at=? WHERE id=? AND user_id=? AND purpose IN ('setup','reset') AND code_hash=? AND used_at IS NULL AND expires_at>? AND attempts<5").bind(now,row.id,member.id,supplied,now),
     c.env.DB.prepare('INSERT INTO member_transaction_security(user_id,pin_hash,pin_enabled,failed_attempts,locked_until,updated_at) SELECT ?,?,0,0,NULL,? WHERE changes()=1 ON CONFLICT(user_id) DO UPDATE SET pin_hash=excluded.pin_hash,pin_enabled=0,failed_attempts=0,locked_until=NULL,updated_at=excluded.updated_at').bind(member.id,pinHash,now)
   ]);
   if(Number(result[0]?.meta?.changes||0)!==1||Number(result[1]?.meta?.changes||0)!==1) return c.json({error:'Kode OTP sudah digunakan atau kedaluwarsa. Minta kode baru.'},409);
