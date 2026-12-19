@@ -93,7 +93,7 @@ export default function ProductPanel() {
   const pageProducts = visible.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const rangeStart = visible.length ? (currentPage - 1) * pageSize + 1 : 0;
   const rangeEnd = Math.min(currentPage * pageSize, visible.length);
-  useEffect(() => { setCurrentPage(1); }, [query, statusFilter, typeFilter, categoryFilter]);
+  useEffect(() => { setCurrentPage(1); }, [query, statusFilter, availabilityFilter, typeFilter, categoryFilter]);
   useEffect(() => { if (currentPage > pageCount) setCurrentPage(pageCount); }, [currentPage, pageCount]);
   const activeCount = products.filter(p => p.status === 'active').length;
   const healthCount = (status: string) => products.filter(p => (p.availability_status || 'tidak_diketahui') === status).length;
