@@ -167,25 +167,78 @@ routes.get('/transaction-pin/status', async c => {
   const row=await c.env.DB.prepare('SELECT pin_hash,pin_enabled,locked_until FROM member_transaction_security WHERE user_id=?').bind(member.id).first<any>();
   return c.json({configured:Boolean(row?.pin_hash),enabled:Number(row?.pin_enabled||0)===1,locked_until:row?.locked_until&&row.locked_until>new Date().toISOString()?row.locked_until:null});
 });
+async function memberOtpChannels(env: Env, member: Member): Promise<{ whatsapp: boolean; email: boolean }> {
+  const email = String(member.email || '').trim();
+  const hasEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email);
+  let hasPhone = false;
+  try { normalizeIndonesianMobilePhone(member.phone || ''); hasPhone = true; } catch { hasPhone = false; }
+  let providerEnabled = false;
+  try {
+    const row = await env.DB.prepare('SELECT COUNT(*) AS total FROM whatsapp_otp_providers WHERE enabled=1').first<{total:number}>();
+    providerEnabled = Number(row?.total || 0) > 0;
+  } catch { providerEnabled = false; }
+  return { whatsapp: providerEnabled && hasPhone, email: hasEmail };
+}
+
+routes.get('/transaction-pin/otp-options', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const channels = await memberOtpChannels(c.env, member);
+  c.header('Cache-Control', 'no-store, max-age=0');
+  return c.json({ whatsapp_enabled: channels.whatsapp, email_enabled: channels.email });
+});
+
 routes.post('/transaction-pin/request-otp', async c => {
-  const member=await memberAuth(c); if(!member) return c.json({error:'Autentikasi member diperlukan.'},401);
-  const email=String(member.email||'').trim().toLowerCase(), phone=String(member.phone||'').trim(); const hasEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email); if(!phone&&!hasEmail) return c.json({error:'Nomor WhatsApp atau email akun belum tersedia.'},400);
-  const now=new Date(), nowIso=now.toISOString(), since=new Date(now.getTime()-60*60*1000).toISOString(), rateKey='transaction-pin-otp:'+member.id;
-  const attempts=await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>?').bind(rateKey,since).first<any>();
-  if(Number(attempts?.n||0)>=5) return c.json({error:'Terlalu banyak permintaan OTP. Coba lagi satu jam.'},429);
-  await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,0,?)').bind(rateKey,nowIso).run();
-  const security=await c.env.DB.prepare('SELECT pin_hash FROM member_transaction_security WHERE user_id=?').bind(member.id).first<{pin_hash:string|null}>(), purpose=security?.pin_hash?'reset':'setup';
-  const otp=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0'), id=crypto.randomUUID(), expires=new Date(now.getTime()+10*60*1000).toISOString();
-  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id+':'+otp+':'+c.env.SESSION_SECRET)), codeHash=pinHex(new Uint8Array(digest));
-  await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE user_id=? AND used_at IS NULL').bind(nowIso,member.id).run();
-  await c.env.DB.prepare('INSERT INTO member_transaction_pin_otps(id,user_id,purpose,code_hash,expires_at,attempts,used_at,created_at) VALUES(?,?,?,?,?,0,NULL,?)').bind(id,member.id,purpose,codeHash,expires,nowIso).run();
-  let deliveredBy='';
-  let whatsappDeliveryUncertain=false;
-  if(phone){ try { await sendWhatsAppOtp(c.env,phone,otp,purpose==='reset'?'reset PIN transaksi':'pengaturan PIN transaksi'); deliveredBy='WhatsApp'; } catch(error) { const reason=error instanceof Error?error.message:String(error); console.error('TRANSACTION_PIN_OTP_WHATSAPP_FAILED',reason); whatsappDeliveryUncertain=reason==='WHATSAPP_OTP_DELIVERY_UNCERTAIN'; } }
-  // Never send the same challenge through email after an ambiguous WhatsApp outcome.
-  if(!deliveredBy&&!whatsappDeliveryUncertain&&hasEmail){ try { await sendMail(c.env,email,purpose==='reset'?'Kode Reset PIN Transaksi NcPulsa':'Kode Pengaturan PIN Transaksi NcPulsa','Halo '+String(member.name||'Member NcPulsa')+',\n\nKode OTP Anda: '+otp+'\nKode berlaku 10 menit dan hanya dapat digunakan satu kali. Maksimal 5 percobaan.\n\nJika Anda tidak meminta kode ini, abaikan email ini.'); deliveredBy='email'; } catch(error) { console.error('TRANSACTION_PIN_OTP_MAIL_FAILED',error instanceof Error?error.message:String(error)); } }
-  if(!deliveredBy){ await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE id=?').bind(new Date().toISOString(),id).run(); return c.json({error:'OTP belum dapat dikirim melalui WhatsApp maupun email. Silakan hubungi Customer Service.'},503); }
-  return c.json({ok:true,purpose,delivery:deliveredBy,message:'Kode OTP pengaturan PIN telah dikirim melalui '+deliveredBy+'.'});
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const channels = await memberOtpChannels(c.env, member);
+  const requestedChannel = String(body.channel || '').trim().toLowerCase();
+  const channel = requestedChannel || (channels.whatsapp ? 'whatsapp' : 'email');
+  if (!['whatsapp', 'email'].includes(channel)) return c.json({ error: 'Saluran OTP tidak valid.' }, 400);
+  if (channel === 'whatsapp' && !channels.whatsapp) {
+    c.header('Cache-Control', 'no-store, max-age=0');
+    return c.json({ error: 'OTP WhatsApp sedang tidak tersedia. Perbarui pilihan OTP dan gunakan email.' , refresh_channels: true }, 409);
+  }
+  if (channel === 'email' && !channels.email) return c.json({ error: 'Email akun belum tersedia. Perbarui data akun atau hubungi Customer Service.' }, 400);
+
+  const email = String(member.email || '').trim().toLowerCase();
+  const phone = String(member.phone || '').trim();
+  const now = new Date(), nowIso = now.toISOString(), since = new Date(now.getTime() - 60 * 60 * 1000).toISOString(), rateKey = 'transaction-pin-otp:' + member.id;
+  const attempts = await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>?').bind(rateKey, since).first<any>();
+  if (Number(attempts?.n || 0) >= 5) return c.json({ error: 'Terlalu banyak permintaan OTP. Coba lagi satu jam.' }, 429);
+  await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,0,?)').bind(rateKey, nowIso).run();
+  const security = await c.env.DB.prepare('SELECT pin_hash FROM member_transaction_security WHERE user_id=?').bind(member.id).first<{pin_hash:string|null}>(), purpose = security?.pin_hash ? 'reset' : 'setup';
+  const otp = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0'), id = crypto.randomUUID(), expires = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id + ':' + otp + ':' + c.env.SESSION_SECRET)), codeHash = pinHex(new Uint8Array(digest));
+  await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE user_id=? AND used_at IS NULL').bind(nowIso, member.id).run();
+  await c.env.DB.prepare('INSERT INTO member_transaction_pin_otps(id,user_id,purpose,code_hash,expires_at,attempts,used_at,created_at) VALUES(?,?,?,?,?,0,NULL,?)').bind(id, member.id, purpose, codeHash, expires, nowIso).run();
+
+  let deliveredBy = '';
+  let whatsappDeliveryUncertain = false;
+  if (channel === 'whatsapp') {
+    try {
+      await sendWhatsAppOtp(c.env, phone, otp, purpose === 'reset' ? 'reset PIN transaksi' : 'pengaturan PIN transaksi');
+      deliveredBy = 'WhatsApp';
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      console.error('TRANSACTION_PIN_OTP_WHATSAPP_FAILED', reason);
+      whatsappDeliveryUncertain = reason === 'WHATSAPP_OTP_DELIVERY_UNCERTAIN';
+    }
+  }
+  // Email fallback is permitted only after every WhatsApp provider definitively rejected delivery.
+  if (!deliveredBy && !whatsappDeliveryUncertain && channels.email) {
+    try {
+      await sendMail(c.env, email, purpose === 'reset' ? 'Kode Reset PIN Transaksi NcPulsa' : 'Kode Pengaturan PIN Transaksi NcPulsa',
+        'Halo ' + String(member.name || 'Member NcPulsa') + ',\\n\\nKode OTP Anda: ' + otp + '\\nKode berlaku 10 menit dan hanya dapat digunakan satu kali. Maksimal 5 percobaan.\\n\\nJika Anda tidak meminta kode ini, abaikan email ini.');
+      deliveredBy = 'email';
+    } catch (error) { console.error('TRANSACTION_PIN_OTP_MAIL_FAILED', error instanceof Error ? error.message : String(error)); }
+  }
+  if (!deliveredBy) {
+    await c.env.DB.prepare('UPDATE member_transaction_pin_otps SET used_at=? WHERE id=?').bind(new Date().toISOString(), id).run();
+    return c.json({ error: 'OTP belum dapat dikirim melalui saluran yang tersedia. Silakan hubungi Customer Service.' }, 503);
+  }
+  return c.json({ ok: true, purpose, delivery: deliveredBy, message: 'Kode OTP pengaturan PIN telah dikirim melalui ' + deliveredBy + '.' });
 });
 routes.post('/transaction-pin/set', async c => {
   const member=await memberAuth(c); if(!member) return c.json({error:'Autentikasi member diperlukan.'},401);
