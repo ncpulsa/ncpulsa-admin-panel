@@ -919,7 +919,11 @@ private fun AuthScreen(
                                             authOtpCode = ""
                                             authOtpMessage = challenge.optString("message", "Kode OTP telah dikirim.")
                                         } catch (e: Exception) {
-                                            googleError = e.message ?: "Gagal mengirim kode OTP Google."
+                                            val message = e.message ?: "Gagal mengirim kode OTP Google."
+                                            if (message.contains("belum terdaftar", ignoreCase = true)) {
+                                                showUnregisteredAccount = true
+                                                googleError = ""
+                                            } else googleError = message
                                         } finally { authOtpBusy = false }
                                     }
                                 } else googleError = "Token autentikasi Firebase kosong."
