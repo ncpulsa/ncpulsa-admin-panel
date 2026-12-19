@@ -62,7 +62,7 @@ describe('WhatsApp generic provider query template', () => {
       'phone={{phone}}&otp={{otp}}&message={{message}}',
       { phone: '628123456789', otp: '654321', message: 'Pesan', token: 'api-key' }
     );
-    expect(rendered).not.toMatch(/\\{\\{(?:phone|otp|message)\\}\\}/);
+    expect(rendered).not.toMatch(/\{\{(?:phone|otp|message)\}\}/);
   });
 });
 
