@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import ConfirmDialog from './ConfirmDialog';
 
 type Props = { kind: 'categories' | 'members'; request: (path: string, options?: RequestInit) => Promise<any>; isSuperAdmin?: boolean };
@@ -187,7 +188,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
   return <div className="panel">
     <div className="panel-head">
       <div><h3>{isCategory ? 'Manajemen Kategori' : 'Manajemen Member'}</h3><p className="muted tiny">{isCategory ? 'Edit kategori dan atur ketersediaannya untuk seluruh member. Kontrol status hanya tersedia untuk Super Admin.' : 'Kelola profil, status akun, password, serta PIN transaksi member. Reset PIN dan buka kunci hanya tersedia untuk Super Admin.'}</p></div>
-      <button className="refresh-icon-button" type="button" onClick={refresh} disabled={loading} title="Muat ulang data manajemen" aria-label="Muat ulang data manajemen"><RefreshCw size={17}/></button>
+      <button className="refresh-icon-button" type="button" onClick={refresh} disabled={loading} title={isCategory ? "Muat ulang kategori" : "Muat ulang data member"} aria-label={isCategory ? "Muat ulang kategori" : "Muat ulang data member"}><RefreshCw size={17} className={loading ? "refresh-icon-spinning" : ""}/></button>
     </div>
     <div className="heading-actions" style={{ margin: '12px 0', flexWrap: 'wrap' }}>
       <input placeholder={isCategory ? 'Cari kategori…' : 'Cari username, nama, email, nomor HP…'} value={query} onChange={e => setQuery(e.target.value)} />
@@ -196,10 +197,10 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
     {message && <div className="alert">{message}</div>}
     {loading ? <div className="center">Memuat data…</div> : !visible.length ? <div className="empty">Data tidak ditemukan.</div> :
       <div className="table-wrap"><table><thead><tr>
-        {isCategory && <th>ID Kategori</th>}{isCategory ? <><th>Nama kategori</th><th>Slug</th><th>Ikon</th><th>Urutan</th></> : <><th>Username</th><th>Nama</th><th>Email / HP</th><th>Level</th></>}
+        {isCategory ? <><th>Nama kategori</th><th>Slug</th><th>Ikon</th><th>Urutan</th></> : <><th>Username</th><th>Nama</th><th>Email / HP</th><th>Level</th></>}
         {!isCategory && <><th>Saldo</th><th>PIN Transaksi</th></>}<th>Status</th><th>Aksi</th>
       </tr></thead><tbody>{visible.map((row, index) => <tr key={row.id}>
-        {isCategory && <td><code>{row.id}</code></td>}
+        
         {isCategory ? <><td><b>{row.name}</b></td><td>{row.slug}</td><td>{row.icon || '—'}</td><td>{row.sort_order ?? 0}</td></> :
           <><td><b>{row.username}</b></td><td>{row.name}</td><td>{row.email || row.phone || '—'}</td><td>{row.level}</td><td><b>{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(row.balance || 0))}</b></td></>}
         {!isCategory && <td>
