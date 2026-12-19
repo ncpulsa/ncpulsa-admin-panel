@@ -38,7 +38,78 @@ export async function sendWhatsAppOtp(env: Env, phone: string, otp: string, purp
         endpoint = String(provider.api_url || '');
         method = String(provider.method || 'POST').toUpperCase();
         const parsed = new URL(endpoint);
-        if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.hostname === 'localhost' || parsed.hostname.endsWith('.localhost') || parsed.hostname.endsWith('.local') || /^\d{1,3}(\.\d{1,3}){3}$.test(u.hostname)||!['GET','POST'].includes(method)) throw new Error(); }
+        if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.hostname === 'localhost' || parsed.hostname.endsWith('.localhost') || parsed.hostname.endsWith('.local') || /^\d{1,3}(\.\d{1,3}){3}$/.test(parsed.hostname) || !['GET','POST'].includes(method)) throw new Error('GENERIC_PROVIDER_URL_INVALID');
+        const safeHeaders = config.headers && typeof config.headers === 'object' ? config.headers : {};
+        for (const [key,value] of Object.entries(safeHeaders)) {
+          if (!/^[A-Za-z0-9-]{1,64}$/.test(key) || /^(host|content-length|connection|transfer-encoding)$/i.test(key)) continue;
+          headers[key] = String(value).replaceAll('{{token}}',token).replaceAll('{{phone}}',target).replaceAll('{{otp}}',otp).replaceAll('{{message}}',text);
+        }
+        if (config.auth_header) headers[String(config.auth_header)] = String(config.auth_prefix || '') + token;
+        if (method === 'GET') {
+          const query = String(config.query_template || 'phone={{phone}}&message={{message}}').replaceAll('{{phone}}',encodeURIComponent(target)).replaceAll('{{otp}}',encodeURIComponent(otp)).replaceAll('{{message}}',encodeURIComponent(text));
+          const suffix = query.replace(/^\?/,'');
+          if (suffix) endpoint += (endpoint.includes('?') ? '&' : '?') + suffix;
+        } else {
+          const template = String(config.body_template || '{"phone":"{{phone}}","message":"{{message}}"}');
+          const rendered = template.replaceAll('{{phone}}',JSON.stringify(target).slice(1,-1)).replaceAll('{{otp}}',JSON.stringify(otp).slice(1,-1)).replaceAll('{{message}}',JSON.stringify(text).slice(1,-1)).replaceAll('{{token}}',JSON.stringify(token).slice(1,-1));
+          body = rendered;
+          headers['Content-Type'] = String(config.content_type || 'application/json');
+        }
+      } else continue;
+      let response: Response;
+      try {
+        response = await fetch(endpoint, { method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(12000) });
+      } catch (error) {
+        // Network errors/timeouts are ambiguous: the provider may already have accepted the message.
+        // Stop here to avoid sending the same OTP through another provider.
+        console.error('WHATSAPP_OTP_DELIVERY_UNCERTAIN', provider.provider_name, error instanceof Error ? error.message : 'network_error');
+        throw new Error('WHATSAPP_OTP_DELIVERY_UNCERTAIN');
+      }
+      const data = await response.json().catch(() => ({})) as Record<string, any>;
+      if (!response.ok) {
+        // Only explicit client-side rejection statuses are considered safe for fallback.
+        // 408/409/425/5xx and redirects can have uncertain delivery semantics.
+        if ([400,401,403,404,413,415,422,429].includes(response.status)) {
+          lastError = 'PROVIDER_REJECTED_' + response.status;
+          continue;
+        }
+        console.error('WHATSAPP_OTP_DELIVERY_UNCERTAIN', provider.provider_name, 'HTTP_' + response.status);
+        throw new Error('WHATSAPP_OTP_DELIVERY_UNCERTAIN');
+      }
+      if (data.status === false || data.success === false) {
+        // A 2xx response with a negative body is provider-specific and may still mean accepted/queued.
+        console.error('WHATSAPP_OTP_DELIVERY_UNCERTAIN', provider.provider_name, 'NEGATIVE_2XX_RESPONSE');
+        throw new Error('WHATSAPP_OTP_DELIVERY_UNCERTAIN');
+      }
+      return;
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : 'provider_error';
+      if (lastError === 'WHATSAPP_OTP_DELIVERY_UNCERTAIN') throw error;
+      // Configuration/decryption errors and explicit provider rejection can safely continue.
+    }
+  }
+  console.error('WHATSAPP_OTP_DELIVERY_FAILED', lastError);
+  throw new Error('WHATSAPP_OTP_DELIVERY_FAILED');
+}
+
+adminRoutes.get('/providers', async c => {
+  if (!isSuperAdmin(c)) return c.json({ error: 'Hanya Super Admin.' }, 403);
+  const rows = await c.env.DB.prepare('SELECT id,provider_name,provider_type,api_url,method,enabled,priority,1 AS token_saved FROM whatsapp_otp_providers ORDER BY priority ASC,created_at ASC').all();
+  return c.json({ items: rows.results || [] });
+});
+adminRoutes.post('/providers', async c => {
+  if (!isSuperAdmin(c)) return c.json({ error: 'Hanya Super Admin.' }, 403);
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const type = String(body.provider_type || 'fonnte');
+  const name = String(body.provider_name || (type === 'fonnte' ? 'Fonnte' : 'Provider WhatsApp')).trim().slice(0,60);
+  const token = String(body.token || '');
+  const method = String(body.method || 'POST').toUpperCase();
+  const endpoint = String(body.api_url || (type === 'fonnte' ? FONNTE_URL : '')).trim();
+  if (!token || token.length > 2048) return c.json({ error: 'Token atau API key provider wajib diisi.' }, 400);
+  if (type !== 'fonnte' && type !== 'generic_http') return c.json({error:'Jenis provider tidak didukung.'},400);
+  if (type === 'fonnte' && (endpoint !== FONNTE_URL || method !== 'POST')) return c.json({error:'Konfigurasi Fonnte harus menggunakan endpoint resmi dan POST.'},400);
+  if (type === 'generic_http') {
+    try { const u=new URL(endpoint); if(u.protocol!=='https:'||u.username||u.password||u.hostname==='localhost'||u.hostname.endsWith('.localhost')||u.hostname.endsWith('.local')||/^\d{1,3}(\.\d{1,3}){3}$/.test(u.hostname)||!['GET','POST'].includes(method)) throw new Error(); }
     catch { return c.json({error:'URL wajib HTTPS publik yang valid dan metode GET atau POST.'},400); }
   }
   const id=crypto.randomUUID(),now=new Date().toISOString(),encrypted=await encryptSecret(token,c.env.SESSION_SECRET);
@@ -68,7 +139,7 @@ adminRoutes.patch('/providers/:id', async c => {
   if (current.provider_type === 'generic_http') {
     try {
       const u = new URL(endpoint);
-      if (u.protocol !== 'https:' || u.username || u.password || u.hostname === 'localhost' || u.hostname.endsWith('.localhost') || u.hostname.endsWith('.local') || /^\\d{1,3}(\\.\\d{1,3}){3}$/.test(u.hostname) || !['GET','POST'].includes(method)) throw new Error();
+      if (u.protocol !== 'https:' || u.username || u.password || u.hostname === 'localhost' || u.hostname.endsWith('.localhost') || u.hostname.endsWith('.local') || /^\d{1,3}(\.\d{1,3}){3}$.test(u.hostname) || !['GET','POST'].includes(method)) throw new Error();
     } catch { return c.json({error:'URL wajib HTTPS publik yang valid dan metode GET atau POST.'},400); }
   }
   let config: Record<string, any> = {};
