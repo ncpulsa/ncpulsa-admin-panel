@@ -61,3 +61,5 @@
  .cs-compose-hint{padding:0 12px 7px;font-size:8px}
 }
 @media(max-width:380px){.cs-layout{height:calc(100dvh - 195px)}.cs-ticket{gap:8px;padding:10px}.cs-ticket-avatar{width:35px;height:35px}}
+
+.cs-chat-actions{display:flex;align-items:center;gap:9px;flex:0 0 auto}.cs-close-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 11px;border:1px solid #f0caca;border-radius:9px;background:#fff7f7;color:#b42332;font-size:11px;font-weight:750;white-space:nowrap}.cs-close-button:disabled{opacity:.5;cursor:wait}.cs-close-button:hover:not(:disabled){background:#ffeded}@media(max-width:650px){.cs-chat-actions{gap:6px}.cs-close-button{min-height:32px;padding:0 8px;font-size:10px}.cs-close-button span{display:none}}
