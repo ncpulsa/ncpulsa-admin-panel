@@ -43,7 +43,7 @@ export default function LiveTransactionTestPanel({ request }: Props) {
       <label>Nomor Meter / ID Pelanggan
         <input value={destination} onChange={e => { setDestination(e.target.value.replace(/[^0-9]/g, '').slice(0,30)); setResult(null); }} placeholder="Masukkan ID pelanggan PLN" inputMode="numeric" autoComplete="off"/>
       </label>
-      <div style={{display:'flex',alignItems:'end',gap:8}}><button className="primary" disabled={busy || !code.trim() || !/^[0-9]{5,30}$/.test(destination)} onClick={inquiry}>{busy ? 'Memeriksa…' : 'Cek Nama & Tagihan PLN'}</button><button className="mini-action" disabled={busy} onClick={load}>Muat ulang</button></div>
+      <div style={{display:'flex',alignItems:'end',gap:8}}><button className="primary" disabled={busy || !code.trim() || !/^[0-9]{5,30}$/.test(destination)} onClick={inquiry}>{busy ? 'Memeriksa…' : 'Cek Nama & Tagihan PLN'}</button><button className="refresh-icon-button" type="button" disabled={busy} onClick={load} title="Muat ulang data pengujian transaksi" aria-label="Muat ulang data pengujian transaksi"><RefreshCw size={17}/></button></div>
     </div>
     {error && <div className="alert error">{error}</div>}
     {result && <div className="secret-help" style={{marginTop:18}}>
