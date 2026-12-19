@@ -93,18 +93,18 @@ export default function ResellerCommissionPanel({ request, view = 'resellers' }:
     <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-head"><div><h3>Jaringan referral</h3><p className="muted tiny">Member User, Agen, atau Reseller yang memiliki downline referral.</p></div><span className="pill">{data?.resellers?.length || 0} member</span></div>
       <input style={{ maxWidth: 360, marginBottom: 12 }} placeholder="Cari reseller, username, atau nomor HP…" value={search} onChange={e => setSearch(e.target.value)}/>
-      {loading ? <div className="center">Memuat data…</div> : <Rows resetKey={search} rows={filter(data?.resellers || [])} columns={[['username','Username'],['name','Nama'],['phone','Nomor HP'],['level','Level'],['downline_count','Downline'],['commission_total','Komisi disetujui']]} moneyColumns={['commission_total']}/>}
+      {loading ? <div className="center" role="status" aria-label="Memuat data komisi"><span className="loading-spinner" /></div> : <Rows resetKey={search} rows={filter(data?.resellers || [])} columns={[['username','Username'],['name','Nama'],['phone','Nomor HP'],['level','Level'],['downline_count','Downline'],['commission_total','Komisi disetujui']]} moneyColumns={['commission_total']}/>}
     </div>
     </>}
     {view === 'history' && <div className="panel" style={{ marginTop: 0 }}>
       <div className="panel-head"><div><h3>Riwayat komisi</h3><p className="muted tiny">Komisi yang tercatat dari transaksi sukses.</p></div><span className="pill">{data?.items?.length || 0} data</span></div>
       <input style={{ maxWidth: 360, marginBottom: 12 }} placeholder="Cari penerima, produk, atau referensi transaksi…" value={search} onChange={e => setSearch(e.target.value)}/>
-      {loading ? <div className="center">Memuat data…</div> : <Rows resetKey={search} rows={filter(data?.items || [])} columns={ [['created_at','Tanggal'],['username','Penerima'],['user_level','Level'],['provider_ref','Ref transaksi'],['product_name','Produk'],['amount','Nominal'],['status','Status']] } moneyColumns={['amount']}/>}
+      {loading ? <div className="center" role="status" aria-label="Memuat data komisi"><span className="loading-spinner" /></div> : <Rows resetKey={search} rows={filter(data?.items || [])} columns={ [['created_at','Tanggal'],['username','Penerima'],['user_level','Level'],['provider_ref','Ref transaksi'],['product_name','Produk'],['amount','Nominal'],['status','Status']] } moneyColumns={['amount']}/>}
     </div>}
     {view === 'exchange' && <div className="panel" style={{ marginTop: 0 }}> 
       <div className="panel-head"><div><h3>Riwayat penukaran ke saldo utama</h3><p className="muted tiny">Penukaran yang berhasil langsung dikreditkan ke wallet member. Tidak memerlukan persetujuan admin.</p></div><span className="pill">{data?.exchanges?.length || 0} penukaran</span></div>
       <input style={{ maxWidth: 360, marginBottom: 12 }} placeholder="Cari member atau nomor HP…" value={search} onChange={e => setSearch(e.target.value)}/>
-      {loading ? <div className="center">Memuat data…</div> : <Rows resetKey={search} rows={filter(data?.exchanges || [])} columns={ [['created_at','Tanggal'],['username','Member'],['phone','Nomor HP'],['amount','Nominal'],['status','Status']] } moneyColumns={['amount']}/>}
+      {loading ? <div className="center" role="status" aria-label="Memuat data komisi"><span className="loading-spinner" /></div> : <Rows resetKey={search} rows={filter(data?.exchanges || [])} columns={ [['created_at','Tanggal'],['username','Member'],['phone','Nomor HP'],['amount','Nominal'],['status','Status']] } moneyColumns={['amount']}/>}
     </div>}
     {error && <div className="alert error" style={{ marginTop: 14 }}>{error}</div>}
     {message && <div className="alert success" style={{ marginTop: 14 }}>{message}</div>}
