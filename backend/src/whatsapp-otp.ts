@@ -156,7 +156,7 @@ export async function sendWhatsAppOtp(env: Env, phone: string, otp: string, purp
           if (!validHeaderValue(contentType) || !contentType.trim()) throw new Error('GENERIC_PROVIDER_HEADER_INVALID');
           headers['Content-Type'] = contentType;
         }
-      } else continue;
+      } else return 'definite_rejection';
       let response: Response;
       try {
         response = await fetch(endpoint, { method, headers, body, redirect: 'manual', signal: AbortSignal.timeout(12000) });
@@ -169,7 +169,6 @@ export async function sendWhatsAppOtp(env: Env, phone: string, otp: string, purp
       const data = await response.json().catch(() => ({})) as Record<string, any>;
       const disposition = classifyProviderResponse(response.status, data);
       if (disposition === 'definite_rejection') {
-        lastError = 'PROVIDER_REJECTED_' + response.status;
         return 'definite_rejection';
       }
       if (disposition === 'ambiguous') {
