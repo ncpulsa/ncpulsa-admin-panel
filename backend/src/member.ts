@@ -397,9 +397,17 @@ routes.post('/auth/otp-options', async c => {
     const who = String(body.username || '').trim();
     const password = String(body.password || '');
     if (!who || !password) return c.json({ error: 'Username dan password wajib diisi.' }, 400);
+    const ip = c.req.header('CF-Connecting-IP') || 'unknown';
+    const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    const rateKey = 'member-auth-options:' + ip;
+    const attempts = await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>? AND success=0')
+      .bind(rateKey, since).first<any>();
+    if (Number(attempts?.n || 0) >= 8) return c.json({ error: 'Terlalu banyak percobaan. Coba lagi 15 menit.' }, 429);
     const row = await c.env.DB.prepare('SELECT id,username,name,phone,email,level,status,password_hash,is_demo FROM users WHERE username=? OR phone=? OR email=? COLLATE NOCASE')
       .bind(who, who, who.toLowerCase()).first<any>();
     const valid = !!row && row.status === 'active' && !!row.password_hash && await verifyPassword(password, row.password_hash);
+    await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,?,?)')
+      .bind(rateKey, valid ? 1 : 0, new Date().toISOString()).run();
     if (!valid) return c.json({ error: 'Akun atau password salah.' }, 401);
     const channels = await memberOtpChannels(c.env, row as Member);
     c.header('Cache-Control', 'no-store, max-age=0');
