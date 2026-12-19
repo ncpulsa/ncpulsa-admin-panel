@@ -8,7 +8,7 @@ import identitySecurityRoutes from './identity-security';
 import identityVerificationAdminRoutes from './identity-verification-admin';
 import whatsappRoutes from './whatsapp';import whatsappOtpRoutes from './whatsapp-otp';import googleDriveRoutes from './google-drive';
 import {refreshDigiflazzProductHealth} from './product-health';
-import {cleanupExpiredTransactionHistory} from './history-cleanup';
+import {cleanupExpiredTransactionHistory,cleanupExpiredMemberAuthOtpChallenges} from './history-cleanup';
 import {normalizeCustomerServiceNumber,isApkCompatibleCustomerServiceNumber} from './customer-service-number';
 import {normalizeIndonesianMobilePhone} from './security';
 import { publicRoutes as accountDeletionPublicRoutes, adminRoutes as accountDeletionAdminRoutes } from './account-deletion';
@@ -701,7 +701,7 @@ export default {
    }
 
    if (minute === 0 && hour === 3) {
-    tasks.push(cleanupSupportHistory(env), cleanupOperationalHistory(env));
+    tasks.push(cleanupSupportHistory(env), cleanupOperationalHistory(env), cleanupExpiredMemberAuthOtpChallenges(env));
    }
   }
   ctx.waitUntil(Promise.all(tasks));
