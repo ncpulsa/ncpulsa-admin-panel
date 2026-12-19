@@ -169,7 +169,7 @@ routes.get('/transaction-pin/status', async c => {
 });
 async function memberOtpChannels(env: Env, member: Member): Promise<{ whatsapp: boolean; email: boolean }> {
   const email = String(member.email || '').trim();
-  const hasEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email);
+  const hasEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   let hasPhone = false;
   try { normalizeIndonesianMobilePhone(member.phone || ''); hasPhone = true; } catch { hasPhone = false; }
   let providerEnabled = false;
