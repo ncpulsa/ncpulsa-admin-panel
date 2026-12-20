@@ -1592,3 +1592,12 @@ button:not(.icon-btn):not(.profile-dismiss):not(.profile-logout):not(.toast-noti
 .sidebar .logo .close-nav svg{width:21px;height:21px;stroke-width:2.2}
 .sidebar .logo .close-nav:hover{background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.55)!important;transform:translateY(-1px)}
 .sidebar .logo .close-nav:focus-visible{outline:3px solid rgba(23,162,184,.55);outline-offset:3px}
+
+
+/* Make text buttons a flex row so icon and label stay on one baseline. */
+button:not(.nav-item):not(.dock-item):not(.icon-btn):not(.profile-trigger):not(.profile-dismiss):not(.profile-logout):not(.toast-notice button):not(.alert button){
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+}
