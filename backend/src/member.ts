@@ -198,7 +198,7 @@ routes.post('/transaction-pin/request-otp', async c => {
   const requestedChannel = String(body.channel || '').trim().toLowerCase();
   const channel = requestedChannel || (channels.whatsapp ? 'whatsapp' : 'email');
   if (!['whatsapp', 'email'].includes(channel)) return c.json({ error: 'Saluran OTP tidak valid.' }, 400);
-  if (requestedPurpose === 'disable' && channel !== 'email') return c.json({ error: 'Penonaktifan PIN wajib dikonfirmasi melalui email.' }, 400);
+  // PIN disable supports either configured OTP channel; purpose remains strictly scoped to disable.
   if (requestedPurpose === 'disable' && !channels.email) return c.json({ error: 'Email akun belum tersedia. Perbarui data akun sebelum menonaktifkan PIN.' }, 400);
   if (channel === 'whatsapp' && !channels.whatsapp) {
     c.header('Cache-Control', 'no-store, max-age=0');
@@ -220,7 +220,7 @@ routes.post('/transaction-pin/request-otp', async c => {
 
   let deliveredBy = '';
   let whatsappDeliveryUncertain = false;
-  if (channel === 'whatsapp' && purpose !== 'disable') {
+  if (channel === 'whatsapp') {
     try {
       await sendWhatsAppOtp(c.env, phone, otp, purpose === 'reset' ? 'reset PIN transaksi' : 'pengaturan PIN transaksi');
       deliveredBy = 'WhatsApp';
