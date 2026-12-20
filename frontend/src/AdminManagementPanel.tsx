@@ -25,6 +25,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
   const [balanceReason, setBalanceReason] = useState('');
   const [balanceSaving, setBalanceSaving] = useState(false);
   const [pinSavingId, setPinSavingId] = useState('');
+  const [deleteSavingId, setDeleteSavingId] = useState('');
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [openActionId, setOpenActionId] = useState<string | null>(null);
 
@@ -136,6 +137,30 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
     }
   }
 
+
+  function deleteMember(row: Row) {
+    setPendingConfirm({
+      title: 'Hapus Akun',
+      message: 'Yakin ingin menghapus akun @' + row.username + ' secara permanen? Seluruh data akun terkait akan dihapus dari database. Penghapusan hanya diizinkan jika saldo Rp0 dan tidak ada riwayat transaksi atau catatan keuangan.',
+      confirmLabel: 'Hapus',
+      danger: true,
+      onConfirm: () => { void applyPermanentDelete(row); }
+    });
+  }
+  async function applyPermanentDelete(row: Row) {
+    setDeleteSavingId(row.id);
+    setMessage('');
+    try {
+      await request('/api/users/' + encodeURIComponent(row.id) + '/permanent', { method: 'DELETE' });
+      setMessage('Akun @' + row.username + ' berhasil dihapus permanen.');
+      await refresh();
+    } catch (e: any) {
+      setMessage(e.message || 'Akun gagal dihapus permanen.');
+    } finally {
+      setDeleteSavingId('');
+    }
+  }
+
   function openBalance(row: Row, direction: 'credit' | 'debit') {
     setBalanceTarget(row);
     setBalanceDirection(direction);
@@ -226,6 +251,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
                   <button type="button" role="menuitem" disabled={pinSavingId === row.id} onClick={() => { setOpenActionId(null); manageTransactionPin(row, 'reset'); }}><span className="member-action-icon">⌁</span><span>{pinSavingId === row.id ? 'Memproses…' : 'Reset PIN & Biometrik'}</span></button>
                 </>}
               </>}
+                {isSuperAdmin && Number(row.is_demo || 0) !== 1 && <button type="button" role="menuitem" disabled={deleteSavingId === row.id} onClick={() => { setOpenActionId(null); deleteMember(row); }}><span className="member-action-icon">⌫</span><span>{deleteSavingId === row.id ? 'Menghapus…' : 'Hapus Akun'}</span></button>}
             </div>
           </>}
         </div></td>
