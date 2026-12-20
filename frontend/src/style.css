@@ -1515,3 +1515,104 @@ button,a.mini-action,button.primary,button.secondary,.heading-actions>button,.pr
     font-size: 10px;
   }
 }
+
+
+/* Sidebar refinements: retain live balance controls without a card surface. */
+.sidebar-digiflazz-balance{
+  margin:0 0 16px!important;
+  padding:10px 12px 14px!important;
+  border:0!important;
+  border-bottom:1px solid rgba(205,225,245,.35)!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.sidebar-balance-heading{margin-bottom:8px!important}
+.sidebar-digiflazz-balance>strong{display:block;margin:7px 0 4px;font-size:19px;font-weight:800;letter-spacing:-.25px}
+.sidebar-digiflazz-balance>small{display:block;color:#b8cce2;font-size:10px}
+.close-nav{
+  display:inline-flex!important;
+  align-items:center;
+  justify-content:center;
+  width:38px;
+  height:38px;
+  flex:0 0 38px;
+  margin-left:auto;
+  border:1px solid rgba(190,215,240,.28)!important;
+  border-radius:10px;
+  background:rgba(255,255,255,.07)!important;
+  color:#fff!important;
+}
+.close-nav:hover{background:rgba(255,255,255,.15)!important}
+.nav-parent.active{
+  background:linear-gradient(100deg,#18b5c7,#0e98b1)!important;
+  color:#fff!important;
+  box-shadow:inset 3px 0 #7ce8f0!important;
+}
+
+
+/* Consistent icon-and-label alignment for action buttons across the admin panel. */
+button:not(.icon-btn):not(.profile-dismiss):not(.profile-logout):not(.toast-notice button):not(.alert button){
+  align-items:center;
+  gap:8px;
+  line-height:1.2;
+}
+button:not(.icon-btn):not(.profile-dismiss):not(.profile-logout):not(.toast-notice button):not(.alert button) svg{
+  display:block;
+  flex:0 0 auto;
+  width:1.15em;
+  height:1.15em;
+}
+.otp-test-send{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  min-height:40px;
+  padding:9px 16px!important;
+  white-space:nowrap;
+}
+.otp-test-send span{display:inline-block;line-height:1.2}
+.sidebar .logo .close-nav{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:40px!important;
+  min-width:40px!important;
+  height:40px!important;
+  min-height:40px!important;
+  padding:0!important;
+  margin-left:auto!important;
+  border:1px solid rgba(190,215,240,.38)!important;
+  border-radius:12px!important;
+  background:rgba(255,255,255,.09)!important;
+  color:#fff!important;
+  box-shadow:0 2px 8px rgba(0,0,0,.12);
+  flex:0 0 40px!important;
+}
+.sidebar .logo .close-nav svg{width:21px;height:21px;stroke-width:2.2}
+.sidebar .logo .close-nav:hover{background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.55)!important;transform:translateY(-1px)}
+.sidebar .logo .close-nav:focus-visible{outline:3px solid rgba(23,162,184,.55);outline-offset:3px}
+
+
+/* Make text buttons a flex row so icon and label stay on one baseline. */
+button:not(.nav-item):not(.dock-item):not(.icon-btn):not(.profile-trigger):not(.profile-dismiss):not(.profile-logout):not(.toast-notice button):not(.alert button){
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+}
+
+
+/* Compact, in-panel member action menu; existing edit/balance/password dialogs remain unchanged. */
+.member-action-menu{position:relative;display:inline-flex;align-items:center;justify-content:flex-start}
+.member-action-trigger{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-width:92px;height:36px;padding:0 12px;border:1px solid #cbd8e8;border-radius:9px;background:#fff;color:#17324d;font:600 13px/1.2 inherit;white-space:nowrap;cursor:pointer}
+.member-action-trigger:hover,.member-action-trigger[aria-expanded="true"]{border-color:#17a2b8;background:#effbfc;color:#087f91}
+.member-action-chevron{font-size:17px;line-height:1;transform:translateY(-2px)}
+.member-action-dismiss{position:fixed;inset:0;z-index:1190;width:100vw;height:100vh;border:0;background:transparent;cursor:default}
+.member-action-popover{position:absolute;right:0;top:calc(100% + 7px);z-index:1200;min-width:205px;max-width:min(250px,calc(100vw - 32px));padding:6px;border:1px solid #d9e4ef;border-radius:12px;background:#fff;box-shadow:0 14px 38px rgba(15,35,60,.2);display:flex;flex-direction:column;gap:2px}
+.member-action-popover button{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:38px;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:#23394f;text-align:left;font-size:13px;line-height:1.2;white-space:nowrap;cursor:pointer}
+.member-action-popover button:hover:not(:disabled){background:#edf8fa;color:#087f91}
+.member-action-popover button:disabled{opacity:.55;cursor:not-allowed}
+.member-action-icon{display:inline-flex;align-items:center;justify-content:center;width:20px;flex:0 0 20px;color:#168fa5;font-size:17px;font-weight:700}
+.heading-actions input{min-width:0;max-width:100%;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:640px){.member-action-popover{position:fixed;right:16px;top:auto;bottom:16px;max-width:calc(100vw - 32px);min-width:min(240px,calc(100vw - 32px));z-index:1400}.member-action-popover button{min-height:42px}}
