@@ -1373,7 +1373,7 @@ private fun AuthScreen(
                                             }
                                         }
                                     ) {
-                                        Icon(Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(painterResource(R.drawable.ic_whatsapp_official), contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(5.dp))
                                         Text("WhatsApp", maxLines = 1)
                                     }
