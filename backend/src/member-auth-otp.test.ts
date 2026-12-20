@@ -54,7 +54,7 @@ class FakeD1 {
   async first<T>(sql: string, values: unknown[]): Promise<T | null> {
     if (sql.includes('SELECT COUNT(*) n FROM login_attempts')) return { n: 0 } as T;
     if (sql.includes('SELECT COUNT(*) AS total FROM whatsapp_otp_providers')) return { total: 0 } as T;
-    if (sql.includes('FROM users WHERE username=?')) return member as T;
+    if (sql.includes('SELECT id,username,name,phone,email,level,status,password_hash,is_demo FROM users WHERE username=?')) return member as T;
     if (sql.includes('FROM users WHERE id=? AND status=\'active\'')) return member as T;
     if (sql.includes('FROM member_auth_otp_challenges')) {
       return this.challenge && this.challenge.id === values[0]
@@ -142,7 +142,7 @@ describe('member login OTP challenge lifecycle', () => {
     }, env());
     const body = await response.json() as Record<string, any>;
     const emailBody = String(mocks.sendMail.mock.calls[0]?.[3] || '');
-    const otp = emailBody.match(/Kode OTP Anda: (\\d{6})/)?.[1];
+    const otp = emailBody.match(/Kode OTP Anda: (\d{6})/)?.[1];
     return { response, body, otp };
   }
 
