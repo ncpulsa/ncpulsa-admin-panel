@@ -350,7 +350,7 @@ adminRoutes.post('/qr', async c => {
     c.header('Cache-Control','no-store, no-cache, max-age=0');
     if (!response.ok) return c.json({error:'Fonnte gagal membuat QR. Coba beberapa saat lagi.'},502);
     if (data.status===true && typeof data.url==='string' && data.url.length>100 && data.url.length<500000) {
-      const base64=data.url.replace(/^data:image\\/png;base64,/i,'');
+      const base64=data.url.replace(/^data:image\/png;base64,/i,'');
       if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return c.json({error:'Format QR dari Fonnte tidak valid.'},502);
       await audit(c,'whatsapp.otp_qr_requested','whatsapp_otp_provider','fonnte');
       return c.json({ok:true,connected:false,qr:'data:image/png;base64,'+base64});
