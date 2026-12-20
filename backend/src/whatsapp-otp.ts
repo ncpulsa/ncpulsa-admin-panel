@@ -296,4 +296,75 @@ adminRoutes.post('/test', async c => {
     return c.json({error:'Tes pengiriman gagal. Periksa konfigurasi provider aktif.'},502);
   }
 });
+
+async function getActiveFonnteToken(env: Env): Promise<string> {
+  const provider = await env.DB.prepare(
+    "SELECT token_encrypted FROM whatsapp_otp_providers WHERE provider_type='fonnte' AND enabled=1 ORDER BY priority ASC,created_at ASC LIMIT 1"
+  ).first<{token_encrypted:string}>();
+  if (!provider?.token_encrypted) throw new Error('FONNTE_NOT_CONFIGURED');
+  return decryptSecret(provider.token_encrypted, env.SESSION_SECRET);
+}
+
+adminRoutes.get('/device', async c => {
+  if (!isSuperAdmin(c)) return c.json({error:'Hanya Super Admin.'},403);
+  try {
+    const token = await getActiveFonnteToken(c.env);
+    const response = await fetch('https://api.fonnte.com/device', {
+      method:'POST',
+      headers:{Authorization:token},
+      signal:AbortSignal.timeout(12000)
+    });
+    const data = await response.json().catch(()=>({})) as Record<string,any>;
+    if (!response.ok || data.status !== true) {
+      return c.json({error:'Status perangkat Fonnte belum dapat dibaca. Periksa token provider aktif.'},502);
+    }
+    c.header('Cache-Control','no-store, max-age=0');
+    return c.json({
+      connected:String(data.device_status||'').toLowerCase()==='connect',
+      device:String(data.device||''),
+      name:String(data.name||''),
+      package:String(data.package||''),
+      expired:String(data.expired||''),
+      quota:String(data.quota||'')
+    });
+  } catch (error) {
+    const message=error instanceof Error?error.message:'unknown';
+    return c.json({error:message==='FONNTE_NOT_CONFIGURED'?'Provider Fonnte aktif belum dikonfigurasi.':'Gagal memeriksa perangkat Fonnte.'},message==='FONNTE_NOT_CONFIGURED'?400:502);
+  }
+});
+
+adminRoutes.post('/qr', async c => {
+  if (!isSuperAdmin(c)) return c.json({error:'Hanya Super Admin.'},403);
+  try {
+    const token = await getActiveFonnteToken(c.env);
+    const form = new FormData();
+    form.set('type','qr');
+    const response = await fetch('https://api.fonnte.com/qr', {
+      method:'POST',
+      headers:{Authorization:token},
+      body:form,
+      redirect:'manual',
+      signal:AbortSignal.timeout(15000)
+    });
+    const data = await response.json().catch(()=>({})) as Record<string,any>;
+    c.header('Cache-Control','no-store, no-cache, max-age=0');
+    if (!response.ok) return c.json({error:'Fonnte gagal membuat QR. Coba beberapa saat lagi.'},502);
+    if (data.status===true && typeof data.url==='string' && data.url.length>100 && data.url.length<500000) {
+      const base64=data.url.replace(/^data:image\\/png;base64,/i,'');
+      if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return c.json({error:'Format QR dari Fonnte tidak valid.'},502);
+      await audit(c,'whatsapp.otp_qr_requested','whatsapp_otp_provider','fonnte');
+      return c.json({ok:true,connected:false,qr:'data:image/png;base64,'+base64});
+    }
+    if (String(data.reason||'').toLowerCase().includes('already connect')) {
+      return c.json({ok:true,connected:true,qr:null,message:'Perangkat Fonnte sudah terhubung.'});
+    }
+    const reason=String(data.reason||'').toLowerCase();
+    if (reason==='token invalid') return c.json({error:'Token Fonnte tidak valid. Periksa provider aktif.'},502);
+    return c.json({error:'Fonnte belum dapat menyediakan QR. '+(reason==='device already connect'?'Perangkat sudah terhubung.':'Periksa status perangkat dan coba lagi.')},502);
+  } catch (error) {
+    const message=error instanceof Error?error.message:'unknown';
+    return c.json({error:message==='FONNTE_NOT_CONFIGURED'?'Provider Fonnte aktif belum dikonfigurasi.':'Tidak dapat menghubungi layanan QR Fonnte.'},message==='FONNTE_NOT_CONFIGURED'?400:502);
+  }
+});
+
 export default adminRoutes;
