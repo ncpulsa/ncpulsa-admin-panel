@@ -1549,3 +1549,46 @@ button,a.mini-action,button.primary,button.secondary,.heading-actions>button,.pr
   color:#fff!important;
   box-shadow:inset 3px 0 #7ce8f0!important;
 }
+
+
+/* Consistent icon-and-label alignment for action buttons across the admin panel. */
+button:not(.icon-btn):not(.profile-dismiss):not(.profile-logout):not(.toast-notice button):not(.alert button){
+  align-items:center;
+  gap:8px;
+  line-height:1.2;
+}
+button:not(.icon-btn):not(.profile-dismiss):not(.profile-logout):not(.toast-notice button):not(.alert button) svg{
+  display:block;
+  flex:0 0 auto;
+  width:1.15em;
+  height:1.15em;
+}
+.otp-test-send{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  min-height:40px;
+  padding:9px 16px!important;
+  white-space:nowrap;
+}
+.otp-test-send span{display:inline-block;line-height:1.2}
+.sidebar .logo .close-nav{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:40px!important;
+  min-width:40px!important;
+  height:40px!important;
+  min-height:40px!important;
+  padding:0!important;
+  margin-left:auto!important;
+  border:1px solid rgba(190,215,240,.38)!important;
+  border-radius:12px!important;
+  background:rgba(255,255,255,.09)!important;
+  color:#fff!important;
+  box-shadow:0 2px 8px rgba(0,0,0,.12);
+  flex:0 0 40px!important;
+}
+.sidebar .logo .close-nav svg{width:21px;height:21px;stroke-width:2.2}
+.sidebar .logo .close-nav:hover{background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.55)!important;transform:translateY(-1px)}
+.sidebar .logo .close-nav:focus-visible{outline:3px solid rgba(23,162,184,.55);outline-offset:3px}
