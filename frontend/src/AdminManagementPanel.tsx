@@ -26,6 +26,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
   const [balanceSaving, setBalanceSaving] = useState(false);
   const [pinSavingId, setPinSavingId] = useState('');
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+  const [openActionId, setOpenActionId] = useState<string | null>(null);
 
   async function refresh() {
     setLoading(true);
@@ -191,7 +192,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
       <button className="refresh-icon-button" type="button" onClick={refresh} disabled={loading} title={isCategory ? "Muat ulang kategori" : "Muat ulang data member"} aria-label={isCategory ? "Muat ulang kategori" : "Muat ulang data member"}><RefreshCw size={17} className={loading ? "refresh-icon-spinning" : ""}/></button>
     </div>
     <div className="heading-actions" style={{ margin: '12px 0', flexWrap: 'wrap' }}>
-      <input placeholder={isCategory ? 'Cari kategori…' : 'Cari username, nama, email, nomor HP…'} value={query} onChange={e => setQuery(e.target.value)} />
+      <input placeholder={isCategory ? 'Cari kategori' : 'Cari member'} value={query} onChange={e => setQuery(e.target.value)} />
       <span className="pill">{filtered.length.toLocaleString('id-ID')} data</span>
     </div>
     {message && <div className="alert">{message}</div>}
@@ -208,15 +209,25 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
           {row.transaction_pin_configured ? <small className="muted" style={{display:'block'}}>Gagal: {Number(row.transaction_pin_failed_attempts || 0)}/5</small> : null}
         </td>}
         <td><span className="pill">{row.status === 'active' ? 'Aktif' : row.status === 'blocked' ? 'Diblokir' : 'Nonaktif'}</span></td>
-        <td><div className="heading-actions" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <button className="mini-action" onClick={() => openEdit(row)}>Edit</button>
-          {(!isCategory || isSuperAdmin) && <button className="mini-action" onClick={() => toggleStatus(row)}>{row.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</button>}
-          {!isCategory && <><button className="mini-action" onClick={() => openBalance(row, 'credit')}>Tambah Saldo</button><button className="mini-action" onClick={() => openBalance(row, 'debit')}>Kurangi Saldo</button><button className="mini-action" onClick={() => { setPasswordTarget(row); setNewPassword(''); }}>Ganti Password</button>
-          {isSuperAdmin && row.transaction_pin_configured && <>
-            {(Number(row.transaction_pin_failed_attempts || 0) > 0 || row.transaction_pin_locked_until) && <button className="mini-action" disabled={pinSavingId === row.id} onClick={() => manageTransactionPin(row, 'unlock')}>{pinSavingId === row.id ? 'Memproses…' : 'Buka Kunci PIN'}</button>}
-            <button className="mini-action" disabled={pinSavingId === row.id} onClick={() => manageTransactionPin(row, 'reset')}>{pinSavingId === row.id ? 'Memproses…' : 'Reset PIN & Biometrik'}</button>
+        <td><div className="member-action-menu" onMouseLeave={() => {}}>
+          <button type="button" className="member-action-trigger" aria-haspopup="menu" aria-expanded={openActionId === String(row.id)} onClick={() => setOpenActionId(current => current === String(row.id) ? null : String(row.id))}>
+            <span>Aksi</span><span className="member-action-chevron">⌄</span>
+          </button>
+          {openActionId === String(row.id) && <><button type="button" className="member-action-dismiss" aria-label="Tutup menu aksi" onClick={() => setOpenActionId(null)} />
+            <div className="member-action-popover" role="menu">
+              <button type="button" role="menuitem" onClick={() => { setOpenActionId(null); openEdit(row); }}><span className="member-action-icon">✎</span><span>Edit</span></button>
+              {(!isCategory || isSuperAdmin) && <button type="button" role="menuitem" onClick={() => { setOpenActionId(null); toggleStatus(row); }}><span className="member-action-icon">◉</span><span>{row.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</span></button>}
+              {!isCategory && <>
+                <button type="button" role="menuitem" onClick={() => { setOpenActionId(null); openBalance(row, 'credit'); }}><span className="member-action-icon">＋</span><span>Tambah Saldo</span></button>
+                <button type="button" role="menuitem" onClick={() => { setOpenActionId(null); openBalance(row, 'debit'); }}><span className="member-action-icon">－</span><span>Kurangi Saldo</span></button>
+                <button type="button" role="menuitem" onClick={() => { setOpenActionId(null); setPasswordTarget(row); setNewPassword(''); }}><span className="member-action-icon">⌑</span><span>Ganti Password</span></button>
+                {isSuperAdmin && row.transaction_pin_configured && <>
+                  {(Number(row.transaction_pin_failed_attempts || 0) > 0 || row.transaction_pin_locked_until) && <button type="button" role="menuitem" disabled={pinSavingId === row.id} onClick={() => { setOpenActionId(null); manageTransactionPin(row, 'unlock'); }}><span className="member-action-icon">↗</span><span>{pinSavingId === row.id ? 'Memproses…' : 'Buka Kunci PIN'}</span></button>}
+                  <button type="button" role="menuitem" disabled={pinSavingId === row.id} onClick={() => { setOpenActionId(null); manageTransactionPin(row, 'reset'); }}><span className="member-action-icon">⌁</span><span>{pinSavingId === row.id ? 'Memproses…' : 'Reset PIN & Biometrik'}</span></button>
+                </>}
+              </>}
+            </div>
           </>}
-        </>}
         </div></td>
       </tr>)}</tbody></table></div>}
     <div className="heading-actions" style={{justifyContent:'space-between',marginTop:14,flexWrap:'wrap'}}>
