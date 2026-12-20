@@ -117,12 +117,27 @@ describe('transaction PIN OTP request routes', () => {
     expect(mocks.sendWhatsAppOtp).not.toHaveBeenCalled();
   });
 
-  it('rejects WhatsApp as the channel for PIN disable without sending an OTP', async () => {
+  it('allows WhatsApp OTP when disabling the transaction PIN', async () => {
     const response = await requestOtp({ purpose: 'disable', channel: 'whatsapp' });
-    expect(response.status).toBe(400);
+    const body = await response.json() as Record<string, any>;
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ ok: true, purpose: 'disable', delivery: 'WhatsApp' });
+    expect(db.otp?.purpose).toBe('disable');
+    expect(mocks.sendWhatsAppOtp).toHaveBeenCalledTimes(1);
     expect(mocks.sendMail).not.toHaveBeenCalled();
-    expect(mocks.sendWhatsAppOtp).not.toHaveBeenCalled();
-    expect(db.otp).toBeNull();
+  });
+
+  it('does not fall back to email when disable WhatsApp delivery is uncertain', async () => {
+    mocks.sendWhatsAppOtp.mockRejectedValue(new Error('WHATSAPP_OTP_DELIVERY_UNCERTAIN'));
+
+    const response = await requestOtp({ purpose: 'disable', channel: 'whatsapp' });
+    const body = await response.json() as Record<string, any>;
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ ok: true, purpose: 'disable', delivery: 'WhatsApp', delivery_uncertain: true });
+    expect(db.otp?.purpose).toBe('disable');
+    expect(mocks.sendMail).not.toHaveBeenCalled();
   });
 
   it('does not fall back to email when WhatsApp delivery is uncertain', async () => {
