@@ -1091,8 +1091,9 @@ button.secondary,.secondary,.mini-action{background:#e5f3f6!important;color:#145
 .sidebar .nav-parent:hover,
 .sidebar .nav-parent.active,
 .sidebar button.nav-parent[aria-expanded="true"]{
-  background:linear-gradient(100deg,#1676f5,#1457dc)!important;
+  background:linear-gradient(100deg,#17a2b8,#117f91)!important;
   color:#ffffff!important;
+  box-shadow:inset 3px 0 #b8f2f5!important;
 }
 .sidebar .nav-submenu{
   background:rgba(3,20,43,.24)!important;
@@ -1616,3 +1617,14 @@ button:not(.nav-item):not(.dock-item):not(.icon-btn):not(.profile-trigger):not(.
 .member-action-icon{display:inline-flex;align-items:center;justify-content:center;width:20px;flex:0 0 20px;color:#168fa5;font-size:17px;font-weight:700}
 .heading-actions input{min-width:0;max-width:100%;white-space:nowrap;text-overflow:ellipsis}
 @media(max-width:640px){.member-action-popover{position:fixed;right:16px;top:auto;bottom:16px;max-width:calc(100vw - 32px);min-width:min(240px,calc(100vw - 32px));z-index:1400}.member-action-popover button{min-height:42px}}
+
+
+/* Final sidebar color tokens: all active commission/settings states use NcPulsa teal. */
+.sidebar .nav-parent.active,
+.sidebar button.nav-parent[aria-expanded="true"],
+.sidebar .nav-parent:hover,
+.sidebar .nav-submenu .nav-item.active{
+  background:linear-gradient(100deg,#17a2b8,#117f91)!important;
+  color:#fff!important;
+  box-shadow:inset 3px 0 #b8f2f5!important;
+}
