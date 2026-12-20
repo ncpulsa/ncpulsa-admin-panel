@@ -276,8 +276,8 @@ describe('member login OTP challenge lifecycle', () => {
     });
 
     const emailBody = String(mocks.sendMail.mock.calls[0]?.[3] || '');
-    const otp = emailBody.match(/Kode OTP Anda: (\\d{6})/)?.[1];
-    expect(otp).toMatch(/^\\d{6}$/);
+    const otp = emailBody.match(/Kode OTP Anda: (\d{6})/)?.[1];
+    expect(otp).toMatch(/^\d{6}$/);
     const verified = await verify(requestBody.challenge_id, otp!);
     expect(verified.status).toBe(200);
     expect(await verified.json()).toMatchObject({ token: 'test-session-token' });
