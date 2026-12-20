@@ -362,7 +362,7 @@ app.delete('/api/users/:id/permanent',async c=>{
    c.env.DB.prepare('DELETE FROM notifications WHERE user_id=?').bind(id),
    c.env.DB.prepare('DELETE FROM account_deletion_codes WHERE user_id=?').bind(id),
    c.env.DB.prepare('DELETE FROM account_deletion_requests WHERE user_id=?').bind(id),
-   c.env.DB.prepare('DELETE FROM member_auth_otp_challenges WHERE identifier=? OR identifier=?').bind(String(member.email||''),String(member.phone||'')),
+   c.env.DB.prepare("DELETE FROM member_auth_otp_challenges WHERE (?<>'' AND identifier=?) OR (?<>'' AND identifier=?)").bind(String(member.email||''),String(member.email||''),String(member.phone||''),String(member.phone||'')),
    c.env.DB.prepare('DELETE FROM identity_verifications WHERE user_id=?').bind(id),
    c.env.DB.prepare('DELETE FROM member_identity_verifications WHERE user_id=?').bind(id),
    c.env.DB.prepare('DELETE FROM wallets WHERE user_id=?').bind(id),
