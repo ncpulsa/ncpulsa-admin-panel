@@ -1601,3 +1601,18 @@ button:not(.nav-item):not(.dock-item):not(.icon-btn):not(.profile-trigger):not(.
   justify-content:center;
   gap:8px;
 }
+
+
+/* Compact, in-panel member action menu; existing edit/balance/password dialogs remain unchanged. */
+.member-action-menu{position:relative;display:inline-flex;align-items:center;justify-content:flex-start}
+.member-action-trigger{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-width:92px;height:36px;padding:0 12px;border:1px solid #cbd8e8;border-radius:9px;background:#fff;color:#17324d;font:600 13px/1.2 inherit;white-space:nowrap;cursor:pointer}
+.member-action-trigger:hover,.member-action-trigger[aria-expanded="true"]{border-color:#17a2b8;background:#effbfc;color:#087f91}
+.member-action-chevron{font-size:17px;line-height:1;transform:translateY(-2px)}
+.member-action-dismiss{position:fixed;inset:0;z-index:1190;width:100vw;height:100vh;border:0;background:transparent;cursor:default}
+.member-action-popover{position:absolute;right:0;top:calc(100% + 7px);z-index:1200;min-width:205px;max-width:min(250px,calc(100vw - 32px));padding:6px;border:1px solid #d9e4ef;border-radius:12px;background:#fff;box-shadow:0 14px 38px rgba(15,35,60,.2);display:flex;flex-direction:column;gap:2px}
+.member-action-popover button{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:38px;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:#23394f;text-align:left;font-size:13px;line-height:1.2;white-space:nowrap;cursor:pointer}
+.member-action-popover button:hover:not(:disabled){background:#edf8fa;color:#087f91}
+.member-action-popover button:disabled{opacity:.55;cursor:not-allowed}
+.member-action-icon{display:inline-flex;align-items:center;justify-content:center;width:20px;flex:0 0 20px;color:#168fa5;font-size:17px;font-weight:700}
+.heading-actions input{min-width:0;max-width:100%;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:640px){.member-action-popover{position:fixed;right:16px;top:auto;bottom:16px;max-width:calc(100vw - 32px);min-width:min(240px,calc(100vw - 32px));z-index:1400}.member-action-popover button{min-height:42px}}
