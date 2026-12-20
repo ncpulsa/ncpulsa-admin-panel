@@ -1,5 +1,5 @@
 import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret,isAllowedAppOrigin} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import transactionAdminRoutes from './transaction-admin';import {notifyMember,sendBroadcastPush} from './firebase-push';
-import {downloadPrivateDriveFile} from './google-drive';
+import {downloadPrivateDriveFile,deletePrivateDriveFile} from './google-drive';
 // Automatic order retries remain disabled; scheduled status reconciliation only checks the original Digiflazz ref_id.
 import {reconcilePendingDigiflazzTransactions} from './digiflazz-auto-recheck';
 import {generateGeminiContent} from './gemini-support';
@@ -306,6 +306,76 @@ app.post('/api/users/demo-account',async c=>{
  await audit(c,'user.demo_account_created','user',id,{username,email,phone,wallet_balance:0,account_type:'read_only_demo'});
  return c.json({ok:true,created:true,username,email,phone,name,level:'user',wallet_balance:0,message:'Akun demo permanen berhasil dibuat. Akun hanya dapat melihat fitur dan tidak dapat bertransaksi.'},201);
 });
+
+app.delete('/api/users/:id/permanent',async c=>{
+ const actor=c.get('admin');
+ if(actor?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat menghapus akun secara permanen.'},403);
+ const id=c.req.param('id');
+ const member=await c.env.DB.prepare('SELECT id,username,email,phone,is_demo FROM users WHERE id=?').bind(id).first<any>();
+ if(!member)return c.json({error:'Akun member tidak ditemukan.'},404);
+ if(Number(member.is_demo||0)===1)return c.json({error:'Akun demo sistem dilindungi dan tidak dapat dihapus melalui menu ini.'},409);
+ const [wallet,history]=await Promise.all([
+  c.env.DB.prepare('SELECT COALESCE(balance,0) balance FROM wallets WHERE user_id=?').bind(id).first<any>(),
+  c.env.DB.prepare(`SELECT
+   (SELECT COUNT(*) FROM transactions WHERE user_id=?) transactions,
+   (SELECT COUNT(*) FROM deposits WHERE user_id=?) deposits,
+   (SELECT COUNT(*) FROM payment_transactions WHERE user_id=?) payments,
+   (SELECT COUNT(*) FROM wallet_ledger WHERE user_id=?) wallet_ledger,
+   (SELECT COUNT(*) FROM commissions WHERE user_id=?) commissions,
+   (SELECT COUNT(*) FROM commission_ledger WHERE user_id=?) commission_ledger,
+   (SELECT COUNT(*) FROM commission_withdrawals WHERE user_id=?) commission_withdrawals,
+   (SELECT COUNT(*) FROM postpaid_inquiries WHERE user_id=?) postpaid_inquiries,
+   (SELECT COUNT(*) FROM promotion_redemptions WHERE user_id=?) promotion_redemptions`).bind(id,id,id,id,id,id,id,id,id).first<any>()
+ ]);
+ const blockers:string[]=[];
+ const balance=Number(wallet?.balance||0);
+ if(balance!==0)blockers.push('Saldo wallet harus Rp0. Saldo saat ini Rp'+balance.toLocaleString('id-ID')+'.');
+ const historyLabels:[string,string][]=[
+  ['transactions','riwayat transaksi'],['deposits','riwayat deposit'],['payments','riwayat pembayaran'],
+  ['wallet_ledger','mutasi saldo'],['commissions','riwayat komisi'],['commission_ledger','buku komisi'],
+  ['commission_withdrawals','riwayat penarikan komisi'],['postpaid_inquiries','riwayat pengecekan tagihan'],
+  ['promotion_redemptions','riwayat penggunaan promo']
+ ];
+ for(const [key,label] of historyLabels){const count=Number(history?.[key]||0);if(count>0)blockers.push('Akun masih memiliki '+count+' '+label+'.');}
+ if(blockers.length)return c.json({error:'Akun tidak dapat dihapus permanen. '+blockers.join(' '),blockers},409);
+ const [legacyIdentity,currentIdentity]=await Promise.all([
+  c.env.DB.prepare('SELECT ktp_file_id,selfie_file_id FROM identity_verifications WHERE user_id=?').bind(id).first<any>(),
+  c.env.DB.prepare('SELECT capture_object_key,selfie_object_key FROM member_identity_verifications WHERE user_id=?').bind(id).first<any>()
+ ]);
+ const driveFiles=[legacyIdentity?.ktp_file_id,legacyIdentity?.selfie_file_id,currentIdentity?.capture_object_key,currentIdentity?.selfie_object_key].filter((value,index,array)=>typeof value==='string'&&value.length>0&&array.indexOf(value)===index);
+ try{for(const fileId of driveFiles)await deletePrivateDriveFile(c.env,String(fileId));}
+ catch(e){console.error('PERMANENT_MEMBER_DELETE_DRIVE_FAILED',e instanceof Error?e.message:String(e));return c.json({error:'Dokumen identitas di Google Drive belum berhasil dihapus. Akun dan database belum dihapus; silakan coba lagi.'},503);}
+ const now=new Date().toISOString();
+ try{
+  await c.env.DB.batch([
+   c.env.DB.prepare('DELETE FROM support_messages WHERE ticket_id IN(SELECT id FROM support_tickets WHERE user_id=?)').bind(id),
+   c.env.DB.prepare('DELETE FROM support_tickets WHERE user_id=?').bind(id),
+   c.env.DB.prepare('DELETE FROM reseller_network WHERE upline_id=? OR downline_id=?').bind(id,id),
+   c.env.DB.prepare('UPDATE users SET upline_id=NULL WHERE upline_id=? AND id<>?').bind(id,id),
+   c.env.DB.prepare('DELETE FROM price_history WHERE user_id=?').bind(id),
+   c.env.DB.prepare('DELETE FROM user_prices WHERE user_id=?').bind(id),
+   c.env.DB.prepare('DELETE FROM member_pricing_settings WHERE user_id=?').bind(id),
+   c.env.DB.prepare('DELETE FROM member_push_tokens WHERE user_id=?').bind(id),
+   c.env.DB.prepare('DELETE FROM member_transaction_pin_otps WHERE user_id=?').bind(id),
+   c.env.DB.prepare('DELETE FROM member_transaction_security WHERE user_id=?').bind(id),
+   c.env.DB.prepare('DELETE FROM password_reset_codes WHERE user_id=?').bind(id),
+   c.env.DB.prepare('DELETE FROM notifications WHERE user_id=?').bind(id),
+   c.env.DB.prepare('DELETE FROM account_deletion_codes WHERE user_id=?').bind(id),
+   c.env.DB.prepare('DELETE FROM account_deletion_requests WHERE user_id=?').bind(id),
+   c.env.DB.prepare("DELETE FROM member_auth_otp_challenges WHERE (?<>'' AND identifier=?) OR (?<>'' AND identifier=?)").bind(String(member.email||''),String(member.email||''),String(member.phone||''),String(member.phone||'')),
+   c.env.DB.prepare('DELETE FROM identity_verifications WHERE user_id=?').bind(id),
+   c.env.DB.prepare('DELETE FROM member_identity_verifications WHERE user_id=?').bind(id),
+   c.env.DB.prepare('DELETE FROM wallets WHERE user_id=?').bind(id),
+   c.env.DB.prepare('DELETE FROM users WHERE id=?').bind(id),
+   c.env.DB.prepare('INSERT INTO admin_logs(id,admin_id,action,entity,entity_id,details,ip,created_at) VALUES(?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,'user.permanent_delete','user',id,JSON.stringify({permanent:true,financial_history_count:0,identity_documents_deleted:driveFiles.length}),c.req.header('CF-Connecting-IP')||null,now)
+  ]);
+ }catch(e){
+  console.error('PERMANENT_MEMBER_DELETE_DATABASE_FAILED',e instanceof Error?e.message:String(e));
+  return c.json({error:'Penghapusan database gagal dan perubahan database dibatalkan. Silakan periksa relasi data akun sebelum mencoba kembali.'},409);
+ }
+ return c.json({ok:true,deleted:true,message:'Akun dan data terkait berhasil dihapus permanen dari database.'});
+});
+
 function duplicateMemberUpdateMessage(error: unknown): string {
  const detail = error instanceof Error ? error.message : String(error);
  if (detail.includes('DUPLICATE_EMAIL') || detail.includes('users.email')) return 'Email sudah digunakan oleh member lain. Gunakan email berbeda.';
