@@ -60,8 +60,43 @@ object NcPulsaApi {
         return safeMessage.ifBlank { "Permintaan gagal (HTTP $httpCode)" }
     }
 
+    suspend fun authOtpOptionsForLogin(username: String, password: String) =
+        request("/api/member/auth/otp-options", "POST",
+            JSONObject().put("flow", "login").put("username", username).put("password", password))
+
+    suspend fun authOtpOptionsForRegister(phone: String, email: String) =
+        request("/api/member/auth/otp-options", "POST",
+            JSONObject().put("flow", "register").put("phone", phone).put("email", email))
+
+    // OTP authentication endpoints. Legacy login/register methods remain available
+    // until the complete OTP UI and Google flow are enabled in a coordinated APK release.
+    suspend fun requestLoginOtp(username: String, password: String, channel: String = "email") =
+        request("/api/member/auth/login/request-otp", "POST",
+            JSONObject().put("username", username).put("password", password).put("channel", channel))
+
+    suspend fun verifyLoginOtp(challengeId: String, otp: String) =
+        request("/api/member/auth/login/verify-otp", "POST",
+            JSONObject().put("challenge_id", challengeId).put("otp", otp.trim()))
+
+    suspend fun requestRegisterOtp(username: String, name: String, phone: String, email: String, password: String, referralCode: String = "", channel: String = "email") =
+        request("/api/member/auth/register/request-otp", "POST",
+            JSONObject().put("username", username).put("name", name).put("phone", phone).put("email", email)
+                .put("password", password).put("referral_code", referralCode).put("channel", channel))
+
+    suspend fun verifyRegisterOtp(challengeId: String, otp: String) =
+        request("/api/member/auth/register/verify-otp", "POST",
+            JSONObject().put("challenge_id", challengeId).put("otp", otp.trim()))
+
     suspend fun login(username: String, password: String) =
         request("/api/member/auth/login", "POST", JSONObject().put("username", username).put("password", password))
+
+    suspend fun authOtpOptionsForGoogle(firebaseIdToken: String) =
+        request("/api/member/auth/google/otp-options", "POST",
+            JSONObject().put("id_token", firebaseIdToken))
+
+    suspend fun requestGoogleLoginOtp(firebaseIdToken: String, channel: String = "email") =
+        request("/api/member/auth/google/request-otp", "POST",
+            JSONObject().put("id_token", firebaseIdToken).put("channel", channel))
 
     suspend fun googleLogin(firebaseIdToken: String, phone: String = "", name: String = "") =
         request("/api/member/auth/google", "POST", JSONObject().put("id_token", firebaseIdToken).put("phone", phone.trim()).put("name", name.trim()))
@@ -157,8 +192,12 @@ object NcPulsaApi {
     suspend fun transactionPinStatus(token: String) =
         request("/api/member/transaction-pin/status", token = token)
 
-    suspend fun requestTransactionPinOtp(token: String) =
-        request("/api/member/transaction-pin/request-otp", "POST", JSONObject(), token)
+    suspend fun transactionPinOtpOptions(token: String) =
+        request("/api/member/transaction-pin/otp-options", token = token)
+
+    suspend fun requestTransactionPinOtp(token: String, channel: String = "email", purpose: String = "") =
+        request("/api/member/transaction-pin/request-otp", "POST",
+            JSONObject().put("channel", channel).apply { if (purpose.isNotBlank()) put("purpose", purpose) }, token)
 
     suspend fun setTransactionPin(otp: String, pin: String, confirmPin: String, token: String) =
         request("/api/member/transaction-pin/set", "POST",

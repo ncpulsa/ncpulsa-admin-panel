@@ -34,3 +34,14 @@ export async function cleanupExpiredTransactionHistory(env: Env): Promise<void> 
       WHERE id IN (${expired})`).bind(cutoff)
   ]);
 }
+
+/**
+ * Authentication challenges contain short-lived OTP hashes and, for registration,
+ * a pending password hash. Retain them briefly, then purge consumed or expired
+ * records without touching member accounts, sessions, or financial history.
+ */
+export async function cleanupExpiredMemberAuthOtpChallenges(env: Env): Promise<void> {
+  await env.DB.prepare(`DELETE FROM member_auth_otp_challenges
+    WHERE (used_at IS NOT NULL AND datetime(used_at) < datetime('now', '-1 day'))
+       OR datetime(expires_at) < datetime('now', '-1 day')`).run();
+}

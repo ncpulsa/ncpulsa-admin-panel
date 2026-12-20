@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Env } from '../src/types';
-import { cleanupExpiredTransactionHistory } from '../src/history-cleanup';
+import { cleanupExpiredTransactionHistory, cleanupExpiredMemberAuthOtpChallenges } from '../src/history-cleanup';
 
 describe('90-day transaction history cleanup', () => {
   it('keeps transactions that still own commission or paid postpaid inquiry history', async () => {
@@ -33,5 +33,23 @@ describe('90-day transaction history cleanup', () => {
     }
     expect(statements.some(statement => /DELETE FROM commissions/i.test(statement.sql))).toBe(false);
     expect(statements.every(statement => !/wallet_ledger|UPDATE wallets/i.test(statement.sql))).toBe(true);
+  });
+});
+
+ 
+describe('member authentication OTP challenge cleanup', () => {
+  it('purges only consumed or expired challenges older than one day', async () => {
+    let captured = '';
+    const DB = {
+      prepare(sql: string) {
+        captured = sql;
+        return { async run() { return { meta: { changes: 0 } }; } };
+      }
+    };
+    await cleanupExpiredMemberAuthOtpChallenges({ DB } as unknown as Env);
+    expect(captured).toContain('DELETE FROM member_auth_otp_challenges');
+    expect(captured).toContain("datetime(used_at) < datetime('now', '-1 day')");
+    expect(captured).toContain("datetime(expires_at) < datetime('now', '-1 day')");
+    expect(captured).not.toMatch(/DELETE FROM users|DELETE FROM sessions|wallet/i);
   });
 });
