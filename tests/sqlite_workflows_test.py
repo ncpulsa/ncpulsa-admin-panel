@@ -1,5 +1,6 @@
 """Local SQL invariants test. Uses Python stdlib SQLite; does not emulate Cloudflare Workers."""
 import pathlib, sqlite3, unittest
+from datetime import datetime, timedelta, timezone
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 class WorkflowTests(unittest.TestCase):
     def setUp(self):
@@ -280,5 +281,32 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.db.execute(
             "SELECT COUNT(*) FROM commission_withdrawals WHERE user_id='u2' AND id LIKE 'legacy-%'"
         ).fetchone()[0],2)
+
+    def test_dashboard_counts_only_live_pending_deposits(self):
+        now = datetime.now(timezone.utc)
+        now_text = now.isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+        old_created = (now - timedelta(days=31)).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+        recent_created = (now - timedelta(hours=1)).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+        expired_created = (now - timedelta(days=2)).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+        future_expiry = (now + timedelta(hours=1)).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+        past_expiry = (now - timedelta(hours=1)).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+        rows = [
+            ('dep-live-old', 'u1', 5000, 'bank_transfer', 'pending', old_created, old_created, future_expiry),
+            ('dep-live-default-expiry', 'u1', 6000, 'bank_transfer', 'pending', recent_created, recent_created, None),
+            ('dep-expired-pending', 'u1', 7000, 'bank_transfer', 'pending', expired_created, expired_created, past_expiry),
+            ('dep-approved', 'u1', 8000, 'bank_transfer', 'approved', recent_created, recent_created, future_expiry),
+            ('dep-rejected', 'u1', 9000, 'bank_transfer', 'rejected', recent_created, recent_created, future_expiry),
+        ]
+        self.db.executemany(
+            "INSERT INTO deposits(id,user_id,amount,method,status,created_at,updated_at,expires_at) VALUES(?,?,?,?,?,?,?,?)",
+            rows
+        )
+        pending = self.db.execute(
+            """SELECT COUNT(*) FROM deposits
+               WHERE status='pending'
+                 AND julianday(COALESCE(expires_at,datetime(created_at,'+24 hours'))) > julianday(?)""",
+            (now_text,)
+        ).fetchone()[0]
+        self.assertEqual(pending, 2)
 
 if __name__=='__main__': unittest.main(verbosity=2)
