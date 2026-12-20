@@ -88,6 +88,15 @@ class FakeD1 {
       if (this.challenge.attempts >= 5) this.challenge.used_at = values[0];
       return { meta: { changes: 1 } };
     }
+    if (sql.includes("SET used_at=? WHERE id=? AND flow='register'")) {
+      const now = String(values[0]);
+      if (!this.challenge || this.challenge.id !== values[1] ||
+          this.challenge.flow !== 'register' || this.challenge.code_hash !== values[2] ||
+          this.challenge.used_at || this.challenge.expires_at <= now ||
+          this.challenge.attempts >= 5) return { meta: { changes: 0 } };
+      this.challenge.used_at = now;
+      return { meta: { changes: 1 } };
+    }
     if (sql.includes("SET used_at=? WHERE id=? AND flow='login'")) {
       const now = String(values[0]);
       if (!this.challenge || this.challenge.id !== values[1] ||
@@ -125,6 +134,26 @@ describe('member login OTP challenge lifecycle', () => {
     return { response, body, otp };
   }
 
+  async function requestRegisterOtp() {
+    const response = await memberRoutes.request('/auth/register/request-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'newotpuser', name: 'Pengguna Baru', phone: '081234567891', email: 'newotp@example.com', password: 'secure-pass-123', channel: 'email' })
+    }, env());
+    const body = await response.json() as Record<string, any>;
+    const emailBody = String(mocks.sendMail.mock.calls[0]?.[3] || '');
+    const otp = emailBody.match(/Kode OTP Anda: (\\d{6})/)?.[1];
+    return { response, body, otp };
+  }
+
+  async function verifyRegister(challengeId: string, otp: string) {
+    return memberRoutes.request('/auth/register/verify-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challenge_id: challengeId, otp })
+    }, env());
+  }
+
   async function verify(challengeId: string, otp: string) {
     return memberRoutes.request('/auth/login/verify-otp', {
       method: 'POST',
@@ -150,6 +179,31 @@ describe('member login OTP challenge lifecycle', () => {
     expect(mocks.createSession).toHaveBeenCalledTimes(1);
 
     const replay = await verify(issued.body.challenge_id, issued.otp!);
+    expect([400, 409]).toContain(replay.status);
+    expect(mocks.createSession).toHaveBeenCalledTimes(1);
+  });
+
+
+  it('creates a registration account only after the email OTP is accepted once', async () => {
+    const issued = await requestRegisterOtp();
+    expect(issued.response.status).toBe(200);
+    expect(issued.otp).toMatch(/^\\d{6}$/);
+    expect(db.challenge?.flow).toBe('register');
+
+    const wrong = await verifyRegister(issued.body.challenge_id, '000000');
+    expect(wrong.status).toBe(400);
+    expect(mocks.createSession).not.toHaveBeenCalled();
+
+    const accepted = await verifyRegister(issued.body.challenge_id, issued.otp!);
+    expect(accepted.status).toBe(201);
+    expect(await accepted.json()).toMatchObject({
+      token: 'test-session-token',
+      member: { username: 'newotpuser', email: 'newotp@example.com', phone: '+6281234567891' }
+    });
+    expect(db.challenge?.used_at).toBeTruthy();
+    expect(mocks.createSession).toHaveBeenCalledTimes(1);
+
+    const replay = await verifyRegister(issued.body.challenge_id, issued.otp!);
     expect([400, 409]).toContain(replay.status);
     expect(mocks.createSession).toHaveBeenCalledTimes(1);
   });
