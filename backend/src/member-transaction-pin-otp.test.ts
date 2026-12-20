@@ -73,7 +73,7 @@ class FakeD1 {
         used_at: null, created_at: String(values[5])
       };
     } else if (sql.includes('UPDATE member_transaction_pin_otps SET used_at=? WHERE id=?')) {
-      if (this.otp?.id === values[1]) this.otp.used_at = String(values[0]);
+      if (this.otp && this.otp.id === values[1]) this.otp.used_at = String(values[0]);
     }
     return { meta: { changes: 1 } };
   }
