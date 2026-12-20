@@ -204,7 +204,6 @@ routes.post('/transaction-pin/request-otp', async c => {
     c.header('Cache-Control', 'no-store, max-age=0');
     return c.json({ error: 'OTP WhatsApp sedang tidak tersedia. Perbarui pilihan OTP dan gunakan email.' , refresh_channels: true }, 409);
   }
-  if (channel === 'email' && !channels.email) return c.json({ error: 'Email akun belum tersedia. Perbarui data akun atau hubungi Customer Service.' }, 400);
 
   const email = String(member.email || '').trim().toLowerCase();
   const phone = String(member.phone || '').trim();
