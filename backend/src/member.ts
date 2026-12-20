@@ -428,8 +428,9 @@ routes.post('/auth/otp-options', async c => {
     await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,?,?)')
       .bind(rateKey, valid ? 1 : 0, new Date().toISOString()).run();
     if (!valid) return c.json({ error: 'Akun atau password salah.' }, 401);
-    const channels = await memberOtpChannels(c.env, row as Member);
     c.header('Cache-Control', 'no-store, max-age=0');
+    if (Number(row.is_demo || 0) === 1) return c.json({ demo_login: true, whatsapp_enabled: false, email_enabled: false });
+    const channels = await memberOtpChannels(c.env, row as Member);
     return c.json({ whatsapp_enabled: channels.whatsapp, email_enabled: channels.email });
   }
   if (flow === 'register') {
@@ -463,6 +464,11 @@ routes.post('/auth/login/request-otp', async c => {
   await c.env.DB.prepare('INSERT INTO login_attempts(ip,success,created_at) VALUES(?,?,?)').bind('member-auth-otp:'+ip,valid?1:0,new Date().toISOString()).run();
   if(!valid) return c.json({error:'Akun atau password salah.'},401);
   const member=row as Member;
+  if(Number(member.is_demo||0)===1){
+    const token=await createSession(c.env,member.id,'member');
+    c.header('Cache-Control','no-store, max-age=0');
+    return c.json({token,member:safeMember(member),demo_login:true});
+  }
   const channels=await memberOtpChannels(c.env,member);
   if(channel==='whatsapp'&&!channels.whatsapp) return c.json({error:'OTP WhatsApp tidak tersedia untuk akun ini.',refresh_channels:true},409);
   if(channel==='email'&&!channels.email) return c.json({error:'Email akun belum tersedia. Hubungi Customer Service.'},409);
