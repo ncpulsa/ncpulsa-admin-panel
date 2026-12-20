@@ -1,5 +1,10 @@
 package id.ncpulsa.member
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -58,6 +63,37 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.clip
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
+
+@Composable
+internal fun NcOtpChannelButton(
+    channel: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isWhatsApp = channel == "whatsapp"
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(46.dp),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, if (selected) Color(0xFF17A2B8) else Color(0xFFD7E3EA),
+        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+            containerColor = if (selected) Color(0xFFE6F7FA) else Color.White,
+            contentColor = Color(0xFF17324D),
+            disabledContentColor = Color(0xFF94A3B8)
+        )
+    ) {
+        if (isWhatsApp) {
+            Icon(painter = painterResource(R.drawable.ic_whatsapp_official), contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(18.dp))
+        } else {
+            Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color(0xFF17A2B8))
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(if (isWhatsApp) "WhatsApp" else "Email", maxLines = 1, softWrap = false, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
 
 internal fun isWrongTransactionPinError(message: String): Boolean {
     val normalized = message.lowercase()
@@ -334,14 +370,10 @@ fun TransactionPinResetDialog(
                 if (!otpRequested) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (whatsappEnabled) {
-                            TextButton(onClick = { selectedChannel = "whatsapp" }, enabled = !busy) {
-                                Text(if (selectedChannel == "whatsapp") "✓ Kirim ke WhatsApp" else "Kirim ke WhatsApp")
-                            }
+                            NcOtpChannelButton(channel = "whatsapp", selected = selectedChannel == "whatsapp", enabled = !busy, onClick = { selectedChannel = "whatsapp" }, modifier = Modifier.weight(1f))
                         }
                         if (emailEnabled) {
-                            TextButton(onClick = { selectedChannel = "email" }, enabled = !busy) {
-                                Text(if (selectedChannel == "email") "✓ Kirim ke Email" else "Kirim ke Email")
-                            }
+                            NcOtpChannelButton(channel = "email", selected = selectedChannel == "email", enabled = !busy, onClick = { selectedChannel = "email" }, modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -551,14 +583,10 @@ fun TransactionPinDisableDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (whatsappEnabled) {
-                            TextButton(onClick = { selectedChannel = "whatsapp" }, enabled = !busy) {
-                                Text(if (selectedChannel == "whatsapp") "✓ WhatsApp" else "WhatsApp")
-                            }
+                            NcOtpChannelButton(channel = "whatsapp", selected = selectedChannel == "whatsapp", enabled = !busy, onClick = { selectedChannel = "whatsapp" }, modifier = Modifier.weight(1f))
                         }
                         if (emailEnabled) {
-                            TextButton(onClick = { selectedChannel = "email" }, enabled = !busy) {
-                                Text(if (selectedChannel == "email") "✓ Email" else "Email")
-                            }
+                            NcOtpChannelButton(channel = "email", selected = selectedChannel == "email", enabled = !busy, onClick = { selectedChannel = "email" }, modifier = Modifier.weight(1f))
                         }
                     }
                     if (!whatsappEnabled && !emailEnabled) {
