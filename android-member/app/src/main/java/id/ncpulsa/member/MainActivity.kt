@@ -1226,14 +1226,22 @@ private fun AuthScreen(
                                         else NcPulsaApi.authOtpOptionsForLogin(username.trim(), password)
                                     authOtpWhatsappAvailable = options.optBoolean("whatsapp_enabled", false)
                                     authOtpEmailAvailable = options.optBoolean("email_enabled", false)
-                                    if (!authOtpWhatsappAvailable && !authOtpEmailAvailable) throw IllegalStateException("Belum ada saluran OTP yang tersedia untuk akun ini.")
-                                    authOtpChannel = if (authOtpWhatsappAvailable) "whatsapp" else "email"
-                                    val challenge = if (registerMode) NcPulsaApi.requestRegisterOtp(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim(), authOtpChannel)
-                                        else NcPulsaApi.requestLoginOtp(username.trim(), password, authOtpChannel)
-                                    authOtpChallengeId = challenge.getString("challenge_id")
-                                    authOtpFlow = flow
-                                    authOtpCode = ""
-                                    authOtpMessage = challenge.optString("message", "Kode OTP telah dikirim.")
+                                    if (!registerMode && options.optBoolean("demo_login", false)) {
+                                        val demoLogin = NcPulsaApi.requestLoginOtp(username.trim(), password, "email")
+                                        val demoToken = demoLogin.optString("token").trim()
+                                        if (demoToken.isBlank()) throw IllegalStateException("Login akun demo gagal. Silakan coba lagi.")
+                                        authOtpChallengeId = ""; authOtpCode = ""; authOtpMessage = ""
+                                        onOtpAuthenticated(demoToken)
+                                    } else {
+                                        if (!authOtpWhatsappAvailable && !authOtpEmailAvailable) throw IllegalStateException("Belum ada saluran OTP yang tersedia untuk akun ini.")
+                                        authOtpChannel = if (authOtpWhatsappAvailable) "whatsapp" else "email"
+                                        val challenge = if (registerMode) NcPulsaApi.requestRegisterOtp(username.trim(), name.trim(), phone.trim(), email.trim(), password, referralCode.trim(), authOtpChannel)
+                                            else NcPulsaApi.requestLoginOtp(username.trim(), password, authOtpChannel)
+                                        authOtpChallengeId = challenge.getString("challenge_id")
+                                        authOtpFlow = flow
+                                        authOtpCode = ""
+                                        authOtpMessage = challenge.optString("message", "Kode OTP telah dikirim.")
+                                    }
                                 } catch (e: Exception) {
                                     authOtpMessage = e.message ?: "Gagal meminta kode OTP."
                                     if (authOtpMessage.contains("WhatsApp", ignoreCase = true) || authOtpMessage.contains("saluran OTP", ignoreCase = true)) {
