@@ -23,7 +23,7 @@ export default function WhatsAppOtpProvidersPanel({request}:Props){
  async function remove(item:ProviderItem){if(!window.confirm('Hapus provider '+item.provider_name+'?'))return;setBusy(true);try{await request('/api/whatsapp-otp/providers/'+item.id,{method:'DELETE'});if(editingId===item.id)resetForm();await load();}catch(e:any){setMessage(e.message||'Gagal menghapus provider.');}finally{setBusy(false);}}
  async function test(){setBusy(true);setMessage('');try{const x=await request('/api/whatsapp-otp/test',{method:'POST',body:JSON.stringify({phone})});setMessage(x.message||'Tes berhasil.');}catch(e:any){setMessage(e.message||'Tes gagal.');}finally{setBusy(false);}}
  return <div className="panel">
-  <div className="panel-head"><div><h3><MessageCircle size={19} style={{verticalAlign:'middle',marginRight:8}}/>Provider WhatsApp OTP</h3><p className="muted">Multi-provider independen dari QR/SubHub. Tambahkan provider resmi atau API gateway sendiri.</p></div><span className="pill">MULTI PROVIDER</span></div>
+  <div className="panel-head"><div><h3><MessageCircle size={19} style={{verticalAlign:'middle',marginRight:8}}/>Provider WhatsApp OTP</h3><p className="muted">Pengiriman OTP melalui Fonnte atau API HTTP cadangan. QR Fonnte dapat dipindai langsung dari panel ini.</p></div><span className="pill">MULTI PROVIDER</span></div>
 
   <div className="quote" style={{marginTop:16}}>
    <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}>
