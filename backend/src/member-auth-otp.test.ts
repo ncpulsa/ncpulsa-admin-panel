@@ -187,7 +187,7 @@ describe('member login OTP challenge lifecycle', () => {
   it('creates a registration account only after the email OTP is accepted once', async () => {
     const issued = await requestRegisterOtp();
     expect(issued.response.status).toBe(200);
-    expect(issued.otp).toMatch(/^\\d{6}$/);
+    expect(issued.otp).toMatch(/^\d{6}$/);
     expect(db.challenge?.flow).toBe('register');
 
     const wrong = await verifyRegister(issued.body.challenge_id, '000000');
