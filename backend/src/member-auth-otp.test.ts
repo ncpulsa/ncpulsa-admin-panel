@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   sendMail: vi.fn(),
@@ -54,6 +54,7 @@ class FakeD1 {
   async first<T>(sql: string, values: unknown[]): Promise<T | null> {
     if (sql.includes('SELECT COUNT(*) n FROM login_attempts')) return { n: 0 } as T;
     if (sql.includes('SELECT COUNT(*) AS total FROM whatsapp_otp_providers')) return { total: 0 } as T;
+    if (sql.includes('FROM users WHERE email=? COLLATE NOCASE')) return member as T;
     if (sql.includes('SELECT id,username,name,phone,email,level,status,password_hash,is_demo FROM users WHERE username=?')) return member as T;
     if (sql.includes('FROM users WHERE id=? AND status=\'active\'')) return member as T;
     if (sql.includes('FROM member_auth_otp_challenges')) {
@@ -112,7 +113,9 @@ class FakeD1 {
 
 describe('member login OTP challenge lifecycle', () => {
   let db: FakeD1;
-  const env = () => ({ DB: db, SESSION_SECRET: 'member-auth-otp-test-secret-32-characters-long' }) as any;
+  const env = () => ({ DB: db, SESSION_SECRET: 'member-auth-otp-test-secret-32-characters-long', FIREBASE_WEB_API_KEY: 'test-firebase-web-api-key' }) as any;
+
+  afterEach(() => { vi.unstubAllGlobals(); });
 
   beforeEach(() => {
     db = new FakeD1();
@@ -240,4 +243,66 @@ describe('member login OTP challenge lifecycle', () => {
     expect(results.filter(response => response.status === 200)).toHaveLength(1);
     expect(mocks.createSession).toHaveBeenCalledTimes(1);
   });
+
+  it('requires a server-validated Google identity and completes Google OTP login', async () => {
+    const firebaseIdentity = {
+      users: [{
+        localId: 'firebase-google-user',
+        email: member.email,
+        emailVerified: true,
+        providerUserInfo: [{ providerId: 'google.com' }]
+      }]
+    };
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(firebaseIdentity), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' }
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const requested = await memberRoutes.request('/auth/google/request-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id_token: 'firebase-id-token', channel: 'email' })
+    }, env());
+    const requestBody = await requested.json() as Record<string, any>;
+    expect(requested.status).toBe(200);
+    expect(requestBody.ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(db.challenge?.flow).toBe('login');
+    expect(JSON.parse(String(db.challenge?.payload_json))).toMatchObject({
+      member_id: member.id,
+      auth_provider: 'google',
+      firebase_uid: 'firebase-google-user'
+    });
+
+    const emailBody = String(mocks.sendMail.mock.calls[0]?.[3] || '');
+    const otp = emailBody.match(/Kode OTP Anda: (\\d{6})/)?.[1];
+    expect(otp).toMatch(/^\\d{6}$/);
+    const verified = await verify(requestBody.challenge_id, otp!);
+    expect(verified.status).toBe(200);
+    expect(await verified.json()).toMatchObject({ token: 'test-session-token' });
+    expect(mocks.createSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an unverified or non-Google Firebase identity without issuing an OTP', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      users: [{
+        localId: 'firebase-user',
+        email: member.email,
+        emailVerified: false,
+        providerUserInfo: [{ providerId: 'password' }]
+      }]
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+
+    const response = await memberRoutes.request('/auth/google/request-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id_token: 'unverified-token', channel: 'email' })
+    }, env());
+    expect(response.status).toBe(403);
+    expect(db.challenge).toBeNull();
+    expect(mocks.sendMail).not.toHaveBeenCalled();
+    expect(mocks.createSession).not.toHaveBeenCalled();
+  });
+
 });
