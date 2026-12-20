@@ -44,6 +44,7 @@ class FakeStatement {
 }
 
 class FakeD1 {
+  user: any = member;
   challenge: Record<string, any> | null = null;
   prepare(sql: string) { return new FakeStatement(this, sql); }
   async batch(statements: FakeStatement[]) {
@@ -55,7 +56,7 @@ class FakeD1 {
     if (sql.includes('SELECT COUNT(*) n FROM login_attempts')) return { n: 0 } as T;
     if (sql.includes('SELECT COUNT(*) AS total FROM whatsapp_otp_providers')) return { total: 0 } as T;
     if (sql.includes('FROM users WHERE email=? COLLATE NOCASE')) return member as T;
-    if (sql.includes('SELECT id,username,name,phone,email,level,status,password_hash,is_demo FROM users WHERE username=?')) return member as T;
+    if (sql.includes('SELECT id,username,name,phone,email,level,status,password_hash,is_demo FROM users WHERE username=?')) return this.user as T;
     if (sql.includes('FROM users WHERE id=? AND status=\'active\'')) return member as T;
     if (sql.includes('FROM member_auth_otp_challenges')) {
       return this.challenge && this.challenge.id === values[0]
@@ -164,6 +165,30 @@ describe('member login OTP challenge lifecycle', () => {
       body: JSON.stringify({ challenge_id: challengeId, otp })
     }, env());
   }
+
+  it('allows an active demo member to sign in without OTP delivery', async () => {
+    db.user = { ...member, is_demo: 1 };
+    const options = await memberRoutes.request('/auth/otp-options', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.11' },
+      body: JSON.stringify({ flow: 'login', username: member.username, password: 'correct-password' })
+    }, env());
+    expect(options.status).toBe(200);
+    expect(await options.json()).toMatchObject({ demo_login: true, whatsapp_enabled: false, email_enabled: false });
+
+    const login = await memberRoutes.request('/auth/login/request-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.11' },
+      body: JSON.stringify({ username: member.username, password: 'correct-password', channel: 'email' })
+    }, env());
+    expect(login.status).toBe(200);
+    expect(await login.json()).toMatchObject({
+      token: 'test-session-token', demo_login: true,
+      member: { username: member.username, is_demo: true }
+    });
+    expect(mocks.sendMail).not.toHaveBeenCalled();
+    expect(mocks.createSession).toHaveBeenCalledTimes(1);
+  });
 
   it('rejects an incorrect code, accepts the correct code once, and rejects replay', async () => {
     const issued = await requestOtp();
