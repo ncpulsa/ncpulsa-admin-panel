@@ -1515,3 +1515,37 @@ button,a.mini-action,button.primary,button.secondary,.heading-actions>button,.pr
     font-size: 10px;
   }
 }
+
+
+/* Sidebar refinements: retain live balance controls without a card surface. */
+.sidebar-digiflazz-balance{
+  margin:0 0 16px!important;
+  padding:10px 12px 14px!important;
+  border:0!important;
+  border-bottom:1px solid rgba(205,225,245,.35)!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.sidebar-balance-heading{margin-bottom:8px!important}
+.sidebar-digiflazz-balance>strong{display:block;margin:7px 0 4px;font-size:19px;font-weight:800;letter-spacing:-.25px}
+.sidebar-digiflazz-balance>small{display:block;color:#b8cce2;font-size:10px}
+.close-nav{
+  display:inline-flex!important;
+  align-items:center;
+  justify-content:center;
+  width:38px;
+  height:38px;
+  flex:0 0 38px;
+  margin-left:auto;
+  border:1px solid rgba(190,215,240,.28)!important;
+  border-radius:10px;
+  background:rgba(255,255,255,.07)!important;
+  color:#fff!important;
+}
+.close-nav:hover{background:rgba(255,255,255,.15)!important}
+.nav-parent.active{
+  background:linear-gradient(100deg,#18b5c7,#0e98b1)!important;
+  color:#fff!important;
+  box-shadow:inset 3px 0 #7ce8f0!important;
+}
