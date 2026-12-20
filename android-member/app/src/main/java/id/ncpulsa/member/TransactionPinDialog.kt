@@ -2,7 +2,6 @@ package id.ncpulsa.member
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Canvas
@@ -78,7 +77,7 @@ internal fun NcOtpChannelButton(
         enabled = enabled,
         modifier = modifier.height(46.dp),
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, if (selected) Color(0xFF17A2B8) else Color(0xFFD7E3EA),
+        border = BorderStroke(1.dp, if (selected) Color(0xFF17A2B8) else Color(0xFFD7E3EA)),
         colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
             containerColor = if (selected) Color(0xFFE6F7FA) else Color.White,
             contentColor = Color(0xFF17324D),
