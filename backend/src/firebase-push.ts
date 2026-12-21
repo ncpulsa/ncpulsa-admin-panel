@@ -116,7 +116,7 @@ export async function sendMemberPush(
         message: {
           token: device.token,
           data: { title, body, ...data },
-          android: { priority: 'HIGH', notification: { channel_id: channelId } }
+          android: { priority: 'HIGH' }
         }
       })
     });
@@ -278,7 +278,7 @@ export async function sendAdminPush(
               token,
               notification: { title, body },
               data: safeData,
-              android: { priority: 'HIGH' }
+              android: { priority: 'HIGH', notification: { channel_id: channelId } }
             }
           })
         }
