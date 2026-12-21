@@ -136,11 +136,10 @@ async function hashSessionToken(token: string) {
 /** Persistent admin sessions are revocable through scheduled_jobs; member sessions keep their normal TTL. */
 export async function createPersistentAdminSession(env: Env, db: D1Database, adminId: string) {
   const sid = crypto.randomUUID();
-  const exp = Math.floor(Date.now() / 1000) + 315360000; // 10-year upper bound; server record controls logout/revocation.
+  const maxAge = 2147483647; // Long-lived client cookie; the server-side record is revoked on logout.
   const payload = b64(enc.encode(JSON.stringify({
     sub: adminId,
     aud: 'admin',
-    exp,
     sid,
     nonce: crypto.randomUUID()
   })));
@@ -153,7 +152,7 @@ export async function createPersistentAdminSession(env: Env, db: D1Database, adm
     token_hash: await hashSessionToken(token),
     created_at: now
   }), now).run();
-  return { token, maxAge: 315360000 };
+  return { token, maxAge };
 }
 
 export async function readSessionDetails(env: Env, token: string, audience: 'admin' | 'member' = 'admin') {
@@ -162,7 +161,8 @@ export async function readSessionDetails(env: Env, token: string, audience: 'adm
   try {
     const p = JSON.parse(new TextDecoder().decode(unb64(payload)));
     const audienceMatches = p.aud === audience || (audience === 'admin' && p.aud === undefined);
-    if (!audienceMatches || !(p.exp > Date.now() / 1000) || typeof p.sub !== 'string') return null;
+    const persistent = typeof p.sid === 'string';
+    if (!audienceMatches || typeof p.sub !== 'string' || (!persistent && !(p.exp > Date.now() / 1000))) return null;
     return { id: p.sub as string, sid: typeof p.sid === 'string' ? p.sid : null };
   } catch {
     return null;
