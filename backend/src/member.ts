@@ -2144,6 +2144,16 @@ routes.post('/support/tickets/:id/messages', async c => {
   if (!Number(results?.[0]?.meta?.changes || 0))
     return c.json({ error: 'Percakapan sudah selesai. Anda tidak dapat membalas lagi. Silakan buat chat baru.' }, 409);
   c.executionCtx.waitUntil(maybeGeminiSupportReply(c.env,ticketId));
+  c.executionCtx.waitUntil(sendAdminPush(
+    c.env,
+    'Pesan chat baru',
+    'Ada balasan baru dari member pada percakapan yang sedang berjalan.',
+    'support_new_message',
+    { ticket_id: ticketId }
+  ).catch(error => {
+    console.error('ADMIN_SUPPORT_MESSAGE_PUSH_ERROR', error instanceof Error ? error.message : String(error));
+    return { total: 0, sent: 0 };
+  }));
   return c.json({ id }, 201);
 });
 
