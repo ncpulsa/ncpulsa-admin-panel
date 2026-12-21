@@ -119,39 +119,59 @@ export async function createSession(env: Env, adminId: string, audience: 'admin'
   const exp = Math.floor(Date.now() / 1000) +
     Number(env.SESSION_TTL_SECONDS || 28800);
 
-  const payload = b64(
-    enc.encode(
-      JSON.stringify({
-        sub: adminId,
-        aud: audience,
-        exp,
-        nonce: crypto.randomUUID()
-      })
-    )
-  );
+  const payload = b64(enc.encode(JSON.stringify({
+    sub: adminId,
+    aud: audience,
+    exp,
+    nonce: crypto.randomUUID()
+  })));
 
   return `${payload}.${await sign(payload, env.SESSION_SECRET)}`;
 }
 
-export async function readSession(env: Env, token: string, audience: 'admin' | 'member' = 'admin') {
+async function hashSessionToken(token: string) {
+  return b64(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(token))));
+}
+
+/** Persistent admin sessions are revocable through scheduled_jobs; member sessions keep their normal TTL. */
+export async function createPersistentAdminSession(env: Env, db: D1Database, adminId: string) {
+  const sid = crypto.randomUUID();
+  const exp = Math.floor(Date.now() / 1000) + 315360000; // 10-year upper bound; server record controls logout/revocation.
+  const payload = b64(enc.encode(JSON.stringify({
+    sub: adminId,
+    aud: 'admin',
+    exp,
+    sid,
+    nonce: crypto.randomUUID()
+  })));
+  const token = `${payload}.${await sign(payload, env.SESSION_SECRET)}`;
+  const now = new Date().toISOString();
+  await db.prepare(
+    'INSERT INTO scheduled_jobs(id,job_type,schedule,enabled,config_json,updated_at) VALUES(?,?,?,?,?,?)'
+  ).bind(sid, 'admin_session', 'persistent', 1, JSON.stringify({
+    admin_id: adminId,
+    token_hash: await hashSessionToken(token),
+    created_at: now
+  }), now).run();
+  return { token, maxAge: 315360000 };
+}
+
+export async function readSessionDetails(env: Env, token: string, audience: 'admin' | 'member' = 'admin') {
   const [payload, sig] = token.split('.');
-
-  if (!payload || !sig || await sign(payload, env.SESSION_SECRET) !== sig) {
-    return null;
-  }
-
+  if (!payload || !sig || await sign(payload, env.SESSION_SECRET) !== sig) return null;
   try {
-    const p = JSON.parse(
-      new TextDecoder().decode(unb64(payload))
-    );
-    // Accept legacy audience-less tokens only for admin sessions during migration.
+    const p = JSON.parse(new TextDecoder().decode(unb64(payload)));
     const audienceMatches = p.aud === audience || (audience === 'admin' && p.aud === undefined);
-    return audienceMatches && p.exp > Date.now() / 1000 && typeof p.sub === 'string'
-      ? p.sub as string
-      : null;
+    if (!audienceMatches || !(p.exp > Date.now() / 1000) || typeof p.sub !== 'string') return null;
+    return { id: p.sub as string, sid: typeof p.sid === 'string' ? p.sid : null };
   } catch {
     return null;
   }
+}
+
+export async function readSession(env: Env, token: string, audience: 'admin' | 'member' = 'admin') {
+  const details = await readSessionDetails(env, token, audience);
+  return details?.id || null;
 }
 
 export const auth: MiddlewareHandler<{
@@ -168,10 +188,24 @@ export const auth: MiddlewareHandler<{
     return c.json({ error: 'Autentikasi diperlukan' }, 401);
   }
 
-  const id = await readSession(c.env, token);
+  const session = await readSessionDetails(c.env, token);
+  const id = session?.id;
 
   if (!id) {
     return c.json({ error: 'Sesi tidak valid atau kedaluwarsa' }, 401);
+  }
+
+  // New persistent admin sessions must have a live server-side record.
+  // Legacy sessions without sid remain valid only until their original expiry.
+  if (session.sid) {
+    const stored = await c.env.DB.prepare(
+      'SELECT config_json FROM scheduled_jobs WHERE id=? AND job_type=? AND enabled=1'
+    ).bind(session.sid, 'admin_session').first<any>();
+    let config: any = {};
+    try { config = JSON.parse(String(stored?.config_json || '{}')); } catch {}
+    if (!stored || config.admin_id !== id || config.token_hash !== await hashSessionToken(token)) {
+      return c.json({ error: 'Sesi telah dicabut atau tidak valid. Silakan login kembali.' }, 401);
+    }
   }
 
   const row = await c.env.DB.prepare(
