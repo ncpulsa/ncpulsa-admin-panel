@@ -92,7 +92,10 @@ app.post('/api/auth/bootstrap',async c=>{
  }
 });
 app.post('/api/auth/login',async c=>{const b=await c.req.json<any>();const who=String(b.username||'').trim();const ip=c.req.header('CF-Connecting-IP')||'unknown';const since=new Date(Date.now()-15*60*1000).toISOString();const attempts=await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>? AND success=0').bind(ip,since).first<any>();if((attempts?.n||0)>=8){
- if(Number(attempts?.n||0)===8)c.executionCtx.waitUntil(sendAdminPush(c.env,'Peringatan keamanan','Percobaan login admin dibatasi karena terlalu banyak kegagalan.','admin_login_rate_limited').catch(error=>{
+ const now=new Date().toISOString();
+ const alert=await c.env.DB.prepare("INSERT INTO admin_logs(id,admin_id,action,entity,entity_id,details,ip,created_at) SELECT ?,NULL,?,'admin',NULL,?,?,? WHERE NOT EXISTS (SELECT 1 FROM admin_logs WHERE action=? AND ip=? AND created_at>?)")
+  .bind(crypto.randomUUID(),'admin.login_rate_limited',JSON.stringify({window_minutes:15}),ip,now,'admin.login_rate_limited',ip,since).run();
+ if(Number(alert?.meta?.changes||0)>0)c.executionCtx.waitUntil(sendAdminPush(c.env,'Peringatan keamanan','Percobaan login admin dibatasi karena terlalu banyak kegagalan.','admin_login_rate_limited').catch(error=>{
   console.error('ADMIN_SECURITY_PUSH_ERROR',error instanceof Error?error.message:String(error));
   return {total:0,sent:0};
  }));
