@@ -219,3 +219,57 @@ export async function sendBroadcastPush(
   }
   return { total: tokens.length, sent };
 }
+
+
+/** Send a data-only operational alert to active native admin devices. */
+export async function sendAdminPush(
+  env: Env,
+  title: string,
+  body: string,
+  data: Record<string, string> = {}
+): Promise<{ total: number; sent: number }> {
+  const projectId = String(env.FCM_PROJECT_ID || '').trim();
+  if (!projectId || !env.FCM_CLIENT_EMAIL || !env.FCM_PRIVATE_KEY) {
+    console.warn('ADMIN_FCM_NOT_CONFIGURED: admin notification skipped');
+    return { total: 0, sent: 0 };
+  }
+  try {
+    const devices = await env.DB.prepare(
+      "SELECT t.admin_id,t.token FROM admin_push_tokens t JOIN admins a ON a.id=t.admin_id WHERE a.status='active' ORDER BY t.updated_at DESC"
+    ).all<{ admin_id: string; token: string }>();
+    const rows = devices.results || [];
+    if (!rows.length) return { total: 0, sent: 0 };
+    const access = await accessToken(env);
+    let sent = 0;
+    for (const device of rows) {
+      try {
+        const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/messages:send`, {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: {
+              token: device.token,
+              data: { title: title.slice(0, 120), body: body.slice(0, 300), ...data },
+              android: { priority: 'HIGH' }
+            }
+          })
+        });
+        if (response.ok) {
+          sent++;
+        } else {
+          const detail = await response.text();
+          console.error('ADMIN_FCM_SEND_FAILED', response.status, detail.slice(0, 300));
+          if (response.status === 404 || response.status === 400 && /UNREGISTERED|registration-token-not-registered/i.test(detail)) {
+            await env.DB.prepare('DELETE FROM admin_push_tokens WHERE token=?').bind(device.token).run();
+          }
+        }
+      } catch (error) {
+        console.error('ADMIN_FCM_DEVICE_SEND_ERROR', error instanceof Error ? error.message : String(error));
+      }
+    }
+    return { total: rows.length, sent };
+  } catch (error) {
+    console.error('ADMIN_FCM_SEND_EXCEPTION', error instanceof Error ? error.message : String(error));
+    return { total: 0, sent: 0 };
+  }
+}

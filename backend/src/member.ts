@@ -5,7 +5,7 @@ import type { Env } from './types';
 import { hashPassword, verifyPassword, createSession, readSession, refreshSession, decryptSecret, encryptSecret, hashIdentityNIK, normalizeIndonesianMobilePhone } from './security';
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus, requestDigiflazzPlnInquiry } from './digiflazz-service';
 import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
-import { notifyMember } from './firebase-push';
+import { notifyMember, sendAdminPush } from './firebase-push';
 import { markDigiflazzProductFailure } from './product-health';
 import { generateGeminiContent } from './gemini-support';
 import { uploadPrivateDriveFile, deletePrivateDriveFile } from './google-drive';
@@ -877,6 +877,7 @@ const submitIdentityVerification = async (c: Context<{ Bindings: Env }>) => {
     console.error('IDENTITY_SUBMISSION_FAILED', error instanceof Error ? error.message : 'unknown');
     return c.json({ error: 'Pengiriman foto ke Google Drive gagal. Pastikan Google Drive sudah terhubung di Admin NcPulsa, lalu coba kembali.' }, 503);
   }
+  c.executionCtx.waitUntil(sendAdminPush(c.env,'Verifikasi identitas baru','Ada pengajuan verifikasi identitas yang menunggu pemeriksaan admin.',{event:'identity_verification_pending',verification_id:id}));
   return c.json({ ok: true, status: 'pending', ocr_status: ocr.status, message: 'Foto KTP dan selfie berhasil disimpan ke Google Drive dan pengajuan menunggu pemeriksaan admin.' }, 201);
 };
 routes.post('/identity-verification', submitIdentityVerification);
@@ -1525,6 +1526,7 @@ routes.post('/deposits', async c => {
       } catch (error) {
         console.error('DEPOSIT_REQUEST_NOTIFICATION_ERROR', error instanceof Error ? error.message : String(error));
       }
+      c.executionCtx.waitUntil(sendAdminPush(c.env,'Deposit menunggu persetujuan','Ada permintaan deposit baru yang menunggu pemeriksaan admin.',{event:'deposit_pending',deposit_id:id}));
       return c.json({
         id,
         reference_code: referenceCode,
@@ -2081,6 +2083,7 @@ routes.post('/support/tickets', async c => {
     c.env.DB.prepare('INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,\'member\',?,?,?)').bind(messageId, id, member.id, message, now)
   ]);
   c.executionCtx.waitUntil(maybeGeminiSupportReply(c.env,id));
+  c.executionCtx.waitUntil(sendAdminPush(c.env,'Pesan Live Chat baru','Ada percakapan baru dari member yang menunggu admin.',{event:'support_new_ticket',ticket_id:id}));
   return c.json({ id, message_id: messageId }, 201);
 });
 
@@ -2114,6 +2117,7 @@ routes.post('/support/tickets/:id/messages', async c => {
   if (!Number(results?.[0]?.meta?.changes || 0))
     return c.json({ error: 'Percakapan sudah selesai. Anda tidak dapat membalas lagi. Silakan buat chat baru.' }, 409);
   c.executionCtx.waitUntil(maybeGeminiSupportReply(c.env,ticketId));
+  c.executionCtx.waitUntil(sendAdminPush(c.env,'Pesan member baru','Ada balasan baru dari member di Live Chat.',{event:'support_new_message',ticket_id:ticketId}));
   return c.json({ id }, 201);
 });
 
