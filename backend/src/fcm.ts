@@ -101,7 +101,7 @@ export async function notifyAdminDeposit(env: Env, event: 'deposit.created' | 'd
       });
       if (response.status === 404 || response.status === 400) {
         const err = await response.text();
-        if (/UNREGISTERED|INVALID_ARGUMENT/.test(err)) await env.DB.prepare('DELETE FROM scheduled_jobs WHERE id=? AND job_type=?').bind(row.id, 'admin_fcm_token').run();
+        if (/UNREGISTERED/.test(err)) await env.DB.prepare('DELETE FROM scheduled_jobs WHERE id=? AND job_type=?').bind(row.id, 'admin_fcm_token').run();
       }
     } catch { /* Push is best-effort; deposit processing must remain successful. */ }
   }));
