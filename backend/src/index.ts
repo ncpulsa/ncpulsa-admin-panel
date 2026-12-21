@@ -92,7 +92,7 @@ app.post('/api/auth/bootstrap',async c=>{
  }
 });
 app.post('/api/auth/login',async c=>{const b=await c.req.json<any>();const who=String(b.username||'').trim();const ip=c.req.header('CF-Connecting-IP')||'unknown';const since=new Date(Date.now()-15*60*1000).toISOString();const attempts=await c.env.DB.prepare('SELECT COUNT(*) n FROM login_attempts WHERE ip=? AND created_at>? AND success=0').bind(ip,since).first<any>();if((attempts?.n||0)>=8){
- c.executionCtx.waitUntil(sendAdminPush(c.env,'Peringatan keamanan','Percobaan login admin dibatasi karena terlalu banyak kegagalan.','admin_login_rate_limited').catch(error=>{
+ if(Number(attempts?.n||0)===8)c.executionCtx.waitUntil(sendAdminPush(c.env,'Peringatan keamanan','Percobaan login admin dibatasi karena terlalu banyak kegagalan.','admin_login_rate_limited').catch(error=>{
   console.error('ADMIN_SECURITY_PUSH_ERROR',error instanceof Error?error.message:String(error));
   return {total:0,sent:0};
  }));
