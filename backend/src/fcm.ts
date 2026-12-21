@@ -6,13 +6,13 @@ let cachedExpiry = 0;
 function base64Url(bytes: Uint8Array): string {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
+  return btoa(binary).replace(/=/g, '').replaceAll('+', '-').replaceAll('/', '_');
 }
 function encodeJson(value: unknown): string {
   return base64Url(new TextEncoder().encode(JSON.stringify(value)));
 }
 function pemBytes(pem: string): Uint8Array {
-  const body = pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g, '');
+  const body = pem.split('-----BEGIN PRIVATE KEY-----').join('').split('-----END PRIVATE KEY-----').join('').replaceAll(' ', '').replaceAll(String.fromCharCode(10), '').replaceAll(String.fromCharCode(13), '').replaceAll(String.fromCharCode(9), '');
   const binary = atob(body);
   return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
