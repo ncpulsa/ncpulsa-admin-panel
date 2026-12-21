@@ -116,7 +116,7 @@ export async function sendMemberPush(
         message: {
           token: device.token,
           data: { title, body, ...data },
-          android: { priority: 'HIGH' }
+          android: { priority: 'HIGH', notification: { channel_id: channelId } }
         }
       })
     });
@@ -254,6 +254,11 @@ export async function sendAdminPush(
   if (!tokens.length) return { total: 0, sent: 0 };
 
   const access = await accessToken(env);
+  const channelId = event.startsWith('deposit_') ? 'ncpulsa_deposits'
+    : event.startsWith('support_') ? 'ncpulsa_chats'
+    : event.startsWith('identity_verification_') ? 'ncpulsa_verifications'
+    : event.startsWith('admin_') ? 'ncpulsa_security'
+    : 'ncpulsa_general';
   let sent = 0;
   for (const token of tokens) {
     try {
