@@ -3,7 +3,13 @@ import type { Env } from './types';
 import { auth, audit, decryptSecret, encryptSecret } from './security';
 
 const r = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
-r.use('*', auth);
+r.use('*', async (c, next) => {
+  const path = new URL(c.req.url).pathname;
+  // Google redirects to this endpoint without the native app's HttpOnly session cookie.
+  // The callback performs its own one-time state and Super Admin checks below.
+  if (c.req.method === 'GET' && path === '/api/drive/oauth/callback') return next();
+  return auth(c, next);
+});
 
 const REDIRECT_URI = 'https://ncpulsa-api.ncpulsa.workers.dev/api/drive/oauth/callback';
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file openid email';
@@ -36,6 +42,25 @@ async function readSettings(env: Env): Promise<DriveSettings | null> {
   return env.DB.prepare(
     'SELECT client_id,client_secret_encrypted,refresh_token_encrypted,google_email,folder_id FROM google_drive_settings WHERE id=1'
   ).first<DriveSettings>();
+}
+
+async function createAuthorizationUrl(c: any, settings: DriveSettings): Promise<string> {
+  const state = randomState();
+  const now = new Date();
+  await c.env.DB.prepare(
+    'INSERT INTO google_drive_oauth_states(state_hash,admin_id,expires_at,created_at) VALUES(?,?,?,?)'
+  ).bind(await sha256(state), c.get('admin').id, new Date(now.getTime() + 10 * 60 * 1000).toISOString(), now.toISOString()).run();
+
+  const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  url.searchParams.set('client_id', settings.client_id);
+  url.searchParams.set('redirect_uri', REDIRECT_URI);
+  url.searchParams.set('response_type', 'code');
+  url.searchParams.set('scope', DRIVE_SCOPE);
+  url.searchParams.set('access_type', 'offline');
+  url.searchParams.set('prompt', 'consent');
+  url.searchParams.set('include_granted_scopes', 'true');
+  url.searchParams.set('state', state);
+  return url.toString();
 }
 
 export async function getDriveAccessToken(env: Env): Promise<{ accessToken: string; settings: DriveSettings }> {
@@ -175,39 +200,54 @@ r.get('/oauth/start', async c => {
   if (!isSuperAdmin(c)) return c.text('Akses hanya untuk Super Admin.', 403);
   const settings = await readSettings(c.env);
   if (!settings) return c.text('Simpan Client ID dan Client Secret terlebih dahulu di panel NcPulsa.', 400);
-  const state = randomState();
-  const now = new Date();
-  await c.env.DB.prepare(
-    'INSERT INTO google_drive_oauth_states(state_hash,admin_id,expires_at,created_at) VALUES(?,?,?,?)'
-  ).bind(await sha256(state), c.get('admin').id, new Date(now.getTime() + 10 * 60 * 1000).toISOString(), now.toISOString()).run();
-  const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-  url.searchParams.set('client_id', settings.client_id);
-  url.searchParams.set('redirect_uri', REDIRECT_URI);
-  url.searchParams.set('response_type', 'code');
-  url.searchParams.set('scope', DRIVE_SCOPE);
-  url.searchParams.set('access_type', 'offline');
-  url.searchParams.set('prompt', 'consent');
-  url.searchParams.set('include_granted_scopes', 'true');
-  url.searchParams.set('state', state);
-  return c.redirect(url.toString(), 302);
+  return c.redirect(await createAuthorizationUrl(c, settings), 302);
+});
+
+// Native clients call this with their authenticated session, then open the returned
+// Google authorization URL in the system browser. The session cookie never leaves the app.
+r.get('/oauth/start-url', async c => {
+  if (!isSuperAdmin(c)) return c.json({ error: 'Akses hanya untuk Super Admin.' }, 403);
+  const settings = await readSettings(c.env);
+  if (!settings) return c.json({ error: 'Simpan Client ID dan Client Secret terlebih dahulu di panel NcPulsa.' }, 400);
+  return c.json({ authorization_url: await createAuthorizationUrl(c, settings) });
 });
 
 r.get('/oauth/callback', async c => {
-  if (!isSuperAdmin(c)) return page('Sesi admin tidak ditemukan. Masuk kembali ke Admin NcPulsa, lalu ulangi Hubungkan Google Drive.', false);
-  const oauthError = c.req.query('error');
-  if (oauthError) return page(oauthError === 'access_denied' ? 'Izin Google Drive dibatalkan. Tidak ada perubahan pada data.' : 'Google tidak menyelesaikan proses otorisasi.', false);
   const state = String(c.req.query('state') || '');
-  const code = String(c.req.query('code') || '');
-  if (!state || state.length > 200 || !code || code.length > 4096) return page('Respons OAuth tidak lengkap. Silakan ulangi koneksi dari panel.', false);
+  if (!state || state.length > 200) return page('Respons OAuth tidak lengkap atau kode keamanan tidak valid. Silakan ulangi koneksi dari aplikasi.', false);
+
   const stateHash = await sha256(state);
   const now = new Date().toISOString();
+  const stateRecord = await c.env.DB.prepare(
+    'SELECT admin_id FROM google_drive_oauth_states WHERE state_hash=? AND used_at IS NULL AND expires_at>?'
+  ).bind(stateHash, now).first<{ admin_id: string }>();
+  if (!stateRecord?.admin_id) return page('Kode keamanan tidak ditemukan, sudah digunakan, atau kedaluwarsa. Ulangi koneksi dari aplikasi.', false);
+
+  // Claim atomically before processing either Google's success or denial response.
   const claimed = await c.env.DB.prepare(
     'UPDATE google_drive_oauth_states SET used_at=? WHERE state_hash=? AND admin_id=? AND used_at IS NULL AND expires_at>?'
-  ).bind(now, stateHash, c.get('admin').id, now).run();
-  if (!claimed.meta.changes) return page('Kode keamanan sudah digunakan, kedaluwarsa, atau dibuat oleh sesi admin lain. Ulangi dari panel.', false);
+  ).bind(now, stateHash, stateRecord.admin_id, now).run();
+  if (!claimed.meta.changes) return page('Kode keamanan sudah digunakan atau kedaluwarsa. Ulangi koneksi dari aplikasi.', false);
 
+  // The state is bound to the Super Admin who initiated the flow. Re-check current
+  // account status and role because the browser callback intentionally has no session.
+  const admin = await c.env.DB.prepare(
+    'SELECT a.id FROM admins a JOIN admin_roles ar ON ar.admin_id=a.id JOIN roles r ON r.id=ar.role_id WHERE a.id=? AND a.status="active" AND r.name="Super Admin" LIMIT 1'
+  ).bind(stateRecord.admin_id).first<{ id: string }>();
+  if (!admin?.id) return page('Akun admin pemulai tidak lagi aktif sebagai Super Admin. Hubungkan ulang menggunakan akun Super Admin aktif.', false);
+  c.set('admin', { id: admin.id, role: 'Super Admin', permissions: [] });
+
+  const oauthError = c.req.query('error');
+  if (oauthError) {
+    await audit(c, 'google_drive.oauth_cancelled', 'google_drive', '1', { reason: String(oauthError).slice(0, 80) });
+    return page(oauthError === 'access_denied' ? 'Izin Google Drive dibatalkan. Tidak ada perubahan pada data.' : 'Google tidak menyelesaikan proses otorisasi.', false);
+  }
+
+  const code = String(c.req.query('code') || '');
+  if (!code || code.length > 4096) return page('Kode otorisasi Google tidak lengkap. Silakan ulangi koneksi dari aplikasi.', false);
   const settings = await readSettings(c.env);
   if (!settings) return page('Kredensial Google Drive belum tersimpan.', false);
+
   try {
     const clientSecret = await decryptSecret(settings.client_secret_encrypted, c.env.SESSION_SECRET);
     const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
@@ -225,6 +265,7 @@ r.get('/oauth/callback', async c => {
     const tokenData = await tokenResponse.json().catch(() => ({})) as Record<string, any>;
     if (!tokenResponse.ok || !tokenData.access_token) {
       console.error('GOOGLE_DRIVE_OAUTH_EXCHANGE_FAILED', tokenResponse.status, tokenData.error || 'unknown');
+      await audit(c, 'google_drive.oauth_failed', 'google_drive', '1', { reason: 'token_exchange_rejected', http_status: tokenResponse.status });
       return page('Google menolak pertukaran kode OAuth. Periksa Client ID, Client Secret, dan Redirect URI.', false);
     }
     const oldRefresh = settings.refresh_token_encrypted
@@ -247,9 +288,10 @@ r.get('/oauth/callback', async c => {
       'UPDATE google_drive_settings SET refresh_token_encrypted=?,google_email=?,updated_at=? WHERE id=1'
     ).bind(encryptedRefresh, email || null, new Date().toISOString()).run();
     await audit(c, 'google_drive.connected', 'google_drive', '1', { google_email: email || null });
-    return page(email ? 'Akun ' + email + ' berhasil dihubungkan. Kredensial disimpan terenkripsi dan Drive tetap privat.' : 'Akun Google berhasil dihubungkan. Drive tetap privat.', true);
+    return page(email ? 'Akun ' + email + ' berhasil dihubungkan. Kredensial disimpan terenkripsi dan Drive tetap privat. Kembali ke aplikasi NcPulsa Admin untuk memeriksa status.' : 'Akun Google berhasil dihubungkan. Drive tetap privat. Kembali ke aplikasi NcPulsa Admin untuk memeriksa status.', true);
   } catch (error) {
     console.error('GOOGLE_DRIVE_OAUTH_CALLBACK_FAILED', error instanceof Error ? error.message : String(error));
+    await audit(c, 'google_drive.oauth_failed', 'google_drive', '1', { reason: 'callback_exception' });
     return page('Proses koneksi Google Drive gagal. Periksa konfigurasi lalu coba kembali.', false);
   }
 });
