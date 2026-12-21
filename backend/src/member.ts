@@ -1,4 +1,5 @@
 import { evaluateKtpOcrMatch } from './ktp-ocr-validation';
+import { sendAdminPush } from './firebase-push';
 import { Hono, type Context } from 'hono';
 import { REFERRAL_MIN_EXCHANGE, REFERRAL_MIN_PURCHASE } from './referral-commission';
 import type { Env } from './types';
@@ -877,6 +878,15 @@ const submitIdentityVerification = async (c: Context<{ Bindings: Env }>) => {
     console.error('IDENTITY_SUBMISSION_FAILED', error instanceof Error ? error.message : 'unknown');
     return c.json({ error: 'Pengiriman foto ke Google Drive gagal. Pastikan Google Drive sudah terhubung di Admin NcPulsa, lalu coba kembali.' }, 503);
   }
+  c.executionCtx.waitUntil(sendAdminPush(
+    c.env,
+    'Pengajuan verifikasi identitas',
+    'Ada pengajuan identitas baru yang menunggu pemeriksaan admin.',
+    'identity_verification_pending'
+  ).catch(error => {
+    console.error('ADMIN_IDENTITY_PUSH_ERROR', error instanceof Error ? error.message : String(error));
+    return { total: 0, sent: 0 };
+  }));
   return c.json({ ok: true, status: 'pending', ocr_status: ocr.status, message: 'Foto KTP dan selfie berhasil disimpan ke Google Drive dan pengajuan menunggu pemeriksaan admin.' }, 201);
 };
 routes.post('/identity-verification', submitIdentityVerification);
@@ -1525,6 +1535,16 @@ routes.post('/deposits', async c => {
       } catch (error) {
         console.error('DEPOSIT_REQUEST_NOTIFICATION_ERROR', error instanceof Error ? error.message : String(error));
       }
+      c.executionCtx.waitUntil(sendAdminPush(
+        c.env,
+        'Deposit baru masuk',
+        'Ada permintaan deposit baru yang menunggu pemeriksaan.',
+        'deposit_pending',
+        { deposit_id: id }
+      ).catch(error => {
+        console.error('ADMIN_DEPOSIT_PUSH_ERROR', error instanceof Error ? error.message : String(error));
+        return { total: 0, sent: 0 };
+      }));
       return c.json({
         id,
         reference_code: referenceCode,
@@ -2081,6 +2101,16 @@ routes.post('/support/tickets', async c => {
     c.env.DB.prepare('INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,\'member\',?,?,?)').bind(messageId, id, member.id, message, now)
   ]);
   c.executionCtx.waitUntil(maybeGeminiSupportReply(c.env,id));
+  c.executionCtx.waitUntil(sendAdminPush(
+    c.env,
+    'Pesan chat baru',
+    'Ada percakapan baru dari member yang menunggu balasan.',
+    'support_new_ticket',
+    { ticket_id: id }
+  ).catch(error => {
+    console.error('ADMIN_SUPPORT_PUSH_ERROR', error instanceof Error ? error.message : String(error));
+    return { total: 0, sent: 0 };
+  }));
   return c.json({ id, message_id: messageId }, 201);
 });
 
@@ -2114,6 +2144,16 @@ routes.post('/support/tickets/:id/messages', async c => {
   if (!Number(results?.[0]?.meta?.changes || 0))
     return c.json({ error: 'Percakapan sudah selesai. Anda tidak dapat membalas lagi. Silakan buat chat baru.' }, 409);
   c.executionCtx.waitUntil(maybeGeminiSupportReply(c.env,ticketId));
+  c.executionCtx.waitUntil(sendAdminPush(
+    c.env,
+    'Pesan chat baru',
+    'Ada balasan baru dari member pada percakapan yang sedang berjalan.',
+    'support_new_message',
+    { ticket_id: ticketId }
+  ).catch(error => {
+    console.error('ADMIN_SUPPORT_MESSAGE_PUSH_ERROR', error instanceof Error ? error.message : String(error));
+    return { total: 0, sent: 0 };
+  }));
   return c.json({ id }, 201);
 });
 
