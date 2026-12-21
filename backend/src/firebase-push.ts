@@ -240,7 +240,7 @@ export async function sendAdminPush(
 
   const devices = await env.DB.prepare(
     'SELECT DISTINCT sj.id,sj.config_json FROM scheduled_jobs sj ' +
-    'JOIN admins a ON a.id=json_extract(sj.config_json, "$.admin_id") ' +
+    'JOIN admins a ON a.id=json_extract(sj.config_json, '$.admin_id') ' +
     'LEFT JOIN admin_roles ar ON ar.admin_id=a.id ' +
     'LEFT JOIN roles r ON r.id=ar.role_id ' +
     'LEFT JOIN role_permissions rp ON rp.role_id=r.id ' +
