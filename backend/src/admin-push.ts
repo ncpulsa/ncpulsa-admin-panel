@@ -7,7 +7,12 @@ routes.use('*', auth);
 
 function validToken(value: unknown): value is string {
   return typeof value === 'string' && value.length >= 100 && value.length <= 4096
-    && !/\s/.test(value);
+    && !/\\s/.test(value);
+}
+
+async function tokenRowId(token: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
+  return 'admin_fcm_' + [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 routes.post('/', async c => {
@@ -21,11 +26,13 @@ routes.post('/', async c => {
 
   const now = new Date().toISOString();
   try {
+    const id = await tokenRowId(token);
+    const config = JSON.stringify({ token, admin_id: admin.id, platform: 'android' });
     await c.env.DB.prepare(
-      'INSERT INTO admin_push_tokens(id,admin_id,token,platform,created_at,updated_at) VALUES(?,?,?,?,?,?) ' +
-      'ON CONFLICT(token) DO UPDATE SET admin_id=excluded.admin_id,platform=excluded.platform,updated_at=excluded.updated_at'
-    ).bind(crypto.randomUUID(), admin.id, token, platform, now, now).run();
-    await audit(c, 'admin.push_token.registered', 'admin_push_tokens', admin.id, { platform });
+      'INSERT INTO scheduled_jobs(id,job_type,schedule,enabled,config_json,updated_at) VALUES(?,?,?,?,?,?) ' +
+      'ON CONFLICT(id) DO UPDATE SET enabled=1,config_json=excluded.config_json,updated_at=excluded.updated_at'
+    ).bind(id, 'admin_fcm_token', 'event', 1, config, now).run();
+    await audit(c, 'admin.push_token.registered', 'scheduled_jobs', admin.id, { platform });
     return c.json({ ok: true, registered: true });
   } catch {
     return c.json({ error: 'Gagal mendaftarkan perangkat notifikasi.' }, 503);
@@ -39,9 +46,11 @@ routes.delete('/', async c => {
 
   if (!validToken(token)) return c.json({ error: 'Token perangkat tidak valid.' }, 400);
   try {
-    await c.env.DB.prepare('DELETE FROM admin_push_tokens WHERE admin_id=? AND token=?')
-      .bind(admin.id, token).run();
-    await audit(c, 'admin.push_token.revoked', 'admin_push_tokens', admin.id, { platform: 'android' });
+    const id = await tokenRowId(token);
+    await c.env.DB.prepare(
+      'DELETE FROM scheduled_jobs WHERE id=? AND job_type=? AND json_extract(config_json, "$.admin_id")=?'
+    ).bind(id, 'admin_fcm_token', admin.id).run();
+    await audit(c, 'admin.push_token.revoked', 'scheduled_jobs', admin.id, { platform: 'android' });
     return c.json({ ok: true, registered: false });
   } catch {
     return c.json({ error: 'Gagal menghapus perangkat notifikasi.' }, 503);
