@@ -6,9 +6,7 @@ This is a separate notification channel for authenticated Admin Android devices.
 
 ## Database
 
-Apply `database/migrations/0044_admin_push_tokens.sql` to the intended D1 database before enabling the feature. The migration creates an isolated token table keyed to `admins(id)` with cascading cleanup when an admin account is deleted.
-
-The migration is committed in this branch only. It has **not** been applied to staging or production.
+Admin FCM device registrations use the existing `scheduled_jobs` D1 table with `job_type='admin_fcm_token'`. Each row stores the token and owning admin ID in `config_json`; its row ID is a SHA-256 digest of the token. No new table or database migration is required.
 
 ## API contract
 
@@ -20,9 +18,9 @@ Both endpoints require the existing Admin session cookie (`np_session`) and the 
   - A token already registered to another admin is reassigned to the currently authenticated admin.
 - `DELETE /api/admin/push-token`
   - JSON: `{ "token": "<FCM registration token>" }`
-  - Removes only the matching token owned by the current admin. The Admin APK should call this when the admin explicitly signs out.
+  - Removes only the matching token owned by the current admin. The Admin APK calls this on explicit sign-out.
 
-Tokens are never returned by the API and are not written to application logs.
+Tokens are never returned by the API and are not written to application logs. Invalid/unregistered tokens are removed from their own `scheduled_jobs` rows.
 
 ## Event notifications
 
@@ -30,6 +28,7 @@ The Worker sends best-effort FCM notifications to active admin accounts that hav
 
 - `deposit_pending`: a member successfully creates a pending deposit.
 - `support_new_ticket`: a member opens a new support conversation.
+- `support_new_message`: a member sends a new message in an existing conversation.
 - `identity_verification_pending`: an identity verification submission is saved successfully.
 - `admin_login_rate_limited`: an admin login source exceeds the existing failed-login rate limit. This security alert is deduplicated per source IP and 15-minute window in the audit log.
 
@@ -42,9 +41,8 @@ The sender reuses the existing Worker-only `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`,
 ## Rollout checklist
 
 1. Review this branch and run the backend typecheck/tests.
-2. Apply migration 0044 to a non-production D1 environment first.
-3. Verify authenticated registration, token reassignment, owner-scoped deletion, and permission-scoped delivery.
-4. Configure the Admin APK to register the refreshed FCM token after login and revoke it on logout.
-5. Only after explicit production rollout approval, apply migration 0044 to production and deploy the Worker through the approved production workflow.
+2. Verify authenticated token registration, token reassignment, owner-scoped deletion, and permission-scoped delivery using a non-production environment.
+3. Confirm the Worker FCM credentials and Firebase project match the Android app's Firebase project.
+4. Only after explicit production rollout approval, deploy the Worker through the approved production workflow.
 
 FCM delivery is best-effort: a notification provider outage must not fail deposits, support messages, identity submissions, or login throttling.
