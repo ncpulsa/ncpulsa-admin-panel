@@ -1,4 +1,4 @@
-import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,createPersistentAdminSession,readSessionDetails,audit,encryptSecret,decryptSecret} from './security';import digiflazzRoutes from './digiflazz';import memberRoutes from './member';
+import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createPersistentAdminSession,readSessionDetails,audit,encryptSecret,decryptSecret} from './security';import digiflazzRoutes from './digiflazz';import memberRoutes from './member';
 const app=new Hono<{Bindings:Env;Variables:{admin:any}}>();
 async function getDigiflazzApiConfig(db:D1Database,secret:string){
  const row=await db.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?').bind('digiflazz','api_credentials').first<any>();
