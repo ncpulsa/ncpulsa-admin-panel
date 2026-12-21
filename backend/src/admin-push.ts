@@ -10,7 +10,7 @@ function validToken(value: unknown): value is string {
     && !/\s/.test(value);
 }
 
-routes.post('/'), async c => {
+routes.post('/', async c => {
   const admin = c.get('admin');
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
   const token = typeof body.token === 'string' ? body.token.trim() : '';
@@ -32,7 +32,7 @@ routes.post('/'), async c => {
   }
 });
 
-routes.delete('/'), async c => {
+routes.delete('/', async c => {
   const admin = c.get('admin');
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
   const token = typeof body.token === 'string' ? body.token.trim() : '';
