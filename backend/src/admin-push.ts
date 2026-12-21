@@ -48,7 +48,7 @@ routes.delete('/', async c => {
   try {
     const id = await tokenRowId(token);
     await c.env.DB.prepare(
-      'DELETE FROM scheduled_jobs WHERE id=? AND job_type=? AND json_extract(config_json, "$.admin_id")=?'
+      'DELETE FROM scheduled_jobs WHERE id=? AND job_type=? AND json_extract(config_json, '$.admin_id')=?'
     ).bind(id, 'admin_fcm_token', admin.id).run();
     await audit(c, 'admin.push_token.revoked', 'scheduled_jobs', admin.id, { platform: 'android' });
     return c.json({ ok: true, registered: false });
