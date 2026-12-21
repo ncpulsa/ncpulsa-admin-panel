@@ -31,9 +31,9 @@ The Worker sends best-effort FCM notifications to active admin accounts that hav
 - `deposit_pending`: a member successfully creates a pending deposit.
 - `support_new_ticket`: a member opens a new support conversation.
 - `identity_verification_pending`: an identity verification submission is saved successfully.
-- `admin_login_rate_limited`: an admin login source exceeds the existing failed-login rate limit.
+- `admin_login_rate_limited`: an admin login source exceeds the existing failed-login rate limit. This security alert is deduplicated per source IP and 15-minute window in the audit log.
 
-Push text is intentionally generic. It must not contain NIK, KTP/selfie links, full phone numbers, balances, passwords, OTPs, or provider credentials. Detailed records must be opened only after the admin signs in to the app.
+Push text is intentionally generic. It must not contain NIK, KTP/selfie links, full phone numbers, balances, passwords, OTPs, or provider credentials. FCM Android channel IDs are assigned by event family so notifications arriving while the app is in the background use the correct channel. Detailed records must be opened only after the admin signs in to the app.
 
 ## Firebase credentials
 
