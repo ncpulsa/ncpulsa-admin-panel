@@ -219,3 +219,77 @@ export async function sendBroadcastPush(
   }
   return { total: tokens.length, sent };
 }
+
+/**
+ * Send an operational alert to active admin devices only.
+ * Admin tokens are isolated from member_push_tokens and are selected by
+ * the admin dashboard permission. Notification text must never contain
+ * identity documents, full phone numbers, balances, or other private data.
+ */
+export async function sendAdminPush(
+  env: Env,
+  title: string,
+  body: string,
+  event: string,
+  extraData: Record<string, string> = {}
+): Promise<{ total: number; sent: number }> {
+  const projectId = String(env.FCM_PROJECT_ID || '').trim();
+  if (!projectId || !env.FCM_CLIENT_EMAIL || !env.FCM_PRIVATE_KEY) {
+    console.warn('FCM_NOT_CONFIGURED: admin push skipped');
+    return { total: 0, sent: 0 };
+  }
+
+  const devices = await env.DB.prepare(
+    'SELECT DISTINCT apt.token FROM admin_push_tokens apt ' +
+    'JOIN admins a ON a.id=apt.admin_id ' +
+    'LEFT JOIN admin_roles ar ON ar.admin_id=a.id ' +
+    'LEFT JOIN roles r ON r.id=ar.role_id ' +
+    'LEFT JOIN role_permissions rp ON rp.role_id=r.id ' +
+    'LEFT JOIN permissions p ON p.id=rp.permission_id ' +
+    'WHERE a.status="active" AND (r.name="Super Admin" OR p.code="dashboard.read") ' +
+    'ORDER BY apt.token'
+  ).all<{ token: string }>();
+
+  const tokens = (devices.results || []).map(row => row.token).filter(Boolean);
+  if (!tokens.length) return { total: 0, sent: 0 };
+
+  const access = await accessToken(env);
+  let sent = 0;
+  for (const token of tokens) {
+    try {
+      const safeData: Record<string, string> = { event, title, body };
+      for (const [key, value] of Object.entries(extraData)) {
+        if (/^[a-z_]{1,40}$/.test(key) && typeof value === 'string') {
+          safeData[key] = value.slice(0, 120);
+        }
+      }
+      const response = await fetch(
+        `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/messages:send`,
+        {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: {
+              token,
+              notification: { title, body },
+              data: safeData,
+              android: { priority: 'HIGH' }
+            }
+          })
+        }
+      );
+      if (response.ok) {
+        sent++;
+      } else {
+        const detail = await response.text();
+        if (response.status === 404 || response.status === 400 && /UNREGISTERED|registration-token-not-registered/i.test(detail)) {
+          await env.DB.prepare('DELETE FROM admin_push_tokens WHERE token=?').bind(token).run();
+        }
+        console.error('FCM_ADMIN_SEND_FAILED', response.status, detail.slice(0, 250));
+      }
+    } catch (error) {
+      console.error('FCM_ADMIN_SEND_ERROR', error instanceof Error ? error.message : String(error));
+    }
+  }
+  return { total: tokens.length, sent };
+}
