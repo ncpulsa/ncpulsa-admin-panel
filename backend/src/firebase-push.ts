@@ -222,9 +222,8 @@ export async function sendBroadcastPush(
 
 /**
  * Send an operational alert to active admin devices only.
- * Admin tokens are isolated from member_push_tokens and are selected by
- * the admin dashboard permission. Notification text must never contain
- * identity documents, full phone numbers, balances, or other private data.
+ * Admin tokens live in the already-existing scheduled_jobs table; member
+ * push tokens and the Member APK notification flow remain untouched.
  */
 export async function sendAdminPush(
   env: Env,
@@ -240,18 +239,26 @@ export async function sendAdminPush(
   }
 
   const devices = await env.DB.prepare(
-    'SELECT DISTINCT apt.token FROM admin_push_tokens apt ' +
-    'JOIN admins a ON a.id=apt.admin_id ' +
+    'SELECT DISTINCT sj.id,sj.config_json FROM scheduled_jobs sj ' +
+    'JOIN admins a ON a.id=json_extract(sj.config_json, "$.admin_id") ' +
     'LEFT JOIN admin_roles ar ON ar.admin_id=a.id ' +
     'LEFT JOIN roles r ON r.id=ar.role_id ' +
     'LEFT JOIN role_permissions rp ON rp.role_id=r.id ' +
     'LEFT JOIN permissions p ON p.id=rp.permission_id ' +
-    'WHERE a.status="active" AND (r.name="Super Admin" OR p.code="dashboard.read") ' +
-    'ORDER BY apt.token'
-  ).all<{ token: string }>();
+    'WHERE sj.job_type=? AND sj.enabled=1 AND a.status="active" ' +
+    'AND (r.name="Super Admin" OR p.code="dashboard.read") ' +
+    'ORDER BY sj.updated_at DESC'
+  ).bind('admin_fcm_token').all<{ id: string; config_json: string }>();
 
-  const tokens = (devices.results || []).map(row => row.token).filter(Boolean);
-  if (!tokens.length) return { total: 0, sent: 0 };
+  const targets = (devices.results || []).flatMap(row => {
+    try {
+      const config = JSON.parse(row.config_json || '{}') as { token?: string };
+      return typeof config.token === 'string' && config.token ? [{ id: row.id, token: config.token }] : [];
+    } catch {
+      return [];
+    }
+  });
+  if (!targets.length) return { total: 0, sent: 0 };
 
   const access = await accessToken(env);
   const channelId = event.startsWith('deposit_') ? 'ncpulsa_deposits'
@@ -260,7 +267,7 @@ export async function sendAdminPush(
     : event.startsWith('admin_') ? 'ncpulsa_security'
     : 'ncpulsa_general';
   let sent = 0;
-  for (const token of tokens) {
+  for (const target of targets) {
     try {
       const safeData: Record<string, string> = { event, title, body };
       for (const [key, value] of Object.entries(extraData)) {
@@ -275,7 +282,7 @@ export async function sendAdminPush(
           headers: { Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             message: {
-              token,
+              token: target.token,
               notification: { title, body },
               data: safeData,
               android: { priority: 'HIGH', notification: { channel_id: channelId } }
@@ -288,7 +295,8 @@ export async function sendAdminPush(
       } else {
         const detail = await response.text();
         if (response.status === 404 || response.status === 400 && /UNREGISTERED|registration-token-not-registered/i.test(detail)) {
-          await env.DB.prepare('DELETE FROM admin_push_tokens WHERE token=?').bind(token).run();
+          await env.DB.prepare('DELETE FROM scheduled_jobs WHERE id=? AND job_type=?')
+            .bind(target.id, 'admin_fcm_token').run();
         }
         console.error('FCM_ADMIN_SEND_FAILED', response.status, detail.slice(0, 250));
       }
@@ -296,5 +304,5 @@ export async function sendAdminPush(
       console.error('FCM_ADMIN_SEND_ERROR', error instanceof Error ? error.message : String(error));
     }
   }
-  return { total: tokens.length, sent };
+  return { total: targets.length, sent };
 }
