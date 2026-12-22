@@ -368,7 +368,7 @@ export function parseDigiflazzBalance(httpStatus: number, raw: string) {
       } else {
         // Accept a human-formatted Rupiah amount (e.g. "Rp 1.250.000"),
         // but never guess when the text contains no digits.
-        const rupiah = value.replace(/^rp\\.?\\s*/i, '').replace(/\\s/g, '');
+        const rupiah = value.replace(/^rp\.?\s*/i, '').replace(/\s/g, '');
         if (/^[0-9][0-9.,]*$/.test(rupiah)) {
           const digitsOnly = rupiah.replace(/[.,]/g, '');
           const parsed = Number(digitsOnly);
