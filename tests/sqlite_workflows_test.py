@@ -309,4 +309,41 @@ class WorkflowTests(unittest.TestCase):
         ).fetchone()[0]
         self.assertEqual(pending, 2)
 
+    def test_reporting_date_ranges_preserve_utc_day_boundaries_and_use_indexes(self):
+        start = '2026-12-20T00:00:00.000Z'
+        end = '2026-12-20T23:59:59.999Z'
+        rows = [
+            ('tx-before-range', '2026-12-19T23:59:59.999Z'),
+            ('tx-at-range-start', start),
+            ('tx-at-range-end', end),
+            ('tx-after-range', '2026-12-21T00:00:00.000Z'),
+        ]
+        for txid, created_at in rows:
+            self.db.execute(
+                "INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (txid, 'u1', 'p1', 'ref-' + txid, '08123456789', 9000, 10000, 1000, 'success', created_at, created_at)
+            )
+        legacy = self.db.execute(
+            "SELECT id FROM transactions WHERE date(created_at) BETWEEN date(?) AND date(?) ORDER BY id",
+            ('2026-12-20', '2026-12-20')
+        ).fetchall()
+        optimized = self.db.execute(
+            "SELECT id FROM transactions WHERE created_at>=? AND created_at<=? ORDER BY id",
+            (start, end)
+        ).fetchall()
+        self.assertEqual(optimized, legacy)
+        self.assertEqual([row[0] for row in optimized], ['tx-at-range-end', 'tx-at-range-start'])
+
+        for table, index_name in [
+            ('transactions', 'idx_transactions_created_at'),
+            ('deposits', 'idx_deposits_created_at'),
+            ('commissions', 'idx_commissions_created_at'),
+        ]:
+            plan = self.db.execute(
+                f"EXPLAIN QUERY PLAN SELECT created_at FROM {table} WHERE created_at>=? AND created_at<=?",
+                (start, end)
+            ).fetchall()
+            details = ' '.join(str(row[3]) for row in plan)
+            self.assertIn(index_name, details, f"{table} date range should use {index_name}: {details}")
+
 if __name__=='__main__': unittest.main(verbosity=2)
