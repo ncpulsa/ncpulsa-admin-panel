@@ -1,7 +1,32 @@
 import { describe, it, expect } from 'vitest';
-import { extractDigiflazzPostpaidCustomerName, parseDigiflazzInquiry, parseDigiflazzPayment, parseDigiflazzPrepaid, verifyDigiflazzWebhook } from '../src/digiflazz-service';
+import { extractDigiflazzPostpaidCustomerName, parseDigiflazzBalance, parseDigiflazzInquiry, parseDigiflazzPayment, parseDigiflazzPrepaid, verifyDigiflazzWebhook } from '../src/digiflazz-service';
 import { jakartaDayExpiry } from '../src/transaction-settlement';
 import { MAX_WEBHOOK_BODY_BYTES, readWebhookBody } from '../src/digiflazz';
+
+
+describe('Digiflazz Buyer API balance response parser', () => {
+  it('reads the documented data.deposit response', () => {
+    expect(parseDigiflazzBalance(200, JSON.stringify({data:{deposit:500000000000}})))
+      .toMatchObject({balance:500000000000});
+  });
+
+  it('accepts equivalent nested relay envelopes and numeric strings', () => {
+    expect(parseDigiflazzBalance(200, JSON.stringify({result:{data:{deposit:'125000'}}})))
+      .toMatchObject({balance:125000});
+    expect(parseDigiflazzBalance(200, JSON.stringify({data:{deposit:'Rp 1.250.000'}})))
+      .toMatchObject({balance:1250000});
+    expect(parseDigiflazzBalance(200, JSON.stringify(JSON.stringify({data:{deposit:75000}}))))
+      .toMatchObject({balance:75000});
+  });
+
+  it('does not fabricate a balance for errors, malformed JSON, or invalid amounts', () => {
+    expect(parseDigiflazzBalance(200, 'not-json').balance).toBeNull();
+    expect(parseDigiflazzBalance(502, JSON.stringify({data:{deposit:1000}})).balance).toBeNull();
+    expect(parseDigiflazzBalance(200, JSON.stringify({data:{deposit:'unknown'}})).balance).toBeNull();
+    expect(parseDigiflazzBalance(200, JSON.stringify({data:{message:'API key salah'}})))
+      .toMatchObject({balance:null,message:'API key salah'});
+  });
+});
 
 describe('Digiflazz Buyer API prepaid response parser', () => {
   it('classifies success, failure and pending using the official data envelope', () => {

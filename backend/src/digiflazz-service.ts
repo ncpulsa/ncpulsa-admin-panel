@@ -330,21 +330,81 @@ export async function requestDigiflazzPriceList(credentials: DigiflazzCredential
   return response.data;
 }
 
+export function parseDigiflazzBalance(httpStatus: number, raw: string) {
+  let json: any = null;
+  try {
+    json = JSON.parse(raw);
+    // Some relay/proxy deployments serialize the provider JSON one extra time.
+    if (typeof json === 'string') json = JSON.parse(json);
+  } catch {}
+
+  const candidates = [
+    json?.data,
+    json?.result?.data,
+    json?.result,
+    json?.response?.data,
+    json?.response,
+    json
+  ].filter(value => value && typeof value === 'object' && !Array.isArray(value));
+
+  let deposit: unknown;
+  let message = '';
+  for (const candidate of candidates) {
+    if (deposit === undefined && candidate.deposit !== undefined && candidate.deposit !== null) {
+      deposit = candidate.deposit;
+    }
+    if (!message) message = String(candidate.message || candidate.error || '').trim();
+  }
+
+  let balance: number | null = null;
+  if (typeof deposit === 'number') {
+    balance = Number.isFinite(deposit) && deposit >= 0 ? deposit : null;
+  } else if (typeof deposit === 'string') {
+    const value = deposit.trim();
+    if (value) {
+      const direct = Number(value);
+      if (Number.isFinite(direct) && direct >= 0) {
+        balance = direct;
+      } else {
+        // Accept a human-formatted Rupiah amount (e.g. "Rp 1.250.000"),
+        // but never guess when the text contains no digits.
+        const rupiah = value.replace(/^rp\.?\s*/i, '').replace(/\s/g, '');
+        if (/^[0-9][0-9.,]*$/.test(rupiah)) {
+          const digitsOnly = rupiah.replace(/[.,]/g, '');
+          const parsed = Number(digitsOnly);
+          if (Number.isFinite(parsed) && parsed >= 0) balance = parsed;
+        }
+      }
+    }
+  }
+
+  const ok = httpStatus >= 200 && httpStatus < 300 && balance !== null;
+  return {
+    balance: ok ? balance : null,
+    message: message.slice(0, 1000) || (
+      httpStatus < 200 || httpStatus >= 300
+        ? 'Relay/Digiflazz mengembalikan HTTP ' + httpStatus
+        : deposit === undefined
+          ? 'Respons Digiflazz diterima, tetapi field data.deposit tidak ditemukan.'
+          : balance === null
+            ? 'Nilai deposit dari Digiflazz bukan angka saldo yang valid.'
+            : 'Cek saldo Digiflazz berhasil.'
+    )
+  };
+}
+
 export async function requestDigiflazzBalance(credentials: DigiflazzCredentials, env: Env) {
   const response = await post({
     cmd: 'deposit',
     username: credentials.username,
     sign: md5(credentials.username + credentials.apiKey + 'depo')
   }, env, 'balance');
-  let json: any = null;
-  try { json = JSON.parse(response.raw); } catch {}
-  const data = json?.data || null;
-  const balance = Number(data?.deposit);
+  const parsed = parseDigiflazzBalance(response.httpStatus, response.raw);
   return {
     httpStatus: response.httpStatus,
     raw: response.raw,
-    balance: Number.isFinite(balance) && balance >= 0 ? balance : null,
-    message: String(data?.message || json?.message || json?.relay_error || (response.httpStatus >= 400 ? ('Relay/Digiflazz mengembalikan HTTP ' + response.httpStatus) : 'Respons cek saldo tidak dikenali.')).slice(0, 1000)
+    balance: parsed.balance,
+    message: parsed.message
   };
 }
 
