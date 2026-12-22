@@ -1,4 +1,4 @@
-import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret,isAllowedAppOrigin} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import transactionAdminRoutes from './transaction-admin';import {notifyMember,sendBroadcastPush} from './firebase-push';
+import {Hono} from 'hono';import {cors} from 'hono/cors';import type {Env} from './types';import {auth,hashPassword,verifyPassword,createSession,audit,encryptSecret,decryptSecret,isAllowedAppOrigin} from './security';import memberRoutes from './member';import bankAccountsRoutes from './bank-accounts';import digiflazzAdminRoutes from './digiflazz-admin';import catalogRoutes from './catalog';import adminTestRoutes from './admin-test-transactions';import digiflazzRoutes from './digiflazz';import transactionAdminRoutes from './transaction-admin';import {notifyMember,sendBroadcastPush,sendAdminPush} from './firebase-push';
 import {downloadPrivateDriveFile,deletePrivateDriveFile} from './google-drive';
 // Automatic order retries remain disabled; scheduled status reconciliation only checks the original Digiflazz ref_id.
 import {reconcilePendingDigiflazzTransactions} from './digiflazz-auto-recheck';
@@ -108,7 +108,7 @@ app.get('/api/auth/me', auth, c => {
   return c.json({ admin: c.get('admin') });
 });
 
-app.use('/api/*',async(c,next)=>{const path=new URL(c.req.url).pathname;if(path.startsWith('/api/member/'))return next();if(['/api/auth/login','/api/auth/logout','/api/auth/bootstrap','/api/provider/digiflazz/webhook','/api/public/whatsapp-cs','/api/drive/oauth/callback'].includes(path))return next();const response=await auth(c,async()=>{});if(response instanceof Response)return response;const admin=c.get('admin');if(admin?.role!=='Super Admin'){let permission='dashboard.read';if(path.startsWith('/api/products')||path.startsWith('/api/categories')||path.startsWith('/api/pricing')||path.startsWith('/api/promotions'))permission='products.manage';else if(path.startsWith('/api/users')||path.startsWith('/api/identity-verifications')||path.startsWith('/api/verification'))permission='users.manage';else if(path.startsWith('/api/transactions')||path.startsWith('/api/admin/test-transactions'))permission='transactions.manage';else if(path.startsWith('/api/deposits')||path.startsWith('/api/bank-accounts'))permission='deposits.manage';else if(path.startsWith('/api/wallet')||path.startsWith('/api/commissions'))permission='wallet.manage';else if(path.startsWith('/api/provider'))permission='provider.manage';else if(path.startsWith('/api/support'))permission='support.manage';else if(path.startsWith('/api/reports')||path.startsWith('/api/audit'))permission='reports.read';if(!admin?.permissions?.includes(permission))return c.json({error:'Tidak memiliki izin untuk fitur ini'},403);}return next();});
+app.use('/api/*',async(c,next)=>{const path=new URL(c.req.url).pathname;if(path.startsWith('/api/member/'))return next();if(['/api/auth/login','/api/auth/logout','/api/auth/bootstrap','/api/provider/digiflazz/webhook','/api/public/whatsapp-cs'].includes(path))return next();const response=await auth(c,async()=>{});if(response instanceof Response)return response;const admin=c.get('admin');if(admin?.role!=='Super Admin'){let permission='dashboard.read';if(path.startsWith('/api/products')||path.startsWith('/api/categories')||path.startsWith('/api/pricing')||path.startsWith('/api/promotions'))permission='products.manage';else if(path.startsWith('/api/users')||path.startsWith('/api/identity-verifications')||path.startsWith('/api/verification'))permission='users.manage';else if(path.startsWith('/api/transactions')||path.startsWith('/api/admin/test-transactions'))permission='transactions.manage';else if(path.startsWith('/api/deposits')||path.startsWith('/api/bank-accounts'))permission='deposits.manage';else if(path.startsWith('/api/wallet')||path.startsWith('/api/commissions'))permission='wallet.manage';else if(path.startsWith('/api/provider'))permission='provider.manage';else if(path.startsWith('/api/support'))permission='support.manage';else if(path.startsWith('/api/admin/push-token'))permission='dashboard.read';else if(path.startsWith('/api/reports')||path.startsWith('/api/audit'))permission='reports.read';if(!admin?.permissions?.includes(permission))return c.json({error:'Tidak memiliki izin untuk fitur ini'},403);}return next();});
 app.get('/api/admin-management',async c=>{
  const actor=c.get('admin');
  if(actor?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengelola akun admin'},403);
@@ -690,6 +690,30 @@ app.post('/api/support/ai-settings/test',async c=>{
   return c.json({ok:true,message:'Koneksi berhasil menggunakan '+result.model+'.',model:result.model});
  }catch{return c.json({error:'Tidak dapat menghubungi Gemini. Periksa API key dan koneksi.'},502);}
 });
+app.post('/api/admin/push-token/',async c=>{
+ const admin=c.get('admin');
+ if(!admin?.id)return c.json({error:'Autentikasi admin diperlukan.'},401);
+ const body=await c.req.json<any>().catch(()=>({}));
+ const token=String(body.token||'').trim();
+ const platform=String(body.platform||'android');
+ if(token.length<100||token.length>4096||/\s/.test(token)||platform!=='android')return c.json({error:'Token FCM Android tidak valid.'},400);
+ const now=new Date().toISOString();
+ await c.env.DB.prepare(`INSERT INTO admin_push_tokens(id,admin_id,token,platform,created_at,updated_at)
+  VALUES(?,?,?,?,?,?) ON CONFLICT(token) DO UPDATE SET admin_id=excluded.admin_id,platform=excluded.platform,updated_at=excluded.updated_at`)
+  .bind(crypto.randomUUID(),admin.id,token,platform,now,now).run();
+ c.header('Cache-Control','no-store');
+ return c.json({ok:true});
+});
+app.delete('/api/admin/push-token/',async c=>{
+ const admin=c.get('admin');
+ if(!admin?.id)return c.json({error:'Autentikasi admin diperlukan.'},401);
+ const body=await c.req.json<any>().catch(()=>({}));
+ const token=String(body.token||'').trim();
+ if(!token||token.length>4096)return c.json({error:'Token FCM wajib diisi.'},400);
+ await c.env.DB.prepare('DELETE FROM admin_push_tokens WHERE admin_id=? AND token=?').bind(admin.id,token).run();
+ c.header('Cache-Control','no-store');
+ return c.json({ok:true});
+});
 app.get('/api/support/tickets',async c=>{
  const limit=Math.min(100,Math.max(1,Number(c.req.query('limit')||50)));
  const status=String(c.req.query('status')||'').trim();
@@ -706,7 +730,31 @@ app.get('/api/support/tickets',async c=>{
  return c.json({items:rows.results||[]});
 });
 app.post('/api/support/tickets/:id/reply',async c=>{const b=await c.req.json<any>(),msg=String(b.message||'').trim();if(msg.length<1||msg.length>5000)return c.json({error:'Pesan wajib 1-5000 karakter'},400);const ticket=await c.env.DB.prepare('SELECT id,user_id,status FROM support_tickets WHERE id=?').bind(c.req.param('id')).first<any>();if(!ticket)return c.json({error:'Tiket tidak ditemukan'},404);if(ticket.status==='closed'||ticket.status==='resolved')return c.json({error:'Percakapan sudah selesai. Buat chat baru untuk melanjutkan.'},409);const id=crypto.randomUUID(),now=new Date().toISOString();await c.env.DB.batch([c.env.DB.prepare('INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,\"admin\",?,?,?)').bind(id,c.req.param('id'),c.get('admin').id,msg,now),c.env.DB.prepare('UPDATE support_tickets SET status=\"processing\",updated_at=? WHERE id=? AND status NOT IN (\"closed\",\"resolved\")').bind(now,c.req.param('id'))]);await audit(c,'support.reply','ticket',c.req.param('id'));try{await notifyMember(c.env,ticket.user_id,'Balasan Admin NcPulsa',msg.slice(0,180),{event:'support_reply',ticket_id:c.req.param('id'),sender_type:'admin'});}catch(error){console.error('SUPPORT_REPLY_PUSH_ERROR',error instanceof Error?error.message:String(error));}return c.json({id},201);});
-app.post('/api/support/tickets/:id/resolve',async c=>{const id=c.req.param('id');const ticket=await c.env.DB.prepare('SELECT id,status FROM support_tickets WHERE id=?').bind(id).first<any>();if(!ticket)return c.json({error:'Percakapan tidak ditemukan.'},404);if(ticket.status==='resolved')return c.json({ok:true,status:'resolved',already_resolved:true});if(ticket.status==='closed')return c.json({error:'Percakapan sudah ditutup.'},409);const now=new Date().toISOString();await c.env.DB.prepare("UPDATE support_tickets SET status='resolved',updated_at=? WHERE id=? AND status NOT IN ('closed','resolved')").bind(now,id).run();await audit(c,'support.resolve','ticket',id,{messages_preserved:true,conversation_preserved:true});return c.json({ok:true,status:'resolved',messages_preserved:true,conversation_preserved:true});});
+app.post('/api/support/tickets/:id/process',async c=>{
+ const id=c.req.param('id');
+ const ticket=await c.env.DB.prepare('SELECT id,status FROM support_tickets WHERE id=?').bind(id).first<any>();
+ if(!ticket)return c.json({error:'Percakapan tidak ditemukan.'},404);
+ if(ticket.status==='processing')return c.json({ok:true,status:'processing',already_processing:true});
+ if(ticket.status!=='new')return c.json({error:'Hanya percakapan baru yang dapat dipindahkan ke status diproses.'},409);
+ const now=new Date().toISOString();
+ const result=await c.env.DB.prepare("UPDATE support_tickets SET status='processing',updated_at=? WHERE id=? AND status='new'").bind(now,id).run();
+ if(!Number(result.meta.changes||0))return c.json({error:'Status percakapan berubah. Muat ulang lalu coba kembali.'},409);
+ await audit(c,'support.process','ticket',id,{from:'new',to:'processing'});
+ return c.json({ok:true,status:'processing'});
+});
+app.post('/api/support/tickets/:id/close',async c=>{
+ const id=c.req.param('id');
+ const ticket=await c.env.DB.prepare('SELECT id,status FROM support_tickets WHERE id=?').bind(id).first<any>();
+ if(!ticket)return c.json({error:'Percakapan tidak ditemukan.'},404);
+ if(ticket.status==='closed')return c.json({ok:true,status:'closed',already_closed:true});
+ if(ticket.status!=='resolved')return c.json({error:'Selesaikan percakapan terlebih dahulu sebelum menutupnya.'},409);
+ const now=new Date().toISOString();
+ const result=await c.env.DB.prepare("UPDATE support_tickets SET status='closed',updated_at=? WHERE id=? AND status='resolved'").bind(now,id).run();
+ if(!Number(result.meta.changes||0))return c.json({error:'Status percakapan berubah. Muat ulang lalu coba kembali.'},409);
+ await audit(c,'support.close','ticket',id,{from:'resolved',to:'closed',messages_preserved:true});
+ return c.json({ok:true,status:'closed',messages_preserved:true});
+});
+app.post('/api/support/tickets/:id/resolve',async c=>{const id=c.req.param('id');const ticket=await c.env.DB.prepare('SELECT id,status FROM support_tickets WHERE id=?').bind(id).first<any>();if(!ticket)return c.json({error:'Percakapan tidak ditemukan.'},404);if(ticket.status==='resolved')return c.json({ok:true,status:'resolved',already_resolved:true});if(ticket.status!=='processing')return c.json({error:'Percakapan harus berstatus processing sebelum diselesaikan.'},409);const now=new Date().toISOString();const result=await c.env.DB.prepare("UPDATE support_tickets SET status='resolved',updated_at=? WHERE id=? AND status='processing'").bind(now,id).run();if(!Number(result.meta.changes||0))return c.json({error:'Status percakapan berubah. Muat ulang lalu coba kembali.'},409);await audit(c,'support.resolve','ticket',id,{from:'processing',to:'resolved',messages_preserved:true,conversation_preserved:true});return c.json({ok:true,status:'resolved',messages_preserved:true,conversation_preserved:true});});
 app.delete('/api/support/tickets/:id/permanent-delete',async c=>{
  if(c.get('admin')?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat menghapus percakapan secara permanen.'},403);
  const id=c.req.param('id');
@@ -714,11 +762,13 @@ app.delete('/api/support/tickets/:id/permanent-delete',async c=>{
  if(body.confirmation!=='HAPUS PERMANEN')return c.json({error:'Konfirmasi penghapusan tidak valid.'},400);
  const ticket=await c.env.DB.prepare('SELECT id,subject,status FROM support_tickets WHERE id=?').bind(id).first<any>();
  if(!ticket)return c.json({error:'Percakapan tidak ditemukan.'},404);
+ if(ticket.status!=='closed')return c.json({error:'Hanya percakapan berstatus closed yang dapat dihapus permanen.'},409);
  const messageCount=await c.env.DB.prepare('SELECT COUNT(*) total FROM support_messages WHERE ticket_id=?').bind(id).first<any>();
- await c.env.DB.batch([
-  c.env.DB.prepare('DELETE FROM support_messages WHERE ticket_id=?').bind(id),
-  c.env.DB.prepare('DELETE FROM support_tickets WHERE id=?').bind(id)
+ const deleted=await c.env.DB.batch([
+  c.env.DB.prepare("DELETE FROM support_messages WHERE ticket_id=? AND EXISTS(SELECT 1 FROM support_tickets WHERE id=? AND status='closed')").bind(id,id),
+  c.env.DB.prepare("DELETE FROM support_tickets WHERE id=? AND status='closed'").bind(id)
  ]);
+ if(!Number(deleted?.[1]?.meta?.changes||0))return c.json({error:'Status percakapan berubah. Muat ulang lalu coba kembali.'},409);
  await audit(c,'support.permanent_delete','ticket',id,{subject:String(ticket.subject||''),status:String(ticket.status||''),messages_deleted:Number(messageCount?.total||0)});
  return c.json({ok:true,deleted:true,messages_deleted:Number(messageCount?.total||0)});
 });
