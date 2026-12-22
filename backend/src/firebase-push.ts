@@ -229,18 +229,34 @@ export async function sendAdminPush(
   data: Record<string, string> = {}
 ): Promise<{ total: number; sent: number }> {
   const projectId = String(env.FCM_PROJECT_ID || '').trim();
+  const event = String(data.event || 'notification').slice(0, 80);
   if (!projectId || !env.FCM_CLIENT_EMAIL || !env.FCM_PRIVATE_KEY) {
-    console.warn('ADMIN_FCM_NOT_CONFIGURED: admin notification skipped');
+    console.warn('ADMIN_FCM_NOT_CONFIGURED', {
+      event,
+      projectIdPresent: Boolean(projectId),
+      clientEmailPresent: Boolean(env.FCM_CLIENT_EMAIL),
+      privateKeyPresent: Boolean(env.FCM_PRIVATE_KEY)
+    });
     return { total: 0, sent: 0 };
   }
+
+  let stage = 'device_lookup';
   try {
     const devices = await env.DB.prepare(
       "SELECT t.admin_id,t.token FROM admin_push_tokens t JOIN admins a ON a.id=t.admin_id WHERE a.status='active' ORDER BY t.updated_at DESC"
     ).all<{ admin_id: string; token: string }>();
     const rows = devices.results || [];
-    if (!rows.length) return { total: 0, sent: 0 };
+    if (!rows.length) {
+      console.warn('ADMIN_FCM_NO_ACTIVE_DEVICE_TOKENS', { event });
+      return { total: 0, sent: 0 };
+    }
+
+    console.log('ADMIN_FCM_SEND_STARTED', { event, deviceCount: rows.length });
+    stage = 'oauth';
     const access = await accessToken(env);
+    stage = 'fcm_send';
     let sent = 0;
+
     for (const device of rows) {
       try {
         const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/messages:send`, {
@@ -254,22 +270,57 @@ export async function sendAdminPush(
             }
           })
         });
+
         if (response.ok) {
           sent++;
+          console.log('ADMIN_FCM_ACCEPTED', { event, httpStatus: response.status });
         } else {
           const detail = await response.text();
-          console.error('ADMIN_FCM_SEND_FAILED', response.status, detail.slice(0, 300));
+          let errorStatus = 'unknown';
+          try {
+            const payload = JSON.parse(detail) as {
+              error?: { status?: unknown; details?: Array<{ errorCode?: unknown }> };
+            };
+            const status = payload.error?.status;
+            const detailCode = payload.error?.details?.find(item => typeof item.errorCode === 'string')?.errorCode;
+            if (typeof status === 'string') errorStatus = status;
+            else if (typeof detailCode === 'string') errorStatus = detailCode;
+          } catch {
+            errorStatus = 'unparseable';
+          }
+
+          // Jangan pernah mencatat token perangkat, isi pesan, email, atau kredensial.
+          console.error('ADMIN_FCM_REJECTED', {
+            event,
+            httpStatus: response.status,
+            errorStatus
+          });
           if (response.status === 404 || response.status === 400 && /UNREGISTERED|registration-token-not-registered/i.test(detail)) {
             await env.DB.prepare('DELETE FROM admin_push_tokens WHERE token=?').bind(device.token).run();
+            console.warn('ADMIN_FCM_INVALID_TOKEN_REMOVED', { event });
           }
         }
       } catch (error) {
-        console.error('ADMIN_FCM_DEVICE_SEND_ERROR', error instanceof Error ? error.message : String(error));
+        console.error('ADMIN_FCM_DEVICE_EXCEPTION', {
+          event,
+          error: error instanceof Error ? error.message.slice(0, 160) : 'unknown'
+        });
       }
     }
+
+    console.log('ADMIN_FCM_SEND_SUMMARY', {
+      event,
+      total: rows.length,
+      sent,
+      failed: rows.length - sent
+    });
     return { total: rows.length, sent };
   } catch (error) {
-    console.error('ADMIN_FCM_SEND_EXCEPTION', error instanceof Error ? error.message : String(error));
+    console.error('ADMIN_FCM_SEND_EXCEPTION', {
+      event,
+      stage,
+      error: error instanceof Error ? error.message.slice(0, 160) : 'unknown'
+    });
     return { total: 0, sent: 0 };
   }
 }
