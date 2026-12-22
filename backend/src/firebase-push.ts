@@ -230,7 +230,16 @@ export async function sendAdminPush(
 ): Promise<{ total: number; sent: number }> {
   const projectId = String(env.FCM_PROJECT_ID || '').trim();
   const event = String(data.event || 'notification').slice(0, 80);
-  if (!projectId || !env.FCM_CLIENT_EMAIL || !env.FCM_PRIVATE_KEY) {
+  const requiredProjectId = 'ncpulsa-a67f6';
+  if (projectId !== requiredProjectId) {
+    console.error('ADMIN_FCM_PROJECT_MISMATCH', {
+      event,
+      projectIdPresent: Boolean(projectId),
+      requiredProjectConfigured: false
+    });
+    return { total: 0, sent: 0 };
+  }
+  if (!env.FCM_CLIENT_EMAIL || !env.FCM_PRIVATE_KEY) {
     console.warn('ADMIN_FCM_NOT_CONFIGURED', {
       event,
       projectIdPresent: Boolean(projectId),
