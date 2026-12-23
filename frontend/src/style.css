@@ -1628,22 +1628,3 @@ button:not(.nav-item):not(.dock-item):not(.icon-btn):not(.profile-trigger):not(.
   color:#fff!important;
   box-shadow:inset 3px 0 #b8f2f5!important;
 }
-
-/* Garis lengkung dekoratif tepat di tengah bawah kartu Saldo Digiflazz */
-.provider-settings .digiflazz-balance-card{
-  position:relative;
-  margin-bottom:22px!important;
-}
-.provider-settings .digiflazz-balance-card::after{
-  content:"";
-  position:absolute;
-  left:50%;
-  bottom:-13px;
-  width:76px;
-  height:15px;
-  transform:translateX(-50%);
-  border:2px solid var(--accent,#24c7b2);
-  border-top:0;
-  border-radius:0 0 50% 50%;
-  pointer-events:none;
-}
