@@ -233,7 +233,7 @@ export default function DigiflazzPanel() {
       <p className="muted tiny">Untuk mengganti Username atau API Key, gunakan menu API Katalog. Kredensial tidak disimpan dua kali.</p>
     </div>
 
-    <div className="secret-help">
+    <div className="secret-help digiflazz-balance-card">
       <div className="panel-head"><b>Saldo Digiflazz (live)</b><button className="mini-action" disabled={balanceLoading} onClick={loadBalance}>{balanceLoading ? 'Memuat…' : 'Cek saldo sekarang'}</button></div>
       {balance?.balance !== null && balance?.balance !== undefined
         ? <><h2>{rupiah(Number(balance.balance))}</h2><p className="muted tiny">Saldo provider diperiksa melalui endpoint cek-saldo lewat PHP relay pada {balance.observed_at ? new Date(balance.observed_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}) : '—'}.</p></>
