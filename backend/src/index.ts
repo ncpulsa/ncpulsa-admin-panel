@@ -717,17 +717,20 @@ app.delete('/api/admin/push-token/',async c=>{
 app.get('/api/support/tickets',async c=>{
  const limit=Math.min(100,Math.max(1,Number(c.req.query('limit')||50)));
  const status=String(c.req.query('status')||'').trim();
- const rows=await c.env.DB.prepare(`
-  SELECT t.id,t.user_id,t.subject,t.status,t.created_at,t.updated_at,
-   u.username,u.name,u.phone,u.email,
-   (SELECT m.message FROM support_messages m WHERE m.ticket_id=t.id ORDER BY m.created_at DESC LIMIT 1) last_message,
-   (SELECT m.created_at FROM support_messages m WHERE m.ticket_id=t.id ORDER BY m.created_at DESC LIMIT 1) last_message_at
-  FROM support_tickets t JOIN users u ON u.id=t.user_id
-  WHERE (?='' OR t.status=?)
-  ORDER BY CASE WHEN t.status='new' THEN 0 WHEN t.status='processing' THEN 1 ELSE 2 END,t.updated_at DESC
-  LIMIT ?
- `).bind(status,status,limit).all();
- return c.json({items:rows.results||[]});
+ const [rows,totalRow]=await Promise.all([
+  c.env.DB.prepare(`
+   SELECT t.id,t.user_id,t.subject,t.status,t.created_at,t.updated_at,
+    u.username,u.name,u.phone,u.email,
+    (SELECT m.message FROM support_messages m WHERE m.ticket_id=t.id ORDER BY m.created_at DESC LIMIT 1) last_message,
+    (SELECT m.created_at FROM support_messages m WHERE m.ticket_id=t.id ORDER BY m.created_at DESC LIMIT 1) last_message_at
+   FROM support_tickets t JOIN users u ON u.id=t.user_id
+   WHERE (?='' OR t.status=?)
+   ORDER BY CASE WHEN t.status='new' THEN 0 WHEN t.status='processing' THEN 1 ELSE 2 END,t.updated_at DESC
+   LIMIT ?
+  `).bind(status,status,limit).all(),
+  c.env.DB.prepare("SELECT COUNT(*) AS total FROM support_tickets t JOIN users u ON u.id=t.user_id WHERE (?='' OR t.status=?)").bind(status,status).first<any>()
+ ]);
+ return c.json({items:rows.results||[],total:Number(totalRow?.total||0)});
 });
 app.post('/api/support/tickets/:id/reply',async c=>{const b=await c.req.json<any>(),msg=String(b.message||'').trim();if(msg.length<1||msg.length>5000)return c.json({error:'Pesan wajib 1-5000 karakter'},400);const ticket=await c.env.DB.prepare('SELECT id,user_id,status FROM support_tickets WHERE id=?').bind(c.req.param('id')).first<any>();if(!ticket)return c.json({error:'Tiket tidak ditemukan'},404);if(ticket.status==='closed'||ticket.status==='resolved')return c.json({error:'Percakapan sudah selesai. Buat chat baru untuk melanjutkan.'},409);const id=crypto.randomUUID(),now=new Date().toISOString();await c.env.DB.batch([c.env.DB.prepare('INSERT INTO support_messages(id,ticket_id,sender_type,sender_id,message,created_at) VALUES(?,?,\"admin\",?,?,?)').bind(id,c.req.param('id'),c.get('admin').id,msg,now),c.env.DB.prepare('UPDATE support_tickets SET status=\"processing\",updated_at=? WHERE id=? AND status NOT IN (\"closed\",\"resolved\")').bind(now,c.req.param('id'))]);await audit(c,'support.reply','ticket',c.req.param('id'));try{await notifyMember(c.env,ticket.user_id,'Balasan Admin NcPulsa',msg.slice(0,180),{event:'support_reply',ticket_id:c.req.param('id'),sender_type:'admin'});}catch(error){console.error('SUPPORT_REPLY_PUSH_ERROR',error instanceof Error?error.message:String(error));}return c.json({id},201);});
 app.post('/api/support/tickets/:id/process',async c=>{
