@@ -339,8 +339,8 @@ router.patch('/deposit-tickets/:ref/status', async c => {
   }
   const now = new Date().toISOString();
   const changed = await c.env.DB.prepare(
-    'UPDATE digiflazz_deposit_tickets SET status=?,resolved_at=?,updated_at=? WHERE ref_id=? AND status=\'pending\''
-  ).bind(status, now, now, ref).run();
+    'UPDATE digiflazz_deposit_tickets SET status=?,resolved_at=?,updated_at=?,failure_stage=? WHERE ref_id=? AND status=\'pending\''
+  ).bind(status, now, now, status === 'failed' ? 'payment' : null, ref).run();
   if (!changed.meta.changes) {
     const existing = await c.env.DB.prepare(
       'SELECT status,resolved_at FROM digiflazz_deposit_tickets WHERE ref_id=?'
