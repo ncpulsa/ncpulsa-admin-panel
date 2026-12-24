@@ -141,7 +141,21 @@ export default function DigiflazzOperations() {
     </>}
 
     {message && <p className="muted tiny" style={{ marginTop: 12 }}>{message}</p>}
-    {result && <div className="secret-help" style={{ marginTop: 14 }}><b>Respons API Digiflazz</b>{result.deposit !== undefined && <h2>{rupiah(result.deposit)}</h2>}<pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 360, overflow: 'auto' }}>{JSON.stringify(result.data ?? result, null, 2)}</pre></div>}
+    {result && <div className="secret-help" style={{ marginTop: 14 }}>
+      <b>{tab === 'deposit' ? 'Instruksi pembayaran tiket deposit' : 'Respons API Digiflazz'}</b>
+      {result.deposit !== undefined && <h2>{rupiah(result.deposit)}</h2>}
+      {tab === 'deposit' && result.data && <>
+        <div className="form-grid" style={{ marginTop: 12 }}>
+          <label>Metode pembayaran<input readOnly value={result.data.payment_method || deposit.bank} /></label>
+          <label>Bank / tujuan<input readOnly value={result.data.bank || deposit.bank} /></label>
+          <label>Nomor rekening / VA<input readOnly value={result.data.account_no || '-'} /></label>
+          <label>Nominal akhir transfer<input readOnly value={rupiah(Number(result.data.amount || 0))} /></label>
+          <label>Catatan / berita transfer<input readOnly value={result.data.notes || '-'} /></label>
+        </div>
+        <p className="muted tiny">Pastikan transfer sesuai nominal akhir dan catatan yang tertera. Jangan gunakan nominal permintaan awal jika berbeda.</p>
+      </>}
+      <details style={{ marginTop: 10 }}><summary>Detail respons Digiflazz</summary><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 360, overflow: 'auto' }}>{JSON.stringify(result.data ?? result, null, 2)}</pre></details>
+    </div>}
     <div className="secret-help" style={{ marginTop: 16 }}><b>IP keluar Worker</b><p className="muted tiny">Periksa IP yang terlihat dari Worker untuk membantu pengujian whitelist. Ini bukan IP statis yang dijamin.</p><button className="mini-action" disabled={busy} onClick={async()=>{setBusy(true);try{setOutboundIP(await api('/api/provider/digiflazz/outbound-ip'));}catch(e:any){setMessage(e.message);}finally{setBusy(false);}}}>Periksa IP keluar</button>{outboundIP&&<p><b>{outboundIP.ip}</b><br/><small className="muted">{outboundIP.note}</small></p>}</div>
     <div className="secret-help" style={{ marginTop: 16 }}><b>Alamat webhook</b><p className="muted tiny">Daftarkan URL ini pada pengaturan Webhook Digiflazz:</p><code>{API}/api/provider/digiflazz/webhook</code><p className="muted tiny">Gunakan Secret webhook yang sama dengan CALLBACK_SHARED_SECRET di Worker.</p></div>
   </div>;
