@@ -15,6 +15,22 @@ async function credentials(db: D1Database, secret: string) {
   const key = cfg.developmentKeyEncrypted ? await decryptSecret(String(cfg.developmentKeyEncrypted), secret) : '';
   return { username, key };
 }
+async function productionCredentials(db: D1Database, secret: string) {
+  const row = await db.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?')
+    .bind('digiflazz', 'api_credentials').first<any>();
+  let cfg: any = {};
+  try { cfg = JSON.parse(String(row?.config_json || '{}')); } catch {}
+  const username = typeof cfg.username === 'string' ? cfg.username.trim() : '';
+  const key = cfg.productionKeyEncrypted ? await decryptSecret(String(cfg.productionKeyEncrypted), secret) : '';
+  return { username, key };
+}
+async function depositProductionEnabled(db: D1Database) {
+  const row = await db.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?')
+    .bind('digiflazz', 'deposit-production').first<any>();
+  let config: any = {};
+  try { config = JSON.parse(String(row?.config_json || '{}')); } catch {}
+  return config.enabled === true;
+}
 
 function md5(input: string) {
   const bytes = new TextEncoder().encode(input), len = bytes.length, words: number[] = [];
@@ -53,7 +69,7 @@ async function logRequest(c: any, ref: string, status: number, raw: string, star
   await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
     .bind(crypto.randomUUID(), 'digiflazz-api', mode, ref.slice(0,120), status, raw.slice(0,8000), Date.now() - started, new Date().toISOString()).run();
 }
-async function send(c: any, endpoint: string, payload: any, ref: string) {
+async function send(c: any, endpoint: string, payload: any, ref: string, mode = 'development') {
   const started = Date.now();
   let response: Response, raw = '';
   try {
@@ -65,12 +81,12 @@ async function send(c: any, endpoint: string, payload: any, ref: string) {
     raw = await response.text();
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Network error';
-    await logRequest(c, ref, 0, JSON.stringify({ error: message }), started);
+    await logRequest(c, ref, 0, JSON.stringify({ error: message }), started, mode);
     return { ok: false, status: 502, data: null, error: 'Tidak dapat menghubungi Digiflazz', detail: message };
   }
   let parsed: any = null;
   try { parsed = JSON.parse(raw); } catch {}
-  await logRequest(c, ref, response.status, raw, started);
+  await logRequest(c, ref, response.status, raw, started, mode);
   if (!response.ok || !parsed || parsed.data === undefined) {
     return { ok: false, status: 502, data: parsed?.data ?? null, error: String(parsed?.data?.message || parsed?.message || 'Respons Digiflazz tidak valid'), upstreamStatus: response.status, rc: parsed?.data?.rc || parsed?.rc || null };
   }
@@ -217,17 +233,66 @@ router.post('/postpaid/status', async c => {
   return c.json({ ok: true, mode: 'development', data: result.data });
 });
 
+router.get('/deposit-production', async c => {
+  const configured = await productionCredentials(c.env.DB, c.env.SESSION_SECRET);
+  return c.json({ enabled: await depositProductionEnabled(c.env.DB), productionKeyConfigured: !!configured.key });
+});
+
+router.post('/deposit-production', async c => {
+  const admin = c.get('admin');
+  if (!admin || !['Super Admin', 'Developer'].includes(String(admin.role || ''))) return c.json({ error: 'Pengaturan Production hanya tersedia untuk Super Admin atau Developer.' }, 403);
+  const body = await c.req.json().catch(() => ({}));
+  if (typeof body.enabled !== 'boolean') return c.json({ error: 'Status Production tidak valid.' }, 400);
+  if (body.enabled) {
+    const cfg = await productionCredentials(c.env.DB, c.env.SESSION_SECRET);
+    if (!cfg.username || !cfg.key) return c.json({ error: 'Username dan Production Key Digiflazz wajib disimpan sebelum mengaktifkan tiket Production.' }, 400);
+  }
+  const now = new Date().toISOString();
+  await c.env.DB.prepare('INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at')
+    .bind('digiflazz-deposit-production', 'digiflazz', 'deposit-production', JSON.stringify({ enabled: body.enabled }), now).run();
+  await audit(c, 'provider.digiflazz.deposit_production_changed', 'provider', 'digiflazz', { enabled: body.enabled });
+  return c.json({ ok: true, enabled: body.enabled });
+});
+
 router.post('/deposit', async c => {
-  const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
+  const admin = c.get('admin');
+  if (!admin || !['Super Admin', 'Developer'].includes(String(admin.role || ''))) {
+    return c.json({ error: 'Pembuatan tiket deposit Digiflazz hanya tersedia untuk Super Admin atau Developer.' }, 403);
+  }
+  if (!(await depositProductionEnabled(c.env.DB))) return c.json({ error: 'Tiket deposit Digiflazz Production belum diaktifkan. Tidak ada tiket yang dibuat.' }, 403);
+  const cfg = await productionCredentials(c.env.DB, c.env.SESSION_SECRET);
+  if (!cfg.username || !cfg.key) return c.json({ error: 'Username dan Production Key Digiflazz belum disimpan.' }, 400);
   const b = await c.req.json().catch(() => ({}));
+  const accountType = b.account_type === 'individual' || b.account_type === 'company' ? b.account_type : ''
+  const allowedBanks: Record<string, string[]> = {
+    individual: ['Flip', 'ShopeePay'],
+    company: ['BCA', 'MANDIRI', 'BRI', 'BNI']
+  };
   const amount = Math.trunc(Number(b.amount)), bank = validText(b.bank, 40), owner = validText(b.owner_name, 100), ref = safeRef(b.ref_id);
-  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000000 || !bank || !owner || !ref)
-    return c.json({ error: 'Nominal deposit (minimal Rp10.000), bank, nama pemilik, dan Ref ID wajib valid.' }, 400);
-  const dup = await duplicateGuard(c, 'deposit:' + ref); if (dup) return dup;
-  const result = await send(c, '/deposit', { username: r.cfg.username, amount, Bank: bank, owner_name: owner, sign: sign(r.cfg, 'deposit') }, 'deposit:' + ref);
+  if (!accountType) return c.json({ error: 'Pilih jenis akun Digiflazz: Perorangan atau Perusahaan.' }, 400);
+  if (!Number.isSafeInteger(amount) || amount < 10000 || amount > 1000000000 || !bank || !allowedBanks[accountType].includes(bank) || !owner || !ref)
+    return c.json({ error: 'Nominal minimal Rp10.000, metode pembayaran sesuai jenis akun, nama pemilik, dan Ref ID wajib valid.' }, 400);
+  const reservationRef = 'deposit-reservation:' + ref;
+  const reservationId = crypto.randomUUID();
+  const reservation = await c.env.DB.prepare(
+    "INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) " +
+    "SELECT ?, 'digiflazz-api', 'production', ?, 102, ?, 0, ? " +
+    "WHERE NOT EXISTS (SELECT 1 FROM provider_request_logs WHERE provider='digiflazz-api' AND request_ref=?)"
+  ).bind(reservationId, reservationRef, JSON.stringify({ state: 'request_reserved', message: 'Permintaan tiket deposit sedang diproses.' }),
+    new Date().toISOString(), reservationRef).run();
+  if (!reservation.meta.changes)
+    return c.json({ error: 'Ref ID sudah pernah digunakan atau masih diproses. Periksa Riwayat API sebelum membuat permintaan baru.', ref_id: ref }, 409);
+  const result = await send(c, '/deposit', { username: cfg.username, amount, Bank: bank, owner_name: owner, sign: sign(cfg, 'deposit') }, 'deposit:' + ref, 'production');
   if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
-  await audit(c, 'provider.digiflazz.deposit_ticket_created', 'provider', ref, { amount, bank });
-  return c.json({ ok: true, mode: 'development', data: result.data });
+  if (String(result.rc || '') !== '00') {
+    return c.json({
+      error: String(result.data?.message || result.data?.error || 'Digiflazz belum mengonfirmasi pembuatan tiket deposit.'),
+      rc: result.rc,
+      data: result.data
+    }, 502);
+  }
+  await audit(c, 'provider.digiflazz.deposit_ticket_created', 'provider', ref, { amount, accountType, bank });
+  return c.json({ ok: true, mode: 'production', account_type: accountType, data: result.data });
 });
 
 router.get('/logs', async c => {
