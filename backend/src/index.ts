@@ -236,4 +236,17 @@ app.patch('/api/support/tickets/:id/status',async c=>{const b=await c.req.json<a
 app.route('/api/member',memberRoutes);
 app.route('/api/provider/digiflazz',digiflazzRoutes);
 app.notFound(c=>c.json({error:'Endpoint tidak ditemukan'},404));app.onError((e,c)=>{console.error('API error',e);return c.json({error:'Terjadi kesalahan internal'},500)});
-export default {fetch:app.fetch,async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){ctx.waitUntil(env.DB.prepare('DELETE FROM login_attempts WHERE created_at < datetime("now","-2 days")').run());}};
+export default {fetch:app.fetch,async scheduled(_event:ScheduledController,env:Env,ctx:ExecutionContext){
+ ctx.waitUntil((async()=>{
+  const cutoff="datetime('now','-90 days')";
+  await env.DB.batch([
+   env.DB.prepare(
+    "DELETE FROM provider_request_logs WHERE provider='digiflazz-api' AND request_ref IN ("+
+    "SELECT 'deposit:' || ref_id FROM digiflazz_deposit_tickets WHERE status IN ('success','failed') AND resolved_at IS NOT NULL AND resolved_at < "+cutoff+
+    " UNION ALL SELECT 'deposit-reservation:' || ref_id FROM digiflazz_deposit_tickets WHERE status IN ('success','failed') AND resolved_at IS NOT NULL AND resolved_at < "+cutoff+")"
+   ),
+   env.DB.prepare("DELETE FROM digiflazz_deposit_tickets WHERE status IN ('success','failed') AND resolved_at IS NOT NULL AND resolved_at < "+cutoff),
+   env.DB.prepare('DELETE FROM login_attempts WHERE created_at < datetime("now","-2 days")')
+  ]);
+ })());
+}};
