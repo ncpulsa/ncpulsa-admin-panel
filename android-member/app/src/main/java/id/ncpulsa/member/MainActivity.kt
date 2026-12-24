@@ -373,9 +373,16 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
     var isCategoryScreen by remember { mutableStateOf(false) }
     var isReceiptPreview by remember { mutableStateOf(false) }
     var isIdentityVerificationOpen by remember { mutableStateOf(false) }
+    var showExitDialog by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTab != 0 && !isReceiptPreview && !isIdentityVerificationOpen) {
         rootPageBack = true
         selectedTab = if (selectedTab == 8) 4 else 0
+    }
+    BackHandler(
+        enabled = selectedTab == 0 && !isCategoryScreen && !isReceiptPreview &&
+            !isIdentityVerificationOpen && !startupSplashVisible
+    ) {
+        showExitDialog = true
     }
     var homeNavigationRequest by remember { mutableIntStateOf(0) }
     var showContactDialog by remember { mutableStateOf(false) }
@@ -657,6 +664,76 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                     )
                         }
                         }
+                        }
+                    }
+                }
+            }
+            if (showExitDialog) {
+                androidx.compose.ui.window.Dialog(
+                    onDismissRequest = { showExitDialog = false }
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        color = Color.White,
+                        shadowElevation = 18.dp
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 26.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(13.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.size(66.dp)
+                                    .background(Color(0xFFE7F7F9), RoundedCornerShape(50)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Default.ExitToApp,
+                                    contentDescription = null,
+                                    tint = Color(0xFF17A2B8),
+                                    modifier = Modifier.size(31.dp)
+                                )
+                            }
+                            Text(
+                                "Keluar dari NcPulsa?",
+                                color = Navy,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                "Apakah Anda yakin ingin menutup aplikasi sekarang?",
+                                color = Color(0xFF64748B),
+                                fontSize = 13.sp,
+                                lineHeight = 19.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { showExitDialog = false },
+                                    modifier = Modifier.weight(1f).height(48.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFD8E4E8))
+                                ) {
+                                    Text("Batal", color = Color(0xFF475569), fontWeight = FontWeight.Bold)
+                                }
+                                Button(
+                                    onClick = {
+                                        showExitDialog = false
+                                        (context as? Activity)?.finish()
+                                    },
+                                    modifier = Modifier.weight(1f).height(48.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
+                                ) {
+                                    Text("Keluar", color = Color.White, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                 }
