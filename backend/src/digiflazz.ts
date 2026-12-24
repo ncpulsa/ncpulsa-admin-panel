@@ -232,6 +232,13 @@ router.post('/deposit', async c => {
   const dup = await duplicateGuard(c, 'deposit:' + ref); if (dup) return dup;
   const result = await send(c, '/deposit', { username: r.cfg.username, amount, Bank: bank, owner_name: owner, sign: sign(r.cfg, 'deposit') }, 'deposit:' + ref);
   if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
+  if (String(result.rc || '') !== '00') {
+    return c.json({
+      error: String(result.data?.message || result.data?.error || 'Digiflazz belum mengonfirmasi pembuatan tiket deposit.'),
+      rc: result.rc,
+      data: result.data
+    }, 502);
+  }
   await audit(c, 'provider.digiflazz.deposit_ticket_created', 'provider', ref, { amount, accountType, bank });
   return c.json({ ok: true, mode: 'development', account_type: accountType, data: result.data });
 });
