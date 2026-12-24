@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
 async function api(path: string, body?: any) {
@@ -17,6 +18,7 @@ const rupiah = (value: any) => 'Rp ' + Number(value || 0).toLocaleString('id-ID'
 export default function DigiflazzDepositPage() {
   const [deposit, setDeposit] = useState({ account_type: 'individual', amount: '200000', bank: 'Flip', owner_name: '' });
   const [production, setProduction] = useState({ enabled: false, productionKeyConfigured: false });
+  const [balance, setBalance] = useState<any>(null);
   const [logs, setLogs] = useState<any[]>([]);
   const [result, setResult] = useState<any>(null);
   const [busy, setBusy] = useState(false);
@@ -25,13 +27,15 @@ export default function DigiflazzDepositPage() {
   async function refresh() {
     setBusy(true); setMessage('');
     try {
-      const [gate, history] = await Promise.all([
+      const [gate, history, liveBalance] = await Promise.all([
         api('/api/provider/digiflazz/deposit-production'),
-        api('/api/provider/digiflazz/logs?limit=50')
+        api('/api/provider/digiflazz/logs?limit=50'),
+        api('/api/provider/digiflazz/balance').catch((error: any) => ({ balance: null, message: error.message || 'Saldo belum dapat dibaca.' }))
       ]);
       setProduction({ enabled: !!gate.enabled, productionKeyConfigured: !!gate.productionKeyConfigured });
       setLogs((history.items || []).filter((item: any) => /^nc\d{5}$/i.test(String(item.request_ref || ''))));
-      setMessage('Status dan riwayat deposit berhasil diperbarui.');
+      setBalance(liveBalance);
+      setMessage('Status, saldo, dan riwayat deposit berhasil diperbarui.');
     } catch (error: any) { setMessage(error.message); }
     finally { setBusy(false); }
   }
@@ -54,7 +58,13 @@ export default function DigiflazzDepositPage() {
   return <div className="panel">
     <div className="panel-head">
       <div><h3>Deposit Saldo Buyer Digiflazz</h3><p className="muted tiny">Halaman khusus pengisian saldo akun Buyer Digiflazz. Terpisah dari deposit saldo member NcPulsa.</p></div>
-      <button className="mini-action" disabled={busy} onClick={() => void refresh()}>Muat ulang</button>
+      <button className="refresh-icon-button" type="button" disabled={busy} onClick={() => void refresh()} title="Muat ulang saldo dan riwayat deposit" aria-label="Muat ulang saldo dan riwayat deposit"><RefreshCw size={17} className={busy ? 'refresh-icon-spinning' : ''}/></button>
+    </div>
+    <div className="secret-help">
+      <div className="panel-head"><b>Saldo Digiflazz (live)</b><span className="muted tiny">Saldo akun Buyer</span></div>
+      {balance?.balance !== null && balance?.balance !== undefined
+        ? <><h2>{rupiah(Number(balance.balance))}</h2><p className="muted tiny">Saldo provider diperiksa melalui endpoint cek-saldo lewat PHP relay pada {balance.observed_at ? new Date(balance.observed_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : '—'}.</p></>
+        : <p className="muted tiny">{balance?.message || 'Saldo belum dapat dibaca. Tekan ikon muat ulang untuk mencoba lagi.'}</p>}
     </div>
     <div className="secret-help">
       <b>Status keamanan Production</b>
