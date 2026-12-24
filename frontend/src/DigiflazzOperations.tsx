@@ -26,6 +26,7 @@ export default function DigiflazzOperations() {
   const [deposit, setDeposit] = useState({ account_type: 'individual', amount: '100000', bank: 'Flip', owner_name: '', ref_id: '' });
   const [logs, setLogs] = useState<any[]>([]);
   const [outboundIP, setOutboundIP] = useState<any>(null);
+  const [depositProduction, setDepositProduction] = useState({ enabled: false, productionKeyConfigured: false });
 
   async function run(path: string, body: any, confirmText?: string) {
     if (confirmText && !window.confirm(confirmText)) return;
@@ -47,9 +48,28 @@ export default function DigiflazzOperations() {
     } catch (error: any) { setMessage(error.message); }
     finally { setBusy(false); }
   }
+  async function loadDepositProduction() {
+    try {
+      const data = await api('/api/provider/digiflazz/deposit-production');
+      setDepositProduction({ enabled: !!data.enabled, productionKeyConfigured: !!data.productionKeyConfigured });
+    } catch (error: any) { setMessage(error.message); }
+  }
+  async function toggleDepositProduction() {
+    const enabled = !depositProduction.enabled;
+    if (enabled && !depositProduction.productionKeyConfigured) { setMessage('Simpan Production Key Digiflazz terlebih dahulu.'); return; }
+    if (!window.confirm(enabled ? 'Aktifkan pembuatan tiket deposit Digiflazz Production? Permintaan berikutnya dapat membuat instruksi transfer sungguhan.' : 'Nonaktifkan pembuatan tiket deposit Digiflazz Production?')) return;
+    setBusy(true); setMessage('');
+    try {
+      const data = await api('/api/provider/digiflazz/deposit-production', { enabled });
+      setDepositProduction(v => ({ ...v, enabled: !!data.enabled }));
+      setMessage(enabled ? 'Mode tiket deposit Production diaktifkan.' : 'Mode tiket deposit Production dinonaktifkan.');
+    } catch (error: any) { setMessage(error.message); }
+    finally { setBusy(false); }
+  }
   function switchTab(id: string) {
     setTab(id); setResult(null); setMessage('');
     if (id === 'logs') void loadLogs();
+    if (id === 'deposit') void loadDepositProduction();
   }
   const tabs = [
     ['balance', 'Cek saldo'], ['prices', 'Daftar harga'], ['prepaid', 'Prabayar'],
@@ -57,7 +77,7 @@ export default function DigiflazzOperations() {
   ];
 
   return <div style={{ marginTop: 28 }}>
-    <div className="panel-head"><div><h3>Operasional Digiflazz Buyer API</h3><p className="muted tiny">Seluruh permintaan pada panel ini memakai kredensial Development.</p></div></div>
+    <div className="panel-head"><div><h3>Operasional Digiflazz Buyer API</h3><p className="muted tiny">Katalog dan transaksi operasional tetap Development. Tiket deposit memakai Production Key dengan sakelar pengaman terpisah.</p></div></div>
     <div className="heading-actions" style={{ flexWrap: 'wrap', marginBottom: 18 }}>
       {tabs.map(([id, label]) => <button key={id} className={tab === id ? 'primary' : 'mini-action'} onClick={() => switchTab(id)}>{label}</button>)}
     </div>
@@ -111,6 +131,12 @@ export default function DigiflazzOperations() {
 
     {tab === 'deposit' && <>
       <div className="secret-help">
+        <b>Pengaman tiket deposit Production</b>
+        <p className="muted tiny">Status: <strong>{depositProduction.enabled ? 'AKTIF' : 'NONAKTIF'}</strong> · Production Key: {depositProduction.productionKeyConfigured ? 'tersimpan' : 'belum tersimpan'}</p>
+        <p className="muted tiny">Pengaturan ini hanya berlaku untuk tiket deposit Buyer Digiflazz. Katalog, transaksi prabayar/pascabayar, dan deposit member tidak berubah.</p>
+        <button type="button" className={depositProduction.enabled ? 'mini-action' : 'primary'} disabled={busy || (!depositProduction.enabled && !depositProduction.productionKeyConfigured)} onClick={toggleDepositProduction}>{depositProduction.enabled ? 'Nonaktifkan Production' : 'Aktifkan Production'}</button>
+      </div>
+      <div className="secret-help">
         <b>Jenis akun Digiflazz</b>
         <p className="muted tiny">Pilih jenis akun sesuai status akun Buyer Digiflazz. Daftar metode pembayaran akan menyesuaikan pilihan ini.</p>
         <div className="heading-actions">
@@ -129,7 +155,7 @@ export default function DigiflazzOperations() {
       <p className="muted tiny">Perorangan: Flip atau ShopeePay. Perusahaan: BCA, Mandiri, BRI, atau BNI. Transfer harus mengikuti nominal akhir dan catatan yang dikembalikan Digiflazz. Jika permintaan timeout atau hasilnya belum pasti, periksa Riwayat API sebelum mencoba lagi; jangan gunakan Ref ID yang sama untuk permintaan baru.</p>
       <div className="heading-actions">
         <button className="mini-action" onClick={() => setDeposit({ ...deposit, ref_id: makeRef() })}>Buat Ref ID</button>
-        <button className="primary" disabled={busy || !deposit.owner_name.trim() || !deposit.ref_id.trim() || Number(deposit.amount) < 10000} onClick={() => run('/api/provider/digiflazz/deposit', deposit, 'Buat tiket deposit pada Digiflazz Development?')}>Buat tiket deposit</button>
+        <button className="primary" disabled={busy || !depositProduction.enabled || !deposit.owner_name.trim() || !deposit.ref_id.trim() || Number(deposit.amount) < 10000} onClick={() => run('/api/provider/digiflazz/deposit', deposit, 'Buat tiket deposit pada Digiflazz Production? Pastikan nominal dan metode benar.')}>Buat tiket deposit Production</button>
       </div>
     </>}
 
