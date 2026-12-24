@@ -220,14 +220,20 @@ router.post('/postpaid/status', async c => {
 router.post('/deposit', async c => {
   const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
   const b = await c.req.json().catch(() => ({}));
+  const accountType = b.account_type === 'individual' || b.account_type === 'company' ? b.account_type : '';
+  const allowedBanks: Record<string, string[]> = {
+    individual: ['Flip', 'ShopeePay'],
+    company: ['BCA', 'MANDIRI', 'BRI', 'BNI']
+  };
   const amount = Math.trunc(Number(b.amount)), bank = validText(b.bank, 40), owner = validText(b.owner_name, 100), ref = safeRef(b.ref_id);
-  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000000 || !bank || !owner || !ref)
-    return c.json({ error: 'Nominal deposit (minimal Rp10.000), bank, nama pemilik, dan Ref ID wajib valid.' }, 400);
+  if (!accountType) return c.json({ error: 'Pilih jenis akun Digiflazz: Perorangan atau Perusahaan.' }, 400);
+  if (!Number.isSafeInteger(amount) || amount < 10000 || amount > 1000000000 || !bank || !allowedBanks[accountType].includes(bank) || !owner || !ref)
+    return c.json({ error: 'Nominal minimal Rp10.000, metode pembayaran sesuai jenis akun, nama pemilik, dan Ref ID wajib valid.' }, 400);
   const dup = await duplicateGuard(c, 'deposit:' + ref); if (dup) return dup;
   const result = await send(c, '/deposit', { username: r.cfg.username, amount, Bank: bank, owner_name: owner, sign: sign(r.cfg, 'deposit') }, 'deposit:' + ref);
   if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
-  await audit(c, 'provider.digiflazz.deposit_ticket_created', 'provider', ref, { amount, bank });
-  return c.json({ ok: true, mode: 'development', data: result.data });
+  await audit(c, 'provider.digiflazz.deposit_ticket_created', 'provider', ref, { amount, accountType, bank });
+  return c.json({ ok: true, mode: 'development', account_type: accountType, data: result.data });
 });
 
 router.get('/logs', async c => {
