@@ -323,7 +323,7 @@ router.patch('/deposit-tickets/:ref/status', async c => {
     return c.json({ error: 'Penandaan status deposit hanya tersedia untuk Super Admin atau Developer.' }, 403);
   }
   const ref = String(c.req.param('ref') || '');
-  if (!/^nc\\d{5}$/i.test(ref)) return c.json({ error: 'Ref ID deposit tidak valid.' }, 400);
+  if (!/^nc\d{5}$/i.test(ref)) return c.json({ error: 'Ref ID deposit tidak valid.' }, 400);
   const body = await c.req.json().catch(() => ({}));
   const status = String(body.status || '').toLowerCase();
   if (!['success', 'failed'].includes(status)) {
