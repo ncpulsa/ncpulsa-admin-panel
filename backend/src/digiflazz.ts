@@ -84,7 +84,7 @@ async function send(c: any, endpoint: string, payload: any, ref: string, mode = 
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Network error';
     await logRequest(c, ref, 0, JSON.stringify({ error: message }), started, mode);
-    return { ok: false, status: 502, data: null, error: 'Tidak dapat menghubungi Digiflazz', detail: message };
+    return { ok: false, status: 502, data: null, error: 'Tidak dapat menghubungi Digiflazz', detail: message, networkError: true };
   }
   let parsed: any = null;
   try { parsed = JSON.parse(raw); } catch {}
@@ -296,6 +296,17 @@ router.post('/deposit', async c => {
   const result = await send(c, '/deposit', { username: cfg.username, amount, Bank: bank, owner_name: owner, sign: sign(cfg, 'deposit') }, 'deposit:' + ref, 'production');
   const createdAt = new Date().toISOString();
   if (!result.ok) {
+    // A network exception leaves the provider outcome unknown. Keep the ticket
+    // pending so an operator can verify it before assigning a final status.
+    if (result.networkError) {
+      return c.json({
+        error: result.error,
+        detail: result.detail,
+        ref_id: ref,
+        deposit_status: 'pending',
+        outcome: 'unknown'
+      }, result.status as any);
+    }
     await c.env.DB.prepare(
       "INSERT INTO digiflazz_deposit_tickets(ref_id,status,created_at,updated_at,resolved_at,failure_stage) VALUES(?,'failed',?,?,?,'ticket_creation')"
     ).bind(ref, createdAt, createdAt, createdAt).run();
