@@ -23,7 +23,7 @@ export default function DigiflazzOperations() {
   const [filters, setFilters] = useState({ product_type: 'prepaid', category: '', brand: '', code: '' });
   const [prepaid, setPrepaid] = useState({ buyer_sku_code: '', customer_no: '', ref_id: '' });
   const [postpaid, setPostpaid] = useState({ buyer_sku_code: '', customer_no: '', ref_id: '' });
-  const [deposit, setDeposit] = useState({ amount: '100000', bank: 'BCA', owner_name: '', ref_id: '' });
+  const [deposit, setDeposit] = useState({ account_type: 'individual', amount: '100000', bank: 'Flip', owner_name: '', ref_id: '' });
   const [logs, setLogs] = useState<any[]>([]);
   const [outboundIP, setOutboundIP] = useState<any>(null);
 
@@ -110,15 +110,26 @@ export default function DigiflazzOperations() {
     </>}
 
     {tab === 'deposit' && <>
+      <div className="secret-help">
+        <b>Jenis akun Digiflazz</b>
+        <p className="muted tiny">Pilih jenis akun sesuai status akun Buyer Digiflazz. Daftar metode pembayaran akan menyesuaikan pilihan ini.</p>
+        <div className="heading-actions">
+          <button type="button" className={deposit.account_type === 'individual' ? 'primary' : 'mini-action'} onClick={() => setDeposit({ ...deposit, account_type: 'individual', bank: 'Flip' })}>Perorangan</button>
+          <button type="button" className={deposit.account_type === 'company' ? 'primary' : 'mini-action'} onClick={() => setDeposit({ ...deposit, account_type: 'company', bank: 'BCA' })}>Perusahaan</button>
+        </div>
+      </div>
       <div className="form-grid">
         <label>Nominal deposit (Rp)<input type="number" min="10000" value={deposit.amount} onChange={e => setDeposit({ ...deposit, amount: e.target.value })} /></label>
-        <label>Bank/metode<select value={deposit.bank} onChange={e => setDeposit({ ...deposit, bank: e.target.value })}><option>BCA</option><option>MANDIRI</option><option>BRI</option><option>BNI</option><option>Flip</option><option>ShopeePay</option></select></label>
-        <label>Nama pemilik rekening<input value={deposit.owner_name} onChange={e => setDeposit({ ...deposit, owner_name: e.target.value })} /></label>
+        <label>Metode pembayaran<select value={deposit.bank} onChange={e => setDeposit({ ...deposit, bank: e.target.value })}>
+          {(deposit.account_type === 'individual' ? ['Flip', 'ShopeePay'] : ['BCA', 'MANDIRI', 'BRI', 'BNI']).map(method => <option key={method} value={method}>{method}</option>)}
+        </select></label>
+        <label>Nama pemilik rekening / akun<input value={deposit.owner_name} onChange={e => setDeposit({ ...deposit, owner_name: e.target.value })} /></label>
         <label>Ref ID<input value={deposit.ref_id} onChange={e => setDeposit({ ...deposit, ref_id: e.target.value })} /></label>
       </div>
+      <p className="muted tiny">Perorangan: Flip atau ShopeePay. Perusahaan: BCA, Mandiri, BRI, atau BNI. Transfer harus mengikuti nominal akhir dan catatan yang dikembalikan Digiflazz.</p>
       <div className="heading-actions">
         <button className="mini-action" onClick={() => setDeposit({ ...deposit, ref_id: makeRef() })}>Buat Ref ID</button>
-        <button className="primary" disabled={busy || !deposit.owner_name || !deposit.ref_id} onClick={() => run('/api/provider/digiflazz/deposit', deposit, 'Buat tiket deposit pada Digiflazz Development?')}>Buat tiket deposit</button>
+        <button className="primary" disabled={busy || !deposit.owner_name.trim() || !deposit.ref_id.trim() || Number(deposit.amount) < 10000} onClick={() => run('/api/provider/digiflazz/deposit', deposit, 'Buat tiket deposit pada Digiflazz Development?')}>Buat tiket deposit</button>
       </div>
     </>}
 
