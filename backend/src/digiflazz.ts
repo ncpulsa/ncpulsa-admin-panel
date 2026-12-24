@@ -292,8 +292,17 @@ router.post('/deposit', async c => {
   }
   if (!reserved) return c.json({ error: 'Gagal membuat Ref ID unik. Silakan coba kembali.' }, 503);
   const result = await send(c, '/deposit', { username: cfg.username, amount, Bank: bank, owner_name: owner, sign: sign(cfg, 'deposit') }, 'deposit:' + ref, 'production');
-  if (!result.ok) return c.json({ error: result.error, ref_id: ref, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
+  const createdAt = new Date().toISOString();
+  if (!result.ok) {
+    await c.env.DB.prepare(
+      "INSERT INTO digiflazz_deposit_tickets(ref_id,status,created_at,updated_at,resolved_at,failure_stage) VALUES(?,'failed',?,?,?,'ticket_creation')"
+    ).bind(ref, createdAt, createdAt, createdAt).run();
+    return c.json({ error: result.error, ref_id: ref, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
+  }
   if (String(result.rc || '') !== '00') {
+    await c.env.DB.prepare(
+      "INSERT INTO digiflazz_deposit_tickets(ref_id,status,created_at,updated_at,resolved_at,failure_stage) VALUES(?,'failed',?,?,?,'ticket_creation')"
+    ).bind(ref, createdAt, createdAt, createdAt).run();
     return c.json({
       error: String(result.data?.message || result.data?.error || 'Digiflazz belum mengonfirmasi pembuatan tiket deposit.'),
       ref_id: ref,
@@ -301,9 +310,8 @@ router.post('/deposit', async c => {
       data: result.data
     }, 502);
   }
-  const createdAt = new Date().toISOString();
   await c.env.DB.prepare(
-    'INSERT INTO digiflazz_deposit_tickets(ref_id,status,created_at,updated_at) VALUES(?,\'pending\',?,?)'
+    "INSERT INTO digiflazz_deposit_tickets(ref_id,status,created_at,updated_at) VALUES(?,'pending',?,?)"
   ).bind(ref, createdAt, createdAt).run();
   await audit(c, 'provider.digiflazz.deposit_ticket_created', 'provider', ref, { amount, accountType, bank });
   return c.json({ ok: true, mode: 'production', ref_id: ref, account_type: accountType, data: result.data, deposit_status: 'pending' });
@@ -349,7 +357,7 @@ router.get('/logs', async c => {
   const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || 30)));
   const rows = await c.env.DB.prepare(
     "SELECT l.id,l.mode,l.request_ref,l.http_status,l.response_body,l.duration_ms,l.created_at," +
-    "t.status AS deposit_status,t.resolved_at AS deposit_resolved_at " +
+    "t.status AS deposit_status,t.resolved_at AS deposit_resolved_at,t.failure_stage AS deposit_failure_stage " +
     "FROM provider_request_logs l LEFT JOIN digiflazz_deposit_tickets t " +
     "ON l.request_ref=('deposit:' || t.ref_id) " +
     "WHERE l.provider=? ORDER BY l.created_at DESC LIMIT ?"
