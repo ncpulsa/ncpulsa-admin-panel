@@ -229,7 +229,16 @@ router.post('/deposit', async c => {
   if (!accountType) return c.json({ error: 'Pilih jenis akun Digiflazz: Perorangan atau Perusahaan.' }, 400);
   if (!Number.isSafeInteger(amount) || amount < 10000 || amount > 1000000000 || !bank || !allowedBanks[accountType].includes(bank) || !owner || !ref)
     return c.json({ error: 'Nominal minimal Rp10.000, metode pembayaran sesuai jenis akun, nama pemilik, dan Ref ID wajib valid.' }, 400);
-  const dup = await duplicateGuard(c, 'deposit:' + ref); if (dup) return dup;
+  const reservationRef = 'deposit-reservation:' + ref;
+  const reservationId = crypto.randomUUID();
+  const reservation = await c.env.DB.prepare(
+    "INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) " +
+    "SELECT ?, 'digiflazz-api', 'development', ?, 102, ?, 0, ? " +
+    "WHERE NOT EXISTS (SELECT 1 FROM provider_request_logs WHERE provider='digiflazz-api' AND request_ref=?)"
+  ).bind(reservationId, reservationRef, JSON.stringify({ state: 'request_reserved', message: 'Permintaan tiket deposit sedang diproses.' }),
+    new Date().toISOString(), reservationRef).run();
+  if (!reservation.meta.changes)
+    return c.json({ error: 'Ref ID sudah pernah digunakan atau masih diproses. Periksa Riwayat API sebelum membuat permintaan baru.', ref_id: ref }, 409);
   const result = await send(c, '/deposit', { username: r.cfg.username, amount, Bank: bank, owner_name: owner, sign: sign(r.cfg, 'deposit') }, 'deposit:' + ref);
   if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
   if (String(result.rc || '') !== '00') {
