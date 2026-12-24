@@ -218,6 +218,10 @@ router.post('/postpaid/status', async c => {
 });
 
 router.post('/deposit', async c => {
+  const admin = c.get('admin');
+  if (!admin || !['Super Admin', 'Developer'].includes(String(admin.role || ''))) {
+    return c.json({ error: 'Pembuatan tiket deposit Digiflazz hanya tersedia untuk Super Admin atau Developer.' }, 403);
+  }
   const r = await ready(c); if (r.error || !r.cfg) return c.json({ error: r.error || 'Kredensial Digiflazz belum siap.' }, 400);
   const b = await c.req.json().catch(() => ({}));
   const accountType = b.account_type === 'individual' || b.account_type === 'company' ? b.account_type : '';
