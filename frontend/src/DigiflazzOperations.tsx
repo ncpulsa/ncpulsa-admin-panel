@@ -126,7 +126,7 @@ export default function DigiflazzOperations() {
         <label>Nama pemilik rekening / akun<input value={deposit.owner_name} onChange={e => setDeposit({ ...deposit, owner_name: e.target.value })} /></label>
         <label>Ref ID<input value={deposit.ref_id} onChange={e => setDeposit({ ...deposit, ref_id: e.target.value })} /></label>
       </div>
-      <p className="muted tiny">Perorangan: Flip atau ShopeePay. Perusahaan: BCA, Mandiri, BRI, atau BNI. Transfer harus mengikuti nominal akhir dan catatan yang dikembalikan Digiflazz.</p>
+      <p className="muted tiny">Perorangan: Flip atau ShopeePay. Perusahaan: BCA, Mandiri, BRI, atau BNI. Transfer harus mengikuti nominal akhir dan catatan yang dikembalikan Digiflazz. Jika permintaan timeout atau hasilnya belum pasti, periksa Riwayat API sebelum mencoba lagi; jangan gunakan Ref ID yang sama untuk permintaan baru.</p>
       <div className="heading-actions">
         <button className="mini-action" onClick={() => setDeposit({ ...deposit, ref_id: makeRef() })}>Buat Ref ID</button>
         <button className="primary" disabled={busy || !deposit.owner_name.trim() || !deposit.ref_id.trim() || Number(deposit.amount) < 10000} onClick={() => run('/api/provider/digiflazz/deposit', deposit, 'Buat tiket deposit pada Digiflazz Development?')}>Buat tiket deposit</button>
