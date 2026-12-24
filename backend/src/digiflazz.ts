@@ -372,7 +372,7 @@ router.get('/logs', async c => {
     "SELECT l.id,l.mode,l.request_ref,l.http_status,l.response_body,l.duration_ms,l.created_at," +
     "t.status AS deposit_status,t.resolved_at AS deposit_resolved_at,t.failure_stage AS deposit_failure_stage " +
     "FROM provider_request_logs l LEFT JOIN digiflazz_deposit_tickets t " +
-    "ON l.request_ref=('deposit:' || t.ref_id) " +
+    "ON l.request_ref IN ('deposit:' || t.ref_id, 'deposit-ticket:' || t.ref_id) " +
     "WHERE l.provider=? ORDER BY l.created_at DESC LIMIT ?"
   ).bind('digiflazz-api', limit).all();
   return c.json({ items: rows.results });
