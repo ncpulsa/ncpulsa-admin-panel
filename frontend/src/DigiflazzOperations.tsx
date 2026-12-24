@@ -23,7 +23,7 @@ export default function DigiflazzOperations() {
   const [filters, setFilters] = useState({ product_type: 'prepaid', category: '', brand: '', code: '' });
   const [prepaid, setPrepaid] = useState({ buyer_sku_code: '', customer_no: '', ref_id: '' });
   const [postpaid, setPostpaid] = useState({ buyer_sku_code: '', customer_no: '', ref_id: '' });
-  const [deposit, setDeposit] = useState({ account_type: 'individual', amount: '100000', bank: 'Flip', owner_name: '' });
+  const [deposit, setDeposit] = useState({ account_type: 'individual', amount: '200000', bank: 'Flip', owner_name: '' });
   const [logs, setLogs] = useState<any[]>([]);
   const [outboundIP, setOutboundIP] = useState<any>(null);
   const [depositProduction, setDepositProduction] = useState({ enabled: false, productionKeyConfigured: false });
@@ -145,15 +145,15 @@ export default function DigiflazzOperations() {
         </div>
       </div>
       <div className="form-grid">
-        <label>Nominal deposit (Rp)<input type="number" min="10000" value={deposit.amount} onChange={e => setDeposit({ ...deposit, amount: e.target.value })} /></label>
+        <label>Nominal deposit (Rp)<input type="number" min="200000" value={deposit.amount} onChange={e => setDeposit({ ...deposit, amount: e.target.value })} /></label>
         <label>Metode pembayaran<select value={deposit.bank} onChange={e => setDeposit({ ...deposit, bank: e.target.value })}>
           {(deposit.account_type === 'individual' ? ['Flip', 'ShopeePay'] : ['BCA', 'MANDIRI', 'BRI', 'BNI']).map(method => <option key={method} value={method}>{method}</option>)}
         </select></label>
         <label>Nama pemilik rekening / akun<input value={deposit.owner_name} onChange={e => setDeposit({ ...deposit, owner_name: e.target.value })} /></label>
       </div>
-      <p className="muted tiny">Ref ID dibuat otomatis oleh server dengan format nc + 5 angka (contoh nc12345) dan dijamin tidak digunakan ulang. Perorangan: Flip atau ShopeePay. Perusahaan: BCA, Mandiri, BRI, atau BNI. Jika permintaan timeout atau hasilnya belum pasti, periksa Riwayat API sebelum mencoba lagi.</p>
+      <p className="muted tiny">Minimal deposit Buyer Digiflazz Rp200.000. Ref ID dibuat otomatis oleh server dengan format nc + 5 angka (contoh nc12345). Perorangan: Flip atau ShopeePay. Perusahaan: BCA, Mandiri, BRI, atau BNI. Jika permintaan timeout atau hasilnya belum pasti, periksa Riwayat API sebelum mencoba lagi.</p>
       <div className="heading-actions">
-        <button className="primary" disabled={busy || !depositProduction.enabled || !deposit.owner_name.trim() || Number(deposit.amount) < 10000} onClick={() => run('/api/provider/digiflazz/deposit', deposit, 'Buat tiket deposit pada Digiflazz Production? Pastikan nominal dan metode benar.')}>Buat tiket deposit Production</button>
+        <button className="primary" disabled={busy || !depositProduction.enabled || !deposit.owner_name.trim() || Number(deposit.amount) < 200000} onClick={() => run('/api/provider/digiflazz/deposit', deposit, 'Buat tiket deposit pada Digiflazz Production? Pastikan nominal dan metode benar.')}>Buat tiket deposit Production</button>
       </div>
     </>}
 
@@ -173,8 +173,8 @@ export default function DigiflazzOperations() {
         <div className="form-grid" style={{ marginTop: 12 }}>
           <label>Metode pembayaran<input readOnly value={result.data.payment_method || deposit.bank} /></label>
           <label>Bank / tujuan<input readOnly value={result.data.bank || deposit.bank} /></label>
-          <label>Nomor rekening / VA<input readOnly value={result.data.account_no || '-'} /></label>
-          <label>Nominal akhir transfer<input readOnly value={rupiah(Number(result.data.amount || 0))} /></label>
+          <label>Nomor rekening / VA<input readOnly value={result.data.account_no || '-'} /><button type="button" className="mini-action" disabled={!result.data.account_no} onClick={async () => { try { await navigator.clipboard.writeText(String(result.data.account_no)); setMessage('Nomor rekening berhasil disalin.'); } catch { setMessage('Gagal menyalin nomor rekening.'); } }}>Salin nomor rekening</button></label>
+          <label>Nominal akhir transfer<input readOnly value={rupiah(Number(result.data.amount || 0))} /><button type="button" className="mini-action" disabled={!result.data.amount} onClick={async () => { try { await navigator.clipboard.writeText(String(result.data.amount)); setMessage('Jumlah transfer berhasil disalin.'); } catch { setMessage('Gagal menyalin jumlah transfer.'); } }}>Salin jumlah bayar</button></label>
           <label>Catatan / berita transfer<input readOnly value={result.data.notes || '-'} /></label>
         </div>
         <p className="muted tiny">Pastikan transfer sesuai nominal akhir dan catatan yang tertera. Jangan gunakan nominal permintaan awal jika berbeda.</p>
