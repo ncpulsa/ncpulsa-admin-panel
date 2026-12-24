@@ -44,7 +44,7 @@ export default function DigiflazzDepositPage() {
         api('/api/provider/digiflazz/balance').catch((error: any) => ({ balance: null, message: error.message || 'Saldo belum dapat dibaca.' }))
       ]);
       setProduction({ enabled: !!gate.enabled, productionKeyConfigured: !!gate.productionKeyConfigured });
-      setLogs((history.items || []).filter((item: any) => /^deposit:nc\d{5}$/i.test(String(item.request_ref || ''))));
+      setLogs((history.items || []).filter((item: any) => /^(?:deposit|deposit-ticket):nc\d{5}$/i.test(String(item.request_ref || ''))));
       setBalance(liveBalance);
       setMessage('Status, saldo, dan riwayat deposit berhasil diperbarui.');
     } catch (error: any) { setMessage(error.message); }
@@ -129,7 +129,7 @@ export default function DigiflazzDepositPage() {
     <div className="panel" style={{ marginTop: 18 }}>
       <div className="panel-head"><h3>Riwayat tiket Deposit Buyer</h3><span className="muted tiny">{logs.length} catatan</span></div>
       {logs.length ? <div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Ref ID</th><th>HTTP</th><th>Status</th><th>Detail</th><th>Aksi</th></tr></thead><tbody>{logs.map((log: any) => {
-        const ref = String(log.request_ref || '').replace('deposit:', '');
+        const ref = String(log.request_ref || '').replace(/^(?:deposit|deposit-ticket):/i, '');
         const status = log.deposit_status || 'pending';
         return <tr key={log.id}>
           <td>{new Date(log.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}</td><td>{ref}</td><td>{log.http_status ?? '—'}</td>
