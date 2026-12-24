@@ -268,31 +268,41 @@ router.post('/deposit', async c => {
     individual: ['Flip', 'ShopeePay'],
     company: ['BCA', 'MANDIRI', 'BRI', 'BNI']
   };
-  const amount = Math.trunc(Number(b.amount)), bank = validText(b.bank, 40), owner = validText(b.owner_name, 100), ref = safeRef(b.ref_id);
+  const amount = Math.trunc(Number(b.amount)), bank = validText(b.bank, 40), owner = validText(b.owner_name, 100);
   if (!accountType) return c.json({ error: 'Pilih jenis akun Digiflazz: Perorangan atau Perusahaan.' }, 400);
-  if (!Number.isSafeInteger(amount) || amount < 10000 || amount > 1000000000 || !bank || !allowedBanks[accountType].includes(bank) || !owner || !ref)
-    return c.json({ error: 'Nominal minimal Rp10.000, metode pembayaran sesuai jenis akun, nama pemilik, dan Ref ID wajib valid.' }, 400);
-  const reservationRef = 'deposit-reservation:' + ref;
-  const reservationId = crypto.randomUUID();
-  const reservation = await c.env.DB.prepare(
-    "INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) " +
-    "SELECT ?, 'digiflazz-api', 'production', ?, 102, ?, 0, ? " +
-    "WHERE NOT EXISTS (SELECT 1 FROM provider_request_logs WHERE provider='digiflazz-api' AND request_ref=?)"
-  ).bind(reservationId, reservationRef, JSON.stringify({ state: 'request_reserved', message: 'Permintaan tiket deposit sedang diproses.' }),
-    new Date().toISOString(), reservationRef).run();
-  if (!reservation.meta.changes)
-    return c.json({ error: 'Ref ID sudah pernah digunakan atau masih diproses. Periksa Riwayat API sebelum membuat permintaan baru.', ref_id: ref }, 409);
+  if (!Number.isSafeInteger(amount) || amount < 200000 || amount > 1000000000 || !bank || !allowedBanks[accountType].includes(bank) || !owner)
+    return c.json({ error: 'Nominal minimal Rp200.000, metode pembayaran sesuai jenis akun, dan nama pemilik wajib valid.' }, 400);
+
+  // Generate a short, human-readable Ref ID on the server. The atomic reservation
+  // makes collisions safe even when two requests are submitted concurrently.
+  let ref = '';
+  let reserved = false;
+  for (let attempt = 0; attempt < 20 && !reserved; attempt++) {
+    const random = new Uint32Array(1);
+    crypto.getRandomValues(random);
+    ref = 'nc' + String(random[0] % 100000).padStart(5, '0');
+    const reservationRef = 'deposit-reservation:' + ref;
+    const reservation = await c.env.DB.prepare(
+      "INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) " +
+      "SELECT ?, 'digiflazz-api', 'production', ?, 102, ?, 0, ? " +
+      "WHERE NOT EXISTS (SELECT 1 FROM provider_request_logs WHERE provider='digiflazz-api' AND request_ref=?)"
+    ).bind(crypto.randomUUID(), reservationRef, JSON.stringify({ state: 'request_reserved', message: 'Permintaan tiket deposit sedang diproses.' }),
+      new Date().toISOString(), reservationRef).run();
+    reserved = reservation.meta.changes > 0;
+  }
+  if (!reserved) return c.json({ error: 'Gagal membuat Ref ID unik. Silakan coba kembali.' }, 503);
   const result = await send(c, '/deposit', { username: cfg.username, amount, Bank: bank, owner_name: owner, sign: sign(cfg, 'deposit') }, 'deposit:' + ref, 'production');
-  if (!result.ok) return c.json({ error: result.error, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
+  if (!result.ok) return c.json({ error: result.error, ref_id: ref, rc: result.rc, upstreamStatus: result.upstreamStatus }, result.status as any);
   if (String(result.rc || '') !== '00') {
     return c.json({
       error: String(result.data?.message || result.data?.error || 'Digiflazz belum mengonfirmasi pembuatan tiket deposit.'),
+      ref_id: ref,
       rc: result.rc,
       data: result.data
     }, 502);
   }
   await audit(c, 'provider.digiflazz.deposit_ticket_created', 'provider', ref, { amount, accountType, bank });
-  return c.json({ ok: true, mode: 'production', account_type: accountType, data: result.data });
+  return c.json({ ok: true, mode: 'production', ref_id: ref, account_type: accountType, data: result.data });
 });
 
 router.get('/logs', async c => {
