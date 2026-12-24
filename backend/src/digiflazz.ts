@@ -16,12 +16,14 @@ async function credentials(db: D1Database, secret: string) {
   return { username, key };
 }
 async function productionCredentials(db: D1Database, secret: string) {
+  // Reuse the same Production credentials already stored by the Digiflazz catalog.
+  // Do not create or read a second credential record, and never fall back to Development.
   const row = await db.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?')
-    .bind('digiflazz', 'api_credentials').first<any>();
+    .bind('digiflazz-catalog', 'production').first<any>();
   let cfg: any = {};
   try { cfg = JSON.parse(String(row?.config_json || '{}')); } catch {}
   const username = typeof cfg.username === 'string' ? cfg.username.trim() : '';
-  const key = cfg.productionKeyEncrypted ? await decryptSecret(String(cfg.productionKeyEncrypted), secret) : '';
+  const key = cfg.apiKeyEncrypted ? await decryptSecret(String(cfg.apiKeyEncrypted), secret) : '';
   return { username, key };
 }
 async function depositProductionEnabled(db: D1Database) {
