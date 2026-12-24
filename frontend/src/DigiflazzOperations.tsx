@@ -16,7 +16,7 @@ const rupiah = (value: any) => 'Rp ' + Number(value || 0).toLocaleString('id-ID'
 const makeRef = () => 'NP' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 7).toUpperCase();
 
 export default function DigiflazzOperations() {
-  const [tab, setTab] = useState('balance');
+  const [tab, setTab] = useState('prices');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [result, setResult] = useState<any>(null);
@@ -51,7 +51,7 @@ export default function DigiflazzOperations() {
     if (id === 'logs') void loadLogs();
   }
   const tabs = [
-    ['balance', 'Cek saldo'], ['prices', 'Daftar harga'], ['prepaid', 'Prabayar'],
+    ['prices', 'Daftar harga'], ['prepaid', 'Prabayar'],
     ['postpaid', 'Pascabayar'], ['logs', 'Riwayat API']
   ];
 
@@ -60,11 +60,6 @@ export default function DigiflazzOperations() {
     <div className="heading-actions" style={{ flexWrap: 'wrap', marginBottom: 18 }}>
       {tabs.map(([id, label]) => <button key={id} className={tab === id ? 'primary' : 'mini-action'} onClick={() => switchTab(id)}>{label}</button>)}
     </div>
-
-    {tab === 'balance' && <div className="secret-help">
-      <b>Cek saldo deposit Digiflazz</b><p className="muted tiny">Mengambil saldo akun Buyer menggunakan signature resmi.</p>
-      <button className="primary" disabled={busy} onClick={() => run('/api/provider/digiflazz/balance', {})}>{busy ? 'Memproses…' : 'Cek saldo sekarang'}</button>
-    </div>}
 
     {tab === 'prices' && <>
       <div className="form-grid">
