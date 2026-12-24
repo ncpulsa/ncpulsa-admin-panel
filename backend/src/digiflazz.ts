@@ -270,8 +270,8 @@ router.post('/deposit', async c => {
   };
   const amount = Math.trunc(Number(b.amount)), bank = validText(b.bank, 40), owner = validText(b.owner_name, 100);
   if (!accountType) return c.json({ error: 'Pilih jenis akun Digiflazz: Perorangan atau Perusahaan.' }, 400);
-  if (!Number.isSafeInteger(amount) || amount < 10000 || amount > 1000000000 || !bank || !allowedBanks[accountType].includes(bank) || !owner)
-    return c.json({ error: 'Nominal minimal Rp10.000, metode pembayaran sesuai jenis akun, dan nama pemilik wajib valid.' }, 400);
+  if (!Number.isSafeInteger(amount) || amount < 200000 || amount > 1000000000 || !bank || !allowedBanks[accountType].includes(bank) || !owner)
+    return c.json({ error: 'Nominal minimal Rp200.000, metode pembayaran sesuai jenis akun, dan nama pemilik wajib valid.' }, 400);
 
   // Generate a short, human-readable Ref ID on the server. The atomic reservation
   // makes collisions safe even when two requests are submitted concurrently.
