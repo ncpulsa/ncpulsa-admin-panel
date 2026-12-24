@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
+import ConfirmDialog from './ConfirmDialog';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
-async function api(path: string, body?: any) {
+async function api(path: string, body?: any, method?: string) {
   const response = await fetch(API + path, {
-    method: body === undefined ? 'GET' : 'POST',
+    method: method || (body === undefined ? 'GET' : 'POST'),
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     ...(body === undefined ? {} : { body: JSON.stringify(body) })
@@ -14,6 +15,13 @@ async function api(path: string, body?: any) {
   return data;
 }
 const rupiah = (value: any) => 'Rp ' + Number(value || 0).toLocaleString('id-ID');
+function parseTicketResponse(item: any) {
+  try {
+    const parsed = JSON.parse(String(item?.response_body || '{}'));
+    const data = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+    return { payment_method: data?.payment_method || '—', bank: data?.bank || '—', account_no: data?.account_no || '—', amount: data?.amount ?? null, notes: data?.notes || '—' };
+  } catch { return { payment_method: '—', bank: '—', account_no: '—', amount: null, notes: 'Detail respons tidak tersedia.' }; }
+}
 
 export default function DigiflazzDepositPage() {
   const [deposit, setDeposit] = useState({ account_type: 'individual', amount: '200000', bank: 'Flip', owner_name: '' });
@@ -23,6 +31,9 @@ export default function DigiflazzDepositPage() {
   const [result, setResult] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [detailLog, setDetailLog] = useState<any>(null);
+  const [statusAction, setStatusAction] = useState<{ ref: string; status: 'success' | 'failed' } | null>(null);
+  const [createConfirm, setCreateConfirm] = useState(false);
 
   async function refresh() {
     setBusy(true); setMessage('');
@@ -33,7 +44,7 @@ export default function DigiflazzDepositPage() {
         api('/api/provider/digiflazz/balance').catch((error: any) => ({ balance: null, message: error.message || 'Saldo belum dapat dibaca.' }))
       ]);
       setProduction({ enabled: !!gate.enabled, productionKeyConfigured: !!gate.productionKeyConfigured });
-      setLogs((history.items || []).filter((item: any) => /^nc\d{5}$/i.test(String(item.request_ref || ''))));
+      setLogs((history.items || []).filter((item: any) => /^deposit:nc\d{5}$/i.test(String(item.request_ref || ''))));
       setBalance(liveBalance);
       setMessage('Status, saldo, dan riwayat deposit berhasil diperbarui.');
     } catch (error: any) { setMessage(error.message); }
@@ -54,6 +65,20 @@ export default function DigiflazzDepositPage() {
     finally { setBusy(false); }
   }
 
+  async function updateTicketStatus(ref: string, status: 'success' | 'failed') {
+    setBusy(true); setMessage('');
+    try {
+      await api('/api/provider/digiflazz/deposit-tickets/' + encodeURIComponent(ref) + '/status', { status }, 'PATCH');
+      setMessage(status === 'success' ? 'Tiket ditandai berhasil.' : 'Tiket ditandai gagal.');
+      await refresh();
+    } catch (error: any) { setMessage(error.message || 'Gagal memperbarui status tiket.'); }
+    finally { setBusy(false); }
+  }
+  async function copyValue(value: string, label: string) {
+    if (!value) return;
+    try { await navigator.clipboard.writeText(value); setMessage(label + ' berhasil disalin.'); }
+    catch { setMessage('Gagal menyalin. Silakan salin teks secara manual.'); }
+  }
   const methods = deposit.account_type === 'individual' ? ['Flip', 'ShopeePay'] : ['BCA', 'MANDIRI', 'BRI', 'BNI'];
   return <div className="panel">
     <div className="panel-head">
@@ -86,7 +111,7 @@ export default function DigiflazzDepositPage() {
     </div>
     <p className="muted tiny">Minimal deposit Buyer Digiflazz Rp200.000. Ref ID dibuat otomatis oleh server dengan format nc + 5 angka. Perorangan: Flip atau ShopeePay. Perusahaan: BCA, Mandiri, BRI, atau BNI.</p>
     <div className="heading-actions">
-      <button className="primary" disabled={busy || !production.enabled || Number(deposit.amount) < 200000 || !deposit.owner_name.trim()} onClick={() => { if (window.confirm('Buat tiket deposit pada Digiflazz Production? Pastikan nominal dan metode benar.')) void createTicket(); }}>Buat tiket deposit</button>
+      <button className="primary" disabled={busy || !production.enabled || Number(deposit.amount) < 200000 || !deposit.owner_name.trim()} onClick={() => setCreateConfirm(true)}>Buat tiket deposit</button>
     </div>
     {message && <p className="muted tiny" style={{ marginTop: 12 }}>{message}</p>}
     {result?.data && <div className="secret-help" style={{ marginTop: 14 }}>
@@ -102,8 +127,20 @@ export default function DigiflazzDepositPage() {
       <p className="muted tiny">Transfer sesuai nominal akhir dan catatan dari Digiflazz. Jangan gunakan nominal awal jika berbeda.</p>
     </div>}
     <div className="panel" style={{ marginTop: 18 }}>
-      <div className="panel-head"><h3>Riwayat permintaan Deposit Digiflazz</h3><span className="muted tiny">{logs.length} catatan</span></div>
-      {logs.length ? <div className="table-wrap"><table><thead><tr><th>Ref ID</th><th>Waktu</th><th>HTTP</th><th>Durasi</th></tr></thead><tbody>{logs.map((log: any) => <tr key={log.id}><td>{log.request_ref}</td><td>{new Date(log.created_at).toLocaleString('id-ID')}</td><td>{log.http_status ?? '-'}</td><td>{log.duration_ms ?? '-'} ms</td></tr>)}</tbody></table></div> : <p className="muted tiny">Belum ada riwayat deposit yang tercatat.</p>}
+      <div className="panel-head"><h3>Riwayat tiket Deposit Buyer</h3><span className="muted tiny">{logs.length} catatan</span></div>
+      {logs.length ? <div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Ref ID</th><th>HTTP</th><th>Status</th><th>Detail</th><th>Aksi</th></tr></thead><tbody>{logs.map((log: any) => {
+        const ref = String(log.request_ref || '').replace('deposit:', '');
+        const status = log.deposit_status || 'pending';
+        return <tr key={log.id}>
+          <td>{new Date(log.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}</td><td>{ref}</td><td>{log.http_status ?? '—'}</td>
+          <td><strong>{status === 'success' ? 'Berhasil' : status === 'failed' ? 'Gagal' : 'Menunggu'}</strong></td>
+          <td><button type="button" className="mini-action" onClick={() => setDetailLog(log)}>Detail</button></td>
+          <td>{status === 'pending' ? <div className="heading-actions"><button type="button" className="mini-action" disabled={busy} onClick={() => setStatusAction({ ref, status: 'success' })}>Tandai berhasil</button><button type="button" className="mini-action" disabled={busy} onClick={() => setStatusAction({ ref, status: 'failed' })}>Tandai gagal</button></div> : '—'}</td>
+        </tr>;
+      })}</tbody></table></div> : <p className="muted tiny">Belum ada riwayat tiket deposit yang tercatat.</p>}
     </div>
+    <ConfirmDialog open={createConfirm} title="Buat tiket deposit Buyer?" message="Permintaan ini akan membuat tiket deposit sungguhan di Digiflazz Production. Pastikan nominal dan metode pembayaran benar." confirmLabel="Buat tiket" busy={busy} onCancel={() => setCreateConfirm(false)} onConfirm={() => { setCreateConfirm(false); void createTicket(); }} />
+    <ConfirmDialog open={!!statusAction} title={statusAction?.status === 'success' ? 'Tandai tiket berhasil?' : 'Tandai tiket gagal?'} message={statusAction?.status === 'success' ? 'Pastikan pembayaran sudah diterima dan saldo Buyer Digiflazz benar-benar bertambah. Pembuatan tiket saja bukan bukti pembayaran.' : 'Pastikan pembayaran sudah diverifikasi gagal. Status final tidak dapat diubah kembali.'} confirmLabel={statusAction?.status === 'success' ? 'Ya, tandai berhasil' : 'Ya, tandai gagal'} danger={statusAction?.status === 'failed'} busy={busy} onCancel={() => setStatusAction(null)} onConfirm={() => { const action = statusAction; setStatusAction(null); if (action) void updateTicketStatus(action.ref, action.status); }} />
+    {detailLog && (() => { const details = parseTicketResponse(detailLog); const ref = String(detailLog.request_ref || '').replace('deposit:', ''); return <div className="transaction-detail-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setDetailLog(null); }}><section className="transaction-detail-modal" role="dialog" aria-modal="true" aria-labelledby="buyer-ticket-detail-title"><div className="transaction-detail-head"><div><h3 id="buyer-ticket-detail-title">Detail Tiket Deposit Buyer</h3><p>{ref}</p></div><div className="transaction-detail-head-actions"><button type="button" className="secondary" onClick={() => setDetailLog(null)}>Tutup</button></div></div><div className="transaction-detail-grid"><div><small>Waktu tiket</small><b>{new Date(detailLog.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}</b></div><div><small>Status</small><b>{detailLog.deposit_status === 'success' ? 'Berhasil' : detailLog.deposit_status === 'failed' ? 'Gagal' : 'Menunggu'}</b></div><div><small>HTTP</small><b>{detailLog.http_status ?? '—'}</b></div><div><small>Metode pembayaran</small><b>{details.payment_method}</b></div><div><small>Bank / tujuan</small><b>{details.bank}</b></div><div><small>Nomor rekening / VA</small><b>{details.account_no}</b></div><div><small>Nominal transfer</small><b>{details.amount == null ? '—' : rupiah(details.amount)}</b></div><div><small>Catatan transfer</small><b>{details.notes}</b></div></div><div className="transaction-detail-actions"><button type="button" className="mini-action" disabled={!details.account_no || details.account_no === '—'} onClick={() => void copyValue(String(details.account_no), 'Nomor rekening')}>Salin rekening</button><button type="button" className="mini-action" disabled={details.amount == null} onClick={() => void copyValue(String(Math.trunc(Number(details.amount))), 'Nominal transfer')}>Salin nominal</button><button type="button" className="primary" onClick={() => setDetailLog(null)}>Selesai</button></div></section></div>; })()}
   </div>;
 }
