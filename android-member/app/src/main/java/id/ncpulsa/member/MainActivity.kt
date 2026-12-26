@@ -5491,11 +5491,11 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                     )
                 }
             },
-            title = { Text("Keluar dari Akun?", color = Navy, fontWeight = FontWeight.Bold) },
+            title = { Text("Keluar dari Akun?", color = Color(0xFF173B45), fontWeight = FontWeight.Bold) },
             text = {
                 Text(
                     "Apakah kamu yakin ingin keluar dari akun NcPulsa ini? Saldo dan riwayat transaksi tetap tersimpan.",
-                    color = Color(0xFF64748B),
+                    color = Color(0xFF334155),
                     textAlign = TextAlign.Center
                 )
             },
