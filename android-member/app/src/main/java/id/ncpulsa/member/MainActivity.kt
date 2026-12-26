@@ -695,13 +695,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                                     modifier = Modifier.size(31.dp)
                                 )
                             }
-                            Text(
-                                "Keluar dari NcPulsa?",
-                                color = Navy,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                textAlign = TextAlign.Center
-                            )
+                            NcPopupHeader("Keluar dari NcPulsa?")
                             Text(
                                 "Apakah Anda yakin ingin menutup aplikasi sekarang?",
                                 color = Color(0xFF64748B),
@@ -741,7 +735,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
             if (showContactDialog) {
                 AlertDialog(
                     onDismissRequest = { showContactDialog = false },
-                    title = { Text("Hubungi Customer Service", fontWeight = FontWeight.Bold) },
+                    title = { NcPopupHeader("Hubungi Customer Service") },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Pilih cara menghubungi tim NcPulsa.")
@@ -1404,7 +1398,7 @@ private fun AuthScreen(
                         ) {
                             Icon(Icons.Default.MarkEmailRead, contentDescription = null, tint = Color(0xFF17A2B8), modifier = Modifier.size(34.dp))
                         }
-                        Text("Verifikasi OTP", color = Color(0xFF17324D), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        NcPopupHeader("Verifikasi OTP")
                         Text(
                             "Masukkan kode 6 digit yang dikirim melalui ${if (authOtpChannel == "whatsapp") "WhatsApp" else "email"}.",
                             color = Color(0xFF64748B), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 19.sp
@@ -3096,7 +3090,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     if (showNotifications) {
         AlertDialog(
             onDismissRequest = { showNotifications = false },
-            title = { Text("Notifikasi NcPulsa", color = Navy, fontWeight = FontWeight.Bold) },
+            title = { NcPopupHeader("Notifikasi NcPulsa") },
             text = {
                 Column(
                     Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
@@ -4081,7 +4075,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             if (showAdminFeeDialog) {
                 AlertDialog(
                     onDismissRequest = { showAdminFeeDialog = false },
-                    title = { Text("Pilih $adminFeeLabel", color = Color(0xFF173B45), fontWeight = FontWeight.Bold) },
+                    title = { NcPopupHeader("Pilih $adminFeeLabel") },
                     text = {
                         Column(
                             Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
@@ -4236,7 +4230,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
                         Icon(Icons.Default.Bluetooth, contentDescription = null, tint = Blue, modifier = Modifier.padding(11.dp).size(25.dp))
                     }
                 },
-                title = { Text("Pengaturan Printer Bluetooth", color = Navy, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+                title = { NcPopupHeader("Pengaturan Printer Bluetooth") },
                 text = {
                     Column(Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Pilih printer. Perangkat akan dihubungkan tanpa mencetak otomatis.", color = Color(0xFF64748B), fontSize = 11.sp)
@@ -4739,13 +4733,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             AlertDialog(
                 onDismissRequest = { if (!cancellingDeposit) showDepositDialog = false },
                 containerColor = Color.White,
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.AccountBalance, contentDescription = null, tint = Blue)
-                        Spacer(Modifier.width(9.dp))
-                        Text("Instruksi pembayaran", color = Navy, fontWeight = FontWeight.Bold)
-                    }
-                },
+                title = { NcPopupHeader("Instruksi pembayaran") },
                 text = {
                     Column(
                         Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
@@ -5287,7 +5275,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         if (showPremiumDialog) {
             AlertDialog(
                 onDismissRequest = { showPremiumDialog = false },
-                title = { Text("Akun sudah premium") },
+                title = { NcPopupHeader("Akun sudah premium") },
                 text = { Text("Verifikasi identitas Anda sudah disetujui. Akun ini sudah berstatus premium.") },
                 confirmButton = {
                     TextButton(onClick = { showPremiumDialog = false }) { Text("OK") }
@@ -5491,11 +5479,11 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                     )
                 }
             },
-            title = { Text("Keluar dari Akun?", color = Navy, fontWeight = FontWeight.Bold) },
+            title = { NcPopupHeader("Keluar dari Akun?") },
             text = {
                 Text(
                     "Apakah kamu yakin ingin keluar dari akun NcPulsa ini? Saldo dan riwayat transaksi tetap tersimpan.",
-                    color = Color(0xFF64748B),
+                    color = Color(0xFF334155),
                     textAlign = TextAlign.Center
                 )
             },
@@ -5528,7 +5516,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         val accountEmail = profile?.optString("email").orEmpty()
         AlertDialog(
             onDismissRequest = { if (!deletionBusy) showAccountDeletionDialog = false },
-            title = { Text("Ajukan Penghapusan Akun", color = Navy, fontWeight = FontWeight.Bold) },
+            title = { NcPopupHeader("Ajukan Penghapusan Akun") },
             text = {
                 Column(
                     Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
@@ -5956,7 +5944,7 @@ private fun IdentityVerificationScreen(token: String, modifier: Modifier = Modif
     if (showCameraSettingsDialog) {
         AlertDialog(
             onDismissRequest = { showCameraSettingsDialog = false },
-            title = { Text("Izin kamera diperlukan") },
+            title = { NcPopupHeader("Izin kamera diperlukan") },
             text = { Text("Akses kamera belum diizinkan. Aktifkan izin Kamera melalui Pengaturan aplikasi agar Anda dapat mengambil foto KTP dan selfie.") },
             confirmButton = {
                 TextButton(onClick = {
@@ -6509,7 +6497,7 @@ private fun OmniReviewScreen(
             .padding(horizontal = 16.dp)
             .navigationBarsPadding()
     ) {
-        // Review popup intentionally has no page header; the sheet drag handle is sufficient.
+        NcPopupHeader("Detail Pembayaran")
         Column(
             Modifier.fillMaxWidth().weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())

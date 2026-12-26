@@ -99,12 +99,7 @@ internal fun PrepaidConfirmationSheet(
                     .padding(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 64.dp),
                 verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
-                Text(
-                    "Detail Pembelian",
-                    color = Color(0xFF263238),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                NcPopupHeader("Detail Pembelian")
                 Spacer(Modifier.height(10.dp))
                 PrepaidSummaryRow("No. Pengisian", destination)
                 HorizontalDivider(color = Color(0xFFE5E7EB))

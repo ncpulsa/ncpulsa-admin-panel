@@ -932,9 +932,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = Color(0xFFF5FAFB),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, Color(0xFFE2ECEE))
+                    color = Color(0xFF17A2B8),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
@@ -949,13 +948,13 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 if (categoryKey == "pascabayar lainnya") "Pilih kategori layanan"
                                 else if (mobileCategory || walletCategory || categoryKey == "token pln") "Pilih nominal"
                                 else "Pilih produk",
-                                color = Color(0xFF172B4D),
+                                color = Color.White,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 args.destination.ifBlank { "Pilih produk yang ingin dibeli" },
-                                color = Color(0xFF64748B),
+                                color = Color.White.copy(alpha = 0.88f),
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 softWrap = false
@@ -964,14 +963,14 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 visibleProducts.size.toString(),
-                                color = Color(0xFF087EAA),
+                                color = Color.White,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text("produk", color = Color(0xFF64748B), fontSize = 10.sp)
+                            Text("produk", color = Color.White.copy(alpha = 0.88f), fontSize = 10.sp)
                         }
                         IconButton(onClick = { selectedProductGroup = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "Tutup pilihan produk", tint = Color(0xFF64748B))
+                            Icon(Icons.Default.Close, contentDescription = "Tutup pilihan produk", tint = Color.White)
                         }
                     }
                 }
