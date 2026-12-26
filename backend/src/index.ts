@@ -378,13 +378,15 @@ app.delete('/api/users/:id/permanent',async c=>{
 
 function duplicateMemberUpdateMessage(error: unknown): string {
  const detail = error instanceof Error ? error.message : String(error);
+ if (detail.includes('DUPLICATE_USERNAME') || detail.includes('users.username')) return 'Username sudah digunakan oleh member lain. Gunakan username berbeda.';
  if (detail.includes('DUPLICATE_EMAIL') || detail.includes('users.email')) return 'Email sudah digunakan oleh member lain. Gunakan email berbeda.';
  if (detail.includes('DUPLICATE_PHONE')) return 'Nomor HP sudah digunakan oleh member lain. Gunakan nomor berbeda.';
- return 'Nomor HP atau email sudah digunakan member lain. Periksa kembali data member.';
+ return 'Username, nomor HP, atau email sudah digunakan member lain. Periksa kembali data member.';
 }
 app.patch('/api/users/:id',async c=>{
- const id=c.req.param('id'),b=await c.req.json<any>(),allowed=['name','email','phone','level','status'],sets=allowed.filter(k=>b[k]!==undefined);
+ const id=c.req.param('id'),b=await c.req.json<any>(),allowed=['username','name','email','phone','level','status'],sets=allowed.filter(k=>b[k]!==undefined);
  if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);
+ if(b.username!==undefined){b.username=String(b.username).trim();if(!/^[A-Za-z0-9_.-]{3,40}$/.test(b.username))return c.json({error:'Username harus 3-40 karakter dan hanya berisi huruf, angka, titik, garis bawah, atau strip.'},400);}
  if(b.name!==undefined&&(typeof b.name!=='string'||!b.name.trim()||b.name.trim().length>100))return c.json({error:'Nama member wajib diisi (maksimal 100 karakter)'},400);
  if(b.email!==undefined&&b.email!==null&&b.email!==''&&(String(b.email).length>190||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(b.email).trim())))return c.json({error:'Format email tidak valid'},400);
  if(b.phone!==undefined){try{b.phone=normalizeIndonesianMobilePhone(b.phone);}catch(error){return c.json({error:error instanceof Error?error.message:'Nomor HP tidak valid'},400);}}
