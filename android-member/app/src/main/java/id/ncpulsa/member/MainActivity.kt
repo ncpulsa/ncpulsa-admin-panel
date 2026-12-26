@@ -695,13 +695,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                                     modifier = Modifier.size(31.dp)
                                 )
                             }
-                            Text(
-                                "Keluar dari NcPulsa?",
-                                color = Navy,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                textAlign = TextAlign.Center
-                            )
+                            NcPopupHeader("Keluar dari NcPulsa?")
                             Text(
                                 "Apakah Anda yakin ingin menutup aplikasi sekarang?",
                                 color = Color(0xFF64748B),
@@ -1404,7 +1398,7 @@ private fun AuthScreen(
                         ) {
                             Icon(Icons.Default.MarkEmailRead, contentDescription = null, tint = Color(0xFF17A2B8), modifier = Modifier.size(34.dp))
                         }
-                        Text("Verifikasi OTP", color = Color(0xFF17324D), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        NcPopupHeader("Verifikasi OTP")
                         Text(
                             "Masukkan kode 6 digit yang dikirim melalui ${if (authOtpChannel == "whatsapp") "WhatsApp" else "email"}.",
                             color = Color(0xFF64748B), fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 19.sp
