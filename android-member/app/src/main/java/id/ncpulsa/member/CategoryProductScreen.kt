@@ -253,6 +253,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             when {
                 mobileCategory && detectedOperator != null &&
                     args.destination.filter(Char::isDigit).length in 10..13 -> "__ALL__"
+                categoryKey == "token pln" &&
+                    args.destination.filter(Char::isDigit).length >= 8 -> "__ALL__"
                 !mobileCategory && args.destinationConfirmed -> "__ALL__"
                 else -> ""
             }
