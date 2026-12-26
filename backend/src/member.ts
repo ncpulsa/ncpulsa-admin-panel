@@ -100,7 +100,7 @@ routes.get('/products', async c => {
       ORDER BY CASE pr.scope WHEN 'level' THEN 1 WHEN 'product' THEN 2 WHEN 'category' THEN 3 WHEN 'brand' THEN 4 ELSE 5 END,
                pr.updated_at DESC,pr.created_at DESC,pr.id DESC LIMIT 1),
      p.selling_price)) AS selling_price,
-   p.product_type,c.name category,c.slug category_slug
+   p.product_type,p.is_promo,c.name category,c.slug category_slug
    FROM products p JOIN categories c ON c.id=p.category_id
    WHERE p.status='active' AND c.status='active'
    ORDER BY c.sort_order,p.name LIMIT 500`).bind(member.id,member.level||'user').all();
