@@ -1017,6 +1017,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 availabilityStatus = card.availabilityStatus,
                                 availabilityMessage = card.availabilityMessage,
                                 purchaseEnabled = card.purchaseEnabled,
+                                isPromo = card.product.optInt("is_promo", 0) == 1,
                                 onClick = { args.onSelectProduct(card.product) }
                             )
                         }

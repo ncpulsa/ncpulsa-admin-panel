@@ -27,7 +27,7 @@ type PendingConfirm = { title: string; message: string; confirmLabel: string; da
 type Product = {
   id: string; provider_sku?: string; name: string; category_id: string; brand?: string;
   cost_price: number; selling_price: number; effective_selling_price?: number; effective_margin?: number; pricing_mode: string; status: string;
-  product_type: string; requires_identity_verification?: number; last_synced_at?: string; provider_active?: number;
+  product_type: string; requires_identity_verification?: number; is_promo?: number; last_synced_at?: string; provider_active?: number;
   availability_status?: 'normal' | 'gangguan' | 'stok_habis' | 'tidak_diketahui' | null;
   availability_message?: string | null; availability_checked_at?: string | null; availability_stock?: number | null;
 };
@@ -51,7 +51,7 @@ export default function ProductPanel() {
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [summary, setSummary] = useState<any>(null);
   const [editing, setEditing] = useState<Product | null>(null);
-  const [editForm, setEditForm] = useState({ name: '', brand: '', cost_price: '', selling_price: '', pricing_mode: 'automatic', status: 'active', requires_identity_verification: false });
+  const [editForm, setEditForm] = useState({ name: '', brand: '', cost_price: '', selling_price: '', pricing_mode: 'automatic', status: 'active', requires_identity_verification: false, is_promo: false });
 
   async function refresh() {
     setLoading(true); setMessage('');
@@ -108,7 +108,7 @@ export default function ProductPanel() {
     setEditing(p);
     setEditForm({ name: p.name || '', brand: p.brand || '', cost_price: String(p.cost_price ?? 0),
       // Match the effective price shown in the product list; retain the stored base price when unchanged.
-      selling_price: String(p.effective_selling_price ?? p.selling_price ?? 0), pricing_mode: p.pricing_mode || 'automatic', status: p.status || 'active', requires_identity_verification: Number(p.requires_identity_verification || 0) === 1 });
+      selling_price: String(p.effective_selling_price ?? p.selling_price ?? 0), pricing_mode: p.pricing_mode || 'automatic', status: p.status || 'active', requires_identity_verification: Number(p.requires_identity_verification || 0) === 1, is_promo: Number(p.is_promo || 0) === 1 });
   };
   async function saveEdit() {
     if (!editing) return;
@@ -120,7 +120,7 @@ export default function ProductPanel() {
           cost_price: Number(editForm.cost_price),
           selling_price: editForm.selling_price === String(editing.effective_selling_price ?? editing.selling_price)
             ? Number(editing.selling_price) : Number(editForm.selling_price),
-          pricing_mode: editForm.pricing_mode, status: editForm.status, requires_identity_verification: editForm.requires_identity_verification })
+          pricing_mode: editForm.pricing_mode, status: editForm.status, requires_identity_verification: editForm.requires_identity_verification, is_promo: editForm.is_promo })
       });
       setEditing(null); setMessage('Perubahan produk berhasil disimpan.'); await refresh();
     } catch (e: any) { setMessage(e.message); }
@@ -322,6 +322,7 @@ export default function ProductPanel() {
           <label>Status<select value={editForm.status} onChange={e => setEditForm({ ...editForm, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>
         </div>
         <label className="identity-verification-toggle"><input type="checkbox" checked={editForm.requires_identity_verification} onChange={e => setEditForm({ ...editForm, requires_identity_verification: e.target.checked })}/><span><strong>Wajib verifikasi identitas</strong><small>Khusus member Premium — aktifkan agar produk e-wallet ini hanya dapat dibeli setelah identitas diverifikasi.</small></span></label>
+        <label className="identity-verification-toggle"><input type="checkbox" checked={editForm.is_promo} onChange={e => setEditForm({ ...editForm, is_promo: e.target.checked })}/><span><strong>Buat produk promo</strong><small>Tampilkan label PROMO pada produk yang sama di APK Member. Harga tidak berubah.</small></span></label>
         <div className="product-modal-actions"><button className="secondary" disabled={saving} onClick={() => setEditing(null)}>Batal</button><button className="primary" disabled={saving || !editForm.name.trim()} onClick={saveEdit}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button></div>
       </section>
     </div>, document.body)}

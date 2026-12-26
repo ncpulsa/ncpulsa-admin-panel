@@ -36,6 +36,7 @@ internal fun NcCatalogProductCard(
     availabilityStatus: String = "normal",
     availabilityMessage: String = "",
     purchaseEnabled: Boolean = true,
+    isPromo: Boolean = false,
     onClick: () -> Unit
 ) {
     val statusLabel = when (availabilityStatus) {
@@ -79,14 +80,24 @@ internal fun NcCatalogProductCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    title,
-                    color = Color(0xFF1E293B),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        title,
+                        modifier = Modifier.weight(1f),
+                        color = Color(0xFF1E293B),
                     fontSize = 14.sp,
                     lineHeight = 19.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 2
-                )
+                        maxLines = 2
+                    )
+                    if (isPromo) Surface(color = Color(0xFFFFE8E5), shape = RoundedCornerShape(50)) {
+                        Text("PROMO", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = Color(0xFFB42318), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                }
                 if (showDescription && description.isNotBlank()) {
                     Text(
                         description,
