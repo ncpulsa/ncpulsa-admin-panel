@@ -656,7 +656,10 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                                 // still valid. Do not complete logout if server revocation
                                 // fails, otherwise this device may keep receiving old-account
                                 // notifications.
-                                if (!activeSession.isNullOrBlank() && !fcmToken.isNullOrBlank()) {
+                                if (!activeSession.isNullOrBlank()) {
+                                    if (fcmToken.isNullOrBlank()) {
+                                        throw IllegalStateException("Token perangkat belum siap dicabut.")
+                                    }
                                     NcPulsaApi.unregisterFcmToken(fcmToken, activeSession)
                                 }
                                 BiometricPinVault.clear(context, memberUsername)
