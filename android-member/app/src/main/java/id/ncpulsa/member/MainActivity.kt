@@ -422,6 +422,9 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
             FirebaseMessaging.getInstance().token
                 .addOnSuccessListener { fcmToken ->
                     if (fcmToken.isNotBlank()) {
+                        // Keep the exact device token locally so logout can revoke its
+                        // association with the current member account.
+                        prefs.edit().putString("fcm_token", fcmToken).apply()
                         scope.launch {
                             try { NcPulsaApi.registerFcmToken(fcmToken, sessionToken) } catch (_: Exception) { }
                         }
@@ -645,10 +648,30 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         rootPageBack = false
                         selectedTab = 8
                     }, onLogout = {
-                        BiometricPinVault.clear(context, memberUsername)
-                        sessionPrefs.edit().remove("session_token").apply()
-                        token = null
-                        selectedTab = 0
+                        val activeSession = token
+                        val fcmToken = prefs.getString("fcm_token", null)
+                        scope.launch {
+                            try {
+                                // Revoke the device token while the member session is
+                                // still valid. Do not complete logout if server revocation
+                                // fails, otherwise this device may keep receiving old-account
+                                // notifications.
+                                if (!activeSession.isNullOrBlank() && !fcmToken.isNullOrBlank()) {
+                                    NcPulsaApi.unregisterFcmToken(fcmToken, activeSession)
+                                }
+                                BiometricPinVault.clear(context, memberUsername)
+                                sessionPrefs.edit().remove("session_token").apply()
+                                prefs.edit().remove("fcm_token").apply()
+                                token = null
+                                selectedTab = 0
+                            } catch (_: Exception) {
+                                Toast.makeText(
+                                    context,
+                                    "Belum dapat keluar. Periksa koneksi internet lalu coba lagi agar token notifikasi akun ini dicabut.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
                     }, onIdentityVerificationVisibilityChange = { isIdentityVerificationOpen = it })
                     8 -> TermsConditionsScreen(
                         modifier = Modifier.padding(padding),
