@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
@@ -348,7 +347,7 @@ fun TransactionPinResetDialog(
         }
     }
 
-    AlertDialog(
+    NcAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         containerColor = Color.White,
         shape = RoundedCornerShape(22.dp),
