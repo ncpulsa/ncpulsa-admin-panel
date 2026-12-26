@@ -47,9 +47,10 @@ internal fun NcCatalogProductCard(
         "normal" -> if (isPromo) "PROMO" else "Normal"
         else -> "Belum diperiksa"
     }
-    val statusColor = when (availabilityStatus) {
-        "gangguan", "stok_habis" -> Color(0xFFB42318)
-        "normal" -> Color(0xFF16803C)
+    val statusColor = when {
+        availabilityStatus == "normal" && isPromo -> Color(0xFFB42318)
+        availabilityStatus == "gangguan" || availabilityStatus == "stok_habis" -> Color(0xFFB42318)
+        availabilityStatus == "normal" -> Color(0xFF16803C)
         else -> Color(0xFFB7791F)
     }
     Card(
@@ -119,9 +120,10 @@ internal fun NcCatalogProductCard(
                         maxLines = 1
                     )
                     Surface(
-                        color = when (availabilityStatus) {
-                            "gangguan", "stok_habis" -> Color(0xFFFEECEB)
-                            "normal" -> Color(0xFFE8F7EE)
+                        color = when {
+                            availabilityStatus == "normal" && isPromo -> Color(0xFFFFE8E5)
+                            availabilityStatus == "gangguan" || availabilityStatus == "stok_habis" -> Color(0xFFFEECEB)
+                            availabilityStatus == "normal" -> Color(0xFFE8F7EE)
                             else -> Color(0xFFFFF4DF)
                         },
                         shape = RoundedCornerShape(50)
