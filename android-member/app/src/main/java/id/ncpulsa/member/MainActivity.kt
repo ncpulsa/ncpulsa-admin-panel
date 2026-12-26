@@ -376,7 +376,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
     var showExitDialog by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTab != 0 && !isReceiptPreview && !isIdentityVerificationOpen) {
         rootPageBack = true
-        selectedTab = if (selectedTab == 8) 4 else 0
+        selectedTab = if (selectedTab == 8 || selectedTab == 9) 4 else 0
     }
     BackHandler(
         enabled = selectedTab == 0 && !isCategoryScreen && !isReceiptPreview &&
@@ -422,6 +422,9 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
             FirebaseMessaging.getInstance().token
                 .addOnSuccessListener { fcmToken ->
                     if (fcmToken.isNotBlank()) {
+                        // Simpan token perangkat agar logout dapat mencabut asosiasinya
+                        // dari akun member yang sedang aktif.
+                        prefs.edit().putString("fcm_token", fcmToken).apply()
                         scope.launch {
                             try { NcPulsaApi.registerFcmToken(fcmToken, sessionToken) } catch (_: Exception) { }
                         }
@@ -473,61 +476,10 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
             OfflineScreen(onRetry = { isOnline = hasValidatedInternet(context) })
         } else if (token.isNullOrBlank()) {
             AuthScreen(
-                onLogin = { username, password ->
-                    scope.launch {
-                        loading = true
-                        error = ""
-                        try {
-                            val result = NcPulsaApi.login(username, password)
-                            val newToken = result.getString("token")
-                            sessionPrefs.edit().putString("session_token", newToken).apply()
-                            token = newToken
-                            if (Build.VERSION.SDK_INT >= 33 &&
-                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                            ) {
-                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                NcPulsaMessagingService.showNotification(
-                                    context, "Login berhasil", "Anda berhasil masuk ke akun NcPulsa.", null
-                                )
-                            }
-                        } catch (e: Exception) { error = e.message ?: "Login gagal." }
-                        finally { loading = false }
-                    }
-                },
-                onRegister = { username, name, phone, email, password, referralCode ->
-                    scope.launch {
-                        loading = true
-                        error = ""
-                        try {
-                            val result = NcPulsaApi.register(username, name, phone, email, password, referralCode)
-                            val newToken = result.getString("token")
-                            sessionPrefs.edit().putString("session_token", newToken).apply()
-                            token = newToken
-                        } catch (e: Exception) { error = e.message ?: "Registrasi gagal." }
-                        finally { loading = false }
-                    }
-                },
                 onOtpAuthenticated = { newToken ->
                     sessionPrefs.edit().putString("session_token", newToken).apply()
                     token = newToken
                     NcPulsaMessagingService.showNotification(context, "Login berhasil", "Anda berhasil masuk ke akun NcPulsa.", null)
-                },
-                onGoogleLogin = { firebaseIdToken, registrationPhone, registrationName ->
-                    scope.launch {
-                        loading = true
-                        error = ""
-                        try {
-                            val result = NcPulsaApi.googleLogin(firebaseIdToken, registrationPhone, registrationName)
-                            val newToken = result.getString("token")
-                            sessionPrefs.edit().putString("session_token", newToken).apply()
-                            token = newToken
-                            NcPulsaMessagingService.showNotification(
-                                context, "Login berhasil", "Anda berhasil masuk ke akun NcPulsa.", null
-                            )
-                        } catch (e: Exception) { error = e.message ?: "Login Google gagal." }
-                        finally { loading = false }
-                    }
                 },
                 onWhatsAppCs = openWhatsAppCs,
                 loading = loading,
@@ -542,7 +494,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 topBar = {},
                 bottomBar = {
                     // Navigasi bawah bergaya gradasi NcPulsa. Semua aksi tetap memakai route lama.
-                    if (!isReceiptPreview && selectedTab != 6 && selectedTab != 8 && !(selectedTab == 0 && isCategoryScreen) && !isIdentityVerificationOpen) {
+                    if (!isReceiptPreview && selectedTab != 6 && selectedTab != 8 && selectedTab != 9 && !(selectedTab == 0 && isCategoryScreen) && !isIdentityVerificationOpen) {
                         Box(Modifier.fillMaxWidth().height(70.dp)) {
                             Surface(
                                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(70.dp),
@@ -644,13 +596,41 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                     }, onOpenTerms = {
                         rootPageBack = false
                         selectedTab = 8
+                    }, onOpenPrivacy = {
+                        rootPageBack = false
+                        selectedTab = 9
                     }, onLogout = {
-                        BiometricPinVault.clear(context, memberUsername)
-                        sessionPrefs.edit().remove("session_token").apply()
-                        token = null
-                        selectedTab = 0
+                        val activeSession = token
+                        val fcmToken = prefs.getString("fcm_token", null)
+                        scope.launch {
+                            try {
+                                // Cabut token di server selagi sesi member masih berlaku.
+                                // Jika gagal, pertahankan sesi agar pengguna dapat mencoba lagi.
+                                if (!activeSession.isNullOrBlank()) {
+                                    if (fcmToken.isNullOrBlank()) {
+                                        throw IllegalStateException("Token perangkat belum siap dicabut.")
+                                    }
+                                    NcPulsaApi.unregisterFcmToken(fcmToken, activeSession)
+                                }
+                                BiometricPinVault.clear(context, memberUsername)
+                                sessionPrefs.edit().remove("session_token").apply()
+                                prefs.edit().remove("fcm_token").apply()
+                                token = null
+                                selectedTab = 0
+                            } catch (_: Exception) {
+                                Toast.makeText(
+                                    context,
+                                    "Belum dapat keluar. Periksa koneksi internet lalu coba lagi agar token notifikasi akun ini dicabut.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
                     }, onIdentityVerificationVisibilityChange = { isIdentityVerificationOpen = it })
                     8 -> TermsConditionsScreen(
+                        modifier = Modifier.padding(padding),
+                        onBack = { rootPageBack = true; selectedTab = 4 }
+                    )
+                    9 -> PrivacyPolicyWebViewScreen(
                         modifier = Modifier.padding(padding),
                         onBack = { rootPageBack = true; selectedTab = 4 }
                     )
@@ -733,7 +713,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                 }
             }
             if (showContactDialog) {
-                AlertDialog(
+                NcAlertDialog(
                     onDismissRequest = { showContactDialog = false },
                     title = { NcPopupHeader("Hubungi Customer Service") },
                     text = {
@@ -913,9 +893,6 @@ private fun NcPulsaStartupScreen() {
 
 @Composable
 private fun AuthScreen(
-    onLogin: (String, String) -> Unit,
-    onRegister: (String, String, String, String, String, String) -> Unit,
-    onGoogleLogin: (String, String, String) -> Unit,
     onOtpAuthenticated: (String) -> Unit,
     onWhatsAppCs: () -> Unit,
     loading: Boolean,
@@ -3088,7 +3065,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
         }
     )
     if (showNotifications) {
-        AlertDialog(
+        NcAlertDialog(
             onDismissRequest = { showNotifications = false },
             title = { NcPopupHeader("Notifikasi NcPulsa") },
             text = {
@@ -4073,7 +4050,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
             }
 
             if (showAdminFeeDialog) {
-                AlertDialog(
+                NcAlertDialog(
                     onDismissRequest = { showAdminFeeDialog = false },
                     title = { NcPopupHeader("Pilih $adminFeeLabel") },
                     text = {
@@ -4221,7 +4198,7 @@ private fun TransactionsScreen(token: String, shopName: String, modifier: Modifi
 
         }
         if (showPrinterSettings) {
-            AlertDialog(
+            NcAlertDialog(
                 onDismissRequest = { showPrinterSettings = false },
                 containerColor = Color.White,
                 shape = RoundedCornerShape(22.dp),
@@ -4730,7 +4707,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             val transferAmount = deposit.optLong("transfer_amount")
             val baseAmount = deposit.optLong("base_amount")
             val status = deposit.optString("status", "pending").lowercase()
-            AlertDialog(
+            NcAlertDialog(
                 onDismissRequest = { if (!cancellingDeposit) showDepositDialog = false },
                 containerColor = Color.White,
                 title = { NcPopupHeader("Instruksi pembayaran") },
@@ -4859,7 +4836,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
 }
 
 @Composable
-private fun ProfileScreen(token: String, memberUsername: String, shopName: String, modifier: Modifier = Modifier, onShopNameChange: (String) -> Unit, onOpenTerms: () -> Unit, onLogout: () -> Unit, onIdentityVerificationVisibilityChange: (Boolean) -> Unit) {
+private fun ProfileScreen(token: String, memberUsername: String, shopName: String, modifier: Modifier = Modifier, onShopNameChange: (String) -> Unit, onOpenTerms: () -> Unit, onOpenPrivacy: () -> Unit, onLogout: () -> Unit, onIdentityVerificationVisibilityChange: (Boolean) -> Unit) {
     var profile by remember { mutableStateOf<JSONObject?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
@@ -5273,7 +5250,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
         }
 
         if (showPremiumDialog) {
-            AlertDialog(
+            NcAlertDialog(
                 onDismissRequest = { showPremiumDialog = false },
                 title = { NcPopupHeader("Akun sudah premium") },
                 text = { Text("Verifikasi identitas Anda sudah disetujui. Akun ini sudah berstatus premium.") },
@@ -5397,7 +5374,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                 HorizontalDivider(color = Color(0xFFF0F3F8))
                 Row(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                        .clickable { profileContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ncpulsa-admin-panel.pages.dev/privacy-policy.html"))) }
+                        .clickable(onClick = onOpenPrivacy)
                         .padding(vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -5409,7 +5386,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
                         Text("Kebijakan Privasi", color = Navy, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text("Pelajari penggunaan dan perlindungan data Anda", color = Color(0xFF64748B), fontSize = 11.sp)
                     }
-                    Icon(Icons.Default.OpenInNew, contentDescription = null, tint = Blue)
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Blue)
                 }
             }
         }
@@ -5467,7 +5444,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
 
 
     if (showLogoutConfirm) {
-        AlertDialog(
+        NcAlertDialog(
             onDismissRequest = { showLogoutConfirm = false },
             icon = {
                 Surface(color = Color(0xFFFFEEEE), shape = RoundedCornerShape(50)) {
@@ -5514,7 +5491,7 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
 
     if (showAccountDeletionDialog) {
         val accountEmail = profile?.optString("email").orEmpty()
-        AlertDialog(
+        NcAlertDialog(
             onDismissRequest = { if (!deletionBusy) showAccountDeletionDialog = false },
             title = { NcPopupHeader("Ajukan Penghapusan Akun") },
             text = {
@@ -5570,6 +5547,156 @@ private fun ProfileScreen(token: String, memberUsername: String, shopName: Strin
             dismissButton = { TextButton(onClick = { if (!deletionBusy) showAccountDeletionDialog = false }) { Text("Tutup") } },
             shape = RoundedCornerShape(22.dp), containerColor = Color.White
         )
+    }
+}
+
+@Composable
+private fun PrivacyPolicyWebViewScreen(modifier: Modifier = Modifier, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var loading by remember { mutableStateOf(true) }
+    var pageError by remember { mutableStateOf(false) }
+    val webView = remember(context) {
+        android.webkit.WebView(context).apply {
+            // The published privacy page is a trusted, first-party static page.
+            // JavaScript is enabled only so its duplicate in-page title can be hidden
+            // beneath the native app header after the document loads.
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = false
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.setSupportZoom(false)
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
+            webViewClient = object : android.webkit.WebViewClient() {
+                override fun onPageStarted(
+                    view: android.webkit.WebView?,
+                    url: String?,
+                    favicon: android.graphics.Bitmap?
+                ) {
+                    loading = true
+                    pageError = false
+                }
+
+                override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
+                    loading = false
+                    // Keep a single header: the native header matches Syarat dan Ketentuan.
+                    // Hide only the duplicate brand/title from the trusted privacy document;
+                    // the policy content remains inside the independently scrollable WebView.
+                    if (android.net.Uri.parse(url.orEmpty()).host == "ncpulsa-admin-panel.pages.dev") {
+                        view?.evaluateJavascript(
+                            "(function(){var s=document.createElement('style');s.textContent='.brand,h1{display:none!important}.wrap{margin-top:0!important;padding-top:14px!important}';document.head.appendChild(s);})();",
+                            null
+                        )
+                    }
+                }
+
+                override fun onReceivedError(
+                    view: android.webkit.WebView?,
+                    request: android.webkit.WebResourceRequest?,
+                    error: android.webkit.WebResourceError?
+                ) {
+                    if (request?.isForMainFrame == true) {
+                        loading = false
+                        pageError = true
+                    }
+                }
+
+                override fun shouldOverrideUrlLoading(
+                    view: android.webkit.WebView?,
+                    request: android.webkit.WebResourceRequest?
+                ): Boolean {
+                    val target = request?.url ?: return true
+                    return when {
+                        target.scheme?.lowercase() == "https" &&
+                            target.host == "ncpulsa-admin-panel.pages.dev" -> false
+                        target.scheme?.lowercase() == "mailto" -> {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_SENDTO, target))
+                            }
+                            true
+                        }
+                        else -> true
+                    }
+                }
+            }
+            loadUrl("https://ncpulsa-admin-panel.pages.dev/privacy-policy.html")
+        }
+    }
+
+    DisposableEffect(webView) {
+        onDispose {
+            webView.stopLoading()
+            webView.destroy()
+        }
+    }
+
+    BackHandler(enabled = true) {
+        if (webView.canGoBack()) webView.goBack() else onBack()
+    }
+
+    Column(modifier.fillMaxSize().background(Page)) {
+        Surface(
+            color = Blue,
+            shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+            shadowElevation = 4.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = {
+                    if (webView.canGoBack()) webView.goBack() else onBack()
+                }) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke profil", tint = Color.White)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Kebijakan Privasi", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Penggunaan dan perlindungan data NcPulsa", color = Color.White.copy(alpha = 0.84f), fontSize = 11.sp)
+                }
+            }
+        }
+        if (loading) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = Blue,
+                trackColor = Color(0xFFDCECEF)
+            )
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            androidx.compose.ui.viewinterop.AndroidView(
+                factory = { webView },
+                modifier = Modifier.fillMaxSize()
+            )
+            if (pageError) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = Color.White
+                ) {
+                    Column(
+                        Modifier.fillMaxSize().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(Icons.Default.WifiOff, contentDescription = null, tint = Color(0xFFB45309), modifier = Modifier.size(38.dp))
+                        Spacer(Modifier.height(10.dp))
+                        Text("Halaman kebijakan privasi belum dapat dimuat.", color = Navy, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(12.dp))
+                        Button(
+                            onClick = {
+                                pageError = false
+                                loading = true
+                                webView.reload()
+                            }
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = null)
+                            Spacer(Modifier.width(7.dp))
+                            Text("Coba lagi")
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -5942,7 +6069,7 @@ private fun IdentityVerificationScreen(token: String, modifier: Modifier = Modif
     }
 
     if (showCameraSettingsDialog) {
-        AlertDialog(
+        NcAlertDialog(
             onDismissRequest = { showCameraSettingsDialog = false },
             title = { NcPopupHeader("Izin kamera diperlukan") },
             text = { Text("Akses kamera belum diizinkan. Aktifkan izin Kamera melalui Pengaturan aplikasi agar Anda dapat mengambil foto KTP dan selfie.") },
@@ -6132,10 +6259,21 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
     }
 
     val code = data?.optString("code").orEmpty()
+    val exchangePrefs = remember { context.getSharedPreferences("ncpulsa_member_referral_exchange", Context.MODE_PRIVATE) }
+    val exchangeRequestKey = remember(code, token) {
+        "pending_exchange_" + code.ifBlank { token.hashCode().toString() }
+    }
+    var pendingExchangeId by remember(exchangeRequestKey) {
+        mutableStateOf(exchangePrefs.getString(exchangeRequestKey + "_id", null).orEmpty())
+    }
+    var pendingExchangeAmount by remember(exchangeRequestKey) {
+        mutableLongStateOf(exchangePrefs.getLong(exchangeRequestKey + "_amount", 0L))
+    }
     val downlines = data?.optJSONArray("downlines")
     val commissions = data?.optJSONArray("commissions")
     val withdrawals = data?.optJSONArray("withdrawals")
     val available = data?.optLong("available_commission", 0L) ?: 0L
+    val minimumExchange = data?.optLong("minimum_exchange", 500L) ?: 500L
     val commissionTotal = data?.optLong("commission_total", 0L) ?: 0L
     val downlineCount = data?.optLong("downline_count", 0L) ?: 0L
 
@@ -6171,7 +6309,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            val tabLabels = listOf("Referral & Komisi", "Riwayat Komisi", "Riwayat Pencairan")
+            val tabLabels = listOf("Referral & Komisi", "Riwayat Komisi", "Riwayat Penukaran")
             tabLabels.forEachIndexed { index, label ->
                 val selected = selectedReferralTab == index
                 val tabModifier = Modifier.weight(1f).heightIn(min = 52.dp)
@@ -6264,46 +6402,87 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                             elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                         ) {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("SALDO BISA DICAIRKAN", color = Color(0xFF47735A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("KOMISI TERSEDIA UNTUK DITUKAR", color = Color(0xFF47735A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text(rupiah(available), color = Color(0xFF167A45), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
 
-                        Text("AJUKAN PENCAIRAN", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("TUKAR KOMISI KE SALDO UTAMA", color = muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = amountText,
                             onValueChange = { amountText = it.filter(Char::isDigit).take(12) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            label = { Text("Nominal", maxLines = 1, softWrap = false) },
+                            label = { Text("Nominal penukaran", maxLines = 1, softWrap = false) },
                             prefix = { Text("Rp ") }
                         )
+                        if (pendingExchangeId.isNotBlank()) {
+                            Text(
+                                "Percobaan penukaran sebelumnya belum terkonfirmasi. Masukkan kembali nominal " +
+                                    rupiah(pendingExchangeAmount) + " lalu tekan tombol penukaran untuk memeriksa hasilnya dengan aman.",
+                                color = Color(0xFFB7791F),
+                                fontSize = 11.sp
+                            )
+                        }
                         Button(
                             onClick = {
                                 val amount = amountText.toLongOrNull() ?: 0L
-                                scope.launch {
-                                    submitting = true
-                                    message = ""
-                                    try {
-                                        NcPulsaApi.requestCommissionWithdrawal(token, amount)
-                                        amountText = ""
-                                        message = "Permintaan pencairan berhasil dikirim dan menunggu pemeriksaan admin."
-                                        refresh++
-                                        selectedReferralTab = 2
-                                    } catch (e: Exception) {
-                                        message = e.message ?: "Pengajuan gagal."
-                                    } finally {
-                                        submitting = false
+                                if (pendingExchangeId.isNotBlank() && pendingExchangeAmount != amount) {
+                                    message = "Ada percobaan penukaran sebelumnya yang belum terkonfirmasi. Ulangi nominal " + rupiah(pendingExchangeAmount) + " terlebih dahulu."
+                                } else {
+                                    scope.launch {
+                                        submitting = true
+                                        message = ""
+                                        try {
+                                            val requestId = pendingExchangeId.ifBlank {
+                                                java.util.UUID.randomUUID().toString().also { id ->
+                                                    pendingExchangeId = id
+                                                    pendingExchangeAmount = amount
+                                                    exchangePrefs.edit()
+                                                        .putString(exchangeRequestKey + "_id", id)
+                                                        .putLong(exchangeRequestKey + "_amount", amount)
+                                                        .apply()
+                                                }
+                                            }
+                                            NcPulsaApi.exchangeCommission(token, amount, requestId)
+                                            exchangePrefs.edit()
+                                                .remove(exchangeRequestKey + "_id")
+                                                .remove(exchangeRequestKey + "_amount")
+                                                .apply()
+                                            pendingExchangeId = ""
+                                            pendingExchangeAmount = 0L
+                                            amountText = ""
+                                            message = "Komisi berhasil ditukar dan masuk ke saldo utama."
+                                            refresh++
+                                            selectedReferralTab = 2
+                                        } catch (e: Exception) {
+                                            val errorMessage = e.message ?: "Penukaran komisi gagal."
+                                            if (errorMessage.contains("Saldo komisi tidak mencukupi", ignoreCase = true)) {
+                                                exchangePrefs.edit()
+                                                    .remove(exchangeRequestKey + "_id")
+                                                    .remove(exchangeRequestKey + "_amount")
+                                                    .apply()
+                                                pendingExchangeId = ""
+                                                pendingExchangeAmount = 0L
+                                            }
+                                            message = errorMessage
+                                        } finally {
+                                            submitting = false
+                                        }
                                     }
                                 }
                             },
-                            enabled = !submitting && (amountText.toLongOrNull() ?: 0L) >= 10000L &&
-                                (amountText.toLongOrNull() ?: 0L) <= available,
+                            enabled = !submitting && (amountText.toLongOrNull() ?: 0L) >= minimumExchange &&
+                                if (pendingExchangeId.isNotBlank()) {
+                                    pendingExchangeAmount == (amountText.toLongOrNull() ?: 0L)
+                                } else {
+                                    (amountText.toLongOrNull() ?: 0L) <= available
+                                },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = teal)
                         ) {
                             if (submitting) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                            else Text("Cairkan Komisi")
+                            else Text("Tukar ke Saldo Utama")
                         }
                         if (message.isNotBlank()) {
                             Text(message, color = if (message.contains("berhasil")) Color(0xFF16803C) else Color(0xFFB42318), fontSize = 11.sp)
@@ -6355,9 +6534,9 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                         }
                     }
                     else -> {
-                        Text("Daftar pengajuan dan pencairan komisi Anda.", color = muted, fontSize = 12.sp)
+                        Text("Riwayat penukaran komisi langsung ke saldo utama Anda.", color = muted, fontSize = 12.sp)
                         if (withdrawals == null || withdrawals.length() == 0) {
-                            Text("Belum ada pengajuan pencairan.", color = muted, fontSize = 12.sp)
+                            Text("Belum ada penukaran komisi.", color = muted, fontSize = 12.sp)
                         } else {
                             for (i in 0 until withdrawals.length()) {
                                 val item = withdrawals.optJSONObject(i) ?: continue
@@ -6375,7 +6554,7 @@ private fun ReferralScreen(token: String, modifier: Modifier = Modifier, onBack:
                                 ) {
                                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Pencairan komisi", color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Penukaran ke saldo utama", color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                             Text(rupiah(item.optLong("amount")), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                         }
                                         Text(referralDate(item.optString("created_at")), color = muted, fontSize = 10.sp)

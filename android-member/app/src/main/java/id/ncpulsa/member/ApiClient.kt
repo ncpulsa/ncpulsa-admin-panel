@@ -68,27 +68,33 @@ object NcPulsaApi {
         request("/api/member/auth/otp-options", "POST",
             JSONObject().put("flow", "register").put("phone", phone).put("email", email))
 
-    // OTP authentication endpoints. Legacy login/register methods remain available
-    // until the complete OTP UI and Google flow are enabled in a coordinated APK release.
-    suspend fun requestLoginOtp(username: String, password: String, channel: String = "email") =
+    // Canonical password-login OTP endpoints. Demo accounts receive a session token
+    // directly from request-otp and therefore keep the existing no-OTP demo flow.
+    suspend fun requestLoginOtp(username: String, password: String, channel: String) =
         request("/api/member/auth/login/request-otp", "POST",
             JSONObject().put("username", username).put("password", password).put("channel", channel))
 
+    // Canonical registration OTP endpoint; preserve all registration fields and referral code.
+    suspend fun requestRegisterOtp(
+        username: String,
+        name: String,
+        phone: String,
+        email: String,
+        password: String,
+        referralCode: String,
+        channel: String
+    ) = request("/api/member/auth/register/request-otp", "POST",
+        JSONObject().put("username", username).put("name", name).put("phone", phone)
+            .put("email", email).put("password", password)
+            .put("referral_code", referralCode).put("channel", channel))
+
     suspend fun verifyLoginOtp(challengeId: String, otp: String) =
         request("/api/member/auth/login/verify-otp", "POST",
-            JSONObject().put("challenge_id", challengeId).put("otp", otp.trim()))
-
-    suspend fun requestRegisterOtp(username: String, name: String, phone: String, email: String, password: String, referralCode: String = "", channel: String = "email") =
-        request("/api/member/auth/register/request-otp", "POST",
-            JSONObject().put("username", username).put("name", name).put("phone", phone).put("email", email)
-                .put("password", password).put("referral_code", referralCode).put("channel", channel))
+            JSONObject().put("challenge_id", challengeId).put("otp", otp))
 
     suspend fun verifyRegisterOtp(challengeId: String, otp: String) =
         request("/api/member/auth/register/verify-otp", "POST",
-            JSONObject().put("challenge_id", challengeId).put("otp", otp.trim()))
-
-    suspend fun login(username: String, password: String) =
-        request("/api/member/auth/login", "POST", JSONObject().put("username", username).put("password", password))
+            JSONObject().put("challenge_id", challengeId).put("otp", otp))
 
     suspend fun authOtpOptionsForGoogle(firebaseIdToken: String) =
         request("/api/member/auth/google/otp-options", "POST",
@@ -97,9 +103,6 @@ object NcPulsaApi {
     suspend fun requestGoogleLoginOtp(firebaseIdToken: String, channel: String = "email") =
         request("/api/member/auth/google/request-otp", "POST",
             JSONObject().put("id_token", firebaseIdToken).put("channel", channel))
-
-    suspend fun googleLogin(firebaseIdToken: String, phone: String = "", name: String = "") =
-        request("/api/member/auth/google", "POST", JSONObject().put("id_token", firebaseIdToken).put("phone", phone.trim()).put("name", name.trim()))
 
     suspend fun requestPasswordReset(email: String) =
         request("/api/member/auth/forgot-password", "POST", JSONObject().put("email", email))
@@ -111,13 +114,11 @@ object NcPulsaApi {
     suspend fun refreshSession(token: String) =
         request("/api/member/auth/refresh", "POST", JSONObject(), token)
 
-    suspend fun register(username: String, name: String, phone: String, email: String, password: String, referralCode: String = "") =
-        request("/api/member/auth/register", "POST", JSONObject().put("username", username).put("name", name).put("phone", phone).put("email", email).put("password", password).put("referral_code", referralCode))
-
     suspend fun referral(token: String) = request("/api/member/referral", token = token)
 
-    suspend fun requestCommissionWithdrawal(token: String, amount: Long) =
-        request("/api/member/referral/withdrawals", "POST", JSONObject().put("amount", amount), token)
+    suspend fun exchangeCommission(token: String, amount: Long, requestId: String) =
+        request("/api/member/referral/exchange", "POST",
+            JSONObject().put("amount", amount).put("request_id", requestId), token)
 
     suspend fun dashboard(token: String) = request("/api/member/dashboard", token = token)
 
@@ -165,6 +166,9 @@ object NcPulsaApi {
     suspend fun walletLedger(token: String) = request("/api/member/wallet/ledger", token = token)
     suspend fun registerFcmToken(fcmToken: String, token: String) =
         request("/api/member/push-token", "POST", JSONObject().put("token", fcmToken).put("platform", "android"), token)
+
+    suspend fun unregisterFcmToken(fcmToken: String, token: String) =
+        request("/api/member/push-token", "DELETE", JSONObject().put("token", fcmToken), token)
 
     suspend fun notifyOmniCodeStatus(status: String, token: String) =
         request("/api/member/omni/code-status", "POST", JSONObject().put("status", status), token)

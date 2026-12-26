@@ -216,7 +216,7 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
     }
 
     if (showNewTicket) {
-        AlertDialog(
+        NcAlertDialog(
             onDismissRequest = { showNewTicket = false },
             title = { NcPopupHeader("Mulai Live Chat") },
             text = {
