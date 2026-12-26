@@ -191,7 +191,7 @@ fun TransactionPinDialog(
                             modifier = Modifier.size(58.dp)
                         )
                     }
-                    Text("Masukkan PIN Pembayaran", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color(0xFF18343D))
+                    NcPopupHeader("Masukkan PIN Pembayaran")
                     Text(
                         "Demi keamanan, masukkan 6 digit PIN Anda",
                         fontSize = 13.sp,
@@ -559,13 +559,7 @@ fun TransactionPinDisableDialog(
                         Icon(Icons.Default.Close, contentDescription = "Tutup", tint = Color(0xFF64748B))
                     }
                 }
-                Text(
-                    "Nonaktifkan PIN Transaksi",
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF12313A),
-                    textAlign = TextAlign.Center
-                )
+                NcPopupHeader("Nonaktifkan PIN Transaksi")
                 Spacer(Modifier.height(8.dp))
                 Text(
                     if (otpRequested) "Masukkan kode OTP 6 digit untuk mengonfirmasi penonaktifan PIN."
