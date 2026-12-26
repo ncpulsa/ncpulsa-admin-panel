@@ -48,6 +48,7 @@ internal fun PulsaProductList(
                 availabilityStatus = item.availabilityStatus,
                 availabilityMessage = item.availabilityMessage,
                 purchaseEnabled = item.purchaseEnabled,
+                isPromo = item.product.optInt("is_promo", 0) == 1,
                 onClick = { if (item.purchaseEnabled) onSelectProduct(item.product) }
             )
         }

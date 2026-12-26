@@ -14,6 +14,7 @@ internal fun PulsaProductCard(
     availabilityStatus: String = "normal",
     availabilityMessage: String = "",
     purchaseEnabled: Boolean = true,
+    isPromo: Boolean = false,
     onClick: () -> Unit
 ) {
     NcCatalogProductCard(
@@ -24,6 +25,7 @@ internal fun PulsaProductCard(
         availabilityStatus = availabilityStatus,
         availabilityMessage = availabilityMessage,
         purchaseEnabled = purchaseEnabled,
+        isPromo = isPromo,
         onClick = onClick
     )
 }
