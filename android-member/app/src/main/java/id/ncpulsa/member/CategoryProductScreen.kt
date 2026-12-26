@@ -656,11 +656,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     fontSize = 12.sp
                 )
             } else if (categoryKey == "pascabayar lainnya") {
-                Text(
-                    "Pilih layanan pascabayar yang ingin dibayar. Setelah layanan dipilih, masukkan ID pelanggan dan cek tagihan.",
-                    color = Color(0xFF64748B),
-                    fontSize = 12.sp
-                )
             } else if (categoryKey.contains("pascabayar")) {
                 Text(
                     "Pilih layanan pascabayar. Setelah itu masukkan ID pelanggan dan tekan Cek Tagihan.",
@@ -787,15 +782,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         Spacer(Modifier.width(4.dp)); Text("Tambah", maxLines = 1, softWrap = false, fontSize = 11.sp, color = Color(0xFF17A2B8))
                     }
                 }
-            }
-            if (selectedProductGroup.isNotBlank() && !mobileCategory) {
-                Text(
-                    if (categoryKey.contains("pascabayar")) "Pilih layanan atau produk yang tersedia"
-                    else "Pilih produk yang tersedia",
-                    color = Color(0xFF172B4D),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
             }
             if (args.productsLoading || categoryPreparing || args.productsError.isNotBlank()) {
                 Surface(
