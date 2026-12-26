@@ -22,10 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout validated API deployment branch
+      - name: Checkout main production source
         uses: actions/checkout@v4
         with:
-          ref: deploy/member-api-origin-fix
+          ref: main
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
