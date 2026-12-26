@@ -352,9 +352,7 @@ fun TransactionPinResetDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         containerColor = Color.White,
         shape = RoundedCornerShape(22.dp),
-        title = {
-            Text("Atur Ulang PIN Transaksi", color = Color(0xFF17324D), fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        },
+        title = { NcPopupHeader("Atur Ulang PIN Transaksi") },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
