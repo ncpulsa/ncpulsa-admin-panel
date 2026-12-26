@@ -55,7 +55,8 @@ private class OmniPaymentCodeBridge(
     private val onCode: (String, (Boolean) -> Unit) -> Unit,
     private val onFailure: () -> Unit,
     private val onProcessingChanged: (Boolean) -> Unit,
-    private val onVerificationFailed: () -> Unit
+    private val onVerificationFailed: () -> Unit,
+    private val onReviewOpened: () -> Unit
 ) {
     private var lastCode: String? = null
     @Volatile private var awaitingCode = false
@@ -171,7 +172,7 @@ private class OmniPaymentCodeBridge(
                     if (reviewOpened) {
                         // The review screen is ready: remove the Telkomsel WebView
                         // from composition so it cannot remain visible behind the review.
-                        webViewClosed = true
+                        onReviewOpened()
                         onProcessingChanged(false)
                     } else {
                         onVerificationFailed()
@@ -231,7 +232,8 @@ fun OmniPascabayarScreen(
                 isProcessing = true
             },
             onProcessingChanged = { processing -> isProcessing = processing },
-            onVerificationFailed = { verificationFailed = true; isProcessing = true }
+            onVerificationFailed = { verificationFailed = true; isProcessing = true },
+            onReviewOpened = { webViewClosed = true }
         )
     }
 
