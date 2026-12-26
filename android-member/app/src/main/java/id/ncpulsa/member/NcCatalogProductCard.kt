@@ -39,8 +39,8 @@ internal fun NcCatalogProductCard(
     isPromo: Boolean = false,
     onClick: () -> Unit
 ) {
-    // A promo product replaces the ordinary "Normal" badge with "PROMO".
-    // Availability warnings retain priority so a promo cannot hide an outage or empty stock.
+    // Promo replaces the ordinary Normal badge and uses the NcPulsa teal brand color.
+    // Availability warnings retain priority so promo cannot hide an outage or empty stock.
     val statusLabel = when (availabilityStatus) {
         "gangguan" -> "Gangguan"
         "stok_habis" -> "Stok habis"
@@ -48,7 +48,7 @@ internal fun NcCatalogProductCard(
         else -> "Belum diperiksa"
     }
     val statusColor = when {
-        availabilityStatus == "normal" && isPromo -> Color(0xFFB42318)
+        availabilityStatus == "normal" && isPromo -> Color(0xFF17A2B8)
         availabilityStatus == "gangguan" || availabilityStatus == "stok_habis" -> Color(0xFFB42318)
         availabilityStatus == "normal" -> Color(0xFF16803C)
         else -> Color(0xFFB7791F)
@@ -92,9 +92,9 @@ internal fun NcCatalogProductCard(
                         title,
                         modifier = Modifier.weight(1f),
                         color = Color(0xFF1E293B),
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                    fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 2
                     )
                 }
@@ -121,7 +121,7 @@ internal fun NcCatalogProductCard(
                     )
                     Surface(
                         color = when {
-                            availabilityStatus == "normal" && isPromo -> Color(0xFFFFE8E5)
+                            availabilityStatus == "normal" && isPromo -> Color(0xFFE4F7F9)
                             availabilityStatus == "gangguan" || availabilityStatus == "stok_habis" -> Color(0xFFFEECEB)
                             availabilityStatus == "normal" -> Color(0xFFE8F7EE)
                             else -> Color(0xFFFFF4DF)
