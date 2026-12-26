@@ -11,11 +11,12 @@ Status: DRAF INTERNAL — belum menjadi bukti persetujuan Google Play.
 - [x] Informasi fitur saldo, deposit, dan komisi: `/financial-features-disclosure.html`
 
 ## Data yang wajib dipastikan oleh pemilik sebelum publikasi
-- [x] Nama owner/pengelola yang diberikan pemilik: RIZKI SAPUTRA.
+- [x] Nama badan usaha/pengelola yang diberikan pemilik: PT.NCPULSA DIGITAL.
 - [x] Alamat operasional/konter/kantor dan tempat pengelolaan layanan diberikan pemilik: GLP Sulu Timur, Jalan Rel Kereta Api, Dusun Bahrul Ulum, Kecamatan Dewantara, Kabupaten Aceh Utara, Aceh, Indonesia.
-- [x] Bentuk usaha saat ini dikonfirmasi pemilik: dikelola sendiri/perseorangan oleh RIZKI SAPUTRA; belum berbentuk CV/PT.
-- [ ] Konfirmasi apakah alamat operasional juga merupakan alamat korespondensi resmi.
-- [ ] Jika kelak berubah menjadi CV/PT, perbarui identitas pengelola, dokumen kebijakan, informasi kontak, dan data akun/developer terkait sebelum perubahan diberlakukan. Jangan menyebutnya alamat server hosting.
+- [x] Bentuk usaha yang diberikan pemilik: PT.NCPULSA DIGITAL.
+- [x] NIB yang diberikan pemilik: 2703230001814 (belum diverifikasi secara independen terhadap dokumen OSS/NIB).
+- [ ] Konfirmasi alamat terdaftar dan alamat korespondensi resmi PT.NCPULSA DIGITAL; alamat operasional yang tercantum tidak otomatis menjadi alamat terdaftar.
+- [ ] Cocokkan nama badan usaha, NIB, status aktif, bidang usaha, dan alamat terdaftar dengan dokumen OSS/NIB sebelum pengajuan resmi. Jangan menyebut alamat operasional sebagai alamat terdaftar atau alamat server hosting tanpa bukti.
 - [x] Kontak privasi/pengaduan publik diberikan pemilik: nurizmacell@gmail.com (pastikan inbox aktif dan dipantau).
 - [ ] Retensi aktual per kategori data: akun, dokumen KTP/selfie, bukti transfer, tiket bantuan, log teknis, dan catatan transaksi. Cocokkan dengan konfigurasi penyimpanan dan kewajiban hukum.
 - [ ] Nama seluruh prosesor/pemasok aktual, lokasi pemrosesan, dan kategori data yang mereka terima. Hapus penyedia yang tidak digunakan dan tambahkan yang belum tercantum.
