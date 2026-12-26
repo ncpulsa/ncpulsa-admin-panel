@@ -246,15 +246,16 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         if (mobileCategory && !walletCategory && operatorPrefix.length == 4)
             detectIndonesianOperator(operatorPrefix) else null
     }
-    var productMenuExpanded by remember { androidx.compose.runtime.mutableStateOf(false) }
-    val productPickerSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedProductGroup by remember(args.category, args.brandFilter, detectedOperator?.name, args.destination, args.destinationConfirmed) {
         // Pulsa and mobile-data products appear inline once the destination number
         // is complete and the detected operator is known; no product-picker popup.
         androidx.compose.runtime.mutableStateOf(
-            if (mobileCategory && detectedOperator != null &&
-                args.destination.filter(Char::isDigit).length in 10..13
-            ) "__ALL__" else ""
+            when {
+                mobileCategory && detectedOperator != null &&
+                    args.destination.filter(Char::isDigit).length in 10..13 -> "__ALL__"
+                !mobileCategory && args.destinationConfirmed -> "__ALL__"
+                else -> ""
+            }
         )
     }
 
@@ -785,105 +786,14 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             }
-            if (categoryKey in listOf("pulsa", "paket data", "paket telepon", "paket sms & telepon", "token pln", "game", "voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel") || walletCategory || (categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar")) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (walletCategory) {
-                        Text(
-                            "Masukkan nomor HP, lalu pilih provider e-wallet untuk melihat nominal yang tersedia.",
-                            color = Color(0xFF64748B), fontSize = 12.sp
-                        )
-                    }
-                    if (!mobileCategory) {
-                        Box(Modifier.fillMaxWidth()) {
-                            Button(
-                                onClick = {
-                                    if (
-                                        tvProductCategory ||
-                                        (categoryKey.contains("pascabayar") &&
-                                            categoryKey != "pascabayar lainnya" &&
-                                            categoryKey != "omni pascabayar")
-                                    ) {
-                                        // Standalone postpaid services open their product list directly.
-                                        // Only "Pascabayar Lainnya" exposes category/provider grouping.
-                                        selectedProductGroup = "__ALL__"
-                                    } else {
-                                        productMenuExpanded = true
-                                    }
-                                },
-                                enabled = !args.productsLoading && !categoryPreparing &&
-                                    (!phoneNumberCategory || if (walletCategory) {
-                                        args.destination.filter(Char::isDigit).length in 10..13
-                                    } else {
-                                        args.destination.filter(Char::isDigit).length >= 8
-                                    }) &&
-                                    (categoryKey != "token pln" || args.destination.filter(Char::isDigit).length >= 8),
-                                modifier = Modifier.fillMaxWidth().height(52.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
-                            ) {
-                                Text(
-                                    when {
-                                        categoryKey == "pascabayar lainnya" -> "Pilih Layanan"
-                                        categoryKey == "pln pascabayar" -> "Pilih Produk PLN"
-                                        gameCategory -> "Pilih Game"
-                                        categoryKey == "voucher" -> "Pilih Provider Voucher"
-                                        walletCategory -> "Pilih Provider E-Wallet"
-                                        else -> "Pilih Produk"
-                                    },
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                            }
-                            DropdownMenu(expanded = productMenuExpanded && !tvProductCategory, onDismissRequest = { productMenuExpanded = false }) {
-                                if (productGroups.isEmpty()) {
-                                    DropdownMenuItem(
-                                        text = { Text(if (categoryKey == "pascabayar lainnya") "Layanan belum tersedia di katalog" else "Produk belum tersedia di katalog") },
-                                        enabled = false,
-                                        onClick = {}
-                                    )
-                                } else {
-                                    if (categoryKey != "pascabayar lainnya" && !walletCategory) {
-                                        DropdownMenuItem(
-                                            text = { Text("Semua produk") },
-                                            onClick = { selectedProductGroup = "__ALL__"; productMenuExpanded = false }
-                                        )
-                                    }
-                                    productGroups.forEach { groupName ->
-                                            DropdownMenuItem(
-                                                text = {
-                                                    val providerProductCount = categoryProducts.count { groupName(it) == groupName }
-                                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                        Text(
-                                                            groupName,
-                                                            color = Color(0xFF172B4D),
-                                                            fontSize = 14.sp,
-                                                            fontWeight = FontWeight.SemiBold
-                                                        )
-                                                        Text(
-                                                            "$providerProductCount produk tersedia",
-                                                            color = Color(0xFF64748B),
-                                                            fontSize = 11.sp
-                                                        )
-                                                    }
-                                                },
-                                                onClick = {
-                                                    val serviceProducts = categoryProducts.filter { groupName(it) == groupName }
-                                                    if (categoryKey == "pascabayar lainnya" && serviceProducts.size == 1) {
-                                                        args.onSelectProduct(serviceProducts.first())
-                                                    } else {
-                                                        selectedProductGroup = groupName
-                                                    }
-                                                    productMenuExpanded = false
-                                                }
-                                            )
-                                        }
-                                }
-                            }
-                        }
-                    }
-                }
+            if (selectedProductGroup.isNotBlank() && !mobileCategory) {
+                Text(
+                    if (categoryKey.contains("pascabayar")) "Pilih layanan atau produk yang tersedia"
+                    else "Pilih produk yang tersedia",
+                    color = Color(0xFF172B4D),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
             if (args.productsLoading || categoryPreparing || args.productsError.isNotBlank()) {
                 Surface(
@@ -909,120 +819,61 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     }
 
     if (selectedProductGroup.isNotBlank() && !mobileCategory) {
-        ModalBottomSheet(
-            onDismissRequest = { selectedProductGroup = "" },
-            sheetState = productPickerSheetState,
-            containerColor = Color.White,
-            dragHandle = {
-                Surface(
-                    modifier = Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 38.dp, height = 4.dp),
-                    shape = RoundedCornerShape(50),
-                    color = Color(0xFFCBD5E1)
-                ) {}
-            }
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.88f)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 18.dp)
-                    .padding(bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Color(0xFF17A2B8),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                if (categoryKey == "pascabayar lainnya") "Pilih kategori layanan"
-                                else if (mobileCategory || walletCategory || categoryKey == "token pln") "Pilih nominal"
-                                else "Pilih produk",
-                                color = Color.White,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                args.destination.ifBlank { "Pilih produk yang ingin dibeli" },
-                                color = Color.White.copy(alpha = 0.88f),
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                visibleProducts.size.toString(),
-                                color = Color.White,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text("produk", color = Color.White.copy(alpha = 0.88f), fontSize = 10.sp)
-                        }
-                        IconButton(onClick = { selectedProductGroup = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "Tutup pilihan produk", tint = Color.White)
-                        }
-                    }
-                }
-                if (args.productsLoading) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(color = Color(0xFF17A2B8))
-                    }
-                } else if (args.productsError.isNotBlank()) {
-                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
-                    }
-                } else if (visibleProducts.isEmpty()) {
-                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        EmptyHistory("Produk belum tersedia", "Belum ada produk aktif untuk pilihan ini.")
-                    }
-                } else if (mobileCategory) {
-                    PulsaProductList(
-                        items = pulsaProductItems,
-                        onSelectProduct = args.onSelectProduct,
-                        modifier = Modifier.weight(1f)
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        if (categoryKey == "pascabayar lainnya") "Layanan Pascabayar"
+                        else if (categoryKey.contains("pascabayar")) "Produk Pascabayar"
+                        else "Daftar Produk",
+                        color = Color(0xFF172B4D),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
                     )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        contentPadding = PaddingValues(bottom = 16.dp, top = 2.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        itemsIndexed(
-                            items = productCards,
-                            key = { index, card ->
-                                card.product.optString("id").ifBlank {
-                                    card.product.optString("code").ifBlank { "${card.title}-$index" }
-                                }
-                            }
-                        ) { _, card ->
-                            NcCatalogProductCard(
-                                title = card.title,
-                                price = card.price,
-                                description = card.description,
-                                showDescription = card.showDescription,
-                                availabilityStatus = card.availabilityStatus,
-                                availabilityMessage = card.availabilityMessage,
-                                purchaseEnabled = card.purchaseEnabled,
-                                isPromo = card.product.optInt("is_promo", 0) == 1,
-                                onClick = { args.onSelectProduct(card.product) }
-                            )
-                        }
-                    }
+                    Text(
+                        args.destination.ifBlank { "Pilih produk yang ingin dibeli" },
+                        color = Color(0xFF64748B),
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
+                Text(
+                    "${visibleProducts.size} produk",
+                    color = Color(0xFF17A2B8),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            when {
+                args.productsLoading || categoryPreparing -> Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(Modifier.size(20.dp), color = Color(0xFF17A2B8), strokeWidth = 2.dp)
+                    Text("Memuat katalog produk...", color = Color(0xFF64748B), fontSize = 12.sp)
+                }
+                args.productsError.isNotBlank() -> Text(
+                    args.productsError,
+                    color = Color(0xFFB42318),
+                    fontSize = 12.sp
+                )
+                visibleProducts.isEmpty() -> EmptyHistory(
+                    "Produk belum tersedia",
+                    "Belum ada produk aktif untuk kategori ini."
+                )
+                else -> PulsaProductList(
+                    items = pulsaProductItems,
+                    onSelectProduct = args.onSelectProduct
+                )
             }
         }
     }
