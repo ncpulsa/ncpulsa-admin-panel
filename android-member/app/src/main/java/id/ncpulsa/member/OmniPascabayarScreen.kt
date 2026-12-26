@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -33,9 +35,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 
@@ -51,7 +55,8 @@ private class OmniPaymentCodeBridge(
     private val onCode: (String, (Boolean) -> Unit) -> Unit,
     private val onFailure: () -> Unit,
     private val onProcessingChanged: (Boolean) -> Unit,
-    private val onVerificationFailed: () -> Unit
+    private val onVerificationFailed: () -> Unit,
+    private val onReviewOpened: () -> Unit
 ) {
     private var lastCode: String? = null
     @Volatile private var awaitingCode = false
@@ -164,7 +169,14 @@ private class OmniPaymentCodeBridge(
         mainHandler.postDelayed({
             onCode(digits) { reviewOpened ->
                 mainHandler.post {
-                    if (reviewOpened) onProcessingChanged(false) else onVerificationFailed()
+                    if (reviewOpened) {
+                        // The review screen is ready: remove the Telkomsel WebView
+                        // from composition so it cannot remain visible behind the review.
+                        onReviewOpened()
+                        onProcessingChanged(false)
+                    } else {
+                        onVerificationFailed()
+                    }
                 }
             }
         }, 650L)
@@ -206,6 +218,7 @@ fun OmniPascabayarScreen(
     val context = LocalContext.current
     var isProcessing by remember { mutableStateOf(false) }
     var verificationFailed by remember { mutableStateOf(false) }
+    var webViewClosed by remember { mutableStateOf(false) }
     val bridge = remember(onCodeDetected, onCodeStatus) {
         OmniPaymentCodeBridge(
             onCode = { code, onReviewOpened ->
@@ -219,7 +232,8 @@ fun OmniPascabayarScreen(
                 isProcessing = true
             },
             onProcessingChanged = { processing -> isProcessing = processing },
-            onVerificationFailed = { verificationFailed = true; isProcessing = true }
+            onVerificationFailed = { verificationFailed = true; isProcessing = true },
+            onReviewOpened = { webViewClosed = true }
         )
     }
 
@@ -239,7 +253,8 @@ fun OmniPascabayarScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        AndroidView(
+        if (!webViewClosed) {
+            AndroidView(
             modifier = Modifier.fillMaxSize().imePadding(),
             factory = { viewContext ->
                 WebView(viewContext).apply {
@@ -484,56 +499,77 @@ fun OmniPascabayarScreen(
                 view.removeAllViews()
                 view.destroy()
             }
-        )
+            )
+        }
 
-        // Cover Telkomsel's success page so the member never sees the payment code.
+        // Keep the Telkomsel page covered while the code is verified.
         if (isProcessing) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFFF4F8FF)),
+                    .background(Color(0xFFF1F8FA)),
                 contentAlignment = Alignment.Center
             ) {
-                Column(
-                    modifier = Modifier.padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 26.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color.White,
+                    shadowElevation = 8.dp
                 ) {
-                    if (!verificationFailed) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(48.dp),
-                            color = Color(0xFF1769E0),
-                            strokeWidth = 4.dp
-                        )
-                    } else {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 26.dp, vertical = 30.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        if (!verificationFailed) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(44.dp),
+                                color = Color(0xFF17A2B8),
+                                strokeWidth = 3.5.dp
+                            )
+                        } else {
+                            Text(
+                                text = "!",
+                                color = Color.White,
+                                style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                                modifier = Modifier
+                                    .background(Color(0xFFB42318), RoundedCornerShape(50))
+                                    .padding(horizontal = 15.dp, vertical = 7.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(20.dp))
                         Text(
-                            text = "Verifikasi belum berhasil",
-                            color = Color(0xFFB42318),
-                            style = androidx.compose.material3.MaterialTheme.typography.titleMedium
+                            text = if (verificationFailed) "Verifikasi belum berhasil" else "Menyiapkan rincian pembelian",
+                            color = Color(0xFF153B45),
+                            style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
-                    }
-                    Spacer(modifier = Modifier.height(22.dp))
-                    Text(
-                        text = if (verificationFailed) "Kode pembayaran belum berhasil diverifikasi. Tekan Coba Lagi untuk menangkap ulang kode dari halaman Telkomsel." else "Memproses pembayaran",
-                        color = Color(0xFF17365D),
-                        style = androidx.compose.material3.MaterialTheme.typography.titleMedium
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    if (!verificationFailed) {
+                        Spacer(modifier = Modifier.height(9.dp))
                         Text(
-                            text = "Sedang mengamankan dan memverifikasi data pembayaran Anda…",
-                            color = Color(0xFF63748B),
-                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium
-                        )
-                    } else {
-                        androidx.compose.material3.Button(
-                            onClick = {
-                                verificationFailed = false
-                                bridge.retryCapture()
+                            text = if (verificationFailed) {
+                                "Kode pembayaran belum dapat diverifikasi. Silakan coba tangkap ulang kode dari halaman Telkomsel."
+                            } else {
+                                "Kode berhasil dibaca. Mohon tunggu, kami sedang memeriksa tagihan Anda."
                             },
-                            modifier = Modifier.padding(top = 12.dp)
-                        ) {
-                            Text("Coba Lagi")
+                            color = Color(0xFF64748B),
+                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            lineHeight = 21.sp
+                        )
+                        if (verificationFailed) {
+                            Spacer(modifier = Modifier.height(18.dp))
+                            Button(
+                                onClick = {
+                                    verificationFailed = false
+                                    bridge.retryCapture()
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Coba Lagi")
+                            }
                         }
                     }
                 }
