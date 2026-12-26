@@ -6497,7 +6497,7 @@ private fun OmniReviewScreen(
             .padding(horizontal = 16.dp)
             .navigationBarsPadding()
     ) {
-        // Review popup intentionally has no page header; the sheet drag handle is sufficient.
+        NcPopupHeader("Detail Pembayaran")
         Column(
             Modifier.fillMaxWidth().weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
