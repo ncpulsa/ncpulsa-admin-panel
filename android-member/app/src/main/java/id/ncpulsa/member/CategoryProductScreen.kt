@@ -967,7 +967,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text("produk", color = Color(0xFF64748B), fontSize = 10.sp)
+                            Text("produk", color = Color.White.copy(alpha = 0.88f), fontSize = 10.sp)
                         }
                         IconButton(onClick = { selectedProductGroup = "" }) {
                             Icon(Icons.Default.Close, contentDescription = "Tutup pilihan produk", tint = Color.White)
