@@ -39,10 +39,12 @@ internal fun NcCatalogProductCard(
     isPromo: Boolean = false,
     onClick: () -> Unit
 ) {
+    // A promo product replaces the ordinary "Normal" badge with "PROMO".
+    // Availability warnings retain priority so a promo cannot hide an outage or empty stock.
     val statusLabel = when (availabilityStatus) {
         "gangguan" -> "Gangguan"
         "stok_habis" -> "Stok habis"
-        "normal" -> "Normal"
+        "normal" -> if (isPromo) "PROMO" else "Normal"
         else -> "Belum diperiksa"
     }
     val statusColor = when (availabilityStatus) {
@@ -94,9 +96,6 @@ internal fun NcCatalogProductCard(
                     fontWeight = FontWeight.SemiBold,
                         maxLines = 2
                     )
-                    if (isPromo) Surface(color = Color(0xFFFFE8E5), shape = RoundedCornerShape(50)) {
-                        Text("PROMO", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = Color(0xFFB42318), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    }
                 }
                 if (showDescription && description.isNotBlank()) {
                     Text(
