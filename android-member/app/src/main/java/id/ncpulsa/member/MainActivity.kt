@@ -6676,7 +6676,7 @@ private fun OmniReviewScreen(
             .padding(horizontal = 16.dp)
             .navigationBarsPadding()
     ) {
-        NcPopupHeader("Detail Pembayaran")
+        NcPopupHeader("Detail Pembelian", light = true)
         Column(
             Modifier.fillMaxWidth().weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
