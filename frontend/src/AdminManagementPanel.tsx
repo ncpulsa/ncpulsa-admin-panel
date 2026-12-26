@@ -54,7 +54,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
     setEditing(row);
     setForm(isCategory
       ? { name: row.name || '', slug: row.slug || '', icon: row.icon || '', sort_order: String(row.sort_order ?? 0), status: row.status || 'active' }
-      : { name: row.name || '', email: row.email || '', phone: row.phone || '', level: row.level || 'user', status: row.status || 'active' });
+      : { username: row.username || '', name: row.name || '', email: row.email || '', phone: row.phone || '', level: row.level || 'user', status: row.status || 'active' });
     setMessage('');
   }
   async function save() {
@@ -295,6 +295,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
             </div>
             {message && <div className="alert" role="alert" style={{ margin: '10px 0' }}>{message}</div>}
             <div className="form-grid">
+              <label>Username<input value={form.username} onChange={e => setForm({ ...form, username: e.target.value })} minLength={3} maxLength={40} autoComplete="off" spellCheck={false}/></label>
               <label>Nama member<input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}/></label>
               <label>Email<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })}/></label>
               <label>Nomor HP<input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })}/></label>
