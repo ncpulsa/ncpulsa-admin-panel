@@ -13,20 +13,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Shared high-contrast title bar for Member app dialogs.
- * Teal background with white title text; dialog body remains on its light surface.
+ * Shared title bar for Member app dialogs.
+ * The light variant is used by purchase-detail screens; other dialogs retain teal styling.
  */
 @Composable
-internal fun NcPopupHeader(title: String) {
+internal fun NcPopupHeader(title: String, light: Boolean = false) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = Color(0xFF17A2B8),
+        color = if (light) Color.White else Color(0xFF17A2B8),
         shape = RoundedCornerShape(12.dp)
     ) {
         Text(
             text = title,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
-            color = Color.White,
+            color = if (light) Color(0xFF111827) else Color.White,
             fontWeight = FontWeight.Bold,
             fontSize = 16.sp,
             lineHeight = 21.sp
