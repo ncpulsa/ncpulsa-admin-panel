@@ -39,15 +39,18 @@ internal fun NcCatalogProductCard(
     isPromo: Boolean = false,
     onClick: () -> Unit
 ) {
+    // Promo replaces the ordinary Normal badge and uses the NcPulsa teal brand color.
+    // Availability warnings retain priority so promo cannot hide an outage or empty stock.
     val statusLabel = when (availabilityStatus) {
         "gangguan" -> "Gangguan"
         "stok_habis" -> "Stok habis"
-        "normal" -> "Normal"
+        "normal" -> if (isPromo) "PROMO" else "Normal"
         else -> "Belum diperiksa"
     }
-    val statusColor = when (availabilityStatus) {
-        "gangguan", "stok_habis" -> Color(0xFFB42318)
-        "normal" -> Color(0xFF16803C)
+    val statusColor = when {
+        availabilityStatus == "normal" && isPromo -> Color(0xFF17A2B8)
+        availabilityStatus == "gangguan" || availabilityStatus == "stok_habis" -> Color(0xFFB42318)
+        availabilityStatus == "normal" -> Color(0xFF16803C)
         else -> Color(0xFFB7791F)
     }
     Card(
@@ -89,14 +92,11 @@ internal fun NcCatalogProductCard(
                         title,
                         modifier = Modifier.weight(1f),
                         color = Color(0xFF1E293B),
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                    fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 2
                     )
-                    if (isPromo) Surface(color = Color(0xFFFFE8E5), shape = RoundedCornerShape(50)) {
-                        Text("PROMO", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = Color(0xFFB42318), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    }
                 }
                 if (showDescription && description.isNotBlank()) {
                     Text(
@@ -120,9 +120,10 @@ internal fun NcCatalogProductCard(
                         maxLines = 1
                     )
                     Surface(
-                        color = when (availabilityStatus) {
-                            "gangguan", "stok_habis" -> Color(0xFFFEECEB)
-                            "normal" -> Color(0xFFE8F7EE)
+                        color = when {
+                            availabilityStatus == "normal" && isPromo -> Color(0xFFE4F7F9)
+                            availabilityStatus == "gangguan" || availabilityStatus == "stok_habis" -> Color(0xFFFEECEB)
+                            availabilityStatus == "normal" -> Color(0xFFE8F7EE)
                             else -> Color(0xFFFFF4DF)
                         },
                         shape = RoundedCornerShape(50)
