@@ -110,7 +110,11 @@ const demoReadOnlyGuard = async (c: any, next: () => Promise<void>) => {
 // Enforce demo read-only at the API layer, not merely by hiding controls in the app.
 routes.use('/transaction-pin/*', demoReadOnlyGuard);
 routes.use('/pricing-settings', demoReadOnlyGuard);
-routes.use('/push-token', demoReadOnlyGuard);
+// Removing a device token is session cleanup, not a member-account mutation.
+routes.use('/push-token', async (c, next) => {
+  if (c.req.method === 'DELETE') return next();
+  return demoReadOnlyGuard(c, next);
+});
 routes.use('/support/tickets', demoReadOnlyGuard);
 routes.use('/support/tickets/*', demoReadOnlyGuard);
 routes.use('/deposits', demoReadOnlyGuard);
