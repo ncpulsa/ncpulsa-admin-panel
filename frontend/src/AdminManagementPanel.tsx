@@ -61,10 +61,27 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
     if (!editing) return;
     setSaving(true); setMessage('');
     try {
+      const original = isCategory
+        ? { name: editing.name || '', slug: editing.slug || '', icon: editing.icon || '', sort_order: String(editing.sort_order ?? 0), status: editing.status || 'active' }
+        : { username: editing.username || '', name: editing.name || '', email: editing.email || '', phone: editing.phone || '', level: editing.level || 'user', status: editing.status || 'active' };
+      const fields = isCategory
+        ? ['name', 'slug', 'icon', 'sort_order', ...(isSuperAdmin ? ['status'] : [])]
+        : ['username', 'name', 'email', 'phone', 'level', 'status'];
+      const changes: Record<string, unknown> = {};
+      for (const field of fields) {
+        const nextValue = String(form[field] ?? '');
+        const previousValue = String((original as any)[field] ?? '');
+        if (nextValue !== previousValue) {
+          changes[field] = field === 'sort_order' ? Number(nextValue) : nextValue;
+        }
+      }
+      if (Object.keys(changes).length === 0) {
+        setEditing(null);
+        setMessage('Tidak ada perubahan untuk disimpan.');
+        return;
+      }
       await request('/api/' + (isCategory ? 'categories/' : 'users/') + encodeURIComponent(editing.id), {
-        method: 'PATCH', body: JSON.stringify(isCategory
-          ? { name: form.name, slug: form.slug, icon: form.icon, sort_order: Number(form.sort_order), ...(isSuperAdmin ? { status: form.status } : {}) }
-          : form)
+        method: 'PATCH', body: JSON.stringify(changes)
       });
       setEditing(null); setMessage(isCategory ? 'Kategori berhasil diperbarui.' : 'Data member berhasil diperbarui.');
       await refresh();
