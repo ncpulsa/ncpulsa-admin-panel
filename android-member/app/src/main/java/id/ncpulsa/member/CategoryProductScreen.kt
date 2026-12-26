@@ -582,11 +582,6 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     enabled = ( if (gameCategory) args.destination.isNotBlank() else if (walletCategory || categoryKey in setOf("voucher", "aktivasi voucher", "aktivasi perdana")) args.destination.filter(Char::isDigit).length in 10..13 else if (tvProductCategory || (categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar")) args.destination.trim().length >= 5 else args.destination.filter(Char::isDigit).length >= 8 ) && !args.productsLoading
                 )
                 if (categoryKey.contains("pascabayar") && categoryKey != "omni pascabayar") {
-                    Text(
-                        "Masukkan ID pelanggan satu kali. Setelah itu pilih produk/layanan yang sesuai, lalu cek tagihan.",
-                        color = Color(0xFF64748B),
-                        fontSize = 12.sp
-                    )
                     if (args.productsLoading) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -647,21 +642,13 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     }
                 }
             } else if (categoryKey == "pln pascabayar") {
-                Text(
-                    args.productsError.ifBlank {
-                        if (args.productsLoading) "Menyiapkan pilihan produk PLN Pascabayar..."
-                        else "Pilih produk PLN Pascabayar yang sesuai sebelum mengecek tagihan."
-                    },
-                    color = if (args.productsError.isBlank()) Color(0xFF64748B) else Color(0xFFB42318),
-                    fontSize = 12.sp
-                )
+                if (args.productsLoading) {
+                    Text("Memuat katalog produk...", color = Color(0xFF64748B), fontSize = 12.sp)
+                } else if (args.productsError.isNotBlank()) {
+                    Text(args.productsError, color = Color(0xFFB42318), fontSize = 12.sp)
+                }
             } else if (categoryKey == "pascabayar lainnya") {
             } else if (categoryKey.contains("pascabayar")) {
-                Text(
-                    "Pilih layanan pascabayar. Setelah itu masukkan ID pelanggan dan tekan Cek Tagihan.",
-                    color = Color(0xFF64748B),
-                    fontSize = 12.sp
-                )
             } else {
                 val phoneTargetCategory = categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana")
                 val tvTargetCategory = categoryKey == "tv" || categoryKey == "tv kabel"
