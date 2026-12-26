@@ -218,7 +218,7 @@ fun SupportChatScreen(token: String, modifier: Modifier = Modifier, onBack: () -
     if (showNewTicket) {
         AlertDialog(
             onDismissRequest = { showNewTicket = false },
-            title = { Text("Mulai Live Chat") },
+            title = { NcPopupHeader("Mulai Live Chat") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(subject, { subject = it.take(120) }, label = { Text("Judul bantuan") }, singleLine = true)
