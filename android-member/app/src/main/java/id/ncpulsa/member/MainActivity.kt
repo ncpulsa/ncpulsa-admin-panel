@@ -696,16 +696,20 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                                 ) {
                                     Text("Batal", color = Color(0xFF475569), fontWeight = FontWeight.Bold)
                                 }
-                                Button(
+                                OutlinedButton(
                                     onClick = {
                                         showExitDialog = false
                                         (context as? Activity)?.finish()
                                     },
                                     modifier = Modifier.weight(1f).height(48.dp),
                                     shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17A2B8))
+                                    border = BorderStroke(1.dp, Color(0xFF17A2B8)),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = Color.White,
+                                        contentColor = Color(0xFF17A2B8)
+                                    )
                                 ) {
-                                    Text("Keluar", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text("Keluar", color = Color(0xFF17A2B8), fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
