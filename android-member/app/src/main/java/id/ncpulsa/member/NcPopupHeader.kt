@@ -25,11 +25,11 @@ internal fun NcPopupHeader(title: String, light: Boolean = false) {
     ) {
         Text(
             text = title,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = if (light) 10.dp else 13.dp),
             color = if (light) Color(0xFF111827) else Color.White,
-            fontWeight = FontWeight.Bold,
-            fontSize = 16.sp,
-            lineHeight = 21.sp
+            fontWeight = if (light) FontWeight.SemiBold else FontWeight.Bold,
+            fontSize = if (light) 14.sp else 16.sp,
+            lineHeight = if (light) 20.sp else 21.sp
         )
     }
 }
