@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.sp
  * The light variant is used by purchase-detail screens; other dialogs retain teal styling.
  */
 @Composable
-internal fun NcPopupHeader(title: String, light: Boolean = false) {
+internal fun NcPopupHeader(title: String, light: Boolean = false, titleColor: Color? = null) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = if (light) Color.White else Color(0xFF17A2B8),
@@ -26,7 +26,7 @@ internal fun NcPopupHeader(title: String, light: Boolean = false) {
         Text(
             text = title,
             modifier = Modifier.fillMaxWidth().padding(horizontal = if (light) 2.dp else 14.dp, vertical = if (light) 10.dp else 13.dp),
-            color = if (light) Color(0xFF111827) else Color.White,
+            color = titleColor ?: if (light) Color(0xFF111827) else Color.White,
             fontWeight = if (light) FontWeight.SemiBold else FontWeight.Bold,
             fontSize = if (light) 14.sp else 16.sp,
             lineHeight = if (light) 20.sp else 21.sp
