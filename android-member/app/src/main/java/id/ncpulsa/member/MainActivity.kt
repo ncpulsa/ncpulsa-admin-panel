@@ -675,7 +675,7 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                                     modifier = Modifier.size(31.dp)
                                 )
                             }
-                            NcPopupHeader("Keluar dari NcPulsa?")
+                            NcPopupHeader("Keluar dari NcPulsa?", light = true, titleColor = Color(0xFF17A2B8))
                             Text(
                                 "Apakah Anda yakin ingin menutup aplikasi sekarang?",
                                 color = Color(0xFF64748B),
