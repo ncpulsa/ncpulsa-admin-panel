@@ -16,7 +16,7 @@ async function api(path: string, body?: any) {
 }
 const rupiah = (value: any) => 'Rp ' + Number(value || 0).toLocaleString('id-ID');
 
-export default function DigiflazzDepositPage() {
+export default function DigiflazzDepositPage({ canManage = false }: { canManage?: boolean }) {
   const [deposit, setDeposit] = useState({ account_type: 'individual', amount: '200000', bank: 'Flip', owner_name: '' });
   const [production, setProduction] = useState({ enabled: false, productionKeyConfigured: false });
   const [balance, setBalance] = useState<any>(null);
@@ -24,6 +24,7 @@ export default function DigiflazzDepositPage() {
   const [result, setResult] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [gateConfirm, setGateConfirm] = useState<boolean | null>(null);
   const [message, setMessage] = useState('');
 
   async function refresh() {
@@ -42,6 +43,16 @@ export default function DigiflazzDepositPage() {
     finally { setBusy(false); }
   }
   useEffect(() => { void refresh(); }, []);
+
+  async function changeDepositGate(enabled: boolean) {
+    setBusy(true); setMessage('');
+    try {
+      const result = await api('/api/provider/digiflazz/deposit-production', { enabled });
+      setProduction((current) => ({ ...current, enabled: !!result.enabled }));
+      setMessage(enabled ? 'Tiket deposit Buyer Digiflazz berhasil diaktifkan.' : 'Tiket deposit Buyer Digiflazz berhasil dinonaktifkan.');
+    } catch (error: any) { setMessage(error.message); }
+    finally { setBusy(false); }
+  }
 
   async function createTicket() {
     if (!production.enabled) { setMessage('Mode tiket deposit Production masih nonaktif. Aktifkan melalui pengaturan provider.'); return; }
@@ -71,7 +82,8 @@ export default function DigiflazzDepositPage() {
     <div className="secret-help">
       <b>Status keamanan Production</b>
       <p className="muted tiny">Tiket Production: <strong>{production.enabled ? 'AKTIF' : 'NONAKTIF'}</strong> · Production Key: {production.productionKeyConfigured ? 'tersimpan' : 'belum tersimpan'}</p>
-      <p className="muted tiny">Pengaturan sakelar Production tetap berada di Pengaturan Provider. Halaman ini tidak mengaktifkan Production secara otomatis.</p>
+      <p className="muted tiny">Sakelar ini khusus untuk pembuatan tiket deposit Buyer Digiflazz. Sakelar ini tidak mengubah Mode Production transaksi member.</p>
+      {canManage && <button type="button" className={production.enabled ? 'mini-action reject' : 'mini-action approve'} disabled={busy || (!production.enabled && !production.productionKeyConfigured)} onClick={() => setGateConfirm(!production.enabled)}>{production.enabled ? 'Nonaktifkan Tiket Production' : 'Aktifkan Tiket Production'}</button>}
     </div>
     <div className="secret-help">
       <b>Jenis akun Digiflazz</b>
@@ -107,5 +119,5 @@ export default function DigiflazzDepositPage() {
       <div className="panel-head"><h3>Riwayat permintaan Deposit Digiflazz</h3><span className="muted tiny">{logs.length} catatan</span></div>
       {logs.length ? <div className="table-wrap"><table><thead><tr><th>Ref ID</th><th>Waktu</th><th>HTTP</th><th>Durasi</th></tr></thead><tbody>{logs.map((log: any) => <tr key={log.id}><td>{log.request_ref}</td><td>{new Date(log.created_at).toLocaleString('id-ID')}</td><td>{log.http_status ?? '-'}</td><td>{log.duration_ms ?? '-'} ms</td></tr>)}</tbody></table></div> : <p className="muted tiny">Belum ada riwayat deposit yang tercatat.</p>}
     </div>
-  </div><ConfirmDialog open={confirmOpen} title="Buat tiket deposit Digiflazz?" message="Pastikan nominal, jenis akun, dan metode pembayaran sudah benar. Permintaan ini akan dikirim ke Digiflazz Production." confirmLabel="Buat tiket deposit" busy={busy} onCancel={() => setConfirmOpen(false)} onConfirm={() => { setConfirmOpen(false); void createTicket(); }} /></>;
+  </div><ConfirmDialog open={gateConfirm !== null} title={gateConfirm ? 'Aktifkan tiket deposit?' : 'Nonaktifkan tiket deposit?'} message={gateConfirm ? 'Pembuatan tiket deposit Buyer akan diizinkan. Mode Production transaksi member tidak berubah.' : 'Pembuatan tiket deposit Buyer akan dihentikan. Riwayat yang sudah ada tetap tersimpan.'} confirmLabel={gateConfirm ? 'Aktifkan tiket' : 'Nonaktifkan tiket'} busy={busy} onCancel={() => setGateConfirm(null)} onConfirm={() => { const enabled = gateConfirm === true; setGateConfirm(null); void changeDepositGate(enabled); }} /><ConfirmDialog open={confirmOpen} title="Buat tiket deposit Digiflazz?" message="Pastikan nominal, jenis akun, dan metode pembayaran sudah benar. Permintaan ini akan dikirim ke Digiflazz Production." confirmLabel="Buat tiket deposit" busy={busy} onCancel={() => setConfirmOpen(false)} onConfirm={() => { setConfirmOpen(false); void createTicket(); }} /></>;
 }
