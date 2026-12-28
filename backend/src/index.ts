@@ -860,7 +860,7 @@ export default {
  fetch: app.fetch,
  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
   // Pending transaction reconciliation remains on its existing schedule.
-  // Catalogue health writes are throttled to every six hours instead of every five minutes.
+  // Price snapshots refresh every five minutes; full product-health writes stay six-hourly.
   // History cleanup runs once daily, avoiding repeated DELETE batches throughout the day.
   const tasks: Promise<unknown>[] = [reconcilePendingDigiflazzTransactions(env), (async () => { const now = new Date(event.scheduledTime).toISOString(); await env.DB.prepare("UPDATE deposits SET status='expired',updated_at=?,admin_note=CASE WHEN admin_note IS NULL OR admin_note='' THEN 'Kode deposit kedaluwarsa otomatis setelah 24 jam.' ELSE admin_note || ' | Kode deposit kedaluwarsa otomatis setelah 24 jam.' END WHERE status='pending' AND julianday(COALESCE(expires_at,datetime(created_at,'+24 hours')))<=julianday(?)").bind(now,now).run(); await cleanupTerminalDeposits(env); })()];
   if (event.cron === '*/5 * * * *') {
@@ -868,9 +868,7 @@ export default {
    const hour = scheduledAt.getUTCHours();
    const minute = scheduledAt.getUTCMinutes();
 
-   if (minute === 0 && hour % 6 === 0) {
-    tasks.push(refreshDigiflazzProductHealth(env));
-   }
+   tasks.push(refreshDigiflazzProductHealth(env));
 
    if (minute === 0 && hour === 3) {
     tasks.push(cleanupSupportHistory(env), cleanupOperationalHistory(env), cleanupExpiredMemberAuthOtpChallenges(env));

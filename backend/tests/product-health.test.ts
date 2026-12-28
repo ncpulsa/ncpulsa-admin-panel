@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyDigiflazzProductHealth, classifyDigiflazzFailureCode, readDigiflazzProviderPrice, evaluateDigiflazzProviderPrice } from '../src/product-health';
+import { classifyDigiflazzProductHealth, classifyDigiflazzFailureCode, readDigiflazzProviderPrice, readDigiflazzPriceSnapshot, evaluateDigiflazzProviderPrice } from '../src/product-health';
 
 describe('Digiflazz product health classification', () => {
   it('marks a product normal when buyer and seller are active', () => {
@@ -57,6 +57,13 @@ describe('Digiflazz provider price protection', () => {
     expect(readDigiflazzProviderPrice({ price: 'invalid' }, 'prepaid')).toBeNull();
   });
 
+  it('reads a single SKU price from the compact background snapshot', () => {
+    const json = JSON.stringify({ PLN20: 18500, DATA10: 9000 });
+    expect(readDigiflazzPriceSnapshot(json, 'PLN20')).toBe(18500);
+    expect(readDigiflazzPriceSnapshot(json, 'UNKNOWN')).toBeNull();
+    expect(readDigiflazzPriceSnapshot('{bad json', 'PLN20')).toBeNull();
+  });
+
   it('allows a fresh price only when the selling margin meets the minimum', () => {
     const now = Date.parse('2026-12-28T05:00:00.000Z');
     expect(evaluateDigiflazzProviderPrice({
@@ -69,7 +76,7 @@ describe('Digiflazz provider price protection', () => {
     })).toEqual({ ok: false, reason: 'margin' });
   });
 
-  it('blocks missing, invalid, or older-than-15-minute price snapshots', () => {
+  it('blocks missing, invalid, or older-than-12-minute price snapshots', () => {
     const now = Date.parse('2026-12-28T05:00:00.000Z');
     expect(evaluateDigiflazzProviderPrice({ providerPrice: null, checkedAt: now, sellingPrice: 11000, now }))
       .toEqual({ ok: false, reason: 'missing' });

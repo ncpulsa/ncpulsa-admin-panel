@@ -6,7 +6,7 @@ import { hashPassword, verifyPassword, createSession, readSession, refreshSessio
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus, requestDigiflazzPlnInquiry } from './digiflazz-service';
 import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
 import { notifyMember, sendAdminPush } from './firebase-push';
-import { evaluateDigiflazzProviderPrice, markDigiflazzProductFailure } from './product-health';
+import { evaluateDigiflazzProviderPrice, markDigiflazzProductFailure, readDigiflazzPriceSnapshot } from './product-health';
 import { generateGeminiContent } from './gemini-support';
 import { uploadPrivateDriveFile, deletePrivateDriveFile } from './google-drive';
 import { sendMail } from './email';
@@ -1704,12 +1704,13 @@ routes.post('/transactions', async c => {
 
   // Use the latest verified Digiflazz price-list snapshot; never debit a member
   // when the snapshot is missing/stale or the current margin would be unsafe.
-  const providerPrice = await c.env.DB.prepare(
-    'SELECT provider_price,checked_at FROM provider_product_health WHERE provider_sku=?'
-  ).bind(String(quote.product.provider_sku)).first<any>();
+  const providerSnapshot = await c.env.DB.prepare(
+    'SELECT prices_json,checked_at FROM provider_price_snapshots WHERE id=1'
+  ).first<any>();
+  const currentSkuPrice = readDigiflazzPriceSnapshot(providerSnapshot?.prices_json, quote.product.provider_sku);
   const priceGuard = evaluateDigiflazzProviderPrice({
-    providerPrice: providerPrice?.provider_price,
-    checkedAt: providerPrice?.checked_at,
+    providerPrice: currentSkuPrice,
+    checkedAt: providerSnapshot?.checked_at,
     sellingPrice: quote.selling
   });
   if (!priceGuard.ok) {
