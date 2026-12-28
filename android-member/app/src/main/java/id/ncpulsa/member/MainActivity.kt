@@ -4446,6 +4446,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
     var bankAccounts by remember { mutableStateOf(emptyList<JSONObject>()) }
     var bankError by remember { mutableStateOf("") }
     var ewallets by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var qrisName by remember { mutableStateOf("") }
     var qrisImageUrl by remember { mutableStateOf("") }
     var qrisBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var paymentMethodsError by remember { mutableStateOf("") }
@@ -4488,11 +4489,13 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             try {
                 val paymentResponse = NcPulsaApi.depositPaymentMethods(token)
                 val qris = paymentResponse.optJSONObject("qris")
+                qrisName = qris?.optString("name").orEmpty()
                 qrisImageUrl = qris?.optString("imageUrl").orEmpty()
                 val walletRows = paymentResponse.optJSONArray("ewallets")
                 ewallets = (0 until (walletRows?.length() ?: 0)).mapNotNull { walletRows?.optJSONObject(it) }
                 paymentMethodsError = ""
             } catch (e: Exception) {
+                qrisName = ""
                 qrisImageUrl = ""
                 ewallets = emptyList()
                 paymentMethodsError = e.message ?: "Gagal mengambil metode pembayaran."
@@ -4800,7 +4803,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                         }
                         if (qrisImageUrl.isNotBlank()) {
                             HorizontalDivider(color = Page)
-                            Text("QRIS", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(qrisName.ifBlank { "QRIS" }, color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             if (qrisBitmap != null) {
                                 Image(bitmap = qrisBitmap!!.asImageBitmap(), contentDescription = "Kode QRIS pembayaran", modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp), contentScale = ContentScale.Fit)
                             } else {
