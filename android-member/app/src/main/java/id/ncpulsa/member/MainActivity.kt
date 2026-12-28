@@ -4601,7 +4601,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     }
                 }
             }
-            }
         } else {
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
