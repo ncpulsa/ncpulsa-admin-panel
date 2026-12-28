@@ -4876,14 +4876,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                             },
                             color = Color(0xFF64748B), fontSize = 11.sp
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Nominal pembayaran sudah termasuk kode unik.", color = Color(0xFF64748B), fontSize = 11.sp, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { clipboard.setText(AnnotatedString(transferAmount.toString())) }) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text("Salin")
-                            }
-                        }
+                        Text("Nominal pembayaran sudah termasuk kode unik.", color = Color(0xFF64748B), fontSize = 11.sp)
                         HorizontalDivider(color = Page)
                         if (bankAccounts.isNotEmpty() && (selectedPaymentMethod.isBlank() || selectedPaymentMethod.startsWith("bank:"))) {
                             Text("TRANSFER KE REKENING BANK", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
