@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
 import { audit, decryptSecret, encryptSecret } from './security';
 import type { Env } from './types';
-import { requestDigiflazzPriceList } from './digiflazz-service';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const PROVIDER = 'digiflazz-catalog';
@@ -67,10 +66,6 @@ router.post('/credentials', async c => {
   await audit(c, 'catalog.digiflazz.credentials_updated', 'provider', PROVIDER, { usernameUpdated: true, apiKeyUpdated: !!apiKey, mode: MODE });
   return c.json({ ok: true, username, configured: true, mode: MODE });
 });
-
-async function fetchPriceList(username: string, apiKey: string, cmd: 'prepaid' | 'pasca', env: Env) {
-  return requestDigiflazzPriceList({ username, apiKey }, cmd, env);
-}
 
 function safeName(value: unknown, max = 120) {
   const s = String(value ?? '').trim();
