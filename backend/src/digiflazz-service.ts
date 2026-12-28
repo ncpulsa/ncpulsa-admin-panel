@@ -45,7 +45,7 @@ function signature(credentials: DigiflazzCredentials, refId: string): string {
   return md5(credentials.username + credentials.apiKey + refId);
 }
 
-async function post(payload: Record<string, unknown>, env: Env, action: 'transaction' | 'balance' | 'price_list' | 'inquiry_pln' = 'transaction'): Promise<{ httpStatus: number; raw: string; data: any }> {
+async function post(payload: Record<string, unknown>, env: Env, action: 'transaction' | 'balance' | 'price_list' | 'inquiry_pln' | 'deposit' = 'transaction'): Promise<{ httpStatus: number; raw: string; data: any }> {
   const relayUrl = String(env.NCPULSA_RELAY_URL || '').trim();
   const relaySecret = String(env.NCPULSA_RELAY_SECRET || '');
   if (!relayUrl || !relaySecret) throw new Error('Relay Digiflazz belum dikonfigurasi. Periksa NCPULSA_RELAY_URL dan NCPULSA_RELAY_SECRET pada Worker.');
@@ -406,6 +406,38 @@ export async function requestDigiflazzBalance(credentials: DigiflazzCredentials,
     balance: parsed.balance,
     message: parsed.message
   };
+}
+
+export function parseDigiflazzDepositTicket(httpStatus: number, raw: string) {
+  let json: any = null;
+  try { json = JSON.parse(raw); } catch {}
+  const data = json?.data && typeof json.data === 'object' && !Array.isArray(json.data) ? json.data : null;
+  const rc = String(data?.rc ?? json?.rc ?? '').trim();
+  const message = String(data?.message || json?.message || json?.error || '').slice(0, 500);
+  return {
+    ok: httpStatus >= 200 && httpStatus < 300 && !!data && rc === '00',
+    data,
+    rc: rc || null,
+    message: message || (httpStatus < 200 || httpStatus >= 300 ? 'Digiflazz mengembalikan HTTP ' + httpStatus : 'Digiflazz belum mengonfirmasi tiket deposit.')
+  };
+}
+
+export async function requestDigiflazzDepositTicket(
+  credentials: DigiflazzCredentials,
+  amount: number,
+  bank: string,
+  ownerName: string,
+  env: Env
+) {
+  const response = await post({
+    username: credentials.username,
+    amount,
+    Bank: bank,
+    owner_name: ownerName,
+    sign: md5(credentials.username + credentials.apiKey + 'deposit')
+  }, env, 'deposit');
+  const parsed = parseDigiflazzDepositTicket(response.httpStatus, response.raw);
+  return { httpStatus: response.httpStatus, raw: response.raw, ...parsed };
 }
 
 export async function requestDigiflazzPostpaidStatus(credentials: DigiflazzCredentials, sku: string, destination: string, refId: string, env: Env) {
