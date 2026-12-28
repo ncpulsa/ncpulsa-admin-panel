@@ -1,6 +1,45 @@
 import type { Env } from './types';
 import { getDigiflazzCredentials, requestDigiflazzPriceList } from './digiflazz-service';
 
+
+export const DIGIFLAZZ_PRICE_MIN_MARGIN = 100;
+export const DIGIFLAZZ_PRICE_MAX_AGE_MS = 15 * 60 * 1000;
+
+export function readDigiflazzProviderPrice(row: any, productType: 'prepaid' | 'postpaid'): number | null {
+  const raw = productType === 'prepaid' ? row?.price : row?.admin;
+  if (raw === null || raw === undefined || String(raw).trim() === '') return null;
+  const price = Number(raw);
+  return Number.isSafeInteger(price) && price >= 0 ? price : null;
+}
+
+export function evaluateDigiflazzProviderPrice(input: {
+  providerPrice: unknown;
+  checkedAt: unknown;
+  sellingPrice: unknown;
+  now?: number;
+  minMargin?: number;
+  maxAgeMs?: number;
+}): { ok: true; cost: number; profit: number } | { ok: false; reason: 'missing' | 'invalid' | 'stale' | 'margin' } {
+  if (input.providerPrice === null || input.providerPrice === undefined || input.checkedAt === null || input.checkedAt === undefined) {
+    return { ok: false, reason: 'missing' };
+  }
+  const cost = Number(input.providerPrice);
+  const selling = Number(input.sellingPrice);
+  const checkedAt = Date.parse(String(input.checkedAt));
+  const now = input.now ?? Date.now();
+  const maxAgeMs = input.maxAgeMs ?? DIGIFLAZZ_PRICE_MAX_AGE_MS;
+  const minMargin = input.minMargin ?? DIGIFLAZZ_PRICE_MIN_MARGIN;
+  if (!Number.isSafeInteger(cost) || cost < 0 || !Number.isSafeInteger(selling) || selling < 0 ||
+      !Number.isFinite(checkedAt) || !Number.isFinite(now) || !Number.isSafeInteger(minMargin) || minMargin < 0) {
+    return { ok: false, reason: 'invalid' };
+  }
+  const age = now - checkedAt;
+  if (age < -60_000 || age > maxAgeMs) return { ok: false, reason: 'stale' };
+  const profit = selling - cost;
+  if (profit < minMargin) return { ok: false, reason: 'margin' };
+  return { ok: true, cost, profit };
+}
+
 export type DigiflazzProductHealth = {
   status: 'normal' | 'gangguan' | 'stok_habis' | 'tidak_diketahui';
   message: string;
@@ -107,18 +146,27 @@ export async function refreshDigiflazzProductHealth(env: Env): Promise<void> {
       requestDigiflazzPriceList(credentials, 'pasca', env)
     ]);
     const bySku = new Map<string, any>();
-    for (const row of [...prepaid, ...postpaid]) {
+    const priceRows = [
+      ...prepaid.map(row => ({ row, productType: 'prepaid' as const })),
+      ...postpaid.map(row => ({ row, productType: 'postpaid' as const }))
+    ];
+    for (const entry of priceRows) {
+      const row = entry.row;
       const sku = String(row?.buyer_sku_code || '').trim();
       if (!sku || sku.length > 100) continue;
-      bySku.set(sku, { sku, ...classifyDigiflazzProductHealth(row) });
+      bySku.set(sku, {
+        sku,
+        providerPrice: readDigiflazzProviderPrice(row, entry.productType),
+        ...classifyDigiflazzProductHealth(row)
+      });
     }
     if (bySku.size === 0) throw new Error('Katalog Digiflazz kosong atau tidak memiliki SKU valid; status lama dipertahankan.');
 
     const checkedAt = new Date().toISOString();
     const statements = [...bySku.values()].map((item) =>
       env.DB.prepare(`INSERT INTO provider_product_health(
-        provider_sku,status,message,buyer_product_status,seller_product_status,stock,unlimited_stock,checked_at
-      ) VALUES(?,?,?,?,?,?,?,?)
+        provider_sku,status,message,buyer_product_status,seller_product_status,stock,unlimited_stock,checked_at,provider_price
+      ) VALUES(?,?,?,?,?,?,?,?,?)
       ON CONFLICT(provider_sku) DO UPDATE SET
         status=CASE WHEN excluded.status IN ('normal','tidak_diketahui') AND provider_product_health.failure_until IS NOT NULL AND datetime(provider_product_health.failure_until)>datetime('now') THEN provider_product_health.status ELSE excluded.status END,
         message=CASE WHEN excluded.status IN ('normal','tidak_diketahui') AND provider_product_health.failure_until IS NOT NULL AND datetime(provider_product_health.failure_until)>datetime('now') THEN provider_product_health.message ELSE excluded.message END,
@@ -126,11 +174,12 @@ export async function refreshDigiflazzProductHealth(env: Env): Promise<void> {
         seller_product_status=excluded.seller_product_status,
         stock=excluded.stock,unlimited_stock=excluded.unlimited_stock,
         checked_at=excluded.checked_at,
+        provider_price=excluded.provider_price,
         failure_until=CASE WHEN excluded.status IN ('normal','tidak_diketahui') AND provider_product_health.failure_until IS NOT NULL AND datetime(provider_product_health.failure_until)>datetime('now') THEN provider_product_health.failure_until ELSE NULL END`)
         .bind(item.sku, item.status, item.message,
           item.buyer === true || item.buyer === 1 ? 1 : item.buyer === false || item.buyer === 0 ? 0 : null,
           item.seller === true || item.seller === 1 ? 1 : item.seller === false || item.seller === 0 ? 0 : null,
-          item.stock, item.unlimited ? 1 : 0, checkedAt)
+          item.stock, item.unlimited ? 1 : 0, checkedAt, item.providerPrice)
     );
     for (let i = 0; i < statements.length; i += 80) {
       await env.DB.batch(statements.slice(i, i + 80));
