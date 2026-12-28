@@ -4661,7 +4661,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                 Spacer(Modifier.width(9.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Cara pembayaran", color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("Masukkan nominal lalu buat permintaan deposit. Informasi bank dan nomor rekening akan ditampilkan setelah permintaan berhasil dibuat.", color = Navy, fontSize = 11.sp)
+                    Text("Masukkan nominal lalu buat permintaan deposit. Metode pembayaran yang aktif akan ditampilkan setelah permintaan berhasil dibuat.", color = Navy, fontSize = 11.sp)
                 }
             }
         }
