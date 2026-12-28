@@ -4628,7 +4628,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     Text("IDR", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    quickAmounts.chunked(2).forEach { rowAmounts ->
+                    quickAmounts.chunked(3).forEach { rowAmounts ->
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
                             rowAmounts.forEach { value ->
                                 val selected = amountText.toLongOrNull() == value
@@ -4637,15 +4637,13 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                     color = if (selected) Color(0xFFE4F7F9) else Page,
                                     shape = RoundedCornerShape(12.dp),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Blue else Color(0xFFDDECEF)),
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f).height(54.dp)
                                 ) {
-                                    Column(Modifier.padding(vertical = 13.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(rupiah(value), color = if (selected) Blue else Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                        if (selected) Text("Dipilih", color = Blue, fontSize = 10.sp)
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(rupiah(value), color = if (selected) Blue else Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
-                            if (rowAmounts.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
                 }
