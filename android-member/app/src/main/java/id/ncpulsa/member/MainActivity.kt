@@ -4474,7 +4474,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
         else -> ""
     }
 
-    BackHandler(enabled = showHistory || showPaymentMethodDialog) { if (showPaymentMethodDialog) showPaymentMethodDialog = false else showHistory = false } { showHistory = false }
+    BackHandler(enabled = showHistory || showPaymentMethodDialog) { if (showPaymentMethodDialog) showPaymentMethodDialog = false else showHistory = false }
 
     LaunchedEffect(token, refresh) {
         loading = true
