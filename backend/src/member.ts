@@ -1490,7 +1490,7 @@ routes.get('/deposit-payment-methods', async c => {
   let config: any = {};
   try { config = JSON.parse(String(row?.config_json || '{}')); } catch { config = {}; }
   const qris = config.qris && typeof config.qris === 'object' && config.qris.enabled === true && typeof config.qris.imageUrl === 'string' && config.qris.imageUrl.startsWith('https://')
-    ? { imageUrl: config.qris.imageUrl } : null;
+    ? { name: String(config.qris.name || '').trim(), imageUrl: config.qris.imageUrl } : null;
   const ewallets = Array.isArray(config.ewallets) ? config.ewallets.filter((item: any) =>
     item && item.enabled === true && String(item.name || '').trim() && String(item.accountNumber || '').trim() && String(item.accountName || '').trim()
   ).map((item: any) => ({
