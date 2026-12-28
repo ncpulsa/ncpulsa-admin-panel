@@ -4837,8 +4837,36 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                             color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold
                         )
                         Text("BAYAR TEPAT SEJUMLAH", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(rupiah(transferAmount), color = Blue, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Nominal deposit: " + rupiah(baseAmount), color = Color.Gray, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(rupiah(transferAmount), color = Blue, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { clipboard.setText(AnnotatedString(transferAmount.toString())) }) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text("Salin")
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Nominal deposit: " + rupiah(baseAmount), color = Color.Gray, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { clipboard.setText(AnnotatedString(baseAmount.toString())) }) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text("Salin", fontSize = 11.sp)
+                            }
+                        }
+                        val transactionId = deposit.optString("id")
+                        if (transactionId.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("ID TRANSAKSI", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text(transactionId, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                TextButton(onClick = { clipboard.setText(AnnotatedString(transactionId)) }) {
+                                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
+                                    Spacer(Modifier.width(3.dp))
+                                    Text("Salin", fontSize = 11.sp)
+                                }
+                            }
+                        }
                         Text(
                             when {
                                 selectedPaymentMethod == "qris" -> "Pindai kode QRIS di bawah, lalu masukkan nominal pembayaran yang tertera."
