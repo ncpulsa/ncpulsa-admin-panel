@@ -69,7 +69,7 @@ return <div className={`app ${sidebarOpen?'':'desktop-sidebar-closed'}`}><aside 
       {commissionExpanded && (
         <div className="nav-submenu">
           {([['Reseller & Komisi', Users], ['Riwayat Komisi', ClipboardList], ['Riwayat Penukaran ke Saldo Utama', Wallet]] as const).map(([name, Icon]) => (
-            <button key={name} onClick={() => { setPage(name); closeSidebarOnMobile(); }} className={`nav-item nav-subitem ${page === name ? 'active' : ''}`}>
+            <button key={name} onClick={() => { navigatePage(name); closeSidebarOnMobile(); }} className={`nav-item nav-subitem ${page === name ? 'active' : ''}`}>
               <Icon size={16}/><span>{name}</span>
             </button>
           ))}
@@ -99,7 +99,7 @@ return <div className={`app ${sidebarOpen?'':'desktop-sidebar-closed'}`}><aside 
       {settingsNavItems
         .filter(([name]) => !['Manajemen Admin','Email SMTP','WhatsApp OTP','Setelan WhatsApp CS','Keamanan Identitas','Google Drive','Permintaan Hapus Akun','Akun Demo Play Store'].includes(name) || user.role === 'Super Admin')
         .map(([name, Icon]) => (
-          <button key={name} onClick={() => { setPage(name); closeSidebarOnMobile(); }} className={`nav-item nav-subitem ${page === name ? 'active' : ''}`}>
+          <button key={name} onClick={() => { navigatePage(name); closeSidebarOnMobile(); }} className={`nav-item nav-subitem ${page === name ? 'active' : ''}`}>
             <Icon size={16}/><span>{name}</span>
           </button>
         ))}
