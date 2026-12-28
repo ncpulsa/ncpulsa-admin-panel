@@ -1,12 +1,14 @@
 import {useEffect,useState} from 'react';
+import ConfirmDialog from './ConfirmDialog';
 const API=import.meta.env.VITE_API_BASE_URL||'https://ncpulsa-api.ncpulsa.workers.dev';
 type E={id:string;name:string;accountNumber:string;accountName:string;enabled:boolean};
 type Props={section:'ewallet'|'qris'};
 const blank=():E=>({id:crypto.randomUUID(),name:'',accountNumber:'',accountName:'',enabled:false});
 export default function DepositPaymentSettings({section}:Props){
- const [q,setQ]=useState({name:'',imageUrl:'',enabled:false}),[qrisPreview,setQrisPreview]=useState(false),[qrisPreviewError,setQrisPreviewError]=useState(false),[items,setItems]=useState<E[]>([]),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[msg,setMsg]=useState(''),[err,setErr]=useState('');
+ const [q,setQ]=useState({name:'',imageUrl:'',enabled:false}),[qrisPreview,setQrisPreview]=useState(false),[qrisPreviewError,setQrisPreviewError]=useState(false),[items,setItems]=useState<E[]>([]),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[msg,setMsg]=useState(''),[err,setErr]=useState(''),[deleteTarget,setDeleteTarget]=useState<E|null>(null);
  async function api(body?:any){const r=await fetch(API+'/api/deposits/payment-settings',{method:body===undefined?'GET':'PUT',credentials:'include',headers:{'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});const d=await r.json().catch(()=>({error:'Respons tidak valid'}));if(!r.ok)throw new Error(d.error||'Gagal memuat pengaturan');return d;}
  useEffect(()=>{api().then(d=>{setQ({name:d.qris?.name||'',imageUrl:d.qris?.imageUrl||'',enabled:!!d.qris?.enabled});setItems(Array.isArray(d.ewallets)?d.ewallets:[]);}).catch(e=>setErr(e.message)).finally(()=>setLoading(false));},[]);
+ async function removeEwallet(){if(!deleteTarget)return;const target=deleteTarget;setSaving(true);setErr('');setMsg('');try{const current=await api();const next=(Array.isArray(current.ewallets)?current.ewallets:[]).filter((item:E)=>item.id!==target.id);const result=await api({qris:current.qris||q,ewallets:next});setQ({name:result.qris?.name||'',imageUrl:result.qris?.imageUrl||'',enabled:!!result.qris?.enabled});setItems(Array.isArray(result.ewallets)?result.ewallets:[]);setDeleteTarget(null);setMsg('E-Wallet berhasil dihapus permanen.');}catch(e:any){setErr(e.message);}finally{setSaving(false);}}
  async function save(){setSaving(true);setErr('');setMsg('');try{const d=await api({qris:q,ewallets:items});setQ({name:d.qris?.name||'',imageUrl:d.qris?.imageUrl||'',enabled:!!d.qris?.enabled});setItems(Array.isArray(d.ewallets)?d.ewallets:[]);setMsg('Pengaturan '+(section==='qris'?'QRIS':'E-Wallet')+' berhasil disimpan.');}catch(e:any){setErr(e.message);}finally{setSaving(false);}}
  if(loading)return <div className="panel"><div className="center">Memuat pengaturan {section==='qris'?'QRIS':'E-Wallet'}…</div></div>;
  return <div className="panel" style={{display:'grid',gap:14}}>
@@ -33,10 +35,11 @@ export default function DepositPaymentSettings({section}:Props){
      <label>Nomor tujuan<input value={x.accountNumber} inputMode="numeric" onChange={e=>setItems(a=>a.map((v,n)=>n===i?{...v,accountNumber:e.target.value}:v))}/></label>
      <label>Nama pemilik<input value={x.accountName} onChange={e=>setItems(a=>a.map((v,n)=>n===i?{...v,accountName:e.target.value}:v))}/></label>
     </div>
-    <div className="heading-actions" style={{justifyContent:'space-between'}}><label style={{display:'flex',alignItems:'center',gap:8}}><input type="checkbox" checked={x.enabled} onChange={e=>setItems(a=>a.map((v,n)=>n===i?{...v,enabled:e.target.checked}:v))}/> Tampilkan di aplikasi member</label><button className="mini-action reject" onClick={()=>setItems(a=>a.filter((_,n)=>n!==i))}>Hapus</button></div>
+    <div className="heading-actions" style={{justifyContent:'space-between'}}><label style={{display:'flex',alignItems:'center',gap:8}}><input type="checkbox" checked={x.enabled} onChange={e=>setItems(a=>a.map((v,n)=>n===i?{...v,enabled:e.target.checked}:v))}/> Tampilkan di aplikasi member</label><button className="mini-action reject" disabled={saving} onClick={()=>setDeleteTarget(x)}>Hapus</button></div>
    </div>)}
   </div>}
   {err&&<div className="alert error">{err}</div>}{msg&&<div className="alert success">{msg}</div>}
   <div className="heading-actions" style={{justifyContent:'flex-end'}}><button className="primary" disabled={saving} onClick={save}>{saving?'Menyimpan…':'Simpan pengaturan '+(section==='qris'?'QRIS':'E-Wallet')}</button></div>
+  <ConfirmDialog open={!!deleteTarget} title="Hapus E-Wallet permanen?" message={deleteTarget?`Metode ${deleteTarget.name||'E-Wallet ini'} akan dihapus dari pengaturan dan tidak lagi ditampilkan kepada member. Penghapusan tidak dapat dibatalkan.`:''} confirmLabel="Hapus permanen" danger busy={saving} onCancel={()=>setDeleteTarget(null)} onConfirm={()=>{void removeEwallet();}} />
  </div>;
 }
