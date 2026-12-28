@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react'; import type {FormEvent} from 'react';
 import DigiflazzOperations from './DigiflazzOperations';
 import DigiflazzDepositPage from './DigiflazzDepositPage';
+import DepositPaymentSettings from './DepositPaymentSettings';
 import {Activity,ArrowDownToLine,ArrowUpRight,BarChart3,Boxes,CheckCircle2,CircleDollarSign,ClipboardList,Command, CreditCard, Gauge, Headphones, LayoutDashboard, LogOut, Menu, Package, Plus, RefreshCw, Search, Settings, ShieldCheck, Users, Wallet, X} from 'lucide-react';
 const API=import.meta.env.VITE_API_BASE_URL||'https://ncpulsa-api.ncpulsa.workers.dev';
 type User={id:string,username:string,display_name:string,role:string};
