@@ -11,6 +11,7 @@ import { generateGeminiContent } from './gemini-support';
 import { uploadPrivateDriveFile, deletePrivateDriveFile } from './google-drive';
 import { sendMail } from './email';
 import { sendWhatsAppOtp } from './whatsapp-otp';
+import { cleanupTerminalDeposits } from './history-cleanup';
 
 async function productionGate(db: D1Database): Promise<boolean> {
   try {
