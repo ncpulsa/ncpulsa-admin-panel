@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { audit, decryptSecret, encryptSecret } from './security';
 import type { Env } from './types';
+import { readDigiflazzCatalogSnapshot } from './catalog-snapshot';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const PROVIDER = 'digiflazz-catalog';
@@ -103,16 +104,9 @@ router.post('/sync', async c => {
   const cached = await c.env.DB.prepare(
     'SELECT catalog_json,checked_at FROM provider_catalog_snapshots WHERE id=1'
   ).first<any>();
-  const checkedAt = Date.parse(String(cached?.checked_at || ''));
-  if (!cached?.catalog_json || !Number.isFinite(checkedAt) || Date.now() - checkedAt > 10 * 60 * 1000 || checkedAt > Date.now() + 60_000) {
+  const cachedRows = readDigiflazzCatalogSnapshot(cached?.catalog_json, cached?.checked_at);
+  if (!cachedRows) {
     return c.json({ error: 'Data katalog otomatis belum tersedia atau sudah kedaluwarsa. Tunggu pembaruan katalog terjadwal berikutnya, lalu coba lagi.' }, 503);
-  }
-  let cachedRows: any[];
-  try {
-    cachedRows = JSON.parse(String(cached.catalog_json));
-    if (!Array.isArray(cachedRows) || cachedRows.length === 0) throw new Error('empty');
-  } catch {
-    return c.json({ error: 'Cache katalog tidak valid. Menunggu pengambilan ulang otomatis.' }, 503);
   }
 
   const syncId = crypto.randomUUID(), started = new Date().toISOString(), startedMs = Date.now();
