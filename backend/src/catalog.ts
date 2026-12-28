@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { audit, decryptSecret, encryptSecret } from './security';
 import type { Env } from './types';
-import { requestDigiflazzPriceList } from './digiflazz-service';
+import { readDigiflazzCatalogSnapshot } from './catalog-snapshot';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const PROVIDER = 'digiflazz-catalog';
@@ -68,10 +68,6 @@ router.post('/credentials', async c => {
   return c.json({ ok: true, username, configured: true, mode: MODE });
 });
 
-async function fetchPriceList(username: string, apiKey: string, cmd: 'prepaid' | 'pasca', env: Env) {
-  return requestDigiflazzPriceList({ username, apiKey }, cmd, env);
-}
-
 function safeName(value: unknown, max = 120) {
   const s = String(value ?? '').trim();
   return s.length > 0 && s.length <= max ? s : '';
@@ -102,42 +98,22 @@ router.post('/sync', async c => {
   const cfg = await readCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!cfg.configured || !cfg.apiKey) return c.json({ error: 'Username dan API Key katalog Production belum disimpan.' }, 400);
 
-  const previous = await c.env.DB.prepare("SELECT created_at FROM sync_logs WHERE provider=? AND mode=? ORDER BY created_at DESC LIMIT 1")
-    .bind(PROVIDER, MODE).first<any>();
-  if (previous && Date.now() - Date.parse(String(previous.created_at)) < 5 * 60 * 1000) {
-    const retryAt = new Date(Date.parse(String(previous.created_at)) + 5 * 60 * 1000).toISOString();
-    return c.json({ error: 'Batas API daftar harga: sinkronisasi seluruh katalog maksimal sekali setiap 5 menit.', retry_at: retryAt }, 429);
-  }
-
-  const latestHealthRun = await c.env.DB.prepare(
-    'SELECT started_at FROM provider_product_health_runs ORDER BY bucket DESC LIMIT 1'
+  // Manual catalog imports reuse the latest scheduled provider response. This
+  // avoids colliding with the five-minute Buyer API throttle and never issues
+  // duplicate price-list requests from the admin button.
+  const cached = await c.env.DB.prepare(
+    'SELECT catalog_json,checked_at FROM provider_catalog_snapshots WHERE id=1'
   ).first<any>();
-  if (latestHealthRun?.started_at && Date.now() - Date.parse(String(latestHealthRun.started_at)) < 5 * 60 * 1000) {
-    const retryAt = new Date(Date.parse(String(latestHealthRun.started_at)) + 5 * 60 * 1000).toISOString();
-    return c.json({ error: 'Pemeriksaan status produk otomatis baru saja berjalan. Tunggu hingga jendela API lima menit berikutnya.', retry_at: retryAt }, 429);
-  }
-
-  const bucket = Math.floor(Date.now() / 300000);
-  const lockTime = new Date().toISOString();
-  const priceListLock = await c.env.DB.prepare(
-    "INSERT OR IGNORE INTO provider_price_list_locks(bucket,source,started_at) VALUES(?,'manual_sync',?)"
-  ).bind(bucket, lockTime).run();
-  if (Number(priceListLock.meta?.changes || 0) !== 1) {
-    return c.json({ error: 'Pemeriksaan daftar harga sudah berjalan pada jendela lima menit ini.', retry_at: new Date((bucket + 1) * 300000).toISOString() }, 429);
+  const cachedRows = readDigiflazzCatalogSnapshot(cached?.catalog_json, cached?.checked_at);
+  if (!cachedRows) {
+    return c.json({ error: 'Data katalog otomatis belum tersedia atau sudah kedaluwarsa. Tunggu pembaruan katalog terjadwal berikutnya, lalu coba lagi.' }, 503);
   }
 
   const syncId = crypto.randomUUID(), started = new Date().toISOString(), startedMs = Date.now();
   await c.env.DB.prepare('INSERT INTO sync_logs(id,provider,mode,status,started_at,created_at) VALUES(?,?,?,?,?,?)')
     .bind(syncId, PROVIDER, MODE, 'running', started, started).run();
   try {
-    const [prepaid, postpaid] = await Promise.all([
-      fetchPriceList(cfg.username, cfg.apiKey, 'prepaid', c.env),
-      fetchPriceList(cfg.username, cfg.apiKey, 'pasca', c.env)
-    ]);
-    const rows = [
-      ...prepaid.map(p => ({ ...p, _type: 'prepaid' })),
-      ...postpaid.map(p => ({ ...p, _type: 'postpaid' }))
-    ];
+    const rows = cachedRows;
     if (!rows.length) throw new Error('API mengembalikan katalog kosong; database tidak diubah.');
     const unique = new Map<string, any>();
     for (const p of rows) {

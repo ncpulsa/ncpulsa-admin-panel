@@ -190,6 +190,17 @@ export async function refreshDigiflazzProductHealth(env: Env): Promise<void> {
       throw new Error('Katalog Digiflazz kosong atau tidak memiliki harga SKU valid; snapshot lama dipertahankan.');
 
     const checkedAt = new Date().toISOString();
+    // Keep a compact copy of the complete price-list response so manual catalog
+    // imports can use the latest scheduled fetch without making a second Buyer API call.
+    const catalogRows = priceRows.map(({ row, productType }) => ({
+      ...Object.fromEntries(['buyer_sku_code','product_name','category','brand','price','admin','desc','buyer_product_status','seller_product_status']
+        .filter(key => row?.[key] !== undefined)
+        .map(key => [key, row[key]])),
+      _type: productType
+    }));
+    await env.DB.prepare(
+      'INSERT INTO provider_catalog_snapshots(id,catalog_json,checked_at) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET catalog_json=excluded.catalog_json,checked_at=excluded.checked_at'
+    ).bind(JSON.stringify(catalogRows), checkedAt).run();
     await env.DB.prepare("INSERT INTO provider_price_snapshots(id,prices_json,checked_at) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET prices_json=excluded.prices_json,checked_at=excluded.checked_at")
       .bind(JSON.stringify(prices), checkedAt).run();
 
