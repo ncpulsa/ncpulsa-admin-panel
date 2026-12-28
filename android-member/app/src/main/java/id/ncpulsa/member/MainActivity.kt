@@ -4699,6 +4699,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     OutlinedButton(
                         onClick = {
                             activeDeposit = pendingDeposit
+                            selectedPaymentMethod = pendingDeposit.optString("method")
                             cancelError = ""
                             showDepositDialog = true
                         },
@@ -4729,7 +4730,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                 error = "Koneksi internet terputus. Permintaan deposit belum dikirim."
                                 return@launch
                             }
-                            val response = NcPulsaApi.createDeposit(amount, token)
+                            val response = NcPulsaApi.createDeposit(amount, selectedPaymentMethod, token)
                             activeDeposit = response
                             showDepositDialog = true
                             cancelError = ""
