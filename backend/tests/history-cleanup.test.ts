@@ -56,7 +56,7 @@ describe('member authentication OTP challenge cleanup', () => {
 
 
 describe('terminal deposit cleanup', () => {
-  it('deletes only cancelled and expired deposits, removes proof files first, and keeps other statuses', async () => {
+  it('deletes only cancelled, expired, and rejected deposits, removes proof files first, and keeps other statuses', async () => {
     const deletedObjects: string[] = [];
     const statements: Array<{ sql: string; values: unknown[] }> = [];
     const DB = {
@@ -64,7 +64,8 @@ describe('terminal deposit cleanup', () => {
         return {
           bind(...values: unknown[]) { return { sql, values, async all() { return { results: [
             { id: 'cancelled-1', proof_key: 'proof/cancelled.jpg' },
-            { id: 'expired-1', proof_key: null }
+            { id: 'expired-1', proof_key: null },
+            { id: 'rejected-1', proof_key: null }
           ] }; }, async run() { statements.push({ sql, values }); return { meta: { changes: 2 } }; } }; }
         };
       }
@@ -73,9 +74,9 @@ describe('terminal deposit cleanup', () => {
     await cleanupTerminalDeposits({ DB, FILES } as unknown as Env);
     expect(deletedObjects).toEqual(['proof/cancelled.jpg']);
     expect(statements).toHaveLength(1);
-    expect(statements[0].sql).toContain("status IN ('cancelled', 'expired')");
-    expect(statements[0].values).toEqual(['cancelled-1', 'expired-1']);
-    expect(statements[0].sql).not.toMatch(/wallet_ledger|wallets|approved|rejected/i);
+    expect(statements[0].sql).toContain("status IN ('cancelled', 'expired', 'rejected')");
+    expect(statements[0].values).toEqual(['cancelled-1', 'expired-1', 'rejected-1']);
+    expect(statements[0].sql).not.toMatch(/wallet_ledger|wallets|approved/i);
   });
 
   it('retains a deposit row when its proof object cannot be deleted', async () => {
