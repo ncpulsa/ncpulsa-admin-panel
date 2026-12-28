@@ -4539,7 +4539,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Surface(color = Color(0xFFE8F7F9), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                listOf("PESAN TIKET", "RIWAYAT").forEachIndexed { index, label ->
+                listOf("ISI SALDO", "RIWAYAT").forEachIndexed { index, label ->
                     val selected = if (index == 0) !showHistory else showHistory
                     Surface(
                         onClick = { showHistory = index == 1 },
