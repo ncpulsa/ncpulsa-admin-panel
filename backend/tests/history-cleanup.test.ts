@@ -80,10 +80,10 @@ describe('terminal deposit cleanup', () => {
 
   it('retains a deposit row when its proof object cannot be deleted', async () => {
     let deleteRowsCalled = false;
-    const DB = { prepare(sql: string) { return { bind(...values: unknown[]) { return {
+    const DB = { prepare(sql: string) { return {
       async all() { return { results: [{ id: 'expired-with-proof', proof_key: 'proof/missing.jpg' }] }; },
-      async run() { deleteRowsCalled = true; return { meta: { changes: 0 } }; }
-    }; } }; } };
+      bind(...values: unknown[]) { return { async run() { deleteRowsCalled = true; return { meta: { changes: 0 } }; } }; }
+    }; } };
     const FILES = { async delete() { throw new Error('storage unavailable'); } };
     await cleanupTerminalDeposits({ DB, FILES } as unknown as Env);
     expect(deleteRowsCalled).toBe(false);
