@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { extractDigiflazzPostpaidCustomerName, parseDigiflazzBalance, parseDigiflazzInquiry, parseDigiflazzPayment, parseDigiflazzPrepaid, verifyDigiflazzWebhook } from '../src/digiflazz-service';
+import { extractDigiflazzPostpaidCustomerName, parseDigiflazzBalance, parseDigiflazzDepositTicket, parseDigiflazzInquiry, parseDigiflazzPayment, parseDigiflazzPrepaid, verifyDigiflazzWebhook } from '../src/digiflazz-service';
 import { jakartaDayExpiry } from '../src/transaction-settlement';
 import { MAX_WEBHOOK_BODY_BYTES, readWebhookBody } from '../src/digiflazz';
 
@@ -25,6 +25,21 @@ describe('Digiflazz Buyer API balance response parser', () => {
     expect(parseDigiflazzBalance(200, JSON.stringify({data:{deposit:'unknown'}})).balance).toBeNull();
     expect(parseDigiflazzBalance(200, JSON.stringify({data:{message:'API key salah'}})))
       .toMatchObject({balance:null,message:'API key salah'});
+  });
+});
+
+describe('Digiflazz Buyer deposit ticket response parser', () => {
+  it('accepts a confirmed deposit ticket response', () => {
+    expect(parseDigiflazzDepositTicket(200, JSON.stringify({data:{
+      rc:'00',message:'Tiket deposit dibuat',payment_method:'Flip',account_no:'123456',amount:200123
+    }}))).toMatchObject({ok:true,rc:'00',data:{account_no:'123456',amount:200123}});
+  });
+
+  it('does not accept missing data, non-success RC, or HTTP errors', () => {
+    expect(parseDigiflazzDepositTicket(200, JSON.stringify({data:{rc:'01',message:'Pending'}})).ok).toBe(false);
+    expect(parseDigiflazzDepositTicket(200, JSON.stringify({data:{rc:'00'}})).ok).toBe(true);
+    expect(parseDigiflazzDepositTicket(502, JSON.stringify({data:{rc:'00'}})).ok).toBe(false);
+    expect(parseDigiflazzDepositTicket(200, 'not-json').ok).toBe(false);
   });
 });
 
