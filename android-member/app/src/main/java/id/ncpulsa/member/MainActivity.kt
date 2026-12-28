@@ -4563,22 +4563,13 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                             }
                         }
                         HorizontalDivider(color = Page)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("Nominal deposit", color = Color.Gray, fontSize = 11.sp)
-                                Text(rupiah(item.optLong("base_amount")), color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            }
-                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("Total pembayaran", color = Color.Gray, fontSize = 11.sp)
-                                Text(rupiah(item.optLong("transfer_amount")), color = Blue, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                            }
-                        }
-                        if (code.isNotBlank()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("Jumlah pembayaran", color = Color.Gray, fontSize = 11.sp)
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Kode unik: $code", color = Color(0xFF64748B), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                Text(rupiah(item.optLong("transfer_amount")), color = Blue, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
                                 TextButton(onClick = { clipboard.setText(AnnotatedString(item.optLong("transfer_amount").toString())) }) {
                                     Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(4.dp)); Text("Salin nominal")
+                                    Spacer(Modifier.width(4.dp)); Text("Salin")
                                 }
                             }
                         }
@@ -4813,7 +4804,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
         if (activeDeposit != null && showDepositDialog) {
             val deposit = activeDeposit!!
             val transferAmount = deposit.optLong("transfer_amount")
-            val baseAmount = deposit.optLong("base_amount")
             val status = deposit.optString("status", "pending").lowercase()
             NcAlertDialog(
                 onDismissRequest = { if (!cancellingDeposit) showDepositDialog = false },
@@ -4843,28 +4833,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                 Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(3.dp))
                                 Text("Salin")
-                            }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Nominal deposit: " + rupiah(baseAmount), color = Color.Gray, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { clipboard.setText(AnnotatedString(baseAmount.toString())) }) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text("Salin", fontSize = 11.sp)
-                            }
-                        }
-                        val transactionId = deposit.optString("id")
-                        if (transactionId.isNotBlank()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("ID TRANSAKSI", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text(transactionId, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                                TextButton(onClick = { clipboard.setText(AnnotatedString(transactionId)) }) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
-                                    Spacer(Modifier.width(3.dp))
-                                    Text("Salin", fontSize = 11.sp)
-                                }
                             }
                         }
                         Text(
