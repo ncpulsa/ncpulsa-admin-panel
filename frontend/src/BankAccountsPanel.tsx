@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, CSSProperties } from 'react';
 import ConfirmDialog from './ConfirmDialog';
+import DepositPaymentSettings from './DepositPaymentSettings';
 import { Landmark, Plus, Save, ToggleLeft, ToggleRight } from 'lucide-react';
 
 type BankAccount = { id:string; bank_name:string; account_number:string; account_name:string; is_active:number };
@@ -29,6 +30,7 @@ export default function BankAccountsPanel({request}:Props) {
   const field:CSSProperties={display:'block',width:'100%',padding:'12px',marginTop:6,border:'1px solid #dbe4f0',borderRadius:10,background:'#fff',color:'#172b4d',boxSizing:'border-box'};
   const label:React.CSSProperties={display:'block',fontSize:13,fontWeight:600,color:'#334155',marginBottom:12};
   return <div style={{display:'grid',gap:18}}>
+    <DepositPaymentSettings />
     <div className="heading-actions" style={{justifyContent:'flex-end'}}><button className="primary" onClick={()=>{reset();setFormOpen(true);}}><Plus size={16}/> Tambah rekening</button></div>
     {formOpen&&<div className="confirm-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)reset();}}><section className="panel" role="dialog" aria-modal="true" aria-label={editing?'Ubah rekening bank':'Tambah rekening bank'} style={{width:'min(540px,calc(100vw - 28px))',maxHeight:'88dvh',overflowY:'auto',margin:0,background:'#fff'}}> 
       <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:8}}><Landmark size={22}/><h3 style={{margin:0}}>{editing?'Ubah rekening bank':'Tambah rekening bank'}</h3><button type="button" className="mini-action" onClick={reset} disabled={busy}>Tutup</button></div>
