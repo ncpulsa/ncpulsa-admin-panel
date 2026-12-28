@@ -1521,6 +1521,30 @@ routes.post('/deposits', async c => {
     return c.json({ error: 'Nominal deposit minimal Rp1.000 dan maksimal Rp100.000.000.' }, 400);
   }
 
+  const paymentMethod = String(body.payment_method || '').trim();
+  if (!paymentMethod) return c.json({ error: 'Pilih metode pembayaran terlebih dahulu.' }, 400);
+  let paymentMethodValid = false;
+  const settingsRow = await c.env.DB.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?')
+    .bind('member_deposit', 'payment_methods').first<{ config_json: string | null }>();
+  let paymentConfig: any = {};
+  try { paymentConfig = JSON.parse(String(settingsRow?.config_json || '{}')); } catch { paymentConfig = {}; }
+  if (paymentMethod === 'qris') {
+    paymentMethodValid = paymentConfig.qris?.enabled === true && typeof paymentConfig.qris?.imageUrl === 'string' && paymentConfig.qris.imageUrl.startsWith('https://');
+  } else if (paymentMethod.startsWith('ewallet:')) {
+    const accountNumber = paymentMethod.slice('ewallet:'.length);
+    paymentMethodValid = Array.isArray(paymentConfig.ewallets) && paymentConfig.ewallets.some((item: any) =>
+      item && item.enabled === true && String(item.accountNumber || '').trim() === accountNumber &&
+      String(item.name || '').trim() && String(item.accountName || '').trim()
+    );
+  } else if (paymentMethod.startsWith('bank:')) {
+    const accountNumber = paymentMethod.slice('bank:'.length);
+    if (accountNumber) {
+      const bank = await c.env.DB.prepare('SELECT id FROM bank_accounts WHERE is_active=1 AND account_number=?').bind(accountNumber).first();
+      paymentMethodValid = Boolean(bank);
+    }
+  }
+  if (!paymentMethodValid) return c.json({ error: 'Metode pembayaran tidak tersedia atau sudah dinonaktifkan.' }, 400);
+
   const now = new Date();
   const createdAt = now.toISOString();
   const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
@@ -1535,8 +1559,8 @@ routes.post('/deposits', async c => {
     const referenceCode = `DEP-${now.getTime()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
     const transferAmount = baseAmount + Number(code);
     const result = await c.env.DB.prepare(
-      'INSERT INTO deposits(id,user_id,amount,method,reference_code,status,created_at,updated_at,base_amount,unique_code,expires_at) SELECT ?,?,?,\'bank_transfer\',?,\'pending\',?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM deposits WHERE unique_code=? AND status=\'pending\' AND expires_at>?) AND NOT EXISTS(SELECT 1 FROM deposits WHERE user_id=? AND status=\'pending\' AND julianday(COALESCE(expires_at,datetime(created_at,\'+24 hours\'))) > julianday(?))'
-    ).bind(id, member.id, transferAmount, referenceCode, createdAt, createdAt, baseAmount, code, expiresAt, code, createdAt, member.id, createdAt).run();
+      'INSERT INTO deposits(id,user_id,amount,method,reference_code,status,created_at,updated_at,base_amount,unique_code,expires_at) SELECT ?,?,?,?,?,\'pending\',?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM deposits WHERE unique_code=? AND status=\'pending\' AND expires_at>?) AND NOT EXISTS(SELECT 1 FROM deposits WHERE user_id=? AND status=\'pending\' AND julianday(COALESCE(expires_at,datetime(created_at,\'+24 hours\'))) > julianday(?))'
+    ).bind(id, member.id, transferAmount, paymentMethod, referenceCode, createdAt, createdAt, baseAmount, code, expiresAt, code, createdAt, member.id, createdAt).run();
 
     if (result.meta.changes === 1) {
       try {
@@ -1551,6 +1575,7 @@ routes.post('/deposits', async c => {
         id,
         reference_code: referenceCode,
         base_amount: baseAmount,
+        method: paymentMethod,
         unique_code: code,
         transfer_amount: transferAmount,
         status: 'pending',
@@ -1579,7 +1604,7 @@ routes.get('/deposits', async c => {
   await c.env.DB.prepare("UPDATE deposits SET status='expired',updated_at=?,admin_note=CASE WHEN admin_note IS NULL OR admin_note='' THEN 'Kode deposit kedaluwarsa otomatis setelah 24 jam.' ELSE admin_note || ' | Kode deposit kedaluwarsa otomatis setelah 24 jam.' END WHERE user_id=? AND status='pending' AND julianday(COALESCE(expires_at,datetime(created_at,'+24 hours')))<=julianday(?)")
     .bind(now, member.id, now).run();
   const rows = await c.env.DB.prepare(
-    'SELECT id,reference_code,base_amount,unique_code,amount transfer_amount,status,admin_note,created_at,updated_at,expires_at FROM deposits WHERE user_id=? ORDER BY created_at DESC LIMIT 50'
+    'SELECT id,reference_code,base_amount,unique_code,amount transfer_amount,method,status,admin_note,created_at,updated_at,expires_at FROM deposits WHERE user_id=? ORDER BY created_at DESC LIMIT 50'
   ).bind(member.id).all();
   return c.json({ items: rows.results });
 });
