@@ -1606,6 +1606,7 @@ routes.get('/deposits', async c => {
   const rows = await c.env.DB.prepare(
     'SELECT id,reference_code,base_amount,unique_code,amount transfer_amount,method,status,admin_note,created_at,updated_at,expires_at FROM deposits WHERE user_id=? ORDER BY created_at DESC LIMIT 50'
   ).bind(member.id).all();
+  await cleanupTerminalDeposits(c.env);
   return c.json({ items: rows.results });
 });
 
@@ -1627,6 +1628,7 @@ routes.post('/deposits/:id/cancel', async c => {
     return c.json({ error: 'Deposit tidak dapat dibatalkan karena statusnya sudah ' + existing.status + '.' }, 409);
   }
 
+  await cleanupTerminalDeposits(c.env);
   return c.json({ ok: true, id, status: 'cancelled' });
 });
 
