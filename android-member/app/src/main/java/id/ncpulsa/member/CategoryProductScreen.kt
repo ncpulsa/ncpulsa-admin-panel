@@ -416,17 +416,15 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         value = computedVisibleProducts
     }
     val visibleProducts = visibleProductsState.orEmpty()
-    var selectedPromoFilter by remember(args.category, args.brandFilter, detectedOperator?.name, selectedProductGroup, args.destinationConfirmed) { androidx.compose.runtime.mutableStateOf("ALL") }
+    var selectedPromoFilter by remember(args.category, args.brandFilter, detectedOperator?.name, selectedProductGroup, args.destinationConfirmed) { androidx.compose.runtime.mutableStateOf("UNSELECTED") }
     var showProductFilterSheet by remember(args.category, args.brandFilter, detectedOperator?.name, selectedProductGroup, args.destinationConfirmed) { androidx.compose.runtime.mutableStateOf(false) }
     val promoAvailable = visibleProducts.any { it.optInt("is_promo", 0) == 1 }
-    androidx.compose.runtime.LaunchedEffect(promoAvailable) {
-        if (!promoAvailable) { selectedPromoFilter = "ALL"; showProductFilterSheet = false }
-    }
-    val filteredVisibleProducts = remember(visibleProducts, selectedPromoFilter) {
-        when (selectedPromoFilter) {
-            "GENERAL" -> visibleProducts.filter { it.optInt("is_promo", 0) != 1 }
-            "PROMO" -> visibleProducts.filter { it.optInt("is_promo", 0) == 1 }
-            else -> visibleProducts
+    val filteredVisibleProducts = remember(visibleProducts, selectedPromoFilter, promoAvailable) {
+        when {
+            !promoAvailable -> visibleProducts
+            selectedPromoFilter == "GENERAL" -> visibleProducts.filter { it.optInt("is_promo", 0) != 1 }
+            selectedPromoFilter == "PROMO" -> visibleProducts.filter { it.optInt("is_promo", 0) == 1 }
+            else -> emptyList()
         }
     }
 
@@ -517,6 +515,10 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     )
                     if (promoAvailable) ProductPromoFilterButton { showProductFilterSheet = true }
                     when {
+                        promoAvailable && selectedPromoFilter == "UNSELECTED" -> EmptyHistory(
+                            "Pilih jenis produk",
+                            "Pilih PRODUK UMUM atau PRODUK PROMO untuk melihat daftar produk."
+                        )
                         args.productsLoading || categoryPreparing -> Row(
                             Modifier.fillMaxWidth().padding(vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -621,7 +623,12 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             // The Pulsa product catalog is a dedicated page component. It only
             // receives prepared catalog data and selection callbacks; payment
             // remains in the existing confirmation flow after an explicit tap.
-            PulsaProductPage(
+            if (promoAvailable && selectedPromoFilter == "UNSELECTED") {
+                EmptyHistory(
+                    "Pilih jenis produk",
+                    "Pilih PRODUK UMUM atau PRODUK PROMO untuk melihat daftar produk."
+                )
+            } else PulsaProductPage(
                 destination = args.destination,
                 operatorName = detectedOperator?.name,
                 productGroups = productGroups,
@@ -863,6 +870,10 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     args.productsError,
                     color = Color(0xFFB42318),
                     fontSize = 12.sp
+                )
+                promoAvailable && selectedPromoFilter == "UNSELECTED" -> EmptyHistory(
+                    "Pilih jenis produk",
+                    "Pilih PRODUK UMUM atau PRODUK PROMO untuk melihat daftar produk."
                 )
                 visibleProducts.isEmpty() -> EmptyHistory(
                     "Produk belum tersedia",
