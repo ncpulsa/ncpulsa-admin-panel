@@ -252,7 +252,17 @@ for(const resource of resources){
     c.env.DB.prepare(`SELECT d.id,d.user_id,COALESCE(NULLIF(u.name,''),u.username) username,d.amount,d.method,d.status,d.expires_at,d.created_at,d.updated_at,d.admin_note,CASE WHEN d.proof_key IS NOT NULL AND d.proof_key<>'' THEN 1 ELSE 0 END has_proof FROM deposits d JOIN users u ON u.id=d.user_id ${where} ORDER BY CASE d.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 WHEN 'rejected' THEN 2 ELSE 3 END,d.created_at DESC LIMIT ? OFFSET ?`).bind(...args).all<any>(),
     c.env.DB.prepare("SELECT COUNT(*) total,COALESCE(SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END),0) pending,COALESCE(SUM(CASE WHEN status='approved' THEN 1 ELSE 0 END),0) approved,COALESCE(SUM(CASE WHEN status='rejected' THEN 1 ELSE 0 END),0) rejected,COALESCE(SUM(CASE WHEN status='cancelled' THEN 1 ELSE 0 END),0) cancelled,COALESCE(SUM(CASE WHEN status='expired' THEN 1 ELSE 0 END),0) expired FROM deposits").first<any>()
    ]);
-   return c.json({items:rows.results||[],summary:{total:Number(summary?.total||0),pending:Number(summary?.pending||0),approved:Number(summary?.approved||0),rejected:Number(summary?.rejected||0),cancelled:Number(summary?.cancelled||0),expired:Number(summary?.expired||0)},status,limit:depositLimit,offset:depositOffset});
+   const settingsRow=await c.env.DB.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?').bind('member_deposit','payment_methods').first<any>();
+   let paymentConfig:any={};try{paymentConfig=JSON.parse(String(settingsRow?.config_json||'{}'));}catch{paymentConfig={};}
+   const bankRows=await c.env.DB.prepare('SELECT bank_name,account_number FROM bank_accounts').all<any>();
+   const items=(rows.results||[]).map((row:any)=>{
+    const method=String(row.method||'');let methodLabel='Metode tidak diketahui';
+    if(method==='qris')methodLabel=String(paymentConfig.qris?.name||'QRIS').trim()||'QRIS';
+    else if(method.startsWith('ewallet:')){const accountNumber=method.slice('ewallet:'.length);const wallet=Array.isArray(paymentConfig.ewallets)?paymentConfig.ewallets.find((item:any)=>String(item?.accountNumber||'').trim()===accountNumber):null;methodLabel=String(wallet?.name||'E-Wallet').trim()||'E-Wallet';}
+    else if(method.startsWith('bank:')){const accountNumber=method.slice('bank:'.length);const bank=(bankRows.results||[]).find((item:any)=>String(item.account_number||'').trim()===accountNumber);methodLabel=bank?.bank_name?`Transfer Bank · ${bank.bank_name}`:'Transfer Bank';}
+    return {...row,method_label:methodLabel};
+   });
+   return c.json({items,summary:{total:Number(summary?.total||0),pending:Number(summary?.pending||0),approved:Number(summary?.approved||0),rejected:Number(summary?.rejected||0),cancelled:Number(summary?.cancelled||0),expired:Number(summary?.expired||0)},status,limit:depositLimit,offset:depositOffset});
   }
   const select=resource==='users'?'u.id,u.username,u.email,u.phone,u.name,u.level,u.status,u.is_demo,u.upline_id,u.created_at,u.updated_at,COALESCE(w.balance,0) balance,CASE WHEN mps.pin_hash IS NOT NULL AND mps.pin_hash<>\'\' THEN 1 ELSE 0 END transaction_pin_configured,COALESCE(mps.pin_enabled,0) transaction_pin_enabled,COALESCE(mps.failed_attempts,0) transaction_pin_failed_attempts,mps.locked_until transaction_pin_locked_until':resource==='deposits'?'d.*,u.username':'*';
   const source=resource==='users'?'users u LEFT JOIN wallets w ON w.user_id=u.id LEFT JOIN member_transaction_security mps ON mps.user_id=u.id':resource==='deposits'?'deposits d LEFT JOIN users u ON u.id=d.user_id':resource;
