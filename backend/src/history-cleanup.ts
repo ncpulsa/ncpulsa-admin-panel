@@ -50,7 +50,7 @@ export async function cleanupExpiredMemberAuthOtpChallenges(env: Env): Promise<v
  * Permanently removes cancelled, expired, and rejected deposits. Proof objects are deleted first;
  * if object storage is unavailable or deletion fails, the database row is retained
  * so cleanup can safely retry without leaving an orphaned proof file.
- * Approved and rejected deposits are never selected. Wallet balances and ledger rows
+ * Approved deposits are never selected. Wallet balances and ledger rows
  * are not modified. Each run is bounded to 500 deposits.
  */
 export async function cleanupTerminalDeposits(env: Env): Promise<void> {
