@@ -4714,7 +4714,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                             activeDeposit = response
                             showDepositDialog = true
                             cancelError = ""
-                            notice = "Permintaan deposit berhasil dibuat. Silakan transfer sesuai detail rekening di bawah ini."
+                            notice = "Permintaan deposit berhasil dibuat. Silakan gunakan salah satu metode pembayaran di bawah ini."
                             amountText = ""
                             refresh++
                         } catch (e: Exception) {
@@ -4813,7 +4813,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                         if (deposit.optString("expires_at").isNotBlank()) {
                             Text("Batas pembayaran: " + deposit.optString("expires_at"), color = Color(0xFF9A6700), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
-                        Text("Saldo masuk setelah pembayaran diterima dan diverifikasi admin. Jangan transfer ke rekening selain yang tertera.", color = Color.Gray, fontSize = 10.sp)
+                        Text("Saldo masuk setelah pembayaran diterima dan diverifikasi admin. Gunakan hanya metode pembayaran resmi yang ditampilkan di atas.", color = Color.Gray, fontSize = 10.sp)
                         if (cancelError.isNotBlank()) Text(cancelError, color = Color(0xFFB42318), fontSize = 11.sp)
                     }
                 },
