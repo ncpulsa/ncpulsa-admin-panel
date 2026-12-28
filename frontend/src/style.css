@@ -1628,3 +1628,162 @@ button:not(.nav-item):not(.dock-item):not(.icon-btn):not(.profile-trigger):not(.
   color:#fff!important;
   box-shadow:inset 3px 0 #b8f2f5!important;
 }
+
+
+/* Unified professional form controls — scoped to form elements, preserving layout and behavior. */
+:root{
+  --form-control-height:44px;
+  --form-control-radius:10px;
+  --form-control-border:#d5e0ec;
+  --form-control-border-hover:#9bb6ca;
+  --form-control-focus:#17a2b8;
+  --form-control-text:#183247;
+  --form-control-muted:#718497;
+  --form-control-bg:#fff;
+  --form-control-soft:#f7fafc;
+  --form-control-invalid:#dc5965;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+select,
+textarea{
+  box-sizing:border-box!important;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  min-height:var(--form-control-height);
+  padding:10px 13px;
+  border:1px solid var(--form-control-border);
+  border-radius:var(--form-control-radius);
+  background:var(--form-control-bg);
+  color:var(--form-control-text);
+  font:500 13px/1.45 'DM Sans',system-ui,sans-serif;
+  letter-spacing:0;
+  box-shadow:0 1px 2px rgba(20,45,70,.035);
+  transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease;
+}
+textarea{
+  min-height:104px;
+  height:auto;
+  resize:vertical;
+  line-height:1.55;
+}
+input::placeholder,textarea::placeholder{
+  color:#93a2b2;
+  opacity:1;
+  font-weight:400;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):hover,
+select:hover,textarea:hover{
+  border-color:var(--form-control-border-hover);
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):focus,
+select:focus,textarea:focus{
+  outline:0;
+  border-color:var(--form-control-focus);
+  box-shadow:0 0 0 3px rgba(23,162,184,.14);
+}
+input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:0;
+}
+input:disabled,select:disabled,textarea:disabled{
+  background:#f0f3f6!important;
+  color:#8795a3!important;
+  border-color:#e0e6eb!important;
+  cursor:not-allowed;
+  opacity:1;
+  box-shadow:none;
+}
+input[readonly],textarea[readonly]{
+  background:#f5f8fa!important;
+  color:#536779!important;
+  border-style:dashed;
+}
+input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="true"],
+input.is-invalid,select.is-invalid,textarea.is-invalid{
+  border-color:var(--form-control-invalid)!important;
+  box-shadow:0 0 0 3px rgba(220,89,101,.11)!important;
+}
+input[type="checkbox"],input[type="radio"]{
+  width:17px;
+  height:17px;
+  min-width:17px;
+  min-height:17px;
+  margin:0 7px 0 0;
+  accent-color:#17a2b8;
+  vertical-align:middle;
+  cursor:pointer;
+}
+input[type="file"]{
+  min-height:44px;
+  padding:7px;
+  font-size:12px;
+  background:#f8fbfc;
+}
+input[type="file"]::file-selector-button{
+  min-height:28px;
+  margin-right:10px;
+  padding:5px 11px;
+  border:0;
+  border-radius:7px;
+  background:#e7f4f6;
+  color:#176b7b;
+  font:700 11px 'DM Sans',system-ui,sans-serif;
+  cursor:pointer;
+}
+input[type="date"],input[type="time"],input[type="datetime-local"]{
+  min-height:44px;
+  color-scheme:light;
+}
+select{
+  padding-right:36px;
+  cursor:pointer;
+}
+label{
+  color:#43596c;
+  font-weight:600;
+}
+.form-grid,.product-filters{
+  align-items:start;
+}
+.form-grid label,.panel>label,.login-card label{
+  min-width:0;
+  gap:7px;
+  line-height:1.4;
+}
+.form-grid label input,.form-grid label select,.form-grid label textarea,
+.panel>label input,.panel>label select,.panel>label textarea{
+  margin:0;
+}
+.form-grid label small,.panel>label small,.field-help,.form-help{
+  color:var(--form-control-muted);
+  font-size:11px;
+  font-weight:400;
+  line-height:1.45;
+}
+.heading-actions input,.heading-actions select,.search input,
+.product-filters input,.product-filters select{
+  min-width:0;
+  max-width:100%;
+}
+.search{
+  min-width:0;
+}
+.search input{
+  min-height:40px;
+  padding:9px 12px;
+}
+.login-card input{
+  min-height:46px;
+  padding:11px 13px;
+}
+@media(max-width:640px){
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,textarea{
+    font-size:13px;
+  }
+  .form-grid{gap:10px}
+  .form-grid label,.panel>label{margin:8px 0}
+}
+@media(prefers-reduced-motion:reduce){
+  input,select,textarea{transition:none}
+}
