@@ -47,7 +47,7 @@ export async function cleanupExpiredMemberAuthOtpChallenges(env: Env): Promise<v
 }
 
 /**
- * Permanently removes cancelled and expired deposits. Proof objects are deleted first;
+ * Permanently removes cancelled, expired, and rejected deposits. Proof objects are deleted first;
  * if object storage is unavailable or deletion fails, the database row is retained
  * so cleanup can safely retry without leaving an orphaned proof file.
  * Approved and rejected deposits are never selected. Wallet balances and ledger rows
@@ -55,7 +55,7 @@ export async function cleanupExpiredMemberAuthOtpChallenges(env: Env): Promise<v
  */
 export async function cleanupTerminalDeposits(env: Env): Promise<void> {
   const rows = await env.DB.prepare(`SELECT id, proof_key FROM deposits
-    WHERE status IN ('cancelled', 'expired')
+    WHERE status IN ('cancelled', 'expired', 'rejected')
     ORDER BY datetime(created_at) ASC
     LIMIT 500`).all<{ id: string; proof_key: string | null }>();
   const deletable: string[] = [];
@@ -72,6 +72,6 @@ export async function cleanupTerminalDeposits(env: Env): Promise<void> {
   }
   if (!deletable.length) return;
   const placeholders = deletable.map(() => '?').join(',');
-  await env.DB.prepare(`DELETE FROM deposits WHERE status IN ('cancelled', 'expired') AND id IN (${placeholders})`)
+  await env.DB.prepare(`DELETE FROM deposits WHERE status IN ('cancelled', 'expired', 'rejected') AND id IN (${placeholders})`)
     .bind(...deletable).run();
 }
