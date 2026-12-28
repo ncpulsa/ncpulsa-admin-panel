@@ -134,14 +134,29 @@ internal fun isVoucherCatalogProduct(product: JSONObject): Boolean =
 internal fun voucherProviderName(product: JSONObject): String =
     product.optString("brand").trim().ifBlank { product.optString("category").trim() }
 
-private val knownGameProviders = listOf("Mobile Legends", "Free Fire", "PUBG Mobile", "Call of Duty Mobile", "Valorant", "Roblox", "Genshin Impact", "Honkai Star Rail", "Garena Shell", "Steam Wallet", "Riot Points")
+private val knownGameProviderMatchers = listOf(
+    // Keep the most specific editions before their shared base-game names.
+    "Free Fire MAX" to listOf("free fire max", "freefiremax"),
+    "Free Fire" to listOf("free fire", "freefire"),
+    "PUBG Lite" to listOf("pubg mobile lite", "pubg lite", "pubgmobilelite", "pubglite"),
+    "PUBG Mobile" to listOf("pubg mobile", "pubgmobile"),
+    "Mobile Legends" to listOf("mobile legends", "mobile legend", "mobilelegends"),
+    "Call of Duty Mobile" to listOf("call of duty mobile", "codm"),
+    "Valorant" to listOf("valorant"),
+    "Roblox" to listOf("roblox"),
+    "Genshin Impact" to listOf("genshin impact", "genshinimpact"),
+    "Honkai Star Rail" to listOf("honkai star rail", "honkaistarrail"),
+    "Garena Shell" to listOf("garena shell", "garenashell"),
+    "Steam Wallet" to listOf("steam wallet", "steamwallet"),
+    "Riot Points" to listOf("riot points", "riotpoints")
+)
 
 internal fun gameProviderName(product: JSONObject): String {
-    val source = "${product.optString("brand")} ${product.optString("name")} ${product.optString("category")}".lowercase()
-    return knownGameProviders.firstOrNull { provider ->
-        val key = provider.lowercase()
-        source.contains(key) || (key == "mobile legends" && source.contains("mobile legend")) || (key == "call of duty mobile" && source.contains("codm"))
-    } ?: product.optString("brand").trim().takeIf { it.isNotBlank() }.orEmpty()
+    val source = "${product.optString("brand")} ${product.optString("name")} ${product.optString("category")}"
+    val normalizedSource = normalizeCatalogKey(source)
+    return knownGameProviderMatchers.firstOrNull { (_, aliases) ->
+        aliases.any { alias -> normalizedSource.contains(normalizeCatalogKey(alias)) }
+    }?.first ?: product.optString("brand").trim().takeIf { it.isNotBlank() }.orEmpty()
 }
 
 internal fun isGameCatalogProduct(product: JSONObject): Boolean =
