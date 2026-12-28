@@ -4524,16 +4524,37 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
         }
     }
 
-    if (showHistory) {
-        Column(modifier.fillMaxSize().background(Page)) {
-            Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { showHistory = false }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = Color.White) }
-                    Text("Riwayat Deposit", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White) }
+    Column(modifier.fillMaxSize().background(Page)) {
+        Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke beranda", tint = Color.White) }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Deposit", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("Isi saldo NcPulsa dengan mudah dan aman", color = Color.White.copy(alpha = 0.84f), fontSize = 12.sp)
+                }
+                IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White) }
+            }
+        }
+
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Surface(color = Color(0xFFE8F7F9), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf("ISI SALDO", "RIWAYAT").forEachIndexed { index, label ->
+                    val selected = if (index == 0) !showHistory else showHistory
+                    Surface(
+                        onClick = { showHistory = index == 1 },
+                        color = if (selected) Blue else Color.Transparent,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f).height(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(label, color = if (selected) Color.White else Blue, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                    }
                 }
             }
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        }
+        if (showHistory) {
             if (loading) CircularProgressIndicator()
             if (!loading && deposits.isEmpty()) EmptyHistory("Belum ada deposit", "Permintaan deposit yang dibuat akan tampil di halaman ini.")
             deposits.forEach { item ->
@@ -4563,22 +4584,13 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                             }
                         }
                         HorizontalDivider(color = Page)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("Nominal deposit", color = Color.Gray, fontSize = 11.sp)
-                                Text(rupiah(item.optLong("base_amount")), color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            }
-                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("Total pembayaran", color = Color.Gray, fontSize = 11.sp)
-                                Text(rupiah(item.optLong("transfer_amount")), color = Blue, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                            }
-                        }
-                        if (code.isNotBlank()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("Jumlah pembayaran", color = Color.Gray, fontSize = 11.sp)
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Kode unik: $code", color = Color(0xFF64748B), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                Text(rupiah(item.optLong("transfer_amount")), color = Blue, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
                                 TextButton(onClick = { clipboard.setText(AnnotatedString(item.optLong("transfer_amount").toString())) }) {
                                     Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(4.dp)); Text("Salin nominal")
+                                    Spacer(Modifier.width(4.dp)); Text("Salin")
                                 }
                             }
                         }
@@ -4589,24 +4601,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     }
                 }
             }
-            }
-        }
-        return
-    }
-
-    Column(modifier.fillMaxSize().background(Page)) {
-        Surface(color = Blue, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp), shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke beranda", tint = Color.White) }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Deposit", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("Isi saldo NcPulsa dengan mudah dan aman", color = Color.White.copy(alpha = 0.84f), fontSize = 12.sp)
-                }
-                IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White) }
-            }
-        }
-
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        } else {
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             shape = RoundedCornerShape(20.dp),
@@ -4632,7 +4627,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     Text("IDR", color = Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    quickAmounts.chunked(2).forEach { rowAmounts ->
+                    quickAmounts.chunked(3).forEach { rowAmounts ->
                         Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
                             rowAmounts.forEach { value ->
                                 val selected = amountText.toLongOrNull() == value
@@ -4641,15 +4636,13 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                     color = if (selected) Color(0xFFE4F7F9) else Page,
                                     shape = RoundedCornerShape(12.dp),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Blue else Color(0xFFDDECEF)),
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f).height(54.dp)
                                 ) {
-                                    Column(Modifier.padding(vertical = 13.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(rupiah(value), color = if (selected) Blue else Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                        if (selected) Text("Dipilih", color = Blue, fontSize = 10.sp)
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(rupiah(value), color = if (selected) Blue else Navy, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
-                            if (rowAmounts.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
                 }
@@ -4813,7 +4806,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
         if (activeDeposit != null && showDepositDialog) {
             val deposit = activeDeposit!!
             val transferAmount = deposit.optLong("transfer_amount")
-            val baseAmount = deposit.optLong("base_amount")
             val status = deposit.optString("status", "pending").lowercase()
             NcAlertDialog(
                 onDismissRequest = { if (!cancellingDeposit) showDepositDialog = false },
@@ -4843,28 +4835,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                 Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(3.dp))
                                 Text("Salin")
-                            }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Nominal deposit: " + rupiah(baseAmount), color = Color.Gray, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { clipboard.setText(AnnotatedString(baseAmount.toString())) }) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text("Salin", fontSize = 11.sp)
-                            }
-                        }
-                        val transactionId = deposit.optString("id")
-                        if (transactionId.isNotBlank()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("ID TRANSAKSI", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                    Text(transactionId, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                                TextButton(onClick = { clipboard.setText(AnnotatedString(transactionId)) }) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
-                                    Spacer(Modifier.width(3.dp))
-                                    Text("Salin", fontSize = 11.sp)
-                                }
                             }
                         }
                         Text(
@@ -4984,25 +4954,8 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
         }
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
 
-        Card(
-            onClick = { showHistory = true },
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(color = Color(0xFFE4F7F9), shape = RoundedCornerShape(12.dp)) {
-                    Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = Blue, modifier = Modifier.padding(11.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Riwayat deposit", color = Navy, fontWeight = FontWeight.Bold)
-                    Text("Lihat status dan detail permintaan deposit", color = Color.Gray, fontSize = 11.sp)
-                }
-                Text("›", color = Blue, fontSize = 26.sp)
-            }
-        }
         if (error.isNotBlank() && loading) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
+        }
         }
     }
 }
