@@ -112,6 +112,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
+import java.net.URL
 import java.security.MessageDigest
 import kotlin.math.roundToInt
 
@@ -4444,6 +4445,12 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
     var deposits by remember { mutableStateOf(emptyList<JSONObject>()) }
     var bankAccounts by remember { mutableStateOf(emptyList<JSONObject>()) }
     var bankError by remember { mutableStateOf("") }
+    var ewallets by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var qrisName by remember { mutableStateOf("") }
+    var qrisImageUrl by remember { mutableStateOf("") }
+    var qrisBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var paymentMethodsError by remember { mutableStateOf("") }
+    val hasPaymentMethods = bankAccounts.isNotEmpty() || ewallets.isNotEmpty() || qrisImageUrl.isNotBlank()
     val clipboard = LocalClipboardManager.current
     var amountText by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
@@ -4479,9 +4486,34 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                 bankError = e.message ?: "Gagal mengambil metode pembayaran."
                 emptyList()
             }
+            try {
+                val paymentResponse = NcPulsaApi.depositPaymentMethods(token)
+                val qris = paymentResponse.optJSONObject("qris")
+                qrisName = qris?.optString("name").orEmpty()
+                qrisImageUrl = qris?.optString("imageUrl").orEmpty()
+                val walletRows = paymentResponse.optJSONArray("ewallets")
+                ewallets = (0 until (walletRows?.length() ?: 0)).mapNotNull { walletRows?.optJSONObject(it) }
+                paymentMethodsError = ""
+            } catch (e: Exception) {
+                qrisName = ""
+                qrisImageUrl = ""
+                ewallets = emptyList()
+                paymentMethodsError = e.message ?: "Gagal mengambil metode pembayaran."
+            }
         } catch (e: Exception) {
             error = e.message ?: "Data deposit gagal dimuat."
         } finally { loading = false }
+    }
+
+    LaunchedEffect(qrisImageUrl) {
+        qrisBitmap = if (qrisImageUrl.isBlank()) null else withContext(Dispatchers.IO) {
+            runCatching {
+                URL(qrisImageUrl).openConnection().apply {
+                    connectTimeout = 10000
+                    readTimeout = 15000
+                }.getInputStream().use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        }
     }
 
     if (showHistory) {
@@ -4632,7 +4664,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                 Spacer(Modifier.width(9.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Cara pembayaran", color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("Masukkan nominal lalu buat permintaan deposit. Informasi bank dan nomor rekening akan ditampilkan setelah permintaan berhasil dibuat.", color = Navy, fontSize = 11.sp)
+                    Text("Masukkan nominal lalu buat permintaan deposit. Metode pembayaran yang aktif akan ditampilkan setelah permintaan berhasil dibuat.", color = Navy, fontSize = 11.sp)
                 }
             }
         }
@@ -4669,7 +4701,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                 val amount = amountText.toLongOrNull()
                 if (amount == null || amount < 1000L || amount > 100000000L) {
                     error = "Masukkan nominal antara Rp1.000 sampai Rp100.000.000."
-                } else if (bankAccounts.isEmpty()) {
+                } else if (!hasPaymentMethods) {
                     error = "Metode pembayaran belum tersedia. Hubungi admin NcPulsa."
                 } else {
                     creating = true
@@ -4685,7 +4717,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                             activeDeposit = response
                             showDepositDialog = true
                             cancelError = ""
-                            notice = "Permintaan deposit berhasil dibuat. Silakan transfer sesuai detail rekening di bawah ini."
+                            notice = "Permintaan deposit berhasil dibuat. Silakan gunakan salah satu metode pembayaran di bawah ini."
                             amountText = ""
                             refresh++
                         } catch (e: Exception) {
@@ -4694,7 +4726,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     }
                 }
             },
-            enabled = !creating && !loading && bankAccounts.isNotEmpty() && pendingDeposit == null,
+            enabled = !creating && !loading && hasPaymentMethods && pendingDeposit == null,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(14.dp)
         ) {
@@ -4732,19 +4764,11 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                             }
                         }
                         HorizontalDivider(color = Page)
-                        Text("TRANSFER KE REKENING RESMI", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        if (bankAccounts.isEmpty()) {
-                            Text(if (bankError.isNotBlank()) bankError else "Rekening pembayaran belum tersedia. Hubungi admin NcPulsa.", color = Color(0xFFB42318), fontSize = 12.sp)
-                        } else {
-                            Column(
-                                Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
+                        if (bankAccounts.isNotEmpty()) {
+                            Text("TRANSFER KE REKENING BANK", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 bankAccounts.forEach { bank ->
-                                    Column(
-                                        Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
+                                    Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text(bank.optString("bank_name", "Transfer bank"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(bank.optString("account_number"), color = Blue, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
@@ -4759,10 +4783,40 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                 }
                             }
                         }
+                        if (ewallets.isNotEmpty()) {
+                            HorizontalDivider(color = Page)
+                            Text("E-WALLET", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            ewallets.forEach { wallet ->
+                                Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(wallet.optString("name"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(wallet.optString("accountNumber"), color = Blue, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { clipboard.setText(AnnotatedString(wallet.optString("accountNumber"))) }) {
+                                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
+                                            Spacer(Modifier.width(3.dp))
+                                            Text("Salin", fontSize = 11.sp)
+                                        }
+                                    }
+                                    Text("Atas nama " + wallet.optString("accountName"), color = Color.DarkGray, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                        if (qrisImageUrl.isNotBlank()) {
+                            HorizontalDivider(color = Page)
+                            Text(qrisName.ifBlank { "QRIS" }, color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            if (qrisBitmap != null) {
+                                Image(bitmap = qrisBitmap!!.asImageBitmap(), contentDescription = "Kode QRIS pembayaran", modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp), contentScale = ContentScale.Fit)
+                            } else {
+                                Text("Gambar QRIS belum dapat dimuat. Periksa koneksi internet atau hubungi admin.", color = Color(0xFFB42318), fontSize = 11.sp)
+                            }
+                        }
+                        if (!hasPaymentMethods) {
+                            Text(paymentMethodsError.ifBlank { bankError.ifBlank { "Belum ada metode pembayaran yang aktif. Hubungi admin NcPulsa." } }, color = Color(0xFFB42318), fontSize = 12.sp)
+                        }
                         if (deposit.optString("expires_at").isNotBlank()) {
                             Text("Batas pembayaran: " + deposit.optString("expires_at"), color = Color(0xFF9A6700), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
-                        Text("Saldo masuk setelah pembayaran diterima dan diverifikasi admin. Jangan transfer ke rekening selain yang tertera.", color = Color.Gray, fontSize = 10.sp)
+                        Text("Saldo masuk setelah pembayaran diterima dan diverifikasi admin. Gunakan hanya metode pembayaran resmi yang ditampilkan di atas.", color = Color.Gray, fontSize = 10.sp)
                         if (cancelError.isNotBlank()) Text(cancelError, color = Color(0xFFB42318), fontSize = 11.sp)
                     }
                 },

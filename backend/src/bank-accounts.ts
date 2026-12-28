@@ -33,6 +33,15 @@ routes.post('/', async c => {
   return c.json({ id, bank_name: bankName, account_number: accountNumber, account_name: accountName, is_active: isActive }, 201);
 });
 
+routes.delete('/:id', async c => {
+  const id = c.req.param('id');
+  const current = await c.env.DB.prepare('SELECT id,bank_name,is_active FROM bank_accounts WHERE id=?').bind(id).first<any>();
+  if (!current) return c.json({ error: 'Rekening tidak ditemukan.' }, 404);
+  await c.env.DB.prepare('DELETE FROM bank_accounts WHERE id=?').bind(id).run();
+  await audit(c, 'bank_account.deleted', 'bank_account', id, { bank_name: current.bank_name, was_active: !!current.is_active });
+  return c.json({ ok: true, deleted: true });
+});
+
 routes.patch('/:id', async c => {
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
   const id = c.req.param('id');

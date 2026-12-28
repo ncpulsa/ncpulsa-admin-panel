@@ -178,6 +178,7 @@ object NcPulsaApi {
     suspend fun markNotificationRead(id: String, token: String) = request("/api/member/notifications/$id/read", "POST", JSONObject(), token)
     suspend fun deposits(token: String) = request("/api/member/deposits", token = token)
     suspend fun bankAccounts(token: String) = request("/api/member/bank-accounts", token = token)
+    suspend fun depositPaymentMethods(token: String) = request("/api/member/deposit-payment-methods", token = token)
 
     suspend fun createDeposit(amount: Long, token: String) =
         request("/api/member/deposits", "POST", JSONObject().put("amount", amount), token)

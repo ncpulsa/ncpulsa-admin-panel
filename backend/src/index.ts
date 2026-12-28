@@ -535,16 +535,18 @@ app.get('/api/deposits/payment-settings',async c=>{
  const row=await c.env.DB.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?').bind('member_deposit','payment_methods').first<any>();
  let config:any={};try{config=JSON.parse(String(row?.config_json||'{}'));}catch{}
  const qris=config.qris&&typeof config.qris==='object'?config.qris:{};
- return c.json({qris:{imageUrl:typeof qris.imageUrl==='string'?qris.imageUrl:'',enabled:qris.enabled===true},ewallets:Array.isArray(config.ewallets)?config.ewallets:[]});
+ return c.json({qris:{name:typeof qris.name==='string'?qris.name:'',imageUrl:typeof qris.imageUrl==='string'?qris.imageUrl:'',enabled:qris.enabled===true},ewallets:Array.isArray(config.ewallets)?config.ewallets:[]});
 });
 app.put('/api/deposits/payment-settings',async c=>{
  const body=await c.req.json<any>().catch(()=>null);
  if(!body||typeof body!=='object')return c.json({error:'Format pengaturan tidak valid'},400);
+ const qrisName=String(body.qris?.name||'').trim();
  const imageUrl=String(body.qris?.imageUrl||'').trim();
+ if(qrisName.length>60)return c.json({error:'Nama QRIS maksimal 60 karakter'},400);
  if(imageUrl.length>2048)return c.json({error:'URL gambar QRIS terlalu panjang'},400);
  if(imageUrl){try{const url=new URL(imageUrl);if(url.protocol!=='https:')return c.json({error:'URL QRIS harus menggunakan HTTPS'},400);}catch{return c.json({error:'URL gambar QRIS tidak valid'},400);}}
  const qrisEnabled=body.qris?.enabled===true;
- if(qrisEnabled&&!imageUrl)return c.json({error:'Masukkan URL gambar QRIS sebelum mengaktifkannya'},400);
+ if(qrisEnabled&&(!qrisName||!imageUrl))return c.json({error:'Lengkapi nama dan URL gambar QRIS sebelum mengaktifkannya'},400);
  if(!Array.isArray(body.ewallets)||body.ewallets.length>20)return c.json({error:'Daftar E-Wallet tidak valid atau melebihi 20 metode'},400);
  const ewallets=[];
  for(let i=0;i<body.ewallets.length;i++){
@@ -554,7 +556,7 @@ app.put('/api/deposits/payment-settings',async c=>{
   if(enabled&&(!name||!accountNumber||!accountName))return c.json({error:'Lengkapi nama, nomor tujuan, dan nama pemilik sebelum mengaktifkan E-Wallet'},400);
   ewallets.push({id:String(item.id||crypto.randomUUID()).slice(0,80),name,accountNumber,accountName,enabled});
  }
- const config={qris:{imageUrl,enabled:qrisEnabled},ewallets};
+ const config={qris:{name:qrisName,imageUrl,enabled:qrisEnabled},ewallets};
  const now=new Date().toISOString();
  await c.env.DB.prepare('INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at')
  .bind(crypto.randomUUID(),'member_deposit','payment_methods',JSON.stringify(config),now).run();

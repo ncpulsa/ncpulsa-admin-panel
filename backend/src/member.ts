@@ -1482,6 +1482,26 @@ function newDepositCode(): string {
 }
 
 
+routes.get('/deposit-payment-methods', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const row = await c.env.DB.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?')
+    .bind('member_deposit', 'payment_methods').first<{ config_json: string | null }>();
+  let config: any = {};
+  try { config = JSON.parse(String(row?.config_json || '{}')); } catch { config = {}; }
+  const qris = config.qris && typeof config.qris === 'object' && config.qris.enabled === true && typeof config.qris.imageUrl === 'string' && config.qris.imageUrl.startsWith('https://')
+    ? { name: String(config.qris.name || '').trim(), imageUrl: config.qris.imageUrl } : null;
+  const ewallets = Array.isArray(config.ewallets) ? config.ewallets.filter((item: any) =>
+    item && item.enabled === true && String(item.name || '').trim() && String(item.accountNumber || '').trim() && String(item.accountName || '').trim()
+  ).map((item: any) => ({
+    name: String(item.name).trim(),
+    accountNumber: String(item.accountNumber).trim(),
+    accountName: String(item.accountName).trim()
+  })) : [];
+  c.header('Cache-Control', 'no-store, max-age=0');
+  return c.json({ qris, ewallets });
+});
+
 routes.get('/bank-accounts', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
