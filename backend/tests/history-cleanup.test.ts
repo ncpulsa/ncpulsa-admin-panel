@@ -62,11 +62,12 @@ describe('terminal deposit cleanup', () => {
     const DB = {
       prepare(sql: string) {
         return {
-          bind(...values: unknown[]) { return { sql, values, async all() { return { results: [
+          async all() { return { results: [
             { id: 'cancelled-1', proof_key: 'proof/cancelled.jpg' },
             { id: 'expired-1', proof_key: null },
             { id: 'rejected-1', proof_key: null }
-          ] }; }, async run() { statements.push({ sql, values }); return { meta: { changes: 2 } }; } }; }
+          ] }; },
+          bind(...values: unknown[]) { return { async run() { statements.push({ sql, values }); return { meta: { changes: 2 } }; } }; }
         };
       }
     };
