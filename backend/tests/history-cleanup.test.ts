@@ -53,3 +53,39 @@ describe('member authentication OTP challenge cleanup', () => {
     expect(captured).not.toMatch(/DELETE FROM users|DELETE FROM sessions|wallet/i);
   });
 });
+
+
+describe('terminal deposit cleanup', () => {
+  it('deletes only cancelled and expired deposits, removes proof files first, and keeps other statuses', async () => {
+    const deletedObjects: string[] = [];
+    const statements: Array<{ sql: string; values: unknown[] }> = [];
+    const DB = {
+      prepare(sql: string) {
+        return {
+          bind(...values: unknown[]) { return { sql, values, async all() { return { results: [
+            { id: 'cancelled-1', proof_key: 'proof/cancelled.jpg' },
+            { id: 'expired-1', proof_key: null }
+          ] }; }, async run() { statements.push({ sql, values }); return { meta: { changes: 2 } }; } }; }
+        };
+      }
+    };
+    const FILES = { async delete(key: string) { deletedObjects.push(key); } };
+    await cleanupTerminalDeposits({ DB, FILES } as unknown as Env);
+    expect(deletedObjects).toEqual(['proof/cancelled.jpg']);
+    expect(statements).toHaveLength(1);
+    expect(statements[0].sql).toContain("status IN ('cancelled', 'expired')");
+    expect(statements[0].values).toEqual(['cancelled-1', 'expired-1']);
+    expect(statements[0].sql).not.toMatch(/wallet_ledger|wallets|approved|rejected/i);
+  });
+
+  it('retains a deposit row when its proof object cannot be deleted', async () => {
+    let deleteRowsCalled = false;
+    const DB = { prepare(sql: string) { return { bind(...values: unknown[]) { return {
+      async all() { return { results: [{ id: 'expired-with-proof', proof_key: 'proof/missing.jpg' }] }; },
+      async run() { deleteRowsCalled = true; return { meta: { changes: 0 } }; }
+    }; } }; } };
+    const FILES = { async delete() { throw new Error('storage unavailable'); } };
+    await cleanupTerminalDeposits({ DB, FILES } as unknown as Env);
+    expect(deleteRowsCalled).toBe(false);
+  });
+});
