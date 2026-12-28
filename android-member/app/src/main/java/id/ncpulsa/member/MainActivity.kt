@@ -4569,7 +4569,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                 Text(rupiah(item.optLong("base_amount")), color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("Total transfer", color = Color.Gray, fontSize = 11.sp)
+                                Text("Total pembayaran", color = Color.Gray, fontSize = 11.sp)
                                 Text(rupiah(item.optLong("transfer_amount")), color = Blue, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                             }
                         }
@@ -4824,11 +4824,32 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                         Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(11.dp)
                     ) {
-                        Text("TRANSFER TEPAT SEJUMLAH", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("METODE PEMBAYARAN", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            selectedPaymentLabel.ifBlank {
+                                when {
+                                    selectedPaymentMethod == "qris" -> "QRIS"
+                                    selectedPaymentMethod.startsWith("ewallet:") -> "E-Wallet"
+                                    selectedPaymentMethod.startsWith("bank:") -> "Transfer Bank"
+                                    else -> "Metode pembayaran"
+                                }
+                            },
+                            color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold
+                        )
+                        Text("BAYAR TEPAT SEJUMLAH", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(rupiah(transferAmount), color = Blue, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Nominal deposit: " + rupiah(baseAmount), color = Color.Gray, fontSize = 12.sp)
+                        Text(
+                            when {
+                                selectedPaymentMethod == "qris" -> "Pindai kode QRIS di bawah, lalu masukkan nominal pembayaran yang tertera."
+                                selectedPaymentMethod.startsWith("ewallet:") -> "Kirim pembayaran ke akun e-wallet yang ditampilkan di bawah."
+                                selectedPaymentMethod.startsWith("bank:") -> "Transfer ke rekening bank yang ditampilkan di bawah."
+                                else -> "Selesaikan pembayaran menggunakan metode yang dipilih."
+                            },
+                            color = Color(0xFF64748B), fontSize = 11.sp
+                        )
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Total transfer sudah termasuk kode unik.", color = Color(0xFF64748B), fontSize = 11.sp, modifier = Modifier.weight(1f))
+                            Text("Nominal pembayaran sudah termasuk kode unik.", color = Color(0xFF64748B), fontSize = 11.sp, modifier = Modifier.weight(1f))
                             TextButton(onClick = { clipboard.setText(AnnotatedString(transferAmount.toString())) }) {
                                 Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(3.dp))
