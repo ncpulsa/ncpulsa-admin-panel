@@ -161,15 +161,9 @@ app.get('/api/deposits/payment-settings',async c=>{
  const row=await c.env.DB.prepare('SELECT config_json FROM provider_settings WHERE provider=? AND mode=?').bind('member_deposit','payment_methods').first<any>();
  let config:any={};try{config=JSON.parse(String(row?.config_json||'{}'));}catch{}
  const qris=config.qris&&typeof config.qris==='object'?config.qris:{};
- return c.json({
-  qris:{imageUrl:typeof qris.imageUrl==='string'?qris.imageUrl:'',enabled:qris.enabled===true},
-  banks:Array.isArray(config.banks)?config.banks:[],
-  ewallets:Array.isArray(config.ewallets)?config.ewallets:[]
- });
+ return c.json({qris:{imageUrl:typeof qris.imageUrl==='string'?qris.imageUrl:'',enabled:qris.enabled===true},ewallets:Array.isArray(config.ewallets)?config.ewallets:[]});
 });
 app.put('/api/deposits/payment-settings',async c=>{
- const admin=c.get('admin');
- if(!['Super Admin','Developer'].includes(String(admin?.role||'')))return c.json({error:'Hanya Super Admin atau Developer yang dapat mengubah pengaturan metode deposit'},403);
  const body=await c.req.json<any>().catch(()=>null);
  if(!body||typeof body!=='object')return c.json({error:'Format pengaturan tidak valid'},400);
  const imageUrl=String(body.qris?.imageUrl||'').trim();
@@ -177,25 +171,20 @@ app.put('/api/deposits/payment-settings',async c=>{
  if(imageUrl){try{const url=new URL(imageUrl);if(url.protocol!=='https:')return c.json({error:'URL QRIS harus menggunakan HTTPS'},400);}catch{return c.json({error:'URL gambar QRIS tidak valid'},400);}}
  const qrisEnabled=body.qris?.enabled===true;
  if(qrisEnabled&&!imageUrl)return c.json({error:'Masukkan URL gambar QRIS sebelum mengaktifkannya'},400);
- const normalizeAccounts=(value:unknown,label:string)=>{
-  if(!Array.isArray(value))throw new Error(label+' harus berupa daftar');
-  if(value.length>20)throw new Error('Maksimal 20 metode '+label);
-  return value.map((item:any,index:number)=>{
-   if(!item||typeof item!=='object')throw new Error(label+' nomor '+(index+1)+' tidak valid');
-   const name=String(item.name||'').trim(),accountNumber=String(item.accountNumber||'').trim(),accountName=String(item.accountName||'').trim(),enabled=item.enabled===true;
-   if(name.length>60||accountNumber.length>40||accountName.length>100)throw new Error('Data '+label+' nomor '+(index+1)+' terlalu panjang');
-   if(enabled&&(!name||!accountNumber||!accountName))throw new Error('Lengkapi nama, nomor, dan pemilik '+label+' sebelum mengaktifkan metode');
-   return {id:String(item.id||crypto.randomUUID()).slice(0,80),name,accountNumber,accountName,enabled};
-  });
- };
- let banks:any[],ewallets:any[];
- try{banks=normalizeAccounts(body.banks||[],'bank');ewallets=normalizeAccounts(body.ewallets||[],'E-Wallet');}
- catch(error){return c.json({error:error instanceof Error?error.message:'Data metode pembayaran tidak valid'},400);}
- const config={qris:{imageUrl,enabled:qrisEnabled},banks,ewallets};
+ if(!Array.isArray(body.ewallets)||body.ewallets.length>20)return c.json({error:'Daftar E-Wallet tidak valid atau melebihi 20 metode'},400);
+ const ewallets=[];
+ for(let i=0;i<body.ewallets.length;i++){
+  const item=body.ewallets[i];if(!item||typeof item!=='object')return c.json({error:'Data E-Wallet tidak valid'},400);
+  const name=String(item.name||'').trim(),accountNumber=String(item.accountNumber||'').trim(),accountName=String(item.accountName||'').trim(),enabled=item.enabled===true;
+  if(name.length>60||accountNumber.length>40||accountName.length>100)return c.json({error:'Data E-Wallet terlalu panjang'},400);
+  if(enabled&&(!name||!accountNumber||!accountName))return c.json({error:'Lengkapi nama, nomor tujuan, dan nama pemilik sebelum mengaktifkan E-Wallet'},400);
+  ewallets.push({id:String(item.id||crypto.randomUUID()).slice(0,80),name,accountNumber,accountName,enabled});
+ }
+ const config={qris:{imageUrl,enabled:qrisEnabled},ewallets};
  const now=new Date().toISOString();
  await c.env.DB.prepare('INSERT INTO provider_settings(id,provider,mode,config_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(provider,mode) DO UPDATE SET config_json=excluded.config_json,updated_at=excluded.updated_at')
-  .bind('member-deposit-payment-methods','member_deposit','payment_methods',JSON.stringify(config),now).run();
- await audit(c,'deposit.payment_settings_updated','deposit_payment_settings','member_deposit',{qrisEnabled,bankCount:banks.length,ewalletCount:ewallets.length});
+ .bind('member-deposit-payment-methods','member_deposit','payment_methods',JSON.stringify(config),now).run();
+ await audit(c,'deposit.payment_settings_updated','deposit_payment_settings','member_deposit',{qrisEnabled,ewalletCount:ewallets.length});
  return c.json({ok:true,...config});
 });
 app.post('/api/deposits/:id/decision',async c=>{const id=c.req.param('id'),b=await c.req.json<any>();if(!['approved','rejected'].includes(b.decision))return c.json({error:'Keputusan tidak valid'},400);const dep=await c.env.DB.prepare('SELECT * FROM deposits WHERE id=?').bind(id).first<any>();if(!dep||dep.status!=='pending')return c.json({error:'Deposit tidak ditemukan atau sudah diproses'},409);const now=new Date().toISOString();if(b.decision==='approved'){const ledger=crypto.randomUUID();const results=await c.env.DB.batch([c.env.DB.prepare('UPDATE deposits SET status="approved",admin_note=?,reviewed_at=?,updated_at=? WHERE id=? AND status="pending"').bind(b.note||null,now,now,id),c.env.DB.prepare('INSERT INTO wallets(id,user_id,balance,updated_at) SELECT ?,?,?,? WHERE changes()=1 ON CONFLICT(user_id) DO UPDATE SET balance=wallets.balance+excluded.balance,updated_at=excluded.updated_at').bind(crypto.randomUUID(),dep.user_id,dep.amount,now),c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,"credit","deposit",?,?,? WHERE changes()=1').bind(ledger,dep.user_id,dep.amount,id,'Deposit disetujui',now)]);if(!results[0].meta.changes||!results[1].meta.changes||!results[2].meta.changes)return c.json({error:'Gagal memproses deposit; periksa wallet pengguna'},409);}else{await c.env.DB.prepare('UPDATE deposits SET status="rejected",admin_note=?,reviewed_at=? WHERE id=? AND status="pending"').bind(b.note||null,now,id).run();}await audit(c,`deposit.${b.decision}`,'deposit',id);const member=await c.env.DB.prepare('SELECT username FROM users WHERE id=?').bind(dep.user_id).first<any>();await notifyAdminDeposit(c.env,b.decision==='approved'?'deposit.approved':'deposit.rejected',{id,amount:Number(dep.amount),username:member?.username}).catch(()=>{});return c.json({ok:true});});
