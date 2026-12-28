@@ -24,7 +24,7 @@
 | ADM-OTP-001 | OTP | Pengaturan/pengiriman WhatsApp OTP dan provider | ADA - BELUM DIUJI |
 | API-MEMBER-001 | API | Endpoint autentikasi dan layanan member | ADA - BELUM DIUJI |
 | API-DIGI-001 | API | Integrasi Digiflazz, relay, dan webhook | ADA - BELUM DIUJI |
-| API-PRICE-001 | API | Snapshot harga provider dan pemeriksaan margin | ADA - BELUM DIUJI |
+| API-PRICE-001 | API | Snapshot harga provider dan pemeriksaan margin | ADA - BELUM DIUJI |\n| API-CATALOG-001 | API | Snapshot katalog Digiflazz terjadwal dan impor manual dari cache segar | ADA - BELUM DIUJI |
 | DATA-D1-001 | Database | Cloudflare D1, schema, dan migration | ADA - BELUM DIUJI |
 | INT-DRIVE-001 | Integrasi | Penyimpanan dokumen KTP/verifikasi melalui Google Drive | ADA - BELUM DIUJI |
 | DEPLOY-PAGES-001 | Deployment | Cloudflare Pages Admin Panel | ADA - BELUM DIUJI |
