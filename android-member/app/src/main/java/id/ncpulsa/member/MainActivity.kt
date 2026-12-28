@@ -4453,6 +4453,8 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
     val hasPaymentMethods = bankAccounts.isNotEmpty() || ewallets.isNotEmpty() || qrisImageUrl.isNotBlank()
     val clipboard = LocalClipboardManager.current
     var amountText by remember { mutableStateOf("") }
+    var selectedPaymentMethod by remember { mutableStateOf("") }
+    var showPaymentMethodDialog by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var creating by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -4465,8 +4467,14 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
     var showHistory by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val quickAmounts = listOf(25000L, 50000L, 100000L, 200000L, 500000L, 1000000L)
+    val selectedPaymentLabel = when {
+        selectedPaymentMethod == "qris" -> "QRIS · " + qrisName.ifBlank { "QRIS" }
+        selectedPaymentMethod.startsWith("ewallet:") -> ewallets.firstOrNull { selectedPaymentMethod == "ewallet:" + it.optString("accountNumber") }?.optString("name").orEmpty()
+        selectedPaymentMethod.startsWith("bank:") -> bankAccounts.firstOrNull { selectedPaymentMethod == "bank:" + it.optString("account_number") }?.optString("bank_name").orEmpty()
+        else -> ""
+    }
 
-    BackHandler(enabled = showHistory) { showHistory = false }
+    BackHandler(enabled = showHistory || showPaymentMethodDialog) { if (showPaymentMethodDialog) showPaymentMethodDialog = false else showHistory = false } { showHistory = false }
 
     LaunchedEffect(token, refresh) {
         loading = true
@@ -4658,13 +4666,19 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             }
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE4F7F9)), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
-                Icon(Icons.Default.Info, contentDescription = null, tint = Blue)
-                Spacer(Modifier.width(9.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Cara pembayaran", color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Text("Masukkan nominal lalu buat permintaan deposit. Metode pembayaran yang aktif akan ditampilkan setelah permintaan berhasil dibuat.", color = Navy, fontSize = 11.sp)
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("Metode pembayaran", color = Color(0xFF64748B), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Card(onClick = { showPaymentMethodDialog = true }, colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF6FA)), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color(0xFFD7E8ED)), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = Color.White, shape = RoundedCornerShape(13.dp)) {
+                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Blue, modifier = Modifier.padding(12.dp).size(23.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(selectedPaymentLabel.ifBlank { "Pilih Metode Pembayaran" }, color = Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(if (selectedPaymentLabel.isBlank()) "Ketuk untuk melihat metode pembayaran" else "Metode pembayaran dipilih", color = Color.Gray, fontSize = 11.sp, maxLines = 1)
+                    }
+                    Text("›", color = Color(0xFF64748B), fontSize = 27.sp)
                 }
             }
         }
@@ -4703,6 +4717,8 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     error = "Masukkan nominal antara Rp1.000 sampai Rp100.000.000."
                 } else if (!hasPaymentMethods) {
                     error = "Metode pembayaran belum tersedia. Hubungi admin NcPulsa."
+                } else if (selectedPaymentMethod.isBlank()) {
+                    error = "Pilih metode pembayaran terlebih dahulu."
                 } else {
                     creating = true
                     error = ""
@@ -4726,18 +4742,73 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     }
                 }
             },
-            enabled = !creating && !loading && hasPaymentMethods && pendingDeposit == null,
+            enabled = !creating && !loading && hasPaymentMethods && selectedPaymentMethod.isNotBlank() && pendingDeposit == null,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(14.dp)
         ) {
             if (creating) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-            else Text(if (pendingDeposit != null) "Batalkan deposit lama terlebih dahulu" else "Buat permintaan deposit", fontWeight = FontWeight.Bold)
+            else Text(if (pendingDeposit != null) "Batalkan deposit lama terlebih dahulu" else "⚡ PROSES DEPOSIT", fontWeight = FontWeight.Bold)
         }
         if (notice.isNotBlank()) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F7EE)), shape = RoundedCornerShape(12.dp)) {
                 Text(notice, color = Color(0xFF16803C), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(13.dp))
             }
         }
+        if (showPaymentMethodDialog) {
+            NcAlertDialog(
+                onDismissRequest = { showPaymentMethodDialog = false },
+                containerColor = Color.White,
+                shape = RoundedCornerShape(24.dp),
+                title = { NcPopupHeader("Metode Pembayaran") },
+                text = {
+                    Column(Modifier.fillMaxWidth().heightIn(max = 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                        if (qrisImageUrl.isNotBlank()) {
+                            Text("QRIS", color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Surface(onClick = { selectedPaymentMethod = "qris"; showPaymentMethodDialog = false; error = "" }, color = if (selectedPaymentMethod == "qris") Color(0xFFE4F7F9) else Color.White, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, if (selectedPaymentMethod == "qris") Blue else Color(0xFFE3E9ED)), modifier = Modifier.fillMaxWidth()) {
+                                Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(color = Color(0xFFE8F8F8), shape = RoundedCornerShape(12.dp)) { Icon(Icons.Default.QrCode, contentDescription = null, tint = Blue, modifier = Modifier.padding(13.dp).size(24.dp)) }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) { Text("QRIS " + qrisName.ifBlank { "Pembayaran" }, color = Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(qrisName.ifBlank { "Scan kode QRIS" }, color = Color.Gray, fontSize = 12.sp) }
+                                    if (selectedPaymentMethod == "qris") Icon(Icons.Default.CheckCircle, contentDescription = "Dipilih", tint = Blue)
+                                }
+                            }
+                        }
+                        if (ewallets.isNotEmpty()) {
+                            Text("E-WALLET", color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            ewallets.forEach { wallet ->
+                                val key = "ewallet:" + wallet.optString("accountNumber")
+                                Surface(onClick = { selectedPaymentMethod = key; showPaymentMethodDialog = false; error = "" }, color = if (selectedPaymentMethod == key) Color(0xFFE4F7F9) else Color.White, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, if (selectedPaymentMethod == key) Blue else Color(0xFFE3E9ED)), modifier = Modifier.fillMaxWidth()) {
+                                    Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(color = Color(0xFFE8F8F8), shape = RoundedCornerShape(12.dp)) { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Blue, modifier = Modifier.padding(13.dp).size(24.dp)) }
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) { Text(wallet.optString("name", "E-Wallet"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(wallet.optString("accountName"), color = Color.Gray, fontSize = 12.sp) }
+                                        if (selectedPaymentMethod == key) Icon(Icons.Default.CheckCircle, contentDescription = "Dipilih", tint = Blue)
+                                    }
+                                }
+                            }
+                        }
+                        if (bankAccounts.isNotEmpty()) {
+                            Text("BANK TRANSFER", color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            bankAccounts.forEach { bank ->
+                                val key = "bank:" + bank.optString("account_number")
+                                Surface(onClick = { selectedPaymentMethod = key; showPaymentMethodDialog = false; error = "" }, color = if (selectedPaymentMethod == key) Color(0xFFE4F7F9) else Color.White, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, if (selectedPaymentMethod == key) Blue else Color(0xFFE3E9ED)), modifier = Modifier.fillMaxWidth()) {
+                                    Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(color = Color(0xFFE8F8F8), shape = RoundedCornerShape(12.dp)) { Icon(Icons.Default.AccountBalance, contentDescription = null, tint = Blue, modifier = Modifier.padding(13.dp).size(24.dp)) }
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) { Text(bank.optString("bank_name", "Transfer Bank"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 14.sp); Text(bank.optString("account_name"), color = Color.Gray, fontSize = 12.sp) }
+                                        if (selectedPaymentMethod == key) Icon(Icons.Default.CheckCircle, contentDescription = "Dipilih", tint = Blue)
+                                    }
+                                }
+                            }
+                        }
+                        if (!hasPaymentMethods) Text(paymentMethodsError.ifBlank { "Belum ada metode pembayaran yang aktif." }, color = Color(0xFFB42318), fontSize = 12.sp)
+                    }
+                },
+                confirmButton = { Button(onClick = { showPaymentMethodDialog = false }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Blue)) { Text("Tutup", fontWeight = FontWeight.Bold) } },
+                dismissButton = { }
+            )
+        }
+
         if (activeDeposit != null && showDepositDialog) {
             val deposit = activeDeposit!!
             val transferAmount = deposit.optLong("transfer_amount")
@@ -4764,10 +4835,10 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                             }
                         }
                         HorizontalDivider(color = Page)
-                        if (bankAccounts.isNotEmpty()) {
+                        if (bankAccounts.isNotEmpty() && (selectedPaymentMethod.isBlank() || selectedPaymentMethod.startsWith("bank:"))) {
                             Text("TRANSFER KE REKENING BANK", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                bankAccounts.forEach { bank ->
+                                bankAccounts.filter { selectedPaymentMethod.isBlank() || selectedPaymentMethod == "bank:" + it.optString("account_number") }.forEach { bank ->
                                     Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text(bank.optString("bank_name", "Transfer bank"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -4783,10 +4854,10 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                 }
                             }
                         }
-                        if (ewallets.isNotEmpty()) {
+                        if (ewallets.isNotEmpty() && (selectedPaymentMethod.isBlank() || selectedPaymentMethod.startsWith("ewallet:"))) {
                             HorizontalDivider(color = Page)
                             Text("E-WALLET", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            ewallets.forEach { wallet ->
+                            ewallets.filter { selectedPaymentMethod.isBlank() || selectedPaymentMethod == "ewallet:" + it.optString("accountNumber") }.forEach { wallet ->
                                 Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Text(wallet.optString("name"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -4801,7 +4872,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                 }
                             }
                         }
-                        if (qrisImageUrl.isNotBlank()) {
+                        if (qrisImageUrl.isNotBlank() && (selectedPaymentMethod.isBlank() || selectedPaymentMethod == "qris")) {
                             HorizontalDivider(color = Page)
                             Text(qrisName.ifBlank { "QRIS" }, color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             if (qrisBitmap != null) {
