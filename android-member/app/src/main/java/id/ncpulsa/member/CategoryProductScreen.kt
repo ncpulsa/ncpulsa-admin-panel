@@ -179,10 +179,6 @@ private data class ProductCardPresentation(
     val purchaseEnabled: Boolean
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
-// Compose Lint currently misidentifies produceState assignments made after withContext;
-// each producer assigns its State.value exactly once after background computation.
-@Suppress("ProduceStateDoesNotAssignValue")
 @Composable
 private fun ProductPromoFilterButton(onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color(0xFF17A2B8))) {
@@ -190,6 +186,10 @@ private fun ProductPromoFilterButton(onClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+// Compose Lint currently misidentifies produceState assignments made after withContext;
+// each producer assigns its State.value exactly once after background computation.
+@Suppress("ProduceStateDoesNotAssignValue")
 @Composable
 internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     // Keep keystrokes local to this screen. Updating MainActivity's destination on
