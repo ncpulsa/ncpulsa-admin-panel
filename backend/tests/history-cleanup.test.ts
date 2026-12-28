@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Env } from '../src/types';
-import { cleanupExpiredTransactionHistory, cleanupExpiredMemberAuthOtpChallenges } from '../src/history-cleanup';
+import { cleanupExpiredTransactionHistory, cleanupExpiredMemberAuthOtpChallenges, cleanupTerminalDeposits } from '../src/history-cleanup';
 
 describe('90-day transaction history cleanup', () => {
   it('keeps transactions that still own commission or paid postpaid inquiry history', async () => {
