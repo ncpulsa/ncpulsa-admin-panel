@@ -10,6 +10,7 @@ import CatalogPanel from './CatalogPanel';
 import ProductPanel from './ProductPanel';
 import PublicCatalog from './PublicCatalog';
 import BankAccountsPanel from './BankAccountsPanel';
+import DepositPaymentSettings from './DepositPaymentSettings';
 import AdminManagementPanel from './AdminManagementPanel';
 import ResellerCommissionPanel from './ResellerCommissionPanel';
 import PromoPanel from './PromoPanel';
