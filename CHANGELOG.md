@@ -1,0 +1,26 @@
+# Changelog NcPulsa Admin Panel
+
+Semua perubahan penting dicatat di sini. Gunakan format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dengan judul rilis yang deskriptif.
+
+## [1.2.75] — Baseline sebelum penerapan tata kelola rilis
+- Versi baseline yang diketahui pada 28 Desember 2026.
+- Catatan rinci perubahan historis belum direkonstruksi sepenuhnya dari commit/PR; jangan menganggap bagian ini sebagai daftar lengkap fitur versi 1.2.75.
+- Rincian historis harus ditambahkan setelah audit commit dan catatan rilis yang tersedia.
+
+## [Unreleased]
+- Menerapkan tata kelola versi, catatan rilis, inventaris fitur, dan gerbang anti-regresi.
+- Perubahan dokumentasi ini tidak mengubah kode aplikasi dan tidak menaikkan versi Admin Panel.
+
+## Format entri untuk setiap rilis berikutnya
+
+### [x.y.z] — Nama rilis yang menjelaskan isi
+- **Tanggal:** YYYY-MM-DD (Asia/Jakarta)
+- **Fitur baru:** ...
+- **Diperbaiki:** ...
+- **Diubah:** ...
+- **Fitur lama diverifikasi:** ... (sebutkan tes dan hasil)
+- **Pengujian:** LULUS / GAGAL / BELUM DIUJI; rincian ...
+- **PR/commit:** ...
+- **Sinkronisasi:** ncpulsa ...; Ro0TN3T ...
+- **Deploy:** ...
+- **Risiko/rollback:** ...
