@@ -8,7 +8,7 @@ import identitySecurityRoutes from './identity-security';
 import identityVerificationAdminRoutes from './identity-verification-admin';
 import whatsappRoutes from './whatsapp';import whatsappOtpRoutes from './whatsapp-otp';import googleDriveRoutes from './google-drive';
 import {refreshDigiflazzProductHealth} from './product-health';
-import {cleanupExpiredTransactionHistory,cleanupExpiredMemberAuthOtpChallenges} from './history-cleanup';
+import {cleanupExpiredTransactionHistory,cleanupExpiredMemberAuthOtpChallenges,cleanupTerminalDeposits} from './history-cleanup';
 import {normalizeCustomerServiceNumber,isApkCompatibleCustomerServiceNumber} from './customer-service-number';
 import {normalizeIndonesianMobilePhone} from './security';
 import { publicRoutes as accountDeletionPublicRoutes, adminRoutes as accountDeletionAdminRoutes } from './account-deletion';
@@ -241,6 +241,7 @@ for(const resource of resources){
   if(resource==='deposits'){
    const expiryNow=new Date().toISOString();
    await c.env.DB.prepare("UPDATE deposits SET status='expired',updated_at=?,admin_note=CASE WHEN admin_note IS NULL OR admin_note='' THEN 'Kode deposit kedaluwarsa otomatis setelah 24 jam.' ELSE admin_note || ' | Kode deposit kedaluwarsa otomatis setelah 24 jam.' END WHERE status='pending' AND julianday(COALESCE(expires_at,datetime(created_at,'+24 hours')))<=julianday(?)").bind(expiryNow,expiryNow).run();
+   await cleanupTerminalDeposits(c.env);
    const status=String(c.req.query('status')||'all').trim().toLowerCase();
    if(!['pending','approved','rejected','cancelled','expired','all'].includes(status))return c.json({error:'Filter status deposit tidak valid'},400);
    const rawLimit=Number(c.req.query('limit')||50),rawOffset=Number(c.req.query('offset')||0);
@@ -861,7 +862,7 @@ export default {
   // Pending transaction reconciliation remains on its existing schedule.
   // Catalogue health writes are throttled to every six hours instead of every five minutes.
   // History cleanup runs once daily, avoiding repeated DELETE batches throughout the day.
-  const tasks: Promise<unknown>[] = [reconcilePendingDigiflazzTransactions(env), env.DB.prepare("UPDATE deposits SET status='expired',updated_at=?,admin_note=CASE WHEN admin_note IS NULL OR admin_note='' THEN 'Kode deposit kedaluwarsa otomatis setelah 24 jam.' ELSE admin_note || ' | Kode deposit kedaluwarsa otomatis setelah 24 jam.' END WHERE status='pending' AND julianday(COALESCE(expires_at,datetime(created_at,'+24 hours')))<=julianday(?)").bind(new Date(event.scheduledTime).toISOString(),new Date(event.scheduledTime).toISOString()).run()];
+  const tasks: Promise<unknown>[] = [reconcilePendingDigiflazzTransactions(env), (async () => { const now = new Date(event.scheduledTime).toISOString(); await env.DB.prepare("UPDATE deposits SET status='expired',updated_at=?,admin_note=CASE WHEN admin_note IS NULL OR admin_note='' THEN 'Kode deposit kedaluwarsa otomatis setelah 24 jam.' ELSE admin_note || ' | Kode deposit kedaluwarsa otomatis setelah 24 jam.' END WHERE status='pending' AND julianday(COALESCE(expires_at,datetime(created_at,'+24 hours')))<=julianday(?)").bind(now,now).run(); await cleanupTerminalDeposits(env); })()];
   if (event.cron === '*/5 * * * *') {
    const scheduledAt = new Date(event.scheduledTime);
    const hour = scheduledAt.getUTCHours();
