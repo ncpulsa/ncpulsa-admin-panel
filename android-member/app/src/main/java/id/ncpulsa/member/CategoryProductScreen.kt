@@ -184,6 +184,13 @@ private data class ProductCardPresentation(
 // each producer assigns its State.value exactly once after background computation.
 @Suppress("ProduceStateDoesNotAssignValue")
 @Composable
+private fun ProductPromoFilterButton(onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color(0xFF17A2B8))) {
+        Text("PILIHAN PRODUK", color = Color(0xFF17A2B8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
 internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     // Keep keystrokes local to this screen. Updating MainActivity's destination on
     // every character caused the entire home screen to recompose while typing.
@@ -409,15 +416,28 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
         value = computedVisibleProducts
     }
     val visibleProducts = visibleProductsState.orEmpty()
+    var selectedPromoFilter by remember(args.category, args.brandFilter, detectedOperator?.name, selectedProductGroup, args.destinationConfirmed) { androidx.compose.runtime.mutableStateOf("ALL") }
+    var showProductFilterSheet by remember(args.category, args.brandFilter, detectedOperator?.name, selectedProductGroup, args.destinationConfirmed) { androidx.compose.runtime.mutableStateOf(false) }
+    val promoAvailable = visibleProducts.any { it.optInt("is_promo", 0) == 1 }
+    androidx.compose.runtime.LaunchedEffect(promoAvailable) {
+        if (!promoAvailable) { selectedPromoFilter = "ALL"; showProductFilterSheet = false }
+    }
+    val filteredVisibleProducts = remember(visibleProducts, selectedPromoFilter) {
+        when (selectedPromoFilter) {
+            "GENERAL" -> visibleProducts.filter { it.optInt("is_promo", 0) != 1 }
+            "PROMO" -> visibleProducts.filter { it.optInt("is_promo", 0) == 1 }
+            else -> visibleProducts
+        }
+    }
 
     // Formatting each catalog row (including regex cleanup and localized nominal
     // formatting) is CPU work. Prepare cards away from the UI thread.
     val productCardsState by androidx.compose.runtime.produceState<List<ProductCardPresentation>?>(
         initialValue = null,
-        visibleProducts, args.category
+        filteredVisibleProducts, args.category
     ) {
         val computedProductCards = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            visibleProducts.map { product ->
+            filteredVisibleProducts.map { product ->
                 val rawName = product.optString("name", "Produk")
                 val brand = product.optString("brand")
                     .replace(Regex("\\bTSEL\\b", RegexOption.IGNORE_CASE), "Telkomsel")
@@ -495,6 +515,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
+                    if (promoAvailable) ProductPromoFilterButton { showProductFilterSheet = true }
                     when {
                         args.productsLoading || categoryPreparing -> Row(
                             Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -596,6 +617,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                 if (args.purchaseError.isNotBlank()) Text(args.purchaseError, color = Color(0xFFB42318), fontSize = 12.sp)
             }
         } else if (mobileCategory) {
+            if (promoAvailable) ProductPromoFilterButton { showProductFilterSheet = true }
             // The Pulsa product catalog is a dedicated page component. It only
             // receives prepared catalog data and selection callbacks; payment
             // remains in the existing confirmation flow after an explicit tap.
@@ -827,6 +849,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     fontWeight = FontWeight.SemiBold
                 )
             }
+            if (promoAvailable) ProductPromoFilterButton { showProductFilterSheet = true }
             when {
                 args.productsLoading || categoryPreparing -> Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
@@ -849,6 +872,30 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     items = pulsaProductItems,
                     onSelectProduct = args.onSelectProduct
                 )
+            }
+        }
+    }
+    if (showProductFilterSheet && promoAvailable) {
+        ModalBottomSheet(onDismissRequest = { showProductFilterSheet = false }) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("PILIHAN PRODUK", color = Color(0xFF172B4D), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                listOf("GENERAL" to "PRODUK UMUM", "PROMO" to "PRODUK PROMO").forEach { (mode, label) ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            selectedPromoFilter = mode
+                            showProductFilterSheet = false
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selectedPromoFilter == mode) Color(0xFFE8F7F9) else Color(0xFFF5F8FC),
+                        border = BorderStroke(1.dp, if (selectedPromoFilter == mode) Color(0xFF17A2B8) else Color(0xFFE2E8F0))
+                    ) {
+                        Text(label, modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp), color = Color(0xFF172B4D), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
             }
         }
     }
