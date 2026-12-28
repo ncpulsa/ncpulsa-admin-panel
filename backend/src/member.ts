@@ -6,7 +6,7 @@ import { hashPassword, verifyPassword, createSession, readSession, refreshSessio
 import { getDigiflazzCredentials, requestDigiflazzPrepaid, logDigiflazzRequest, requestDigiflazzPostpaid, parseDigiflazzInquiry, parseDigiflazzPayment, requestDigiflazzPostpaidStatus, requestDigiflazzPlnInquiry } from './digiflazz-service';
 import { jakartaDayExpiry, settleTransaction } from './transaction-settlement';
 import { notifyMember, sendAdminPush } from './firebase-push';
-import { markDigiflazzProductFailure } from './product-health';
+import { evaluateDigiflazzProviderPrice, markDigiflazzProductFailure } from './product-health';
 import { generateGeminiContent } from './gemini-support';
 import { uploadPrivateDriveFile, deletePrivateDriveFile } from './google-drive';
 import { sendMail } from './email';
@@ -1702,6 +1702,24 @@ routes.post('/transactions', async c => {
   if (String(quote.product.product_type || 'prepaid') !== 'prepaid')
     return c.json({ error: 'Produk pascabayar harus melalui alur inquiry dan pembayaran. Endpoint ini hanya untuk prabayar.' }, 400);
 
+  // Use the latest verified Digiflazz price-list snapshot; never debit a member
+  // when the snapshot is missing/stale or the current margin would be unsafe.
+  const providerPrice = await c.env.DB.prepare(
+    'SELECT provider_price,checked_at FROM provider_product_health WHERE provider_sku=?'
+  ).bind(String(quote.product.provider_sku)).first<any>();
+  const priceGuard = evaluateDigiflazzProviderPrice({
+    providerPrice: providerPrice?.provider_price,
+    checkedAt: providerPrice?.checked_at,
+    sellingPrice: quote.selling
+  });
+  if (!priceGuard.ok) {
+    if (priceGuard.reason === 'margin') {
+      return c.json({ error: 'Harga modal Digiflazz berubah. Margin produk tidak lagi aman; transaksi ditahan agar saldo Anda tidak berisiko.' }, 409);
+    }
+    return c.json({ error: 'Harga Digiflazz belum tervalidasi atau data harga sudah kedaluwarsa. Transaksi ditahan sementara; silakan coba lagi beberapa menit.' }, 503);
+  }
+  const currentProviderCost = priceGuard.cost;
+
   const credentials = await getDigiflazzCredentials(c.env.DB, c.env.SESSION_SECRET);
   if (!credentials.configured)
     return c.json({ error: 'Kredensial Digiflazz API Production di menu API Katalog belum lengkap.' }, 503);
@@ -1716,7 +1734,7 @@ routes.post('/transactions', async c => {
         .bind(quote.selling, now, member.id, quote.selling, member.id, idempotencyKey),
       c.env.DB.prepare('UPDATE transaction_sequences SET next_value=next_value+1 WHERE id=1 AND changes()=1'),
       c.env.DB.prepare('INSERT INTO transactions(id,user_id,product_id,provider_ref,destination,cost_price,selling_price,profit,status,created_at,updated_at,idempotency_key,provider_mode) SELECT ?,?,?,(SELECT CAST(next_value-1 AS TEXT) FROM transaction_sequences WHERE id=1),?,?,?,?,\'pending\',?,?,?,\'production\' WHERE changes()=1')
-        .bind(transactionId, member.id, productId, destination, quote.cost, quote.selling, quote.selling - quote.cost, now, now, idempotencyKey),
+        .bind(transactionId, member.id, productId, destination, currentProviderCost, quote.selling, priceGuard.profit, now, now, idempotencyKey),
       c.env.DB.prepare('INSERT INTO wallet_ledger(id,user_id,amount,direction,reference_type,reference_id,description,created_at) SELECT ?,?,?,\"debit\",\"transaction_purchase\",?,\"Pembelian produk melalui Digiflazz API\",? WHERE changes()=1')
         .bind(debitId, member.id, -quote.selling, transactionId, now)
     ]);
