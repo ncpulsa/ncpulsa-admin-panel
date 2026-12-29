@@ -4846,10 +4846,22 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                     }
                                 }
                                 HorizontalDivider(color = Color(0xFFDCE5E8))
-                                DetailDepositInfoRow("Tanggal transaksi", createdAt.ifBlank { "-" })
-                                DetailDepositInfoRow("Metode pembayaran", methodLabel)
-                                DetailDepositInfoRow("Nominal deposit", rupiah(deposit.optLong("amount", transferAmount)))
-                                DetailDepositInfoRow("Total pembayaran", rupiah(transferAmount))
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Tanggal transaksi", color = Color.Gray, fontSize = 10.sp)
+                                    Text(createdAt.ifBlank { "-" }, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Metode pembayaran", color = Color.Gray, fontSize = 10.sp)
+                                    Text(methodLabel, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Nominal deposit", color = Color.Gray, fontSize = 10.sp)
+                                    Text(rupiah(deposit.optLong("amount", transferAmount)), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Total pembayaran", color = Color.Gray, fontSize = 10.sp)
+                                    Text(rupiah(transferAmount), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                }
                                 if (reference.isNotBlank()) {
                                     HorizontalDivider(color = Color(0xFFDCE5E8))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
