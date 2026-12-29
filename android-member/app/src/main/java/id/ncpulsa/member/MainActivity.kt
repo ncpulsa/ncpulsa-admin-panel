@@ -4586,18 +4586,27 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                         HorizontalDivider(color = Page)
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("Jumlah pembayaran", color = Color.Gray, fontSize = 11.sp)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(rupiah(item.optLong("transfer_amount")), color = Blue, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-                                TextButton(onClick = { clipboard.setText(AnnotatedString(item.optLong("transfer_amount").toString())) }) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(4.dp)); Text("Salin")
-                                }
-                            }
+                            Text(rupiah(item.optLong("transfer_amount")), color = Blue, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+
                         }
                         if (item.optString("expires_at").isNotBlank() && status == "pending") {
                             Text("Batas pembayaran: " + item.optString("expires_at"), color = Color.Gray, fontSize = 11.sp)
                         }
                         if (item.optString("admin_note").isNotBlank()) Text("Catatan: " + item.optString("admin_note"), color = Color.Gray, fontSize = 12.sp)
+                        OutlinedButton(
+                            onClick = {
+                                activeDeposit = item
+                                selectedPaymentMethod = item.optString("method")
+                                cancelError = ""
+                                showDepositDialog = true
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Default.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(7.dp))
+                            Text("Detail Deposit", fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -4670,17 +4679,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                         "Selesaikan atau batalkan deposit sebelumnya sebelum membuat permintaan deposit baru.",
                         color = Color(0xFF8A5200), fontSize = 11.sp
                     )
-                    OutlinedButton(
-                        onClick = {
-                            activeDeposit = pendingDeposit
-                            selectedPaymentMethod = pendingDeposit.optString("method")
-                            cancelError = ""
-                            showDepositDialog = true
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Lihat Detail / Batalkan Deposit")
-                    }
                 }
             }
         }
@@ -4791,7 +4789,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             NcAlertDialog(
                 onDismissRequest = { if (!cancellingDeposit) showDepositDialog = false },
                 containerColor = Color.White,
-                title = { NcPopupHeader("Instruksi pembayaran") },
+                title = { NcPopupHeader("Detail Deposit") },
                 text = {
                     Column(
                         Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
@@ -4815,7 +4813,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                             TextButton(onClick = { clipboard.setText(AnnotatedString(transferAmount.toString())) }) {
                                 Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(3.dp))
-                                Text("Salin")
+                                Text("Copy")
                             }
                         }
                         Text(
@@ -4840,7 +4838,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                             TextButton(onClick = { clipboard.setText(AnnotatedString(bank.optString("account_number"))) }) {
                                                 Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
                                                 Spacer(Modifier.width(3.dp))
-                                                Text("Salin", fontSize = 11.sp)
+                                                Text("Copy", fontSize = 11.sp)
                                             }
                                         }
                                         Text("Atas nama " + bank.optString("account_name"), color = Color.DarkGray, fontSize = 11.sp)
@@ -4859,7 +4857,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                         TextButton(onClick = { clipboard.setText(AnnotatedString(wallet.optString("accountNumber"))) }) {
                                             Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
                                             Spacer(Modifier.width(3.dp))
-                                            Text("Salin", fontSize = 11.sp)
+                                            Text("Copy", fontSize = 11.sp)
                                         }
                                     }
                                     Text("Atas nama " + wallet.optString("accountName"), color = Color.DarkGray, fontSize = 11.sp)
