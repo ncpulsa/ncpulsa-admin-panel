@@ -13,6 +13,7 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
+        // 0.6.136: release containing the post-authentication notification permission prompt.
         versionCode = 259
         versionName = "0.6.136"
     }
