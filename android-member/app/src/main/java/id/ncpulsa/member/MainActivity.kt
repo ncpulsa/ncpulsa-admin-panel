@@ -4536,15 +4536,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             }
         }
 
-        val walletScrollState = rememberScrollState()
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Column(
-                Modifier.fillMaxSize()
-                    .verticalScroll(walletScrollState)
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 14.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
         Surface(color = Color(0xFFE8F7F9), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 listOf("ISI SALDO", "RIWAYAT").forEachIndexed { index, label ->
@@ -4562,6 +4553,15 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                 }
             }
         }
+        val walletScrollState = rememberScrollState()
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxSize()
+                    .verticalScroll(walletScrollState)
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 14.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
         if (showHistory) {
             if (loading) CircularProgressIndicator()
             if (!loading && deposits.isEmpty()) EmptyHistory("Belum ada deposit", "Permintaan deposit yang dibuat akan tampil di halaman ini.")
