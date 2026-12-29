@@ -4530,7 +4530,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                 IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali ke beranda", tint = Color.White) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Deposit", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("Isi saldo NcPulsa dengan mudah dan aman", color = Color.White.copy(alpha = 0.84f), fontSize = 12.sp)
+                    Text("Isi Saldo NcPulsa", color = Color.White.copy(alpha = 0.84f), fontSize = 12.sp)
                 }
                 IconButton(onClick = { refresh++ }) { Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White) }
             }
@@ -4602,24 +4602,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                 }
             }
         } else {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF17A2B8), Color(0xFF17A2B8)))).padding(20.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Color.White)
-                        Spacer(Modifier.width(8.dp))
-                        Text("SALDO TERSEDIA", color = Color(0xFFD6F1F4), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Text(rupiah(balance), color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Saldo akan bertambah setelah pembayaran terverifikasi.", color = Color(0xFFD6F1F4), fontSize = 11.sp)
-                }
-            }
-        }
-
         Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
