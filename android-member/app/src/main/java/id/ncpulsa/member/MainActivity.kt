@@ -1999,7 +1999,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                                 } catch (e: Exception) { purchaseError = e.message ?: "Notifikasi gagal dimuat." }
                                 finally { notificationsLoading = false }
                             }
-                        }) {
+                        }, modifier = Modifier.size(42.dp)) {
                             val unreadNotifications = notifications.count { it.optString("read_at").isBlank() }
                             Box(
                                 modifier = Modifier.size(28.dp),
@@ -2032,9 +2032,6 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                                     }
                                 }
                             }
-                        }
-                        IconButton(onClick = onRefresh) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Muat ulang", tint = Color.White)
                         }
                     }
                 }
@@ -2098,6 +2095,9 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                                     Icon(if (isBalanceVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff, contentDescription = "Tampilkan/sembunyikan saldo", tint = Color.White, modifier = Modifier.size(18.dp))
                                 }
                                 Icon(Icons.Default.VerifiedUser, contentDescription = "Akun terlindungi", tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(16.dp))
+                                IconButton(onClick = onRefresh, modifier = Modifier.size(30.dp)) {
+                                    Icon(Icons.Default.Refresh, contentDescription = "Muat ulang saldo", tint = Color.White, modifier = Modifier.size(18.dp))
+                                }
                             }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -3132,13 +3132,16 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
 @Composable
 private fun AppMark() {
     Box(
-        Modifier.size(54.dp).background(
-            Brush.linearGradient(listOf(Color(0xFF17A2B8), Color(0xFF17A2B8), Color(0xFF17A2B8))),
-            RoundedCornerShape(17.dp)
-        ),
+        Modifier
+            .size(54.dp)
+            .border(1.5.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(50))
+            .background(
+                Brush.linearGradient(listOf(Color(0xFF17A2B8), Color(0xFF17A2B8))),
+                RoundedCornerShape(50)
+            ),
         contentAlignment = Alignment.Center
     ) {
-        Text("N", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
+        Text("N", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Black)
     }
 }
 
