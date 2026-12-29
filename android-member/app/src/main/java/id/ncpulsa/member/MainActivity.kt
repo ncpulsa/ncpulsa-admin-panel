@@ -4939,6 +4939,8 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
     }
 }
 
+}
+
 @Composable
 private fun ProfileScreen(token: String, memberUsername: String, shopName: String, modifier: Modifier = Modifier, onShopNameChange: (String) -> Unit, onOpenTerms: () -> Unit, onOpenPrivacy: () -> Unit, onLogout: () -> Unit, onIdentityVerificationVisibilityChange: (Boolean) -> Unit) {
     var profile by remember { mutableStateOf<JSONObject?>(null) }
