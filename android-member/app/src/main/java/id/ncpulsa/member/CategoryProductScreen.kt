@@ -353,7 +353,12 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             } else false
                         }
                         matchesCategory
-                    }.sortedWith(compareBy<JSONObject> { productNominal(it) ?: Double.MAX_VALUE }.thenBy { it.optString("name") })
+                    }.sortedWith(compareBy<JSONObject> { product ->
+                        // Product cards display selling_price, so order by the actual payable price.
+                        // Products without a valid positive price (including postpaid inquiry items)
+                        // stay at the bottom instead of appearing as free products.
+                        product.optLong("selling_price", 0L).takeIf { it > 0L } ?: Long.MAX_VALUE
+                    }.thenBy { it.optString("name") })
                         .let { prepared ->
                             when {
                                 mobileCategory && !walletCategory && detectedOperator == null -> emptyList()
