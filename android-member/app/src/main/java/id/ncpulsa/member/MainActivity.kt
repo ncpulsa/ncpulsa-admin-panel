@@ -4800,7 +4800,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                         Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
-                        val depositId = deposit.optString("id").ifBlank { deposit.optString("unique_code") }
                         val createdAt = deposit.optString("created_at")
                         val methodLabel = when {
                             selectedPaymentMethod == "qris" -> "QRIS"
@@ -4834,17 +4833,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                 Modifier.fillMaxWidth().background(Page, RoundedCornerShape(14.dp)).padding(13.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("ID Deposit", color = Color.Gray, fontSize = 10.sp)
-                                        Text(depositId.ifBlank { "-" }, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-                                    TextButton(onClick = { if (depositId.isNotBlank()) clipboard.setText(AnnotatedString(depositId)) }, enabled = depositId.isNotBlank()) {
-                                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Copy", fontSize = 11.sp)
-                                    }
-                                }
                                 HorizontalDivider(color = Color(0xFFDCE5E8))
                                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text("Tanggal transaksi", color = Color.Gray, fontSize = 10.sp)
@@ -4914,16 +4902,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                         Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
                                         Spacer(Modifier.width(3.dp))
                                         Text("Copy", fontSize = 11.sp)
-                                    }
-                                }
-                                if (depositId.isNotBlank()) {
-                                    HorizontalDivider(color = Color(0xFFDCE5E8))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text("ID Deposit", color = Color.Gray, fontSize = 10.sp)
-                                            Text(depositId, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                        }
-                                        TextButton(onClick = { clipboard.setText(AnnotatedString(depositId)) }) { Text("Copy", fontSize = 11.sp) }
                                     }
                                 }
                             }
