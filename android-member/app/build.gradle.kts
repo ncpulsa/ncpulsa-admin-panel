@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.136: release containing the post-authentication notification permission prompt.
-        versionCode = 259
-        versionName = "0.6.136"
+        // 0.6.137: order member product lists by lowest selling price first.
+        versionCode = 260
+        versionName = "0.6.137"
     }
 
     signingConfigs {
