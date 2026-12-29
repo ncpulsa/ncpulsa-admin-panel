@@ -4797,94 +4797,167 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                 title = { NcPopupHeader("Detail Deposit") },
                 text = {
                     Column(
-                        Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(11.dp)
+                        Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
-                        Text("METODE PEMBAYARAN", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            selectedPaymentLabel.ifBlank {
-                                when {
-                                    selectedPaymentMethod == "qris" -> "QRIS"
-                                    selectedPaymentMethod.startsWith("ewallet:") -> "E-Wallet"
-                                    selectedPaymentMethod.startsWith("bank:") -> "Transfer Bank"
-                                    else -> "Metode pembayaran"
-                                }
-                            },
-                            color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold
-                        )
-                        Text("BAYAR TEPAT SEJUMLAH", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(rupiah(transferAmount), color = Blue, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { clipboard.setText(AnnotatedString(transferAmount.toString())) }) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(3.dp))
-                                Text("Copy")
-                            }
+                        val createdAt = deposit.optString("created_at")
+                        val methodLabel = when {
+                            selectedPaymentMethod == "qris" -> "QRIS"
+                            selectedPaymentMethod.startsWith("ewallet:") -> "E-Wallet"
+                            selectedPaymentMethod.startsWith("bank:") -> "Transfer Bank"
+                            else -> selectedPaymentLabel.ifBlank { "Metode pembayaran" }
                         }
-                        Text(
-                            when {
-                                selectedPaymentMethod == "qris" -> "Pindai kode QRIS di bawah, lalu masukkan nominal pembayaran yang tertera."
-                                selectedPaymentMethod.startsWith("ewallet:") -> "Kirim pembayaran ke akun e-wallet yang ditampilkan di bawah."
-                                selectedPaymentMethod.startsWith("bank:") -> "Transfer ke rekening bank yang ditampilkan di bawah."
-                                else -> "Selesaikan pembayaran menggunakan metode yang dipilih."
-                            },
-                            color = Color(0xFF64748B), fontSize = 11.sp
-                        )
-                        Text("Nominal pembayaran sudah termasuk kode unik.", color = Color(0xFF64748B), fontSize = 11.sp)
-                        HorizontalDivider(color = Page)
-                        if (bankAccounts.isNotEmpty() && (selectedPaymentMethod.isBlank() || selectedPaymentMethod.startsWith("bank:"))) {
-                            Text("TRANSFER KE REKENING BANK", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                bankAccounts.filter { selectedPaymentMethod.isBlank() || selectedPaymentMethod == "bank:" + it.optString("account_number") }.forEach { bank ->
-                                    Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(bank.optString("bank_name", "Transfer bank"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(bank.optString("account_number"), color = Blue, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                                            TextButton(onClick = { clipboard.setText(AnnotatedString(bank.optString("account_number"))) }) {
-                                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
-                                                Spacer(Modifier.width(3.dp))
-                                                Text("Copy", fontSize = 11.sp)
-                                            }
-                                        }
-                                        Text("Atas nama " + bank.optString("account_name"), color = Color.DarkGray, fontSize = 11.sp)
-                                    }
+                        val reference = deposit.optString("transaction_reference")
+                            .ifBlank { deposit.optString("reference") }
+                            .ifBlank { deposit.optString("payment_reference") }
+
+                        if (status == "approved") {
+                            Surface(
+                                color = Color(0xFFEAF8EF),
+                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(18.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16803C), modifier = Modifier.size(42.dp))
+                                    Text("DEPOSIT BERHASIL", color = Color(0xFF16803C), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(rupiah(transferAmount), color = Navy, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("Saldo deposit telah berhasil diproses.", color = Color(0xFF47745A), fontSize = 11.sp)
                                 }
                             }
-                        }
-                        if (ewallets.isNotEmpty() && (selectedPaymentMethod.isBlank() || selectedPaymentMethod.startsWith("ewallet:"))) {
-                            HorizontalDivider(color = Page)
-                            Text("E-WALLET", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            ewallets.filter { selectedPaymentMethod.isBlank() || selectedPaymentMethod == "ewallet:" + it.optString("accountNumber") }.forEach { wallet ->
-                                Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text(wallet.optString("name"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("RINCIAN TRANSAKSI", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Column(
+                                Modifier.fillMaxWidth().background(Page, RoundedCornerShape(14.dp)).padding(13.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                HorizontalDivider(color = Color(0xFFDCE5E8))
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Tanggal transaksi", color = Color.Gray, fontSize = 10.sp)
+                                    Text(createdAt.ifBlank { "-" }, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Metode pembayaran", color = Color.Gray, fontSize = 10.sp)
+                                    Text(methodLabel, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Nominal deposit", color = Color.Gray, fontSize = 10.sp)
+                                    Text(rupiah(deposit.optLong("amount", transferAmount)), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Total pembayaran", color = Color.Gray, fontSize = 10.sp)
+                                    Text(rupiah(transferAmount), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                }
+                                if (reference.isNotBlank()) {
+                                    HorizontalDivider(color = Color(0xFFDCE5E8))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(wallet.optString("accountNumber"), color = Blue, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                                        TextButton(onClick = { clipboard.setText(AnnotatedString(wallet.optString("accountNumber"))) }) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("Referensi transaksi", color = Color.Gray, fontSize = 10.sp)
+                                            Text(reference, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                        TextButton(onClick = { clipboard.setText(AnnotatedString(reference)) }) {
                                             Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
-                                            Spacer(Modifier.width(3.dp))
+                                            Spacer(Modifier.width(4.dp))
                                             Text("Copy", fontSize = 11.sp)
                                         }
                                     }
-                                    Text("Atas nama " + wallet.optString("accountName"), color = Color.DarkGray, fontSize = 11.sp)
                                 }
                             }
-                        }
-                        if (qrisImageUrl.isNotBlank() && (selectedPaymentMethod.isBlank() || selectedPaymentMethod == "qris")) {
-                            HorizontalDivider(color = Page)
-                            Text(qrisName.ifBlank { "QRIS" }, color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            if (qrisBitmap != null) {
-                                Image(bitmap = qrisBitmap!!.asImageBitmap(), contentDescription = "Kode QRIS pembayaran", modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp), contentScale = ContentScale.Fit)
-                            } else {
-                                Text("Gambar QRIS belum dapat dimuat. Periksa koneksi internet atau hubungi admin.", color = Color(0xFFB42318), fontSize = 11.sp)
+                            Text("Simpan ID deposit ini sebagai bukti transaksi. Terima kasih telah menggunakan NcPulsa.", color = Color(0xFF64748B), fontSize = 11.sp)
+                        } else {
+                            val statusTitle = when (status) {
+                                "rejected" -> "DEPOSIT DITOLAK"
+                                "expired" -> "DEPOSIT KEDALUWARSA"
+                                "cancelled" -> "DEPOSIT DIBATALKAN"
+                                else -> "MENUNGGU PEMBAYARAN"
+                            }
+                            val statusTint = when (status) {
+                                "rejected", "expired", "cancelled" -> Color(0xFFB42318)
+                                else -> Color(0xFFB7791F)
+                            }
+                            Surface(color = statusTint.copy(alpha = 0.09f), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(statusTitle, color = statusTint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        when (status) {
+                                            "rejected" -> "Permintaan deposit ini ditolak. Lihat catatan admin untuk informasi lebih lanjut."
+                                            "expired" -> "Batas waktu pembayaran telah berakhir. Buat permintaan deposit baru jika masih diperlukan."
+                                            "cancelled" -> "Permintaan deposit ini telah dibatalkan."
+                                            else -> "Selesaikan pembayaran menggunakan nominal dan metode di bawah sebelum batas waktu."
+                                        },
+                                        color = Navy, fontSize = 11.sp
+                                    )
+                                }
+                            }
+                            Text("RINCIAN PEMBAYARAN", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(14.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Metode pembayaran", color = Color.Gray, fontSize = 10.sp)
+                                Text(methodLabel, color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("Nominal yang harus dibayar", color = Color.Gray, fontSize = 10.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(rupiah(transferAmount), color = Blue, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { clipboard.setText(AnnotatedString(transferAmount.toString())) }) {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
+                                        Spacer(Modifier.width(3.dp))
+                                        Text("Copy", fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                            if (status == "pending") {
+                                Text(
+                                    when {
+                                        selectedPaymentMethod == "qris" -> "Pindai kode QRIS di bawah, lalu bayar sesuai nominal yang tertera."
+                                        selectedPaymentMethod.startsWith("ewallet:") -> "Kirim pembayaran ke akun e-wallet yang ditampilkan di bawah."
+                                        selectedPaymentMethod.startsWith("bank:") -> "Transfer ke rekening bank yang ditampilkan di bawah."
+                                        else -> "Selesaikan pembayaran menggunakan metode yang dipilih."
+                                    },
+                                    color = Color(0xFF64748B), fontSize = 11.sp
+                                )
+                                if (bankAccounts.isNotEmpty() && (selectedPaymentMethod.isBlank() || selectedPaymentMethod.startsWith("bank:"))) {
+                                    Text("TRANSFER BANK", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    bankAccounts.filter { selectedPaymentMethod.isBlank() || selectedPaymentMethod == "bank:" + it.optString("account_number") }.forEach { bank ->
+                                        Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(bank.optString("bank_name", "Transfer bank"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(bank.optString("account_number"), color = Blue, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                                TextButton(onClick = { clipboard.setText(AnnotatedString(bank.optString("account_number"))) }) { Text("Copy", fontSize = 11.sp) }
+                                            }
+                                            Text("Atas nama " + bank.optString("account_name"), color = Color.DarkGray, fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+                                if (ewallets.isNotEmpty() && (selectedPaymentMethod.isBlank() || selectedPaymentMethod.startsWith("ewallet:"))) {
+                                    Text("E-WALLET", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    ewallets.filter { selectedPaymentMethod.isBlank() || selectedPaymentMethod == "ewallet:" + it.optString("accountNumber") }.forEach { wallet ->
+                                        Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(wallet.optString("name"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(wallet.optString("accountNumber"), color = Blue, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                                TextButton(onClick = { clipboard.setText(AnnotatedString(wallet.optString("accountNumber"))) }) { Text("Copy", fontSize = 11.sp) }
+                                            }
+                                            Text("Atas nama " + wallet.optString("accountName"), color = Color.DarkGray, fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+                                if (qrisImageUrl.isNotBlank() && (selectedPaymentMethod.isBlank() || selectedPaymentMethod == "qris")) {
+                                    Text(qrisName.ifBlank { "QRIS" }, color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    if (qrisBitmap != null) {
+                                        Image(bitmap = qrisBitmap!!.asImageBitmap(), contentDescription = "Kode QRIS pembayaran", modifier = Modifier.fillMaxWidth().heightIn(max = 250.dp), contentScale = ContentScale.Fit)
+                                    } else {
+                                        Text("Gambar QRIS belum dapat dimuat. Periksa koneksi internet atau hubungi admin.", color = Color(0xFFB42318), fontSize = 11.sp)
+                                    }
+                                }
+                                if (deposit.optString("expires_at").isNotBlank()) {
+                                    Text("Batas pembayaran: " + deposit.optString("expires_at"), color = Color(0xFF9A6700), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                Text("Saldo akan masuk setelah pembayaran diterima dan diverifikasi admin.", color = Color.Gray, fontSize = 10.sp)
+                            }
+                            if (deposit.optString("admin_note").isNotBlank()) {
+                                Text("Catatan admin: " + deposit.optString("admin_note"), color = Color(0xFF64748B), fontSize = 11.sp)
                             }
                         }
-                        if (!hasPaymentMethods) {
-                            Text(paymentMethodsError.ifBlank { bankError.ifBlank { "Belum ada metode pembayaran yang aktif. Hubungi admin NcPulsa." } }, color = Color(0xFFB42318), fontSize = 12.sp)
-                        }
-                        if (deposit.optString("expires_at").isNotBlank()) {
-                            Text("Batas pembayaran: " + deposit.optString("expires_at"), color = Color(0xFF9A6700), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        Text("Saldo masuk setelah pembayaran diterima dan diverifikasi admin. Gunakan hanya metode pembayaran resmi yang ditampilkan di atas.", color = Color.Gray, fontSize = 10.sp)
                         if (cancelError.isNotBlank()) Text(cancelError, color = Color(0xFFB42318), fontSize = 11.sp)
                     }
                 },
