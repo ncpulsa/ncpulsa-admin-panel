@@ -401,12 +401,26 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$latestNumber")))
         }
     }
+    var showNotificationPermissionDialog by remember { mutableStateOf(false) }
+    var showNotificationSettingsDialog by remember { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) NcPulsaMessagingService.showNotification(
-            context, "Login berhasil", "Anda berhasil masuk ke akun NcPulsa.", null
-        )
+        prefs.edit().putBoolean("notification_permission_prompted", true).apply()
+        if (!granted) showNotificationSettingsDialog = true
+    }
+
+    // Minta izin setelah sesi autentikasi aktif dan Home siap, bukan saat Google Sign-In
+    // masih berjalan atau ketika pengguna membuka menu layanan tertentu.
+    LaunchedEffect(token) {
+        if (!token.isNullOrBlank() &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            !prefs.getBoolean("notification_permission_prompted", false)
+        ) {
+            delay(900)
+            showNotificationPermissionDialog = true
+        }
     }
 
     // Tampilkan splash singkat saat startup untuk sesi baru/offline.
@@ -650,6 +664,51 @@ private fun NcPulsaApp(openSupportChat: Boolean = false, supportTicketId: String
                         }
                     }
                 }
+            }
+            if (showNotificationPermissionDialog) {
+                AlertDialog(
+                    onDismissRequest = {
+                        showNotificationPermissionDialog = false
+                        prefs.edit().putBoolean("notification_permission_prompted", true).apply()
+                    },
+                    title = { Text("Aktifkan Notifikasi NcPulsa", fontWeight = FontWeight.Bold) },
+                    text = { Text("Izinkan notifikasi agar status transaksi, pembayaran, dan informasi akun dapat diterima tepat waktu.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showNotificationPermissionDialog = false
+                            prefs.edit().putBoolean("notification_permission_prompted", true).apply()
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        }) { Text("Aktifkan") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = {
+                            showNotificationPermissionDialog = false
+                            prefs.edit().putBoolean("notification_permission_prompted", true).apply()
+                        }) { Text("Nanti") }
+                    }
+                )
+            }
+            if (showNotificationSettingsDialog) {
+                AlertDialog(
+                    onDismissRequest = { showNotificationSettingsDialog = false },
+                    title = { Text("Izin Notifikasi Belum Aktif", fontWeight = FontWeight.Bold) },
+                    text = { Text("Anda dapat mengaktifkan notifikasi NcPulsa melalui Pengaturan aplikasi kapan saja.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showNotificationSettingsDialog = false
+                            val settingsIntent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null)
+                            )
+                            context.startActivity(settingsIntent)
+                        }) { Text("Buka Pengaturan") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showNotificationSettingsDialog = false }) { Text("Nanti") }
+                    }
+                )
             }
             if (showExitDialog) {
                 androidx.compose.ui.window.Dialog(
