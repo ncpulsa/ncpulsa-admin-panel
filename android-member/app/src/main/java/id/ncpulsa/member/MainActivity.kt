@@ -4637,7 +4637,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                     placeholder = { Text("Contoh: 75000", maxLines = 1, softWrap = false) },
                     leadingIcon = { Text("Rp", color = Blue, fontWeight = FontWeight.Bold) }
                 )
-                Text("Minimal Rp1.000 · Maksimal Rp100.000.000", color = Color.Gray, fontSize = 11.sp)
             }
         }
 
