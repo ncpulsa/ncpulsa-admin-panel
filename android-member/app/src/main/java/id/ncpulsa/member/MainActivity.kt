@@ -4536,7 +4536,15 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             }
         }
 
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        val walletScrollState = rememberScrollState()
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxSize()
+                    .verticalScroll(walletScrollState)
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 14.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
         Surface(color = Color(0xFFE8F7F9), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 listOf("ISI SALDO", "RIWAYAT").forEachIndexed { index, label ->
@@ -4786,6 +4794,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
         if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
 
         if (error.isNotBlank() && loading) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
+            }
         }
         if (activeDeposit != null && showDepositDialog) {
             val deposit = activeDeposit!!
@@ -4865,7 +4874,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                                     }
                                 }
                             }
-                            Text("Simpan ID deposit ini sebagai bukti transaksi. Terima kasih telah menggunakan NcPulsa.", color = Color(0xFF64748B), fontSize = 11.sp)
+                            Text("Simpan bukti transaksi ini. Terima kasih telah menggunakan NcPulsa.", color = Color(0xFF64748B), fontSize = 11.sp)
                         } else {
                             val statusTitle = when (status) {
                                 "rejected" -> "DEPOSIT DITOLAK"
