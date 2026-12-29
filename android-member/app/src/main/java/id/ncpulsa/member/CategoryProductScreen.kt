@@ -353,13 +353,23 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             } else false
                         }
                         matchesCategory
-                    }.sortedWith(compareBy<JSONObject> { product ->
-                        // Product cards display selling_price, so order by the actual payable price.
-                        // Products without a valid positive price (including postpaid inquiry items)
-                        // stay at the bottom instead of appearing as free products.
-                        product.optLong("selling_price", 0L).takeIf { it > 0L } ?: Long.MAX_VALUE
-                    }.thenBy { it.optString("name") })
-                        .let { prepared ->
+                    }.let { filtered ->
+                        // Reorder only prepaid products in their existing slots.
+                        // Postpaid products keep their original positions and relative order.
+                        val sortedPrepaid = filtered
+                            .filterNot(::isPostpaidCatalogProduct)
+                            .sortedWith(compareBy<JSONObject> { product ->
+                                product.optLong("selling_price", 0L).takeIf { it > 0L } ?: Long.MAX_VALUE
+                            }.thenBy { it.optString("name") })
+                        val reordered = filtered.toMutableList()
+                        var prepaidIndex = 0
+                        for (index in reordered.indices) {
+                            if (!isPostpaidCatalogProduct(reordered[index])) {
+                                reordered[index] = sortedPrepaid[prepaidIndex++]
+                            }
+                        }
+                        reordered
+                    }.let { prepared ->
                             when {
                                 mobileCategory && !walletCategory && detectedOperator == null -> emptyList()
                                 detectedOperator == null -> prepared
