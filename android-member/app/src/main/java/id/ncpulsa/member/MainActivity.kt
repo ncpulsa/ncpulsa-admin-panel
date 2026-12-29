@@ -4782,6 +4782,11 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             )
         }
 
+
+        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
+
+        if (error.isNotBlank() && loading) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
+        }
         if (activeDeposit != null && showDepositDialog) {
             val deposit = activeDeposit!!
             val transferAmount = deposit.optLong("transfer_amount")
@@ -4930,11 +4935,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                 },
                 dismissButton = { }
             )
-        }
-        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
-
-        if (error.isNotBlank() && loading) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
-        }
         }
     }
 }
