@@ -1709,7 +1709,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                 it.optString("status").equals("active", ignoreCase = true) &&
                 it.optString("parent_status").equals("active", ignoreCase = true)
         }.sortedWith(compareBy<JSONObject> { it.optInt("sort_order", 0) }.thenBy { it.optString("name") })
-            .map { it.optString("provider_key").ifBlank { it.optString("name") } to it.optString("name") }
+            .map { Triple(it.optString("provider_key").ifBlank { it.optString("name") }, it.optString("name"), it.optString("icon_url").takeIf { url -> url.startsWith("https://", true) }) }
             .filter { it.first.isNotBlank() && it.second.isNotBlank() }
     }
     val configuredGameMenus = remember(categoryMenuItems) {
@@ -1718,18 +1718,18 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                 it.optString("status").equals("active", ignoreCase = true) &&
                 it.optString("parent_status").equals("active", ignoreCase = true)
         }.sortedWith(compareBy<JSONObject> { it.optInt("sort_order", 0) }.thenBy { it.optString("name") })
-            .map { it.optString("provider_key").ifBlank { it.optString("name") } to it.optString("name") }
+            .map { Triple(it.optString("provider_key").ifBlank { it.optString("name") }, it.optString("name"), it.optString("icon_url").takeIf { url -> url.startsWith("https://", true) }) }
             .filter { it.first.isNotBlank() && it.second.isNotBlank() }
     }
     val walletMenuEntries = when {
         categoryMenuLoaded && walletParent?.optString("status").equals("inactive", ignoreCase = true) -> emptyList()
         configuredWalletMenus.isNotEmpty() -> configuredWalletMenus
-        else -> walletBrands.map { it to it }
+        else -> walletBrands.map { Triple(it, it, null) }
     }
     val gameMenuEntries = when {
         categoryMenuLoaded && gameParent?.optString("status").equals("inactive", ignoreCase = true) -> emptyList()
         configuredGameMenus.isNotEmpty() -> configuredGameMenus
-        else -> gameBrands.map { it to it }
+        else -> gameBrands.map { Triple(it, it, null) }
     }
     val walletParentEnabled = !categoryMenuLoaded || walletParent == null ||
         walletParent.optString("status").equals("active", ignoreCase = true)
@@ -2432,12 +2432,13 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                             // Provider mengikuti nama, urutan, dan status dari Admin Panel.
                             // Shortcut "Semua" tetap tersedia selama induk E-Wallet aktif.
                             if (walletParentEnabled) {
-                                (walletMenuEntries + listOf("" to "E-Wallet")).chunked(4).forEach { providers ->
+                                (walletMenuEntries + listOf(Triple("", "E-Wallet", walletParent?.optString("icon_url")?.takeIf { it.startsWith("https://", true) }))).chunked(4).forEach { providers ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        providers.forEach { (providerKey, providerLabel) ->
+                                        providers.forEach { (providerKey, providerLabel, iconUrl) ->
                                             CategoryShortcut(
                                                 providerLabel,
-                                                if (providerKey.isBlank()) Icons.Default.Wallet else Icons.Default.AccountBalanceWallet
+                                                if (providerKey.isBlank()) Icons.Default.Wallet else Icons.Default.AccountBalanceWallet,
+                                                iconUrl
                                             ) {
                                                 destination = ""
                                                 destinationConfirmed = false
@@ -2802,8 +2803,8 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            rowMenus.forEach { (providerKey, label) ->
-                                CategoryShortcut(label, Icons.Default.SportsEsports) {
+                            rowMenus.forEach { (providerKey, label, iconUrl) ->
+                                CategoryShortcut(label, Icons.Default.SportsEsports, iconUrl) {
                                     selectedGameBrand = providerKey
                                     destination = ""
                                     destinationConfirmed = false
@@ -3325,10 +3326,12 @@ private fun categoryShortcutImage(label: String): String? = when {
 }
 
 @Composable
-private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    val context = LocalContext.current
-    val imageName = categoryShortcutImage(label)
-    val imageRes = imageName?.let { context.resources.getIdentifier(it, "drawable", context.packageName) } ?: 0
+private fun CategoryShortcut(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconUrl: String? = null,
+    onClick: () -> Unit
+) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
@@ -3344,16 +3347,7 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically)
         ) {
-            if (imageRes != 0) {
-                Image(
-                    painter = painterResource(imageRes),
-                    contentDescription = label,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(58.dp)
-                )
-            } else {
-                Spacer(Modifier.size(58.dp))
-            }
+            CategoryIcon(iconUrl, label, icon, Modifier.size(58.dp))
             Text(
                 label,
                 color = Navy,
