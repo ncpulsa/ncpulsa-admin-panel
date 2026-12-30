@@ -62,7 +62,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
     setSaving(true); setMessage('');
     try {
       const original = isCategory
-        ? { name: editing.name || '', slug: editing.slug || '', icon: editing.icon || '', icon_url: editing.icon_url || '', parent_id: editing.parent_id || '', provider_key: editing.provider_key || '', sort_order: String(editing.sort_order ?? 0), status: editing.status || 'active' }
+        ? (editing.id === '__new__' ? { name: '', slug: '', icon: '', icon_url: '', parent_id: '', provider_key: '', sort_order: '0', status: 'active' } : { name: editing.name || '', slug: editing.slug || '', icon: editing.icon || '', icon_url: editing.icon_url || '', parent_id: editing.parent_id || '', provider_key: editing.provider_key || '', sort_order: String(editing.sort_order ?? 0), status: editing.status || 'active' })
         : { username: editing.username || '', name: editing.name || '', email: editing.email || '', phone: editing.phone || '', level: editing.level || 'user', status: editing.status || 'active' };
       const fields = isCategory
         ? ['name', 'slug', 'icon', 'icon_url', 'parent_id', 'provider_key', 'sort_order', ...(isSuperAdmin ? ['status'] : [])]
@@ -80,10 +80,14 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
         setMessage('Tidak ada perubahan untuk disimpan.');
         return;
       }
-      await request('/api/' + (isCategory ? 'categories/' : 'users/') + encodeURIComponent(editing.id), {
-        method: 'PATCH', body: JSON.stringify(changes)
-      });
-      setEditing(null); setMessage(isCategory ? 'Kategori berhasil diperbarui.' : 'Data member berhasil diperbarui.');
+      if (isCategory && editing.id === '__new__') {
+        await request('/api/categories', { method: 'POST', body: JSON.stringify({ ...form, sort_order: Number(form.sort_order || 0) }) });
+      } else {
+        await request('/api/' + (isCategory ? 'categories/' : 'users/') + encodeURIComponent(editing.id), {
+          method: 'PATCH', body: JSON.stringify(changes)
+        });
+      }
+      setEditing(null); setMessage(isCategory ? (editing.id === '__new__' ? 'Kategori berhasil ditambahkan.' : 'Kategori berhasil diperbarui.') : 'Data member berhasil diperbarui.');
       await refresh();
     } catch (e: any) { setMessage(e.message || 'Gagal menyimpan perubahan'); }
     finally { setSaving(false); }
@@ -230,8 +234,8 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
 
   return <div className="panel">
     <div className="panel-head">
-      <div><h3>{isCategory ? 'Manajemen Kategori' : 'Manajemen Member'}</h3><p className="muted tiny">{isCategory ? 'Edit kategori dan atur ketersediaannya untuk seluruh member. Kontrol status hanya tersedia untuk Super Admin.' : 'Kelola profil, status akun, password, serta PIN transaksi member. Reset PIN dan buka kunci hanya tersedia untuk Super Admin.'}</p></div>
-      <button className="refresh-icon-button" type="button" onClick={refresh} disabled={loading} title={isCategory ? "Muat ulang kategori" : "Muat ulang data member"} aria-label={isCategory ? "Muat ulang kategori" : "Muat ulang data member"}><RefreshCw size={17} className={loading ? "refresh-icon-spinning" : ""}/></button>
+      <div><h3>{isCategory ? 'Manajemen Kategori & Penyedia' : 'Manajemen Member'}</h3><p className="muted tiny">{isCategory ? 'Atur nama, ikon, urutan, status, serta subkategori penyedia seperti DANA, OVO, dan GoPay.' : 'Kelola profil, status akun, password, serta PIN transaksi member. Reset PIN dan buka kunci hanya tersedia untuk Super Admin.'}</p></div>
+      <div className="heading-actions">{isCategory && <button className="primary" type="button" onClick={() => { setEditing({id:'__new__'}); setForm({name:'',slug:'',icon:'',icon_url:'',parent_id:'',provider_key:'',sort_order:'0',status:'active'}); setMessage(''); }}>Tambah kategori / penyedia</button>}<button className="refresh-icon-button" type="button" onClick={refresh} disabled={loading} title={isCategory ? "Muat ulang kategori" : "Muat ulang data member"} aria-label={isCategory ? "Muat ulang kategori" : "Muat ulang data member"}><RefreshCw size={17} className={loading ? "refresh-icon-spinning" : ""}/></button></div>
     </div>
     <div className="heading-actions" style={{ margin: '12px 0', flexWrap: 'wrap' }}>
       <input placeholder={isCategory ? 'Cari kategori' : 'Cari member'} value={query} onChange={e => setQuery(e.target.value)} />
@@ -290,7 +294,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
     </section></div>}
     {editing && (isCategory
       ? <div role="presentation" onMouseDown={event => { if(event.target===event.currentTarget&&!saving)setEditing(null); }} style={{position:'fixed',inset:0,zIndex:1300,display:'flex',alignItems:'center',justifyContent:'center',padding:16,background:'rgba(8,18,34,.68)',backdropFilter:'blur(3px)'}}><section className="panel" role="dialog" aria-modal="true" aria-label="Edit kategori" style={{width:'min(560px,calc(100vw - 32px))',maxHeight:'88dvh',overflowY:'auto',margin:0,background:'#fff'}}>
-          <div className="panel-head"><h3>Edit Kategori</h3><button className="mini-action" onClick={() => setEditing(null)}>Tutup</button></div>
+          <div className="panel-head"><h3>{editing.id === "__new__" ? "Tambah Kategori / Penyedia" : "Edit Kategori"}</h3><button className="mini-action" onClick={() => setEditing(null)}>Tutup</button></div>
           <div className="form-grid">
             <label>Nama kategori<input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}/></label>
             <label>Slug<input value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value })}/></label>
@@ -302,7 +306,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
             <label>Urutan<input type="number" min="0" value={form.sort_order} onChange={e => setForm({ ...form, sort_order: e.target.value })}/></label>
             {isSuperAdmin && <label>Status<select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>}
           </div>
-          <div className="heading-actions" style={{justifyContent:'flex-end'}}><button className="mini-action" onClick={() => setEditing(null)} disabled={saving}>Batal</button><button className="primary" disabled={saving || !form.name.trim() || !form.slug.trim()} onClick={save}>{saving ? 'Menyimpan…' : 'Simpan perubahan'}</button></div>
+          <div className="heading-actions" style={{justifyContent:'flex-end'}}><button className="mini-action" onClick={() => setEditing(null)} disabled={saving}>Batal</button><button className="primary" disabled={saving || !form.name.trim() || !form.slug.trim()} onClick={save}>{saving ? 'Menyimpan…' : editing.id === '__new__' ? 'Tambah' : 'Simpan perubahan'}</button></div>
         </section></div>
       : <div
           role="presentation"
