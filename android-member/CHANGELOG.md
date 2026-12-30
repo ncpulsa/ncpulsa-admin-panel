@@ -1,3 +1,7 @@
+## 0.6.139 (262) — 2026-12-31
+- Ubah daftar penyedia Game menjadi empat menu per baris di halaman Member.
+- Mempertahankan pemilihan provider dan alur transaksi Game yang sudah ada.
+
 ## [0.6.99] - 2026-12-20
 
 ### Penguncian Live Chat setelah diselesaikan admin
