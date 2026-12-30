@@ -373,7 +373,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                                     normalizedProviderCategory == normalizeCatalogKey(selectedCategoryName) ||
                                         haystack.contains(selectedCategoryName.lowercase())
                                 )
-                            } else false
+                            } else !postpaid && catalogCategoryIs(p, args.category)
                         }
                         matchesCategory
                     }.let { filtered ->
