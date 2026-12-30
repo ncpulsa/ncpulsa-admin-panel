@@ -1,3 +1,9 @@
+## 0.6.142 (265)
+- Render custom HTTPS icons configured in the Admin Panel for E-Wallet and Game provider shortcuts.
+- Cache downloaded icons locally and limit image size/dimensions to protect low-memory devices.
+- Fall back to existing bundled icons or Material icons when the URL is empty or image loading fails.
+- Continue using configured provider keys and aliases for product filtering.
+
 ## 0.6.141 (264)
 - Normalize Admin Panel provider keys against Digiflazz display-brand aliases.
 - Support stable keys such as `ffmax`, `pubgm`, and `pubglite` without mixing products from other game providers.
