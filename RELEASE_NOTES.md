@@ -2,13 +2,13 @@
 
 ## 1.2.77 — Akses Aman Domain Panel Kustom
 - **Tanggal:** 2026-12-30 (Asia/Jakarta)
-- **Status:** Perbaikan disiapkan; menunggu review, pengujian CI, dan deployment Worker.
+- **Status:** Perubahan sudah digabung pada kedua akun dan konfigurasi Worker produksi sudah diperbarui; menunggu uji login langsung dari pengguna.
 
 ### Fitur baru
 - Dukungan origin resmi untuk https://panel.ncpulsa.my.id.
 
 ### Perbaikan
-- Permintaan API dan login dari domain panel kustom diizinkan melalui APP_ALLOWED_ORIGINS.
+- Login dan permintaan API dari domain panel kustom diizinkan melalui APP_ALLOWED_ORIGINS.
 - Origin Pages lama tetap diizinkan melalui APP_ORIGIN.
 
 ### Perubahan
@@ -17,21 +17,29 @@
 
 ### Fitur lama yang dipertahankan
 - URL Pages lama https://ncpulsa-admin-panel.pages.dev tetap menjadi APP_ORIGIN.
-- API Worker, D1, konfigurasi Digiflazz, cron, dan relay PHP tidak diubah.
+- API Worker, D1, rahasia lain, cron, konfigurasi Digiflazz, dan relay PHP tetap dipertahankan.
 - Origin selain daftar resmi tetap ditolak; origin HTTP dan URL non-origin tetap ditolak.
 
 ### Pengujian
-- Tes unit allowlist menambahkan kasus domain panel kustom dan memastikan Pages lama tetap lolos.
-- Build/typecheck dan seluruh tes backend: menunggu CI.
+- Tes unit allowlist: LULUS; domain kustom dan Pages lama sama-sama diterima, origin asing ditolak.
+- Frontend build: LULUS.
+- Backend typecheck: LULUS.
+- Backend tests: LULUS.
+- SQL workflow tests: LULUS.
+- Version guard dan npm audit: LULUS.
+- CI pada mirror Ro0TN3T gagal tanpa detail langkah/log yang dapat dibaca; perubahan identik sudah lolos validasi di ncpulsa.
+- Login live dari panel.ncpulsa.my.id: menunggu konfirmasi pengguna.
 
 ### Commit / PR
-- Branch: `fix/custom-domain-cors-20261230`
-- PR / commit: menunggu dibuat.
+- ncpulsa: PR #196 MERGED — commit e35052ff52c67876a11a8749347fb6f11733b98a.
+- Ro0TN3T: PR #327 MERGED — commit c13d3de7b61f5343f8d0e6e4789a0c4d0d38449e.
 
 ### Sinkronisasi dan deployment
-- ncpulsa main: menunggu review dan merge.
-- Ro0TN3T: menunggu sinkronisasi setelah lolos pengujian.
-- Worker produksi: belum dideploy.
+- ncpulsa main: sudah tergabung.
+- Ro0TN3T main: sudah disinkronkan dan tergabung.
+- Worker produksi: binding APP_ALLOWED_ORIGINS berhasil ditambahkan; APP_ORIGIN Pages lama dan binding lain terverifikasi tetap ada.
+- D1 migration: tidak ada.
+- Relay PHP: tidak diubah.
 
 ### Risiko / rollback
-- Cabut nilai APP_ALLOWED_ORIGINS untuk menolak kembali origin domain kustom; origin Pages lama tetap aktif.
+- Menghapus binding APP_ALLOWED_ORIGINS akan mencabut akses domain panel kustom; Pages lama tetap aktif.
