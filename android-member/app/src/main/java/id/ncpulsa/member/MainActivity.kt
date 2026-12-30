@@ -3390,7 +3390,16 @@ private suspend fun loadCategoryIcon(context: Context, rawUrl: String): Bitmap? 
                 }
             }
             val bytes = output.toByteArray()
-            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@withContext null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0 ||
+                bounds.outWidth > 4096 || bounds.outHeight > 4096
+            ) return@withContext null
+            var sampleSize = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > 512) sampleSize *= 2
+            val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOptions)
+                ?: return@withContext null
             cacheDirectory.mkdirs()
             runCatching { cachedFile.writeBytes(bytes) }
             decoded
