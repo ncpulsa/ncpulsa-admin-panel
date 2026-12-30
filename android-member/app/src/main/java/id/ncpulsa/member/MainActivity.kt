@@ -2360,24 +2360,21 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                                 }
                                 CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
                             }
-                            // Empat shortcut per baris. Provider utama E-Wallet
-                            // dapat dibuka langsung tanpa melewati daftar penyedia.
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                CategoryShortcut("DANA", Icons.Default.AccountBalanceWallet) {
-                                    destination = ""; destinationConfirmed = false
-                                    selectedWalletBrand = "DANA"; selectedCategory = "E-Wallet"
-                                }
-                                CategoryShortcut("OVO", Icons.Default.AccountBalanceWallet) {
-                                    destination = ""; destinationConfirmed = false
-                                    selectedWalletBrand = "OVO"; selectedCategory = "E-Wallet"
-                                }
-                                CategoryShortcut("GoPay", Icons.Default.AccountBalanceWallet) {
-                                    destination = ""; destinationConfirmed = false
-                                    selectedWalletBrand = "GoPay"; selectedCategory = "E-Wallet"
-                                }
-                                CategoryShortcut("E-Wallet", Icons.Default.Wallet) {
-                                    destination = ""; destinationConfirmed = false
-                                    selectedWalletBrand = ""; selectedCategory = "E-Wallet"
+                            // Penyedia E-Wallet diturunkan dari katalog aktif, bukan daftar
+                            // nama permanen. Penyedia baru otomatis mendapat shortcut sendiri.
+                            (walletBrands + "Semua").distinctBy { it.lowercase() }.chunked(4).forEach { providers ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    providers.forEach { provider ->
+                                        CategoryShortcut(
+                                            if (provider == "Semua") "E-Wallet" else provider,
+                                            if (provider == "Semua") Icons.Default.Wallet else Icons.Default.AccountBalanceWallet
+                                        ) {
+                                            destination = ""
+                                            destinationConfirmed = false
+                                            selectedWalletBrand = if (provider == "Semua") "" else provider
+                                            selectedCategory = "E-Wallet"
+                                        }
+                                    }
                                 }
                             }
                             if (showAllCategories) {
