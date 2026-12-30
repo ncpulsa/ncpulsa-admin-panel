@@ -1720,6 +1720,24 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     fun rootCategoryIcon(vararg aliases: String): String? =
         rootCategory(*aliases)?.optString("icon_url")?.takeIf { it.startsWith("https://", true) }
 
+    val additionalRootCategories = remember(rootCategoryRows) {
+        val builtIn = setOf(
+            "pulsa", "paketdata", "data", "tokenpln", "pln", "game", "games",
+            "ewallet", "emoney", "wallet", "uangelektronik",
+            "paketsmstelepon", "pakettelepon", "smstelp", "voucher",
+            "aktivasivoucher", "aktivasi perdana".replace(" ", ""),
+            "tv", "tvkabel", "lainnya"
+        )
+        rootCategoryRows.filter { row ->
+            val nameKey = row.optString("name").lowercase().replace(Regex("[^a-z0-9]"), "")
+            val slugKey = row.optString("slug").lowercase().replace(Regex("[^a-z0-9]"), "")
+            row.optString("status").equals("active", ignoreCase = true) &&
+                nameKey !in builtIn && slugKey !in builtIn &&
+                !nameKey.contains("pascabayar") && !slugKey.contains("pascabayar")
+        }.sortedWith(compareBy<JSONObject> { it.optInt("sort_order", 0) }.thenBy { it.optString("name") })
+            .map { Triple(it.optString("name"), it.optString("slug"), it.optString("icon_url").takeIf { url -> url.startsWith("https://", true) }) }
+    }
+
     val gameParent = remember(categoryMenuItems) {
         categoryMenuItems.firstOrNull {
             (it.isNull("parent_id") || it.optString("parent_id").isBlank() || it.optString("parent_id") == "null") &&
@@ -2486,6 +2504,20 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     if (rootCategoryEnabled("tvkabel", "tv")) CategoryShortcut(rootCategoryLabel("TV", "tvkabel", "tv"), Icons.Default.Tv, rootCategoryIcon("tvkabel", "tv")) { destination = ""; destinationConfirmed = false; selectedCategory = "TV Kabel" }
+
+                                // Kategori induk tambahan dari panel tampil otomatis tanpa update APK.
+                                additionalRootCategories.chunked(4).forEach { categoryRow ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        categoryRow.forEach { (name, slug, iconUrl) ->
+                                            CategoryShortcut(name, Icons.Default.Category, iconUrl) {
+                                                destination = ""
+                                                destinationConfirmed = false
+                                                selectedCategory = name
+                                            }
+                                        }
+                                        repeat(4 - categoryRow.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
+                                    }
+                                }
                                 }
                             }
                             if (productsLoading && selectedCategory != null) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
