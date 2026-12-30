@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.137: order member product lists by lowest selling price first.
-        versionCode = 260
-        versionName = "0.6.137"
+        // 0.6.138: render E-Wallet shortcuts from the active catalog provider list.
+        versionCode = 261
+        versionName = "0.6.138"
     }
 
     signingConfigs {
