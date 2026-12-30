@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.139: render Game provider shortcuts in a four-column layout.
-        versionCode = 262
-        versionName = "0.6.139"
+        // 0.6.140: load E-Wallet and Game child menus from Admin category metadata.
+        versionCode = 263
+        versionName = "0.6.140"
     }
 
     signingConfigs {
