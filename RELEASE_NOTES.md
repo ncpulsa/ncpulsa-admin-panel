@@ -1,3 +1,8 @@
+## Member APK 0.6.139 (262) — 2026-12-31
+- Menu penyedia Game kini ditampilkan empat kolom per baris (mis. Free Fire, Free Fire MAX, PUBG, PUBG LITE jika tersedia di katalog).
+- Pemilihan provider dan alur transaksi Game tetap menggunakan alur yang sudah ada.
+- Status: perubahan kode masuk ke branch PR #197; menunggu CI dan build Release APK. Belum merge/deploy.
+
 # Release Notes — NcPulsa Admin Panel
 
 ## 1.2.78 — Manajemen Kategori dan Penyedia E-Wallet Dinamis
