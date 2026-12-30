@@ -1705,7 +1705,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     }
     val configuredWalletMenus = remember(categoryMenuItems) {
         categoryMenuItems.filter {
-            it.optString("parent_name").equals("E-Wallet", ignoreCase = true) &&
+            (it.optString("parent_name").equals("E-Wallet", ignoreCase = true) || it.optString("parent_slug").equals("e-wallet", ignoreCase = true)) &&
                 it.optString("status").equals("active", ignoreCase = true) &&
                 it.optString("parent_status").equals("active", ignoreCase = true)
         }.sortedWith(compareBy<JSONObject> { it.optInt("sort_order", 0) }.thenBy { it.optString("name") })
@@ -1714,7 +1714,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     }
     val configuredGameMenus = remember(categoryMenuItems) {
         categoryMenuItems.filter {
-            it.optString("parent_name").equals("Game", ignoreCase = true) &&
+            (it.optString("parent_name").equals("Game", ignoreCase = true) || it.optString("parent_slug").equals("game", ignoreCase = true)) &&
                 it.optString("status").equals("active", ignoreCase = true) &&
                 it.optString("parent_status").equals("active", ignoreCase = true)
         }.sortedWith(compareBy<JSONObject> { it.optInt("sort_order", 0) }.thenBy { it.optString("name") })
@@ -1731,6 +1731,10 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
         configuredGameMenus.isNotEmpty() -> configuredGameMenus
         else -> gameBrands.map { it to it }
     }
+    val walletParentEnabled = !categoryMenuLoaded || walletParent == null ||
+        walletParent.optString("status").equals("active", ignoreCase = true)
+    val gameParentEnabled = !categoryMenuLoaded || gameParent == null ||
+        gameParent.optString("status").equals("active", ignoreCase = true)
     // Cache larger catalog-derived menus as well; recompositions from dialogs,
     // text input, or navigation must not regroup the full product list.
     val postpaidCategories = remember(products) {
@@ -2419,24 +2423,30 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                                     purchaseError = ""
                                     selectedCategory = "Token PLN"
                                 }
-                                CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
+                                if (gameParentEnabled) {
+                                    CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
+                                } else {
+                                    Spacer(Modifier.width(72.dp).height(108.dp))
+                                }
                             }
                             // Provider mengikuti nama, urutan, dan status dari Admin Panel.
                             // Shortcut "Semua" tetap tersedia selama induk E-Wallet aktif.
-                            (walletMenuEntries + listOf("" to "E-Wallet")).chunked(4).forEach { providers ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    providers.forEach { (providerKey, providerLabel) ->
-                                        CategoryShortcut(
-                                            providerLabel,
-                                            if (providerKey.isBlank()) Icons.Default.Wallet else Icons.Default.AccountBalanceWallet
-                                        ) {
-                                            destination = ""
-                                            destinationConfirmed = false
-                                            selectedWalletBrand = providerKey
-                                            selectedCategory = "E-Wallet"
+                            if (walletParentEnabled) {
+                                (walletMenuEntries + listOf("" to "E-Wallet")).chunked(4).forEach { providers ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        providers.forEach { (providerKey, providerLabel) ->
+                                            CategoryShortcut(
+                                                providerLabel,
+                                                if (providerKey.isBlank()) Icons.Default.Wallet else Icons.Default.AccountBalanceWallet
+                                            ) {
+                                                destination = ""
+                                                destinationConfirmed = false
+                                                selectedWalletBrand = providerKey
+                                                selectedCategory = "E-Wallet"
+                                            }
                                         }
+                                        repeat(4 - providers.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
                                     }
-                                    repeat(4 - providers.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
                                 }
                             }
                             if (showAllCategories) {
