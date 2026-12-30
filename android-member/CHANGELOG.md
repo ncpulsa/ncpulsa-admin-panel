@@ -1,3 +1,9 @@
+## 0.6.140 (263)
+- Integrate active E-Wallet and Game child menus from the Admin category metadata endpoint.
+- Display panel-configured names and sort order; use `provider_key` for product filtering.
+- Preserve catalog-derived menu fallback when metadata is unavailable or not configured.
+- Keep Game shortcuts in a four-column mobile layout.
+
 ## 0.6.139 (262) — 2026-12-31
 - Ubah daftar penyedia Game menjadi empat menu per baris di halaman Member.
 - Mempertahankan pemilihan provider dan alur transaksi Game yang sudah ada.
