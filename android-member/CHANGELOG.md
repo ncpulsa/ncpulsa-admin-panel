@@ -1,3 +1,8 @@
+## 0.6.146 (269)
+- Keep provider menus empty when all configured E-Wallet or Game child categories are disabled.
+- Do not fall back to catalog-derived shortcuts after the Admin Panel has configured child menus.
+- Preserve catalog fallback only when no provider child categories have been configured.
+
 ## 0.6.145 (268)
 - Display active custom root categories configured from Admin Panel in the Member APK.
 - Use category names and optional HTTPS icons from metadata; filter products by the selected category name.
