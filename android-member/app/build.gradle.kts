@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.144: fix cached category icon size validation.
-        versionCode = 267
-        versionName = "0.6.144"
+        // 0.6.145: show custom active root categories from Admin metadata.
+        versionCode = 268
+        versionName = "0.6.145"
     }
 
     signingConfigs {
