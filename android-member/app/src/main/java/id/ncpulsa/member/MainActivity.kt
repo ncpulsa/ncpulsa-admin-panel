@@ -3326,6 +3326,81 @@ private fun categoryShortcutImage(label: String): String? = when {
 }
 
 @Composable
+@Composable
+private fun CategoryIcon(
+    iconUrl: String?,
+    label: String,
+    fallback: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val bitmap by produceState<Bitmap?>(initialValue = null, iconUrl) {
+        value = if (iconUrl.isNullOrBlank()) null else loadCategoryIcon(context, iconUrl)
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = label,
+            contentScale = ContentScale.Fit,
+            modifier = modifier
+        )
+    } else {
+        val imageName = categoryShortcutImage(label)
+        val imageRes = imageName?.let { context.resources.getIdentifier(it, "drawable", context.packageName) } ?: 0
+        if (imageRes != 0) {
+            Image(painter = painterResource(imageRes), contentDescription = label, contentScale = ContentScale.Fit, modifier = modifier)
+        } else {
+            Icon(fallback, contentDescription = label, tint = Blue, modifier = modifier)
+        }
+    }
+}
+
+private suspend fun loadCategoryIcon(context: Context, rawUrl: String): Bitmap? =
+    withContext(Dispatchers.IO) {
+        val iconUrl = rawUrl.trim()
+        if (!iconUrl.startsWith("https://", ignoreCase = true)) return@withContext null
+        val cacheDirectory = File(context.cacheDir, "category-icons")
+        val cacheKey = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(iconUrl.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val cachedFile = File(cacheDirectory, "$cacheKey.img")
+        if (cachedFile.isFile && cachedFile.length() in 1..1_500_000) {
+            BitmapFactory.decodeFile(cachedFile.absolutePath)?.let { return@withContext it }
+        }
+        val connection = (URL(iconUrl).openConnection() as? java.net.HttpURLConnection)
+            ?: return@withContext null
+        try {
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 7000
+            connection.readTimeout = 7000
+            connection.setRequestProperty("Accept", "image/*")
+            if (connection.responseCode !in 200..299) return@withContext null
+            if (!connection.contentType.orEmpty().lowercase().startsWith("image/")) return@withContext null
+            if (connection.contentLengthLong > 1_500_000L) return@withContext null
+            val output = ByteArrayOutputStream()
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > 1_500_000) return@withContext null
+                    output.write(buffer, 0, count)
+                }
+            }
+            val bytes = output.toByteArray()
+            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@withContext null
+            cacheDirectory.mkdirs()
+            runCatching { cachedFile.writeBytes(bytes) }
+            decoded
+        } catch (_: Exception) {
+            null
+        } finally {
+            connection.disconnect()
+        }
+    }
+
 private fun CategoryShortcut(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
