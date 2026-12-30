@@ -3,7 +3,7 @@
 - **Status:** Branch PR #197; menunggu CI, validasi katalog, dan build Release APK. Belum merge/deploy.
 - **Fitur:** API kategori member mengirim status aktif/nonaktif serta slug induk; APK dapat membedakan kategori yang belum dikonfigurasi dari kategori yang sengaja dinonaktifkan.
 - **Perbaikan:** Parent E-Wallet/Game yang nonaktif tidak ditampilkan kembali oleh fallback katalog. Kunci provider seperti `ffmax`, `pubgm`, dan `pubglite` dinormalisasi agar pemilihan produk tidak mencampur provider game.
-- **Perubahan:** Admin Panel dinaikkan dari 1.2.78 ke 1.2.79; Member APK dinaikkan menjadi 0.6.145 (268).
+- **Perubahan:** Admin Panel dinaikkan dari 1.2.78 ke 1.2.79; Member APK dinaikkan menjadi 0.6.146 (269).
 - **Fitur lama yang dipertahankan:** Fallback katalog lama tetap berjalan saat metadata belum tersedia; alur transaksi Game/E-Wallet dan Pascabayar tidak diganti.
 - **Ikon APK:** URL HTTPS dari panel kini ditampilkan pada submenu E-Wallet/Game, di-cache lokal, dibatasi ukuran/dimensi, dan kembali ke ikon bawaan jika gagal dimuat.
 - **Pengujian:** CI PR terbaru masih antre; Android Release APK belum dibangun. Wajib validasi provider_key dengan brand katalog aktual, uji parent/child aktif-nonaktif, serta regression test sebelum merge.
