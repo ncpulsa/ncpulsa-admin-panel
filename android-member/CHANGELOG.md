@@ -1,3 +1,7 @@
+## 0.6.144 (267)
+- Correct cached icon file-size validation for Kotlin's Long type.
+- Keep remote category icon caching, bounded bitmap decoding, fallback icons, and category refresh behavior.
+
 ## 0.6.143 (266)
 - Refresh category metadata whenever the member refreshes the product catalog, so panel changes appear without logout/login.
 - Keep cached category icons and bundled/Material fallback behavior.
