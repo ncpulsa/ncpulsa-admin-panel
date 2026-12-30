@@ -1212,11 +1212,13 @@ routes.get('/products/version', async c => {
 routes.get('/categories', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  // Return category status metadata as well as active rows. The APK needs to
+  // distinguish "no configured children yet" from an intentionally disabled parent;
+  // product availability remains enforced by the member products query.
   const rows = await c.env.DB.prepare(`SELECT child.id,child.name,child.slug,child.icon,child.icon_url,child.sort_order,child.parent_id,child.provider_key,child.status,
-      parent.name AS parent_name,parent.status AS parent_status
+      parent.name AS parent_name,parent.slug AS parent_slug,parent.status AS parent_status
     FROM categories child
     LEFT JOIN categories parent ON parent.id=child.parent_id
-    WHERE child.status='active' AND (child.parent_id IS NULL OR parent.status='active')
     ORDER BY COALESCE(parent.sort_order,child.sort_order),child.sort_order,child.name`).all();
   c.header('Cache-Control', 'private, no-store, max-age=0');
   c.header('Vary', 'Authorization');
