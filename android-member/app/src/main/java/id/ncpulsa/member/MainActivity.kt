@@ -3364,7 +3364,7 @@ private suspend fun loadCategoryIcon(context: Context, rawUrl: String): Bitmap? 
             .digest(iconUrl.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
         val cachedFile = File(cacheDirectory, "$cacheKey.img")
-        if (cachedFile.isFile && cachedFile.length() in 1..1_500_000) {
+        if (cachedFile.isFile && cachedFile.length() in 1L..1_500_000L) {
             BitmapFactory.decodeFile(cachedFile.absolutePath)?.let { return@withContext it }
         }
         val connection = (URL(iconUrl).openConnection() as? java.net.HttpURLConnection)
