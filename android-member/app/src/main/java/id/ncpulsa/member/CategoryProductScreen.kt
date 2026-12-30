@@ -71,6 +71,29 @@ private fun normalizeCatalogKey(value: String): String =
     value.trim().lowercase().replace(Regex("[^a-z0-9]"), "")
 
 /**
+ * Admin provider_key values are stable identifiers and may be shorter than the
+ * supplier's display brand (for example ffmax / pubgm). Normalize known aliases
+ * before comparing so a configured shortcut never leaks another game's products.
+ */
+private fun providerFilterMatches(actualProvider: String, configuredKey: String): Boolean {
+    fun canonical(value: String): String {
+        val key = normalizeCatalogKey(value)
+        return when (key) {
+            "ff", "freefire" -> "freefire"
+            "ffmax", "freefiremax" -> "freefiremax"
+            "pubgm", "pubgmobile" -> "pubgmobile"
+            "pubglite", "pubgmobilelite" -> "pubglite"
+            "ml", "mobilelegend" -> "mobilelegends"
+            "codm" -> "callofdutymobile"
+            else -> key
+        }
+    }
+    val actual = canonical(actualProvider)
+    val configured = canonical(configuredKey)
+    return actual.isNotBlank() && configured.isNotBlank() && actual == configured
+}
+
+/**
  * Provider feeds may label postpaid products as postpaid, post-paid, pasca,
  * or pascabayar. Keep one shared detector so category filters and price labels
  * never disagree about whether a product is prepaid or postpaid.
@@ -331,9 +354,9 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
                             "aktivasi voucher" -> !postpaid && catalogCategoryIsAny(p, "Aktivasi Voucher")
                             "aktivasi perdana" -> !postpaid && catalogCategoryIsAny(p, "Aktivasi Perdana")
-                            in setOf("e-wallet", "e-money", "emoney", "wallet", "uang elektronik") -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || walletProviderName(p).equals(args.brandFilter, true))
+                            in setOf("e-wallet", "e-money", "emoney", "wallet", "uang elektronik") -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || providerFilterMatches(walletProviderName(p), args.brandFilter))
                             "token pln" -> !postpaid && catalogCategoryIsAny(p, "PLN", "Token PLN")
-                            "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || gameProviderName(p).equals(args.brandFilter, true))
+                            "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || providerFilterMatches(gameProviderName(p), args.brandFilter))
                             "tv", "tv pascabayar" -> postpaid && tvRelated
                             "tv kabel" -> !postpaid && tvRelated
                             "pln pascabayar" -> postpaid && listOf("pln", "listrik").any(haystack::contains)
