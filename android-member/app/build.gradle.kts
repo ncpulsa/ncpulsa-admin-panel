@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.141: normalize configured provider keys for exact catalog filtering.
-        versionCode = 264
-        versionName = "0.6.141"
+        // 0.6.142: render cached category icons from Admin metadata.
+        versionCode = 265
+        versionName = "0.6.142"
     }
 
     signingConfigs {
