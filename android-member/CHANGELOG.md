@@ -1,3 +1,8 @@
+## 0.6.141 (264)
+- Normalize Admin Panel provider keys against Digiflazz display-brand aliases.
+- Support stable keys such as `ffmax`, `pubgm`, and `pubglite` without mixing products from other game providers.
+- Preserve E-Wallet filtering and existing catalog fallback behavior.
+
 ## 0.6.140 (263)
 - Integrate active E-Wallet and Game child menus from the Admin category metadata endpoint.
 - Display panel-configured names and sort order; use `provider_key` for product filtering.
