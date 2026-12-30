@@ -2424,7 +2424,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                                     selectedCategory = "Token PLN"
                                 }
                                 if (gameParentEnabled) {
-                                    CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
+                                    CategoryShortcut("Game", Icons.Default.SportsEsports, gameParent?.optString("icon_url")?.takeIf { it.startsWith("https://", true) }) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
                                 } else {
                                     Spacer(Modifier.width(72.dp).height(108.dp))
                                 }
@@ -2791,7 +2791,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (walletMenuEntries.isEmpty() && !productsLoading) EmptyHistory("E-Wallet belum tersedia", "Produk DANA/OVO atau e-wallet lain belum aktif di katalog.")
-                    walletMenuEntries.forEach { (providerKey, label) -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedWalletBrand = providerKey; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(label, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
+                    walletMenuEntries.forEach { (providerKey, label, iconUrl) -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedWalletBrand = providerKey; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { CategoryIcon(iconUrl, label, Icons.Default.AccountBalanceWallet, Modifier.size(32.dp)); Spacer(Modifier.width(12.dp)); Text(label, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
                 }
             } else if (selectedCategory == "Game" && selectedGameBrand.isBlank()) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
