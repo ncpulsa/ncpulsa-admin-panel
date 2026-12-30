@@ -2724,7 +2724,22 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (gameBrands.isEmpty() && !productsLoading) EmptyHistory("Game belum tersedia", "Produk game belum aktif di katalog.")
-                    gameBrands.forEach { brand -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedGameBrand = brand; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
+                    // Game provider shortcuts use a fixed four-column layout on mobile.
+                    gameBrands.chunked(4).forEach { rowBrands ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            rowBrands.forEach { brand ->
+                                CategoryShortcut(brand, Icons.Default.SportsEsports) {
+                                    selectedGameBrand = brand
+                                    destination = ""
+                                    destinationConfirmed = false
+                                }
+                            }
+                            repeat(4 - rowBrands.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
+                        }
+                    }
                 }
             } else when (selectedCategory) {
                 "Pulsa" -> PulsaScreen(categoryArgs)
