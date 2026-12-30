@@ -1643,7 +1643,22 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
 
     val purchasePrefs = remember { context.getSharedPreferences("ncpulsa_purchase", 0) }
     var products by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var categoryMenuItems by remember { mutableStateOf(emptyList<JSONObject>()) }
     var productsLoading by remember { mutableStateOf(false) }
+
+    // Ambil konfigurasi kategori dari panel. Jika endpoint belum tersedia/gagal,
+    // menu lama tetap berjalan dari katalog produk (kompatibilitas versi lama).
+    LaunchedEffect(token) {
+        try {
+            val response = NcPulsaApi.categories(token)
+            val rows = response.optJSONArray("items")
+            if (rows != null) {
+                categoryMenuItems = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+            }
+        } catch (_: Exception) {
+            // Jangan kosongkan konfigurasi terakhir saat jaringan/API sementara gagal.
+        }
+    }
     var productsError by remember { mutableStateOf("") }
     var productRefresh by remember { mutableIntStateOf(0) }
     var catalogLoadedForToken by remember { mutableStateOf<String?>(null) }
@@ -1670,6 +1685,27 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
             .sorted()
             .toList()
     }
+
+    // Child kategori aktif dari panel menjadi sumber menu utama. provider_key
+    // dipakai untuk pencocokan produk; name hanya untuk label yang terlihat.
+    val configuredWalletMenus = remember(categoryMenuItems) {
+        categoryMenuItems.filter {
+            it.optString("parent_name").equals("E-Wallet", ignoreCase = true) &&
+                it.optString("status").equals("active", ignoreCase = true)
+        }.sortedWith(compareBy<JSONObject> { it.optInt("sort_order", 0) }.thenBy { it.optString("name") })
+            .map { it.optString("provider_key").ifBlank { it.optString("name") } to it.optString("name") }
+            .filter { it.first.isNotBlank() && it.second.isNotBlank() }
+    }
+    val configuredGameMenus = remember(categoryMenuItems) {
+        categoryMenuItems.filter {
+            it.optString("parent_name").equals("Game", ignoreCase = true) &&
+                it.optString("status").equals("active", ignoreCase = true)
+        }.sortedWith(compareBy<JSONObject> { it.optInt("sort_order", 0) }.thenBy { it.optString("name") })
+            .map { it.optString("provider_key").ifBlank { it.optString("name") } to it.optString("name") }
+            .filter { it.first.isNotBlank() && it.second.isNotBlank() }
+    }
+    val walletMenuEntries = if (configuredWalletMenus.isNotEmpty()) configuredWalletMenus else walletBrands.map { it to it }
+    val gameMenuEntries = if (configuredGameMenus.isNotEmpty()) configuredGameMenus else gameBrands.map { it to it }
     // Cache larger catalog-derived menus as well; recompositions from dialogs,
     // text input, or navigation must not regroup the full product list.
     val postpaidCategories = remember(products) {
@@ -2717,27 +2753,27 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                         } else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isBlank()) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    if (walletBrands.isEmpty() && !productsLoading) EmptyHistory("E-Wallet belum tersedia", "Produk DANA/OVO atau e-wallet lain belum aktif di katalog.")
-                    walletBrands.forEach { brand -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedWalletBrand = brand; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
+                    if (walletMenuEntries.isEmpty() && !productsLoading) EmptyHistory("E-Wallet belum tersedia", "Produk DANA/OVO atau e-wallet lain belum aktif di katalog.")
+                    walletMenuEntries.forEach { (providerKey, label) -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedWalletBrand = providerKey; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(label, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
                 }
             } else if (selectedCategory == "Game" && selectedGameBrand.isBlank()) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    if (gameBrands.isEmpty() && !productsLoading) EmptyHistory("Game belum tersedia", "Produk game belum aktif di katalog.")
-                    // Game provider shortcuts use a fixed four-column layout on mobile.
-                    gameBrands.chunked(4).forEach { rowBrands ->
+                    if (gameMenuEntries.isEmpty() && !productsLoading) EmptyHistory("Game belum tersedia", "Produk game belum aktif di katalog.")
+                    // Empat shortcut per baris; label dan urutan mengikuti panel.
+                    gameMenuEntries.chunked(4).forEach { rowMenus ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            rowBrands.forEach { brand ->
-                                CategoryShortcut(brand, Icons.Default.SportsEsports) {
-                                    selectedGameBrand = brand
+                            rowMenus.forEach { (providerKey, label) ->
+                                CategoryShortcut(label, Icons.Default.SportsEsports) {
+                                    selectedGameBrand = providerKey
                                     destination = ""
                                     destinationConfirmed = false
                                 }
                             }
-                            repeat(4 - rowBrands.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
+                            repeat(4 - rowMenus.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
                         }
                     }
                 }
