@@ -251,7 +251,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
 
   return <div className="panel">
     <div className="panel-head">
-      <div><h3>{isCategory ? 'Manajemen Kategori & Penyedia' : 'Manajemen Member'}</h3><p className="muted tiny">{isCategory ? 'Atur nama, ikon, urutan, status, serta subkategori penyedia seperti DANA, OVO, dan GoPay.' : 'Kelola profil, status akun, password, serta PIN transaksi member. Reset PIN dan buka kunci hanya tersedia untuk Super Admin.'}</p></div>
+      <div><h3>{isCategory ? 'Manajemen Kategori & Penyedia' : 'Manajemen Member'}</h3><p className="muted tiny">{isCategory ? 'Atur kategori utama dan submenu E-Wallet/Game: ubah nama, ikon, urutan, status, serta kode provider (contoh DANA, OVO, FFMAX, PUBG Mobile).' : 'Kelola profil, status akun, password, serta PIN transaksi member. Reset PIN dan buka kunci hanya tersedia untuk Super Admin.'}</p></div>
       <div className="heading-actions">{isCategory && <button className="primary" type="button" onClick={() => { setEditing({id:'__new__'}); setForm({name:'',slug:'',icon:'',icon_url:'',parent_id:'',provider_key:'',sort_order:'0',status:'active'}); setMessage(''); }}>Tambah kategori / penyedia</button>}<button className="refresh-icon-button" type="button" onClick={refresh} disabled={loading} title={isCategory ? "Muat ulang kategori" : "Muat ulang data member"} aria-label={isCategory ? "Muat ulang kategori" : "Muat ulang data member"}><RefreshCw size={17} className={loading ? "refresh-icon-spinning" : ""}/></button></div>
     </div>
     <div className="heading-actions" style={{ margin: '12px 0', flexWrap: 'wrap' }}>
@@ -320,7 +320,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
             <label>URL ikon gambar (HTTPS)<input type="url" placeholder="https://..." value={form.icon_url || ''} onChange={e => setForm({ ...form, icon_url: e.target.value })}/></label>
             {form.icon_url && <div style={{gridColumn:'1 / -1',display:'flex',alignItems:'center',gap:12,padding:10,border:'1px solid #dbe4ee',borderRadius:10}}><img src={form.icon_url} alt="Preview ikon kategori" referrerPolicy="no-referrer" onError={e => {e.currentTarget.style.opacity='0.25';}} style={{width:48,height:48,objectFit:'contain',borderRadius:8}}/><small>Preview ikon. Jika URL gagal dimuat, APK memakai ikon bawaan.</small></div>}
             <label>Kategori induk<select value={form.parent_id || ''} onChange={e => setForm({ ...form, parent_id: e.target.value })}><option value="">Kategori utama</option>{rows.filter(row => row.id !== editing.id && !row.parent_id).map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
-            <label>Kode penyedia / brand<input placeholder="dana, ovo, gopay" value={form.provider_key || ''} onChange={e => setForm({ ...form, provider_key: e.target.value.toLowerCase() })}/></label>
+            <label>Kode penyedia / brand<input placeholder="dana, ovo, gopay, ffmax, pubgm" value={form.provider_key || ''} onChange={e => setForm({ ...form, provider_key: e.target.value.toLowerCase() })}/></label>
             <label>Urutan<input type="number" min="0" value={form.sort_order} onChange={e => setForm({ ...form, sort_order: e.target.value })}/></label>
             {isSuperAdmin && <label>Status<select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}><option value="active">Aktif</option><option value="inactive">Nonaktif</option></select></label>}
           </div>
