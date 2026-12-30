@@ -1762,13 +1762,28 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
             .map { Triple(it.optString("provider_key").ifBlank { it.optString("name") }, it.optString("name"), it.optString("icon_url").takeIf { url -> url.startsWith("https://", true) }) }
             .filter { it.first.isNotBlank() && it.second.isNotBlank() }
     }
+    val hasConfiguredWalletChildren = remember(categoryMenuItems) {
+        categoryMenuItems.any {
+            it.optString("parent_name").equals("E-Wallet", ignoreCase = true) ||
+                it.optString("parent_slug").equals("e-wallet", ignoreCase = true)
+        }
+    }
+    val hasConfiguredGameChildren = remember(categoryMenuItems) {
+        categoryMenuItems.any {
+            it.optString("parent_name").equals("Game", ignoreCase = true) ||
+                it.optString("parent_slug").equals("game", ignoreCase = true)
+        }
+    }
+
     val walletMenuEntries = when {
         categoryMenuLoaded && walletParent?.optString("status").equals("inactive", ignoreCase = true) -> emptyList()
+        categoryMenuLoaded && hasConfiguredWalletChildren -> configuredWalletMenus
         configuredWalletMenus.isNotEmpty() -> configuredWalletMenus
         else -> walletBrands.map { Triple(it, it, null) }
     }
     val gameMenuEntries = when {
         categoryMenuLoaded && gameParent?.optString("status").equals("inactive", ignoreCase = true) -> emptyList()
+        categoryMenuLoaded && hasConfiguredGameChildren -> configuredGameMenus
         configuredGameMenus.isNotEmpty() -> configuredGameMenus
         else -> gameBrands.map { Triple(it, it, null) }
     }
