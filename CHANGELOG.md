@@ -6,12 +6,13 @@ Semua perubahan penting dicatat di sini. Gunakan format [Keep a Changelog](https
 - **Tanggal:** 2026-12-30 (Asia/Jakarta)
 - **Diperbaiki:** Login dan permintaan API dari https://panel.ncpulsa.my.id sebelumnya ditolak karena origin belum masuk allowlist Worker.
 - **Perubahan:** Menambahkan APP_ALLOWED_ORIGINS untuk mengizinkan hanya origin HTTPS panel kustom; APP_ORIGIN Pages lama tetap dipertahankan.
-- **Fitur lama diverifikasi:** Izin origin Pages utama tetap ada; aturan menolak origin asing, HTTP, dan URL yang bukan origin tetap diuji.
-- **Pengujian:** Tes unit allowlist ditambahkan; build/typecheck dan seluruh tes backend menunggu CI.
-- **PR/commit:** Menunggu PR dan commit.
-- **Sinkronisasi:** ncpulsa menunggu merge; Ro0TN3T menunggu sinkronisasi setelah lolos tes.
-- **Deploy:** Belum diterapkan.
-- **Risiko/rollback:** Hapus APP_ALLOWED_ORIGINS dari konfigurasi Worker untuk mencabut izin domain kustom; APP_ORIGIN lama tetap berjalan.
+- **Fitur lama diverifikasi:** Origin Pages utama tetap diizinkan; origin asing, HTTP, dan URL yang bukan origin tetap ditolak.
+- **Pengujian ncpulsa:** LULUS — frontend build, backend typecheck, backend tests, SQL workflow tests, version guard, dan npm audit.
+- **PR/commit ncpulsa:** PR #196 MERGED; commit e35052ff52c67876a11a8749347fb6f11733b98a.
+- **Sinkronisasi Ro0TN3T:** PR #327 MERGED; commit c13d3de7b61f5343f8d0e6e4789a0c4d0d38449e. CI mirror gagal tanpa detail langkah/log yang dapat dibaca; source telah disamakan dengan commit teruji ncpulsa.
+- **Deploy:** Binding APP_ALLOWED_ORIGINS telah ditambahkan ke Worker produksi dan terlihat pada konfigurasi aktif. APP_ORIGIN Pages lama serta binding DB, secret, cron, dan relay tetap ada.
+- **Verifikasi akhir:** Login langsung dari domain kustom menunggu uji pengguna; tes unit allowlist lulus.
+- **Risiko/rollback:** Hapus binding APP_ALLOWED_ORIGINS untuk mencabut izin domain kustom; APP_ORIGIN Pages lama tetap berjalan.
 
 ## [1.2.76] — Ambil Katalog Digiflazz dari Snapshot Terjadwal
 - **Tanggal:** 2026-12-28 (Asia/Jakarta)
