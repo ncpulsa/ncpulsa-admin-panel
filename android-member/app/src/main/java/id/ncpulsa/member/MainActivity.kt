@@ -1647,9 +1647,12 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     var categoryMenuLoaded by remember { mutableStateOf(false) }
     var productsLoading by remember { mutableStateOf(false) }
 
-    // Ambil konfigurasi kategori dari panel. Jika endpoint belum tersedia/gagal,
-    // menu lama tetap berjalan dari katalog produk (kompatibilitas versi lama).
-    LaunchedEffect(token) {
+    var productsError by remember { mutableStateOf("") }
+    var productRefresh by remember { mutableIntStateOf(0) }
+
+    // Refresh kategori bersamaan dengan refresh katalog agar perubahan panel
+    // terlihat tanpa pengguna harus logout/login kembali.
+    LaunchedEffect(token, productRefresh) {
         try {
             val response = NcPulsaApi.categories(token)
             val rows = response.optJSONArray("items")
@@ -1658,11 +1661,9 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                 categoryMenuLoaded = true
             }
         } catch (_: Exception) {
-            // Jangan kosongkan konfigurasi terakhir saat jaringan/API sementara gagal.
+            // Keep the last successful category configuration on transient errors.
         }
     }
-    var productsError by remember { mutableStateOf("") }
-    var productRefresh by remember { mutableIntStateOf(0) }
     var catalogLoadedForToken by remember { mutableStateOf<String?>(null) }
     var catalogLoadedRefresh by remember { mutableIntStateOf(-1) }
     var catalogVersion by remember { mutableStateOf("") }
@@ -3375,7 +3376,7 @@ private suspend fun loadCategoryIcon(context: Context, rawUrl: String): Bitmap? 
             connection.setRequestProperty("Accept", "image/*")
             if (connection.responseCode !in 200..299) return@withContext null
             if (!connection.contentType.orEmpty().lowercase().startsWith("image/")) return@withContext null
-            if (connection.contentLengthLong > 1_500_000L) return@withContext null
+            if (connection.contentLength > 1_500_000) return@withContext null
             val output = ByteArrayOutputStream()
             connection.inputStream.use { input ->
                 val buffer = ByteArray(8192)
