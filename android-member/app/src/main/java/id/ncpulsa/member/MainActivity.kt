@@ -1698,9 +1698,31 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                 (it.optString("name").equals("E-Wallet", true) || it.optString("slug").equals("e-wallet", true))
         }
     }
+    val rootCategoryRows = remember(categoryMenuItems) {
+        categoryMenuItems.filter {
+            it.isNull("parent_id") || it.optString("parent_id").isBlank() || it.optString("parent_id") == "null"
+        }
+    }
+    fun rootCategory(vararg aliases: String): JSONObject? {
+        val keys = aliases.map { it.lowercase().replace(Regex("[^a-z0-9]"), "") }.toSet()
+        return rootCategoryRows.firstOrNull { row ->
+            val name = row.optString("name").lowercase().replace(Regex("[^a-z0-9]"), "")
+            val slug = row.optString("slug").lowercase().replace(Regex("[^a-z0-9]"), "")
+            name in keys || slug in keys
+        }
+    }
+    fun rootCategoryEnabled(vararg aliases: String): Boolean {
+        val row = rootCategory(*aliases)
+        return !categoryMenuLoaded || row == null || row.optString("status").equals("active", ignoreCase = true)
+    }
+    fun rootCategoryLabel(fallback: String, vararg aliases: String): String =
+        rootCategory(*aliases)?.optString("name")?.takeIf { it.isNotBlank() } ?: fallback
+    fun rootCategoryIcon(vararg aliases: String): String? =
+        rootCategory(*aliases)?.optString("icon_url")?.takeIf { it.startsWith("https://", true) }
+
     val gameParent = remember(categoryMenuItems) {
         categoryMenuItems.firstOrNull {
-            it.optString("parent_id").isBlank() &&
+            (it.isNull("parent_id") || it.optString("parent_id").isBlank() || it.optString("parent_id") == "null") &&
                 (it.optString("name").equals("Game", true) || it.optString("slug").equals("game", true))
         }
     }
@@ -2414,26 +2436,30 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                         Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             // Susunan menu prabayar dibuat konsisten: 4 shortcut pada setiap baris.
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
-                                CategoryShortcut("Data", Icons.Default.Language) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
-                                CategoryShortcut("Token", Icons.Default.Bolt) {
-                                    destination = ""
-                                    destinationConfirmed = false
-                                    plnInquiry = null
-                                    plnDetailsVisible = false
-                                    purchaseError = ""
-                                    selectedCategory = "Token PLN"
-                                }
+                                if (rootCategoryEnabled("pulsa")) {
+                                    CategoryShortcut(rootCategoryLabel("Pulsa", "pulsa"), Icons.Default.PhoneAndroid, rootCategoryIcon("pulsa")) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
+                                } else Spacer(Modifier.width(72.dp).height(108.dp))
+                                if (rootCategoryEnabled("paketdata", "data")) {
+                                    CategoryShortcut(rootCategoryLabel("Data", "paketdata", "data"), Icons.Default.Language, rootCategoryIcon("paketdata", "data")) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
+                                } else Spacer(Modifier.width(72.dp).height(108.dp))
+                                if (rootCategoryEnabled("tokenpln", "pln")) {
+                                    CategoryShortcut(rootCategoryLabel("Token", "tokenpln", "pln"), Icons.Default.Bolt, rootCategoryIcon("tokenpln", "pln")) {
+                                        destination = ""
+                                        destinationConfirmed = false
+                                        plnInquiry = null
+                                        plnDetailsVisible = false
+                                        purchaseError = ""
+                                        selectedCategory = "Token PLN"
+                                    }
+                                } else Spacer(Modifier.width(72.dp).height(108.dp))
                                 if (gameParentEnabled) {
-                                    CategoryShortcut("Game", Icons.Default.SportsEsports, gameParent?.optString("icon_url")?.takeIf { it.startsWith("https://", true) }) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
-                                } else {
-                                    Spacer(Modifier.width(72.dp).height(108.dp))
-                                }
+                                    CategoryShortcut(rootCategoryLabel("Game", "game"), Icons.Default.SportsEsports, rootCategoryIcon("game")) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
+                                } else Spacer(Modifier.width(72.dp).height(108.dp))
                             }
                             // Provider mengikuti nama, urutan, dan status dari Admin Panel.
                             // Shortcut "Semua" tetap tersedia selama induk E-Wallet aktif.
                             if (walletParentEnabled) {
-                                (walletMenuEntries + listOf(Triple("", "E-Wallet", walletParent?.optString("icon_url")?.takeIf { it.startsWith("https://", true) }))).chunked(4).forEach { providers ->
+                                (walletMenuEntries + listOf(Triple("", rootCategoryLabel("E-Wallet", "e-wallet"), rootCategoryIcon("e-wallet")))).chunked(4).forEach { providers ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         providers.forEach { (providerKey, providerLabel, iconUrl) ->
                                             CategoryShortcut(
@@ -2453,13 +2479,13 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                             }
                             if (showAllCategories) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    CategoryShortcut("SMS/Telp", Icons.Default.PhoneInTalk) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket SMS & Telepon" }
-                                    CategoryShortcut("Voucher", Icons.Default.ConfirmationNumber) { destination = ""; selectedVoucherBrand = ""; destinationConfirmed = false; selectedCategory = "Voucher" }
-                                    CategoryShortcut("A Voucher", Icons.Default.SimCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" }
-                                    CategoryShortcut("A Perdana", Icons.Default.AddCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" }
+                                    if (rootCategoryEnabled("paketsmstelepon", "pakettelepon", "smstelp")) CategoryShortcut(rootCategoryLabel("SMS/Telp", "paketsmstelepon", "pakettelepon", "smstelp"), Icons.Default.PhoneInTalk, rootCategoryIcon("paketsmstelepon", "pakettelepon", "smstelp")) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket SMS & Telepon" } else Spacer(Modifier.width(72.dp).height(108.dp))
+                                    if (rootCategoryEnabled("voucher")) CategoryShortcut(rootCategoryLabel("Voucher", "voucher"), Icons.Default.ConfirmationNumber, rootCategoryIcon("voucher")) { destination = ""; selectedVoucherBrand = ""; destinationConfirmed = false; selectedCategory = "Voucher" } else Spacer(Modifier.width(72.dp).height(108.dp))
+                                    if (rootCategoryEnabled("aktivasi voucher")) CategoryShortcut(rootCategoryLabel("A Voucher", "aktivasi voucher"), Icons.Default.SimCard, rootCategoryIcon("aktivasi voucher")) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" } else Spacer(Modifier.width(72.dp).height(108.dp))
+                                    if (rootCategoryEnabled("aktivasi perdana")) CategoryShortcut(rootCategoryLabel("A Perdana", "aktivasi perdana"), Icons.Default.AddCard, rootCategoryIcon("aktivasi perdana")) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" } else Spacer(Modifier.width(72.dp).height(108.dp))
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    CategoryShortcut("TV", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV Kabel" }
+                                    if (rootCategoryEnabled("tvkabel", "tv")) CategoryShortcut(rootCategoryLabel("TV", "tvkabel", "tv"), Icons.Default.Tv, rootCategoryIcon("tvkabel", "tv")) { destination = ""; destinationConfirmed = false; selectedCategory = "TV Kabel" }
                                 }
                             }
                             if (productsLoading && selectedCategory != null) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
