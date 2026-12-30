@@ -3326,7 +3326,6 @@ private fun categoryShortcutImage(label: String): String? = when {
 }
 
 @Composable
-@Composable
 private fun CategoryIcon(
     iconUrl: String?,
     label: String,
@@ -3410,6 +3409,7 @@ private suspend fun loadCategoryIcon(context: Context, rawUrl: String): Bitmap? 
         }
     }
 
+@Composable
 private fun CategoryShortcut(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
