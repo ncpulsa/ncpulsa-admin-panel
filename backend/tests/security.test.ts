@@ -5,6 +5,14 @@ describe('application origin allowlist',()=> {
   it('allows the configured production origin',()=> {
     expect(isAllowedAppOrigin('https://ncpulsa-admin-panel.pages.dev','https://ncpulsa-admin-panel.pages.dev')).toBe(true);
   });
+  it('allows the approved custom panel domain without removing the Pages origin',()=> {
+    const additional='https://panel.ncpulsa.my.id';
+    expect(isAllowedAppOrigin('https://panel.ncpulsa.my.id','https://ncpulsa-admin-panel.pages.dev',additional)).toBe(true);
+    expect(isAllowedAppOrigin('https://ncpulsa-admin-panel.pages.dev','https://ncpulsa-admin-panel.pages.dev',additional)).toBe(true);
+  });
+  it('rejects arbitrary origins not present in the allowlist',()=> {
+    expect(isAllowedAppOrigin('https://evil.example','https://ncpulsa-admin-panel.pages.dev','https://panel.ncpulsa.my.id')).toBe(false);
+  });
   it('rejects arbitrary Pages preview subdomains by default',()=> {
     expect(isAllowedAppOrigin('https://preview-123.ncpulsa-admin-panel.pages.dev','https://ncpulsa-admin-panel.pages.dev')).toBe(false);
   });

@@ -2,10 +2,16 @@
 
 Semua perubahan penting dicatat di sini. Gunakan format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dengan judul rilis yang deskriptif.
 
-## [1.2.75] — Baseline sebelum penerapan tata kelola rilis
-- Versi baseline yang diketahui pada 28 Desember 2026.
-- Catatan rinci perubahan historis belum direkonstruksi sepenuhnya dari commit/PR; jangan menganggap bagian ini sebagai daftar lengkap fitur versi 1.2.75.
-- Rincian historis harus ditambahkan setelah audit commit dan catatan rilis yang tersedia.
+## [1.2.77] — Akses Aman Domain Panel Kustom
+- **Tanggal:** 2026-12-30 (Asia/Jakarta)
+- **Diperbaiki:** Login dan permintaan API dari https://panel.ncpulsa.my.id sebelumnya ditolak karena origin belum masuk allowlist Worker.
+- **Perubahan:** Menambahkan APP_ALLOWED_ORIGINS untuk mengizinkan hanya origin HTTPS panel kustom; APP_ORIGIN Pages lama tetap dipertahankan.
+- **Fitur lama diverifikasi:** Izin origin Pages utama tetap ada; aturan menolak origin asing, HTTP, dan URL yang bukan origin tetap diuji.
+- **Pengujian:** Tes unit allowlist ditambahkan; build/typecheck dan seluruh tes backend menunggu CI.
+- **PR/commit:** Menunggu PR dan commit.
+- **Sinkronisasi:** ncpulsa menunggu merge; Ro0TN3T menunggu sinkronisasi setelah lolos tes.
+- **Deploy:** Belum diterapkan.
+- **Risiko/rollback:** Hapus APP_ALLOWED_ORIGINS dari konfigurasi Worker untuk mencabut izin domain kustom; APP_ORIGIN lama tetap berjalan.
 
 ## [1.2.76] — Ambil Katalog Digiflazz dari Snapshot Terjadwal
 - **Tanggal:** 2026-12-28 (Asia/Jakarta)
@@ -17,6 +23,11 @@ Semua perubahan penting dicatat di sini. Gunakan format [Keep a Changelog](https
 - **PR/commit:** Menunggu review dan merge.
 - **Sinkronisasi:** ncpulsa; Ro0TN3T menunggu.
 - **Deploy:** Belum.
+
+## [1.2.75] — Baseline sebelum penerapan tata kelola rilis
+- Versi baseline yang diketahui pada 28 Desember 2026.
+- Catatan rinci perubahan historis belum direkonstruksi sepenuhnya dari commit/PR; jangan menganggap bagian ini sebagai daftar lengkap fitur versi 1.2.75.
+- Rincian historis harus ditambahkan setelah audit commit dan catatan rilis yang tersedia.
 
 ## Format entri untuk setiap rilis berikutnya
 

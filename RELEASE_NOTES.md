@@ -1,34 +1,37 @@
 # Release Notes — NcPulsa Admin Panel
 
-## 1.2.76 — Ambil Katalog Digiflazz dari Snapshot Terjadwal
-- **Tanggal:** 2026-12-28 (Asia/Jakarta)
-- **Status:** Dalam review; belum dirilis ke produksi.
+## 1.2.77 — Akses Aman Domain Panel Kustom
+- **Tanggal:** 2026-12-30 (Asia/Jakarta)
+- **Status:** Perbaikan disiapkan; menunggu review, pengujian CI, dan deployment Worker.
 
 ### Fitur baru
-- Penyimpanan snapshot katalog lengkap yang ringkas dari pengambilan otomatis lima-menit.
+- Dukungan origin resmi untuk https://panel.ncpulsa.my.id.
 
 ### Perbaikan
-- Tombol Ambil Katalog menggunakan snapshot otomatis terbaru (maksimal 10 menit), bukan membuat panggilan price-list kedua.
-- Menghilangkan benturan manual-versus-cron tanpa melonggarkan batas API Digiflazz lima menit.
+- Permintaan API dan login dari domain panel kustom diizinkan melalui APP_ALLOWED_ORIGINS.
+- Origin Pages lama tetap diizinkan melalui APP_ORIGIN.
+
+### Perubahan
+- Menambahkan APP_ALLOWED_ORIGINS pada konfigurasi Worker.
+- Versi Admin Panel dinaikkan dari 1.2.76 menjadi 1.2.77.
 
 ### Fitur lama yang dipertahankan
-- Snapshot harga untuk proteksi margin.
-- Pemeriksaan kesehatan produk otomatis enam-jam.
-- Alur impor katalog, pembaruan produk, dan harga jual manual.
+- URL Pages lama https://ncpulsa-admin-panel.pages.dev tetap menjadi APP_ORIGIN.
+- API Worker, D1, konfigurasi Digiflazz, cron, dan relay PHP tidak diubah.
+- Origin selain daftar resmi tetap ditolak; origin HTTP dan URL non-origin tetap ditolak.
 
 ### Pengujian
-- Tes unit validasi snapshot ditambahkan.
-- Build, typecheck, seluruh tes backend, migration, dan pemeriksaan produksi: BELUM DIUJI.
+- Tes unit allowlist menambahkan kasus domain panel kustom dan memastikan Pages lama tetap lolos.
+- Build/typecheck dan seluruh tes backend: menunggu CI.
 
 ### Commit / PR
-- Branch: `fix/digiflazz-manual-catalog-sync-20261228`
-- PR: menunggu dibuat.
+- Branch: `fix/custom-domain-cors-20261230`
+- PR / commit: menunggu dibuat.
 
 ### Sinkronisasi dan deployment
-- ncpulsa: branch perbaikan.
-- Ro0TN3T: menunggu sinkronisasi setelah lolos tes.
-- Migration 0051 dan Worker deployment: belum diterapkan.
+- ncpulsa main: menunggu review dan merge.
+- Ro0TN3T: menunggu sinkronisasi setelah lolos pengujian.
+- Worker produksi: belum dideploy.
 
 ### Risiko / rollback
-- Worker baru memerlukan migration 0051 sebelum endpoint impor cache digunakan.
-- Jangan deploy Worker sebelum migration berhasil diterapkan dan diverifikasi.
+- Cabut nilai APP_ALLOWED_ORIGINS untuk menolak kembali origin domain kustom; origin Pages lama tetap aktif.
