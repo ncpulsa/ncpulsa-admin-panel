@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.142: render cached category icons from Admin metadata.
-        versionCode = 265
-        versionName = "0.6.142"
+        // 0.6.143: refresh category metadata with catalog and improve icon compatibility.
+        versionCode = 266
+        versionName = "0.6.143"
     }
 
     signingConfigs {
