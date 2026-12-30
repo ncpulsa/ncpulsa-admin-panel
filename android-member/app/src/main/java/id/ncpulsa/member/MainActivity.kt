@@ -1693,7 +1693,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     // kembali melalui fallback katalog lama.
     val walletParent = remember(categoryMenuItems) {
         categoryMenuItems.firstOrNull {
-            it.optString("parent_id").isBlank() &&
+            (it.isNull("parent_id") || it.optString("parent_id").isBlank() || it.optString("parent_id") == "null") &&
                 (it.optString("name").equals("E-Wallet", true) || it.optString("slug").equals("e-wallet", true))
         }
     }
@@ -1722,12 +1722,12 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
             .filter { it.first.isNotBlank() && it.second.isNotBlank() }
     }
     val walletMenuEntries = when {
-        categoryMenuLoaded && walletParent?.optString("status") == "inactive" -> emptyList()
+        categoryMenuLoaded && walletParent?.optString("status").equals("inactive", ignoreCase = true) -> emptyList()
         configuredWalletMenus.isNotEmpty() -> configuredWalletMenus
         else -> walletBrands.map { it to it }
     }
     val gameMenuEntries = when {
-        categoryMenuLoaded && gameParent?.optString("status") == "inactive" -> emptyList()
+        categoryMenuLoaded && gameParent?.optString("status").equals("inactive", ignoreCase = true) -> emptyList()
         configuredGameMenus.isNotEmpty() -> configuredGameMenus
         else -> gameBrands.map { it to it }
     }
