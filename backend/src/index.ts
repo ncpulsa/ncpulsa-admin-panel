@@ -273,7 +273,35 @@ for(const resource of resources){
   return c.json({items:rows.results,limit,offset});
  });
 }
-app.patch('/api/categories/:id',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),allowed=['name','slug','icon','sort_order','status'],sets=allowed.filter(k=>b[k]!==undefined);if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);if(b.name!==undefined&&(typeof b.name!=='string'||!b.name.trim()||b.name.trim().length>80))return c.json({error:'Nama kategori wajib diisi (maksimal 80 karakter)'},400);if(b.slug!==undefined&&(typeof b.slug!=='string'||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(b.slug)))return c.json({error:'Slug hanya boleh huruf kecil, angka, dan tanda hubung'},400);if(b.sort_order!==undefined&&(!Number.isSafeInteger(Number(b.sort_order))||Number(b.sort_order)<0))return c.json({error:'Urutan kategori tidak valid'},400);if(b.status!==undefined&&c.get('admin')?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengaktifkan atau menonaktifkan kategori untuk semua member'},403);if(b.status!==undefined&&!['active','inactive'].includes(b.status))return c.json({error:'Status kategori tidak valid'},400);const exists=await c.env.DB.prepare('SELECT id FROM categories WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Kategori tidak ditemukan'},404);try{await c.env.DB.prepare(`UPDATE categories SET ${sets.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...sets.map(k=>k==='name'?String(b[k]).trim():k==='icon'?(b[k]||null):k==='sort_order'?Number(b[k]):b[k]),new Date().toISOString(),id).run();}catch{return c.json({error:'Nama atau slug kategori sudah digunakan'},409);}await audit(c,'category.update','category',id,{fields:sets,scope:b.status!==undefined?'all_members':'category_metadata'});return c.json({ok:true});});
+app.post('/api/categories',async c=>{
+ const b=await c.req.json<any>(),name=String(b.name||'').trim(),slug=String(b.slug||'').trim(),iconUrl=String(b.icon_url||'').trim(),providerKey=String(b.provider_key||'').trim().toLowerCase(),parentId=String(b.parent_id||'').trim()||null,sortOrder=Number(b.sort_order||0);
+ if(!name||name.length>80)return c.json({error:'Nama kategori wajib diisi (maksimal 80 karakter)'},400);
+ if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))return c.json({error:'Slug hanya boleh huruf kecil, angka, dan tanda hubung'},400);
+ if(!Number.isSafeInteger(sortOrder)||sortOrder<0)return c.json({error:'Urutan kategori tidak valid'},400);
+ if(iconUrl&&!/^https:\/\//i.test(iconUrl))return c.json({error:'URL ikon harus menggunakan HTTPS'},400);
+ if(providerKey&&!/^[a-z0-9_-]{2,40}$/.test(providerKey))return c.json({error:'Kode penyedia tidak valid'},400);
+ if(parentId&&!await c.env.DB.prepare('SELECT id FROM categories WHERE id=?').bind(parentId).first())return c.json({error:'Kategori induk tidak ditemukan'},404);
+ const id=crypto.randomUUID(),now=new Date().toISOString();
+ try{await c.env.DB.prepare('INSERT INTO categories(id,name,slug,icon,sort_order,status,created_at,updated_at,icon_url,parent_id,provider_key) VALUES(?,?,?,NULL,? ,\'active\',?,?,?,?,?)').bind(id,name,slug,sortOrder,now,now,iconUrl||null,parentId,providerKey||null).run();}
+ catch{return c.json({error:'Nama, slug, atau kode penyedia sudah digunakan'},409);}
+ await audit(c,'category.create','category',id,{parent_id:parentId,provider_key:providerKey||null});
+ return c.json({ok:true,id},201);
+});
+app.delete('/api/categories/:id',async c=>{
+ const id=c.req.param('id');
+ const row=await c.env.DB.prepare('SELECT id,name FROM categories WHERE id=?').bind(id).first<any>();
+ if(!row)return c.json({error:'Kategori tidak ditemukan'},404);
+ const [products,children]=await Promise.all([
+  c.env.DB.prepare('SELECT COUNT(*) total FROM products WHERE category_id=?').bind(id).first<any>(),
+  c.env.DB.prepare('SELECT COUNT(*) total FROM categories WHERE parent_id=?').bind(id).first<any>()
+ ]);
+ if(Number(products?.total||0)>0)return c.json({error:'Kategori masih digunakan produk. Nonaktifkan kategori, jangan hapus.'},409);
+ if(Number(children?.total||0)>0)return c.json({error:'Kategori masih memiliki subkategori. Hapus atau pindahkan subkategori terlebih dahulu.'},409);
+ await c.env.DB.prepare('DELETE FROM categories WHERE id=?').bind(id).run();
+ await audit(c,'category.delete','category',id,{name:row.name});
+ return c.json({ok:true});
+});
+app.patch('/api/categories/:id',async c=>{const id=c.req.param('id'),b=await c.req.json<any>(),allowed=['name','slug','icon','icon_url','parent_id','provider_key','sort_order','status'],sets=allowed.filter(k=>b[k]!==undefined);if(!sets.length)return c.json({error:'Tidak ada perubahan'},400);if(b.name!==undefined&&(typeof b.name!=='string'||!b.name.trim()||b.name.trim().length>80))return c.json({error:'Nama kategori wajib diisi (maksimal 80 karakter)'},400);if(b.slug!==undefined&&(typeof b.slug!=='string'||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(b.slug)))return c.json({error:'Slug hanya boleh huruf kecil, angka, dan tanda hubung'},400);if(b.icon_url!==undefined&&b.icon_url&&!/^https:\/\//i.test(String(b.icon_url)))return c.json({error:'URL ikon harus menggunakan HTTPS'},400);if(b.provider_key!==undefined&&b.provider_key&&!/^[a-z0-9_-]{2,40}$/.test(String(b.provider_key).toLowerCase()))return c.json({error:'Kode penyedia tidak valid'},400);if(b.sort_order!==undefined&&(!Number.isSafeInteger(Number(b.sort_order))||Number(b.sort_order)<0))return c.json({error:'Urutan kategori tidak valid'},400);if(b.status!==undefined&&c.get('admin')?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengaktifkan atau menonaktifkan kategori untuk semua member'},403);if(b.status!==undefined&&!['active','inactive'].includes(b.status))return c.json({error:'Status kategori tidak valid'},400);if(b.parent_id){const parent=await c.env.DB.prepare('SELECT id FROM categories WHERE id=?').bind(String(b.parent_id)).first();if(!parent||String(b.parent_id)===id)return c.json({error:'Kategori induk tidak valid'},400);}const exists=await c.env.DB.prepare('SELECT id FROM categories WHERE id=?').bind(id).first();if(!exists)return c.json({error:'Kategori tidak ditemukan'},404);try{await c.env.DB.prepare(`UPDATE categories SET ${sets.map(k=>`${k}=?`).join(',')},updated_at=? WHERE id=?`).bind(...sets.map(k=>k==='name'?String(b[k]).trim():k==='icon'||k==='icon_url'||k==='parent_id'||k==='provider_key'?(b[k]||null):k==='sort_order'?Number(b[k]):k==='provider_key'?String(b[k]).toLowerCase():b[k]),new Date().toISOString(),id).run();}catch{return c.json({error:'Nama, slug, atau kode penyedia sudah digunakan'},409);}await audit(c,'category.update','category',id,{fields:sets,scope:b.status!==undefined?'all_members':'category_metadata'});return c.json({ok:true});}
 app.get('/api/users/demo-account',async c=>{
  const admin=c.get('admin');
  if(admin?.role!=='Super Admin')return c.json({error:'Hanya Super Admin yang dapat mengelola akun demo'},403);
