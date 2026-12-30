@@ -1,3 +1,15 @@
+## 1.2.79 — Kategori Induk dan Provider Dinamis
+- **Tanggal:** 2026-12-31 (Asia/Jakarta)
+- **Status:** Branch PR #197; menunggu CI, validasi katalog, dan build Release APK. Belum merge/deploy.
+- **Fitur:** API kategori member mengirim status aktif/nonaktif serta slug induk; APK dapat membedakan kategori yang belum dikonfigurasi dari kategori yang sengaja dinonaktifkan.
+- **Perbaikan:** Parent E-Wallet/Game yang nonaktif tidak ditampilkan kembali oleh fallback katalog. Kunci provider seperti `ffmax`, `pubgm`, dan `pubglite` dinormalisasi agar pemilihan produk tidak mencampur provider game.
+- **Perubahan:** Admin Panel dinaikkan dari 1.2.78 ke 1.2.79; Member APK dinaikkan menjadi 0.6.141 (264).
+- **Fitur lama yang dipertahankan:** Fallback katalog lama tetap berjalan saat metadata belum tersedia; alur transaksi Game/E-Wallet dan Pascabayar tidak diganti.
+- **Pengujian:** CI PR terbaru masih antre; Android Release APK belum dibangun. Wajib validasi provider_key dengan brand katalog aktual, uji parent/child aktif-nonaktif, serta regression test sebelum merge.
+- **Commit:** akan diverifikasi pada head branch terbaru setelah perubahan ini.
+- **Sinkronisasi:** ncpulsa/main belum merge; Ro0TN3T/main belum sync.
+- **Deployment:** Pages/Worker produksi dan D1 produksi belum diubah.
+
 ## Member APK 0.6.139 (262) — 2026-12-31
 - Menu penyedia Game kini ditampilkan empat kolom per baris (mis. Free Fire, Free Fire MAX, PUBG, PUBG LITE jika tersedia di katalog).
 - Pemilihan provider dan alur transaksi Game tetap menggunakan alur yang sudah ada.
