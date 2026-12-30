@@ -1,3 +1,8 @@
+## 0.6.145 (268)
+- Display active custom root categories configured from Admin Panel in the Member APK.
+- Use category names and optional HTTPS icons from metadata; filter products by the selected category name.
+- Keep existing built-in transaction flows and exclude postpaid categories from the additional prepaid shortcuts.
+
 ## 0.6.144 (267)
 - Correct cached icon file-size validation for Kotlin's Long type.
 - Keep remote category icon caching, bounded bitmap decoding, fallback icons, and category refresh behavior.
