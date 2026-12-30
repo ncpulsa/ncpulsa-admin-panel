@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.140: load E-Wallet and Game child menus from Admin category metadata.
-        versionCode = 263
-        versionName = "0.6.140"
+        // 0.6.141: normalize configured provider keys for exact catalog filtering.
+        versionCode = 264
+        versionName = "0.6.141"
     }
 
     signingConfigs {
