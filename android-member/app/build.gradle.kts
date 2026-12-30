@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.138: render E-Wallet shortcuts from the active catalog provider list.
-        versionCode = 261
-        versionName = "0.6.138"
+        // 0.6.139: render Game provider shortcuts in a four-column layout.
+        versionCode = 262
+        versionName = "0.6.139"
     }
 
     signingConfigs {
