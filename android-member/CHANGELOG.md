@@ -1,3 +1,8 @@
+## 0.6.143 (266)
+- Refresh category metadata whenever the member refreshes the product catalog, so panel changes appear without logout/login.
+- Keep cached category icons and bundled/Material fallback behavior.
+- Use API-compatible content-length checks for the app's minimum Android version.
+
 ## 0.6.142 (265)
 - Render custom HTTPS icons configured in the Admin Panel for E-Wallet and Game provider shortcuts.
 - Cache downloaded icons locally and limit image size/dimensions to protect low-memory devices.
