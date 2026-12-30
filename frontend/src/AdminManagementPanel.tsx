@@ -92,6 +92,23 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
     } catch (e: any) { setMessage(e.message || 'Gagal menyimpan perubahan'); }
     finally { setSaving(false); }
   }
+  function deleteCategory(row: Row) {
+    setPendingConfirm({
+      title: 'Hapus kategori',
+      message: 'Hapus kategori "' + row.name + '"? Penghapusan ditolak otomatis jika masih dipakai produk atau memiliki subkategori. Riwayat transaksi tidak akan dihapus.',
+      confirmLabel: 'Hapus kategori',
+      danger: true,
+      onConfirm: () => { void (async () => {
+        setDeleteSavingId(row.id); setMessage('');
+        try {
+          await request('/api/categories/' + encodeURIComponent(row.id), { method: 'DELETE' });
+          setMessage('Kategori berhasil dihapus.'); await refresh();
+        } catch (e: any) { setMessage(e.message || 'Kategori tidak dapat dihapus.'); }
+        finally { setDeleteSavingId(''); setPendingConfirm(null); }
+      })(); }
+    });
+  }
+
   function toggleStatus(row: Row) {
     const next = row.status === 'active' ? 'inactive' : 'active';
     const label = isCategory ? 'kategori' : 'akun member';
@@ -263,6 +280,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
             <div className="member-action-popover" role="menu">
               <button type="button" role="menuitem" onClick={() => { setOpenActionId(null); openEdit(row); }}><span className="member-action-icon">✎</span><span>Edit</span></button>
               {(!isCategory || isSuperAdmin) && <button type="button" role="menuitem" onClick={() => { setOpenActionId(null); toggleStatus(row); }}><span className="member-action-icon">◉</span><span>{row.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'}</span></button>}
+              {isCategory && isSuperAdmin && <button type="button" role="menuitem" onClick={() => { setOpenActionId(null); deleteCategory(row); }}><span className="member-action-icon">⌫</span><span>Hapus (jika aman)</span></button>}
               {!isCategory && <>
                 <button type="button" role="menuitem" onClick={() => { setOpenActionId(null); openBalance(row, 'credit'); }}><span className="member-action-icon">＋</span><span>Tambah Saldo</span></button>
                 <button type="button" role="menuitem" onClick={() => { setOpenActionId(null); openBalance(row, 'debit'); }}><span className="member-action-icon">－</span><span>Kurangi Saldo</span></button>
