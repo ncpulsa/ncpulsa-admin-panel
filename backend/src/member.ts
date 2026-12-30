@@ -1209,6 +1209,20 @@ routes.get('/products/version', async c => {
   return c.json({ version });
 });
 
+routes.get('/categories', async c => {
+  const member = await memberAuth(c);
+  if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
+  const rows = await c.env.DB.prepare(`SELECT child.id,child.name,child.slug,child.icon,child.icon_url,child.sort_order,child.parent_id,child.provider_key,child.status,
+      parent.name AS parent_name,parent.status AS parent_status
+    FROM categories child
+    LEFT JOIN categories parent ON parent.id=child.parent_id
+    WHERE child.status='active' AND (child.parent_id IS NULL OR parent.status='active')
+    ORDER BY COALESCE(parent.sort_order,child.sort_order),child.sort_order,child.name`).all();
+  c.header('Cache-Control', 'private, no-store, max-age=0');
+  c.header('Vary', 'Authorization');
+  return c.json({ items: rows.results || [] });
+});
+
 routes.get('/products', async c => {
   const member = await memberAuth(c);
   if (!member) return c.json({ error: 'Autentikasi member diperlukan.' }, 401);
@@ -1300,9 +1314,10 @@ routes.get('/products', async c => {
     h.checked_at AS health_checked_at
     FROM products p
     JOIN categories c ON c.id=p.category_id
+    LEFT JOIN categories category_parent ON category_parent.id=c.parent_id
     JOIN users u ON u.id=?
     LEFT JOIN provider_product_health h ON h.provider_sku=p.provider_sku
-    WHERE p.status='active' AND c.status='active' AND p.provider_sku IS NOT NULL
+    WHERE p.status='active' AND c.status='active' AND (c.parent_id IS NULL OR category_parent.status='active') AND p.provider_sku IS NOT NULL
       AND (p.provider_active=1 OR h.provider_sku IS NOT NULL)
     ORDER BY c.sort_order,p.name`).bind(member.id).all();
   c.header('Cache-Control', 'private, no-store, max-age=0');
