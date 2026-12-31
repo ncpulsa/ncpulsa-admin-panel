@@ -21,6 +21,8 @@ export default function OtomaxPanel() {
   const [sample, setSample] = useState('SUKSES');
   const [testResult, setTestResult] = useState<any>(null);
   const [balance, setBalance] = useState<any>(null);
+  const [transactionForm, setTransactionForm] = useState({ product: '', dest: '', qty: '1', refID: '' });
+  const [transactionResult, setTransactionResult] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -51,6 +53,14 @@ export default function OtomaxPanel() {
   }
   async function deleteProduct(item: Mapping) { if(!window.confirm('Hapus pemetaan SKU Otomax untuk '+item.name+'? Produk utama tidak ikut dihapus.'))return; setBusy(true); setError(''); try { await call('/api/provider/otomax/products/'+item.id,{method:'DELETE'}); await load(); } catch(e:any) { setError(e.message || 'Gagal menghapus pemetaan.'); } finally { setBusy(false); }
   }
+  async function testTransaction() {
+    setTransactionResult(null); setError('');
+    if (!window.confirm('PERINGATAN: Ini bukan simulasi. Endpoint trx Otomax dapat memproses transaksi sungguhan dan memotong saldo. Lanjutkan hanya jika data tujuan memang aman untuk diuji.')) return;
+    setBusy(true);
+    try { setTransactionResult(await call('/api/provider/otomax/transaction/test', { method:'POST', body:JSON.stringify(transactionForm) })); }
+    catch(e:any) { setError(e.message || 'Tes transaksi Otomax gagal.'); }
+    finally { setBusy(false); }
+  }
   async function checkBalance() { setBalance(null); setError(''); setBusy(true); try { const result=await call('/api/provider/otomax/balance',{method:'POST',body:JSON.stringify({})}); setBalance(result); } catch(e:any) { setError(e.message || 'Gagal mengecek saldo Otomax.'); } finally { setBusy(false); } }
   async function testPattern() {
     setTestResult(null); setError('');
@@ -74,6 +84,19 @@ export default function OtomaxPanel() {
       <div className="actions"><button className="secondary" disabled={busy} onClick={()=>void checkBalance()}>Cek Saldo Otomax</button></div>
       {balance && <div className="alert success"><b>Respons saldo Otomax</b><pre>{balance.raw}</pre><small>HTTP provider: {balance.providerHttpStatus}</small></div>}
       <div className="actions"><button className="primary" disabled={busy} onClick={()=>void save()}>{busy?'Menyimpan…':'Simpan Pengaturan Otomax'}</button><button className="secondary" disabled={busy} onClick={()=>void load()}>Muat Ulang</button></div>
+    </div>
+    <div className="panel">
+      <div className="panel-head"><div><h3>Tes Transaksi Otomax</h3><p className="muted tiny">Mengirim perintah trx ke IP Center dengan Username/Member ID dan autentikasi tersimpan.</p></div><span className="pill warn">Transaksi nyata</span></div>
+      <div className="alert error"><b>Peringatan:</b> Ini bukan simulasi. Provider dapat memproses pesanan dan memotong saldo. Gunakan hanya data pengujian yang diizinkan provider.</div>
+      <div className="form-grid">
+        <label>Kode Produk Otomax<input value={transactionForm.product} onChange={e=>setTransactionForm({...transactionForm,product:e.target.value})} placeholder="Contoh: PL20"/></label>
+        <label>Nomor Tujuan / ID Pelanggan<input value={transactionForm.dest} onChange={e=>setTransactionForm({...transactionForm,dest:e.target.value})} placeholder="Nomor tujuan"/></label>
+        <label>Qty<input type="number" min="1" max="99999999" value={transactionForm.qty} onChange={e=>setTransactionForm({...transactionForm,qty:e.target.value})}/></label>
+        <label>REFID (unik)<input value={transactionForm.refID} onChange={e=>setTransactionForm({...transactionForm,refID:e.target.value})} placeholder="Contoh: TEST17000001"/></label>
+      </div>
+      <p className="muted tiny">Gunakan REFID baru untuk setiap tes. Jika status sebelumnya belum jelas, jangan kirim ulang transaksi; periksa dahulu di Otomax.</p>
+      <div className="actions"><button className="primary" disabled={busy || !settings?.memberIdConfigured || !transactionForm.product.trim() || !transactionForm.dest.trim() || !transactionForm.refID.trim() || !/^[0-9]+$/.test(transactionForm.qty) || Number(transactionForm.qty)<1} onClick={()=>void testTransaction()}>{busy?'Mengirim…':'Kirim Tes Transaksi Otomax'}</button></div>
+      {transactionResult && <div className="alert success"><b>Respons IP Center</b><p>REFID: {transactionResult.refID} · HTTP: {transactionResult.providerHttpStatus}</p><p>Hasil pola: <b>{transactionResult.parsed?.matched ? transactionResult.parsed.label+' — '+transactionResult.parsed.status : 'Belum dikenali / periksa manual'}</b></p>{transactionResult.parsed?.captures && <pre>{JSON.stringify(transactionResult.parsed.captures,null,2)}</pre>}<p className="muted tiny">{transactionResult.warning}</p><details><summary>Respons mentah Otomax</summary><pre>{transactionResult.raw}</pre></details></div>}
     </div>
     <div className="panel">
       <div className="panel-head"><div><h3>Produk Otomax</h3><p className="muted tiny">Buat produk terpisah di menu Produk NcPulsa tanpa SKU Digiflazz dan biarkan statusnya Nonaktif. Produk tetap tersembunyi dari Member sampai routing dan relay lolos pengujian. Harga modal dan jual disimpan terpisah.</p></div><span className="pill">{mappings.length} produk</span></div>
