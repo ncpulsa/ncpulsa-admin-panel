@@ -45,7 +45,29 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
   }
   useEffect(() => { refresh(); }, [kind]);
 
-  const filtered = rows.filter(row => JSON.stringify(row).toLowerCase().includes(query.toLowerCase()));
+  async function normalizeCategoryOrder() {
+    if (!isCategory || saving || loading || !orderedRows.length) return;
+    setSaving(true); setMessage('');
+    try {
+      for (let index = 0; index < orderedRows.length; index++) {
+        const row = orderedRows[index];
+        const nextOrder = index + 1;
+        if (Number(row.sort_order ?? 0) !== nextOrder) {
+          await request('/api/categories/' + encodeURIComponent(row.id), {
+            method: 'PATCH', body: JSON.stringify({ sort_order: nextOrder })
+          });
+        }
+      }
+      setMessage('Urutan ' + orderedRows.length + ' kategori berhasil dirapikan.');
+      await refresh();
+    } catch (e: any) {
+      setMessage(e.message || 'Gagal merapikan urutan kategori. Periksa kembali urutan data.');
+      await refresh();
+    } finally { setSaving(false); }
+  }
+
+  const orderedRows = isCategory ? [...rows].sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0) || String(a.created_at || '').localeCompare(String(b.created_at || '')) || String(a.name || '').localeCompare(String(b.name || ''), 'id')) : rows;
+  const filtered = orderedRows.filter(row => JSON.stringify(row).toLowerCase().includes(query.toLowerCase()));
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   useEffect(() => { setCurrentPage(1); }, [query, kind]);
@@ -254,6 +276,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
       <div><h3>{isCategory ? 'Manajemen Kategori & Penyedia' : 'Manajemen Member'}</h3><p className="muted tiny">{isCategory ? 'Atur kategori utama dan submenu E-Wallet/Game: ubah nama, ikon, urutan, status, serta kode provider (contoh DANA, OVO, FFMAX, PUBG Mobile).' : 'Kelola profil, status akun, password, serta PIN transaksi member. Reset PIN dan buka kunci hanya tersedia untuk Super Admin.'}</p></div>
       <div className="heading-actions">{isCategory && <button className="primary" type="button" onClick={() => { setEditing({id:'__new__'}); setForm({name:'',slug:'',icon:'',icon_url:'',parent_id:'',provider_key:'',sort_order:'0',status:'active'}); setMessage(''); }}>Tambah kategori / penyedia</button>}<button className="refresh-icon-button" type="button" onClick={refresh} disabled={loading} title={isCategory ? "Muat ulang kategori" : "Muat ulang data member"} aria-label={isCategory ? "Muat ulang kategori" : "Muat ulang data member"}><RefreshCw size={17} className={loading ? "refresh-icon-spinning" : ""}/></button></div>
     </div>
+    {isCategory && <div className="heading-actions" style={{ justifyContent: 'flex-end', margin: '12px 0' }}><button className="mini-action" type="button" disabled={saving || loading || !rows.length} onClick={normalizeCategoryOrder}>{saving ? 'Merapikan…' : 'Rapikan nomor urut'}</button></div>}
     <div className="heading-actions" style={{ margin: '12px 0', flexWrap: 'wrap' }}>
       <input placeholder={isCategory ? 'Cari kategori' : 'Cari member'} value={query} onChange={e => setQuery(e.target.value)} />
       <span className="pill">{filtered.length.toLocaleString('id-ID')} data</span>
@@ -316,7 +339,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
           <div className="form-grid">
             <label>Nama kategori<input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}/></label>
             <label>Slug<input value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value })}/></label>
-            <label>Ikon bawaan<input value={form.icon} onChange={e => setForm({ ...form, icon: e.target.value })}/></label>
+            
             <label>URL ikon gambar (HTTPS)<input type="url" placeholder="https://..." value={form.icon_url || ''} onChange={e => setForm({ ...form, icon_url: e.target.value })}/></label>
             {form.icon_url && <div style={{gridColumn:'1 / -1',display:'flex',alignItems:'center',gap:12,padding:10,border:'1px solid #dbe4ee',borderRadius:10}}><img src={form.icon_url} alt="Preview ikon kategori" referrerPolicy="no-referrer" onError={e => {e.currentTarget.style.opacity='0.25';}} style={{width:48,height:48,objectFit:'contain',borderRadius:8}}/><small>Preview ikon. Jika URL gagal dimuat, APK memakai ikon bawaan.</small></div>}
             <label>Kategori induk<select value={form.parent_id || ''} onChange={e => setForm({ ...form, parent_id: e.target.value })}><option value="">Kategori utama</option>{rows.filter(row => row.id !== editing.id && !row.parent_id).map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
