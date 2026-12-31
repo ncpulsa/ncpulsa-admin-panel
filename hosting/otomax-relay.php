@@ -92,7 +92,7 @@ $curlError = curl_error($curl);
 $status = (int)curl_getinfo($curl, CURLINFO_HTTP_CODE);
 curl_close($curl);
 if ($response === false) {
-    respond(502, ['ok' => false, 'error' => 'Otomax connection failed', 'detail' => substr($curlError, 0, 180)]);
+    respond(502, ['ok' => false, 'error' => 'Otomax connection failed']);
 }
 respond(200, [
     'ok' => true,
