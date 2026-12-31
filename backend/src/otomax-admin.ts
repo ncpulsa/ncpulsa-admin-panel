@@ -228,6 +228,7 @@ router.post('/balance', async c => {
     await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
       .bind(crypto.randomUUID(), 'otomax-api', 'balance', 'balance:' + Date.now(), providerStatus, raw, Date.now() - started, new Date().toISOString()).run();
     if (!response.ok || relay?.ok !== true) return c.json({ error: relay?.error || 'Relay Otomax gagal dihubungi.', relayHttpStatus: response.status }, 502);
+    if (providerStatus < 200 || providerStatus >= 300) return c.json({ error: 'Provider Otomax tidak menerima permintaan cek saldo.', providerHttpStatus: providerStatus, raw }, 502);
     return c.json({ ok: true, providerHttpStatus: providerStatus, raw });
   } catch (error) {
     return c.json({ error: error instanceof Error ? error.message : 'Gagal menghubungi relay Otomax.' }, 502);
