@@ -4,12 +4,14 @@ import { decryptSecret, encryptSecret } from './security';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const DEFAULT_PATTERNS = [
-  { id: 'success', label: 'Sukses', pattern: '\\bSUKSES\\b', status: 'success', enabled: true, priority: 10 },
-  { id: 'duplicate_success', label: 'Sudah pernah sukses', pattern: 'SUDAH PERNAH SUKSES', status: 'success', enabled: true, priority: 5 },
-  { id: 'pending', label: 'Proses', pattern: '\\b(PROSES|MASIH DALAM PROSES)\\b', status: 'pending', enabled: true, priority: 30 },
-  { id: 'failed', label: 'Gagal', pattern: '\\bGAGAL\\b', status: 'failed', enabled: true, priority: 40 },
-  { id: 'customer_error', label: 'Tujuan salah', pattern: '(TUJUAN SALAH|SUDAH PERNAH TUJUAN SALAH)', status: 'customer_error', enabled: true, priority: 50 },
-  { id: 'unknown', label: 'Menunggu jawaban', pattern: 'SUDAH PERNAH MENUNGGU JAWABAN', status: 'pending', enabled: true, priority: 60 }
+  { id: 'success', label: 'Sukses', pattern: 'R#(?<refid>\\d+).+\\.(?<tujuan>\\d+) SUKSES\\. SN/Ref: (?<sn>.+)\\. Hrg', status: 'success', enabled: true, priority: 10, replyTemplate: '' },
+  { id: 'duplicate_success', label: 'Sudah pernah sukses', pattern: '\\D*(?<tujuan>\\d+) sdh.*status Sukses\\. SN: (?<sn>.+)\\. Saldo', status: 'success', enabled: true, priority: 20, replyTemplate: '' },
+  { id: 'pending', label: 'Proses', pattern: '\\D*(?<tujuan>\\d+) akan segera diproses', status: 'pending', enabled: true, priority: 30, replyTemplate: '' },
+  { id: 'still_processing', label: 'Masih dalam proses', pattern: '\\D*(?<tujuan>\\d+) masih dalam proses', status: 'pending', enabled: true, priority: 35, replyTemplate: '' },
+  { id: 'failed', label: 'Gagal', pattern: 'R#(?<refid>\\d+).+\\.(?<tujuan>\\d+) GAGAL\\. KET:(?<keterangan>.+) Saldo', status: 'failed', enabled: true, priority: 50, replyTemplate: 'keterangan=[keterangan]' },
+  { id: 'customer_error', label: 'Tujuan salah', pattern: '\\D*(?<tujuan>\\d+) GAGAL\\. Nomor tujuan salah\\.', status: 'customer_error', enabled: true, priority: 40, replyTemplate: '' },
+  { id: 'duplicate_customer_error', label: 'Sudah pernah tujuan salah', pattern: '\\D*(?<tujuan>\\d+) sdh.*status Tujuan Salah', status: 'customer_error', enabled: true, priority: 25, replyTemplate: '' },
+  { id: 'unknown', label: 'Sudah pernah menunggu jawaban', pattern: '\\D*(?<tujuan>\\d+) sdh.*status Menunggu Jawaban', status: 'pending', enabled: true, priority: 60, replyTemplate: '' }
 ] as const;
 
 type StoredConfig = {
@@ -21,7 +23,7 @@ type StoredConfig = {
   pinEncrypted?: string;
   passwordEncrypted?: string;
   pollIntervalSeconds?: number;
-  responsePatterns?: Array<{ id: string; label: string; pattern: string; status: string; enabled: boolean; priority: number }>;
+  responsePatterns?: Array<{ id: string; label: string; pattern: string; status: string; enabled: boolean; priority: number; replyTemplate?: string }>;
 };
 
 async function readConfig(db: D1Database): Promise<StoredConfig> {
@@ -49,7 +51,7 @@ function validatePatterns(value: unknown) {
     if (!/^[a-zA-Z0-9_-]{1,48}$/.test(id) || !label || !pattern || !['success', 'pending', 'failed', 'customer_error', 'unknown'].includes(status) || !Number.isSafeInteger(priority) || priority < 0 || priority > 10000)
       throw new Error('Pola respons memiliki ID, label, regex, status, atau prioritas yang tidak valid.');
     try { new RegExp(pattern, 'i'); } catch { throw new Error('Regex tidak valid pada pola: ' + label); }
-    return { id, label, pattern, status, enabled: item?.enabled !== false, priority };
+    const replyTemplate = String(item?.replyTemplate || '').slice(0, 240);\n    return { id, label, pattern, status, enabled: item?.enabled !== false, priority, replyTemplate };
   });
 }
 router.get('/settings', async c => {
