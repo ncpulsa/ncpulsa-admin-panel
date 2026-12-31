@@ -1,3 +1,8 @@
+## 0.6.155 (278)
+- Get Kontak tersedia pada seluruh kategori selain Game.
+- Pisahkan katalog TV prabayar dan pascabayar dengan deteksi penanda pascabayar saat product_type tidak disediakan.
+- Mempertahankan perbaikan navigasi PLN dan E-Money dari 0.6.154.
+
 ## 0.6.154 (277) — 2027-01-01
 - Kenali kategori PLN/Token PLN dari label maupun slug yang memiliki akhiran, sehingga form nomor meter dan tombol CEK nama pelanggan tetap tersedia.
 - Kenali induk E-Money/E-Wallet dari nama dan slug normalisasi; tampilkan submenu penyedia berdasarkan metadata aktif panel sebelum membuka produk.
