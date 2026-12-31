@@ -1689,6 +1689,12 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
             .toList()
     }
 
+    fun isWalletCategoryKey(value: String): Boolean {
+        val key = value.lowercase().replace(Regex("[^a-z0-9]"), "")
+        return key.startsWith("ewallet") || key.startsWith("emoney") ||
+            key.startsWith("wallet") || key.startsWith("uangelektronik")
+    }
+
     // Child kategori aktif dari panel menjadi sumber menu utama. Status induk
     // dibaca terpisah agar kategori induk yang sengaja dinonaktifkan tidak muncul
     // kembali melalui fallback katalog lama.
@@ -1702,11 +1708,6 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
         categoryMenuItems.filter {
             it.isNull("parent_id") || it.optString("parent_id").isBlank() || it.optString("parent_id") == "null"
         }
-    }
-    fun isWalletCategoryKey(value: String): Boolean {
-        val key = value.lowercase().replace(Regex("[^a-z0-9]"), "")
-        return key.startsWith("ewallet") || key.startsWith("emoney") ||
-            key.startsWith("wallet") || key.startsWith("uangelektronik")
     }
     fun rootCategory(vararg aliases: String): JSONObject? {
         val keys = aliases.map { it.lowercase().replace(Regex("[^a-z0-9]"), "") }.toSet()
@@ -2495,25 +2496,20 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                                         val key = (row.optString("slug").ifBlank { label })
                                             .lowercase().replace(Regex("[^a-z0-9]"), "")
                                         if (label.isBlank()) return@mapNotNull null
-                                        val target = when (key) {
-                                            "pulsa" -> "Pulsa"
-                                            "paketdata", "data" -> "Paket Data"
-                                            "tokenpln", "pln" -> "Token PLN"
-                                            "game", "games" -> "Game"
-                                            "ewallet", "emoney", "wallet", "uangelektronik" -> "E-Wallet"
-                                            else -> when {
+                                        val target = when {
+                                            key == "pulsa" -> "Pulsa"
+                                            key == "paketdata" || key == "data" -> "Paket Data"
+                                            key == "tokenpln" || key == "pln" ||
                                                 key.startsWith("tokenpln") || key.startsWith("pln") -> "Token PLN"
-                                                isWalletCategoryKey(key) -> "E-Wallet"
-                                                key.startsWith("games") -> "Game"
-                                                else -> label
-                                            }
-                                            "paketsmstelepon", "paketsmstelpon", "paketsmsdantelpon",
-                                            "pakettelepon", "paketstelpon", "smstelp" -> "Paket SMS & Telepon"
-                                            "voucher" -> "Voucher"
-                                            "aktivasivoucher" -> "Aktivasi Voucher"
-                                            "aktivasiperdana" -> "Aktivasi Perdana"
-                                            "tv", "tvkabel" -> "TV Kabel"
-                                            else -> if (key.startsWith("games")) "Game" else label
+                                            key == "game" || key == "games" || key.startsWith("games") -> "Game"
+                                            isWalletCategoryKey(key) -> "E-Wallet"
+                                            key in setOf("paketsmstelepon", "paketsmstelpon", "paketsmsdantelpon",
+                                                "pakettelepon", "paketstelpon", "smstelp") -> "Paket SMS & Telepon"
+                                            key == "voucher" -> "Voucher"
+                                            key == "aktivasivoucher" -> "Aktivasi Voucher"
+                                            key == "aktivasiperdana" -> "Aktivasi Perdana"
+                                            key == "tv" || key == "tvkabel" -> "TV Kabel"
+                                            else -> label
                                         }
                                         Triple(label, target, row.optString("icon_url").takeIf { it.startsWith("https://", true) })
                                     }.toList()
