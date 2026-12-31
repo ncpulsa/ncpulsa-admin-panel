@@ -1724,7 +1724,8 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
         val builtIn = setOf(
             "pulsa", "paketdata", "data", "tokenpln", "pln", "game", "games",
             "ewallet", "emoney", "wallet", "uangelektronik",
-            "paketsmstelepon", "pakettelepon", "smstelp", "voucher",
+            "paketsmstelepon", "paketsmstelpon", "paketsmsdantelpon",
+            "pakettelepon", "paketstelpon", "smstelp", "voucher",
             "aktivasivoucher", "aktivasi perdana".replace(" ", ""),
             "tv", "tvkabel", "lainnya"
         )
