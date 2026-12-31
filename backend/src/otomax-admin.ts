@@ -5,7 +5,7 @@ import { decryptSecret, encryptSecret } from './security';
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const DEFAULT_PATTERNS = [
   { id: 'success', label: 'Sukses', pattern: '\\bSUKSES\\b', status: 'success', enabled: true, priority: 10 },
-  { id: 'duplicate_success', label: 'Sudah pernah sukses', pattern: 'SUDAH PERNAH SUKSES', status: 'success', enabled: true, priority: 20 },
+  { id: 'duplicate_success', label: 'Sudah pernah sukses', pattern: 'SUDAH PERNAH SUKSES', status: 'success', enabled: true, priority: 5 },
   { id: 'pending', label: 'Proses', pattern: '\\b(PROSES|MASIH DALAM PROSES)\\b', status: 'pending', enabled: true, priority: 30 },
   { id: 'failed', label: 'Gagal', pattern: '\\bGAGAL\\b', status: 'failed', enabled: true, priority: 40 },
   { id: 'customer_error', label: 'Tujuan salah', pattern: '(TUJUAN SALAH|SUDAH PERNAH TUJUAN SALAH)', status: 'customer_error', enabled: true, priority: 50 },
