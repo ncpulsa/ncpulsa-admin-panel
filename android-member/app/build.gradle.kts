@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.152: follow Admin Panel sort_order for the main prepaid shortcuts.
-        versionCode = 275
-        versionName = "0.6.152"
+        // 0.6.153: globally order prepaid shortcuts and nest e-money providers.
+        versionCode = 276
+        versionName = "0.6.153"
     }
 
     signingConfigs {

@@ -2473,111 +2473,92 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                             Text("Prabayar", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         }
                         Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            // Urutan menu utama mengikuti sort_order dari Admin Panel.
-                            // Urutan bawaan hanya dipakai jika kategori belum memiliki metadata.
-                            val primaryMenuOrder = remember(rootCategoryRows) {
-                                val defaults = listOf("pulsa", "data", "token", "game")
-                                defaults.withIndex().sortedWith(
-                                    compareBy<IndexedValue<String>> { item ->
-                                        val aliases = when (item.value) {
-                                            "pulsa" -> setOf("pulsa")
-                                            "data" -> setOf("paketdata", "data")
-                                            "token" -> setOf("tokenpln", "pln")
-                                            else -> setOf("game", "games")
+                            // Semua shortcut prabayar berasal dari kategori induk aktif dan
+                            // disusun global memakai sort_order Admin Panel (bukan per kelompok).
+                            val orderedPrepaidMenuEntries = remember(rootCategoryRows, categoryMenuLoaded) {
+                                val configured = rootCategoryRows.asSequence()
+                                    .filter { it.optString("status").equals("active", ignoreCase = true) }
+                                    .filterNot { row ->
+                                        val name = row.optString("name").lowercase().replace(Regex("[^a-z0-9]"), "")
+                                        val slug = row.optString("slug").lowercase().replace(Regex("[^a-z0-9]"), "")
+                                        name.contains("pascabayar") || slug.contains("pascabayar")
+                                    }
+                                    .sortedWith(
+                                        compareBy<JSONObject> { it.optInt("sort_order", Int.MAX_VALUE) }
+                                            .thenBy { it.optString("name").lowercase() }
+                                    )
+                                    .mapNotNull { row ->
+                                        val label = row.optString("name").trim()
+                                        val key = (row.optString("slug").ifBlank { label })
+                                            .lowercase().replace(Regex("[^a-z0-9]"), "")
+                                        if (label.isBlank()) return@mapNotNull null
+                                        val target = when (key) {
+                                            "pulsa" -> "Pulsa"
+                                            "paketdata", "data" -> "Paket Data"
+                                            "tokenpln", "pln" -> "Token PLN"
+                                            "game", "games" -> "Game"
+                                            "ewallet", "emoney", "wallet", "uangelektronik" -> "E-Wallet"
+                                            "paketsmstelepon", "paketsmstelpon", "paketsmsdantelpon",
+                                            "pakettelepon", "paketstelpon", "smstelp" -> "Paket SMS & Telepon"
+                                            "voucher" -> "Voucher"
+                                            "aktivasivoucher" -> "Aktivasi Voucher"
+                                            "aktivasiperdana" -> "Aktivasi Perdana"
+                                            "tv", "tvkabel" -> "TV Kabel"
+                                            else -> if (key.startsWith("games")) "Game" else label
                                         }
-                                        val row = rootCategoryRows.firstOrNull { category ->
-                                            val name = category.optString("name").lowercase().replace(Regex("[^a-z0-9]"), "")
-                                            val slug = category.optString("slug").lowercase().replace(Regex("[^a-z0-9]"), "")
-                                            aliases.any { alias -> alias == name || alias == slug }
-                                        }
-                                        row?.optInt("sort_order", item.index + 1) ?: item.index + 1
-                                    }.thenBy { it.index }
-                                ).map { it.value }
+                                        Triple(label, target, row.optString("icon_url").takeIf { it.startsWith("https://", true) })
+                                    }.toList()
+                                if (configured.isNotEmpty()) configured else listOf(
+                                    Triple("Pulsa", "Pulsa", null),
+                                    Triple("Data", "Paket Data", null),
+                                    Triple("PLN", "Token PLN", null),
+                                    Triple("Games", "Game", null)
+                                )
                             }
-                            val visiblePrimaryMenu = primaryMenuOrder.filter { key ->
-                                when (key) {
-                                    "pulsa" -> rootCategoryEnabled("pulsa")
-                                    "data" -> rootCategoryEnabled("paketdata", "data")
-                                    "token" -> rootCategoryEnabled("tokenpln", "pln")
-                                    "game" -> gameParentEnabled
-                                    else -> false
+                            val visiblePrepaidMenuEntries = if (showAllCategories) {
+                                orderedPrepaidMenuEntries
+                            } else {
+                                orderedPrepaidMenuEntries.filter { (_, target, _) ->
+                                    target in setOf("Pulsa", "Paket Data", "Token PLN", "Game", "E-Wallet")
                                 }
                             }
-                            visiblePrimaryMenu.chunked(4).forEach { categoryRow ->
+                            visiblePrepaidMenuEntries.chunked(4).forEach { menuRow ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    categoryRow.forEach { key ->
-                                        when (key) {
-                                            "pulsa" -> CategoryShortcut(rootCategoryLabel("Pulsa", "pulsa"), Icons.Default.PhoneAndroid, rootCategoryIcon("pulsa")) {
-                                                destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa"
-                                            }
-                                            "data" -> CategoryShortcut(rootCategoryLabel("Data", "paketdata", "data"), Icons.Default.Language, rootCategoryIcon("paketdata", "data")) {
-                                                destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data"
-                                            }
-                                            "token" -> CategoryShortcut(rootCategoryLabel("Token", "tokenpln", "pln"), Icons.Default.Bolt, rootCategoryIcon("tokenpln", "pln")) {
-                                                destination = ""
-                                                destinationConfirmed = false
-                                                plnInquiry = null
-                                                plnDetailsVisible = false
-                                                purchaseError = ""
-                                                selectedCategory = "Token PLN"
-                                            }
-                                            "game" -> CategoryShortcut(rootCategoryLabel("Game", "game", "games"), Icons.Default.SportsEsports, rootCategoryIcon("game", "games")) {
-                                                destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game"
+                                    menuRow.forEach { (label, target, iconUrl) ->
+                                        val shortcutIcon = when (target) {
+                                            "Pulsa" -> Icons.Default.PhoneAndroid
+                                            "Paket Data" -> Icons.Default.Language
+                                            "Token PLN" -> Icons.Default.Bolt
+                                            "Game" -> Icons.Default.SportsEsports
+                                            "E-Wallet" -> Icons.Default.Wallet
+                                            "Paket SMS & Telepon" -> Icons.Default.PhoneInTalk
+                                            "Voucher" -> Icons.Default.ConfirmationNumber
+                                            "Aktivasi Voucher" -> Icons.Default.SimCard
+                                            "Aktivasi Perdana" -> Icons.Default.AddCard
+                                            "TV Kabel" -> Icons.Default.Tv
+                                            else -> Icons.Default.Category
+                                        }
+                                        CategoryShortcut(label, shortcutIcon, iconUrl) {
+                                            destination = ""
+                                            destinationConfirmed = false
+                                            selectedWalletBrand = ""
+                                            selectedGameBrand = ""
+                                            selectedVoucherBrand = ""
+                                            when (target) {
+                                                "Token PLN" -> {
+                                                    plnInquiry = null
+                                                    plnDetailsVisible = false
+                                                    purchaseError = ""
+                                                    selectedCategory = "Token PLN"
+                                                }
+                                                "Game" -> selectedCategory = "Game"
+                                                "E-Wallet" -> selectedCategory = "E-Wallet"
+                                                "Voucher" -> selectedCategory = "Voucher"
+                                                else -> selectedCategory = target
                                             }
                                         }
                                     }
-                                    repeat(4 - categoryRow.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
-                                }
-                            }
-                            // Provider mengikuti nama, urutan, dan status dari Admin Panel.
-                            // Shortcut "Semua" tetap tersedia selama induk E-Wallet aktif.
-                            if (walletParentEnabled) {
-                                (walletMenuEntries + listOf(Triple("", rootCategoryLabel("E-Wallet", "e-wallet", "e-money", "emoney"), rootCategoryIcon("e-wallet", "e-money", "emoney")))).distinctBy { it.second.trim().lowercase() }.chunked(4).forEach { providers ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        providers.forEach { (providerKey, providerLabel, iconUrl) ->
-                                            CategoryShortcut(
-                                                providerLabel,
-                                                if (providerKey.isBlank()) Icons.Default.Wallet else Icons.Default.AccountBalanceWallet,
-                                                iconUrl
-                                            ) {
-                                                destination = ""
-                                                destinationConfirmed = false
-                                                selectedWalletBrand = providerKey
-                                                selectedCategory = "E-Wallet"
-                                            }
-                                        }
-                                        repeat(4 - providers.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
-                                    }
-                                }
-                            }
-                            if (showAllCategories) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    if (rootCategoryEnabled("paketsmstelepon", "paketsmstelpon", "paketsmsdantelpon", "pakettelepon", "paketstelpon", "smstelp")) CategoryShortcut(rootCategoryLabel("SMS/Telp", "paketsmstelepon", "paketsmstelpon", "paketsmsdantelpon", "pakettelepon", "paketstelpon", "smstelp"), Icons.Default.PhoneInTalk, rootCategoryIcon("paketsmstelepon", "paketsmstelpon", "paketsmsdantelpon", "pakettelepon", "paketstelpon", "smstelp")) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket SMS & Telepon" } else Spacer(Modifier.width(72.dp).height(108.dp))
-                                    if (rootCategoryEnabled("voucher")) CategoryShortcut(rootCategoryLabel("Voucher", "voucher"), Icons.Default.ConfirmationNumber, rootCategoryIcon("voucher")) { destination = ""; selectedVoucherBrand = ""; destinationConfirmed = false; selectedCategory = "Voucher" } else Spacer(Modifier.width(72.dp).height(108.dp))
-                                    if (rootCategoryEnabled("aktivasi voucher")) CategoryShortcut(rootCategoryLabel("A Voucher", "aktivasi voucher"), Icons.Default.SimCard, rootCategoryIcon("aktivasi voucher")) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" } else Spacer(Modifier.width(72.dp).height(108.dp))
-                                    if (rootCategoryEnabled("aktivasi perdana")) CategoryShortcut(rootCategoryLabel("A Perdana", "aktivasi perdana"), Icons.Default.AddCard, rootCategoryIcon("aktivasi perdana")) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" } else Spacer(Modifier.width(72.dp).height(108.dp))
-                                }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    if (rootCategoryEnabled("tvkabel", "tv")) {
-                                        CategoryShortcut(rootCategoryLabel("TV", "tvkabel", "tv"), Icons.Default.Tv, rootCategoryIcon("tvkabel", "tv")) { destination = ""; destinationConfirmed = false; selectedCategory = "TV Kabel" }
-                                    } else {
-                                        Spacer(Modifier.width(72.dp).height(108.dp))
-                                    }
-                                    repeat(3) { Spacer(Modifier.width(72.dp).height(108.dp)) }
-                                }
-
-                                // Kategori induk tambahan dari panel tampil otomatis tanpa update APK.
-                                additionalRootCategories.distinctBy { it.first.trim().lowercase() }.chunked(4).forEach { categoryRow ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        categoryRow.forEach { (name, slug, iconUrl) ->
-                                            CategoryShortcut(name, Icons.Default.Category, iconUrl) {
-                                                destination = ""
-                                                destinationConfirmed = false
-                                                selectedCategory = name
-                                            }
-                                        }
-                                        repeat(4 - categoryRow.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
-                                    }
+                                    repeat(4 - menuRow.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
                                 }
                             }
                             if (productsLoading && selectedCategory != null) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)

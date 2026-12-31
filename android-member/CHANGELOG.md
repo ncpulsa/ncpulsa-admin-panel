@@ -1,3 +1,9 @@
+## 0.6.153 (276) — 2027-01-01
+- Susun shortcut prabayar dalam satu grid berdasarkan `sort_order` kategori induk Admin Panel.
+- Jadikan E-Money satu menu induk pada posisi yang diatur panel; penyedia E-Money dibuka dari submenu.
+- Tampilkan kategori aktif sesuai konfigurasi panel, empat ikon per baris, dan pertahankan Pascabayar terpisah.
+- Pertahankan alur transaksi yang sudah ada; tidak mengubah SKU, harga, saldo, maupun API pembelian.
+
 ## 0.6.152 (275) — 2027-01-01
 - Urutan menu utama Pulsa, Data, Token PLN, dan Game sekarang mengikuti nilai `sort_order` dari Admin Panel.
 - Perubahan urutan tampil setelah metadata kategori diperbarui melalui refresh katalog/menu; urutan bawaan tetap digunakan jika metadata kategori belum tersedia.
