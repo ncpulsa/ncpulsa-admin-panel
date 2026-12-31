@@ -1321,7 +1321,34 @@ routes.get('/products', async c => {
     LEFT JOIN provider_product_health h ON h.provider_sku=p.provider_sku
     WHERE p.status='active' AND c.status='active' AND (c.parent_id IS NULL OR category_parent.status='active') AND p.provider_sku IS NOT NULL
       AND (p.provider_active=1 OR h.provider_sku IS NOT NULL)
-      AND NOT EXISTS (SELECT 1 FROM categories wallet_provider WHERE wallet_provider.provider_key IS NOT NULL AND lower(wallet_provider.provider_key)=lower(COALESCE(p.brand,'')) AND wallet_provider.status='inactive')
+      AND NOT EXISTS (
+        SELECT 1 FROM categories wallet_provider
+        WHERE wallet_provider.provider_key IS NOT NULL
+          AND wallet_provider.status='inactive'
+          AND (
+            CASE lower(replace(replace(replace(COALESCE(p.brand,''),' ',''),'-',''),'_',''))
+              WHEN 'freefiremax' THEN 'ffmax'
+              WHEN 'freefire' THEN 'freefire'
+              WHEN 'pubgmobile' THEN 'pubgm'
+              WHEN 'pubgmobilelite' THEN 'pubglite'
+              WHEN 'mobilelegends' THEN 'ml'
+              WHEN 'mobilelegend' THEN 'ml'
+              WHEN 'callofdutymobile' THEN 'codm'
+              ELSE lower(replace(replace(replace(COALESCE(p.brand,''),' ',''),'-',''),'_',''))
+            END
+          ) = (
+            CASE lower(replace(replace(replace(wallet_provider.provider_key,' ',''),'-',''),'_',''))
+              WHEN 'ff' THEN 'freefire'
+              WHEN 'freefiremax' THEN 'ffmax'
+              WHEN 'pubgmobile' THEN 'pubgm'
+              WHEN 'pubgmobilelite' THEN 'pubglite'
+              WHEN 'mobilelegend' THEN 'ml'
+              WHEN 'mobilelegends' THEN 'ml'
+              WHEN 'callofdutymobile' THEN 'codm'
+              ELSE lower(replace(replace(replace(wallet_provider.provider_key,' ',''),'-',''),'_',''))
+            END
+          )
+      )
     ORDER BY c.sort_order,p.name`).bind(member.id).all();
   c.header('Cache-Control', 'private, no-store, max-age=0');
   c.header('Vary', 'Authorization');
