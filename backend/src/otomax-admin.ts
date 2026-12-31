@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env } from './types';
-import { encryptSecret } from './security';
+import { decryptSecret, encryptSecret } from './security';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const DEFAULT_PATTERNS = [
@@ -190,5 +190,45 @@ router.delete('/products/:id', async c => {
   await c.env.DB.prepare('INSERT INTO admin_logs(id,admin_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?,?)')
     .bind(crypto.randomUUID(), String(actor.id), 'otomax.product_deleted', 'otomax_product', id, JSON.stringify({ providerSku: row.provider_sku }), now).run();
   return c.json({ ok: true });
+});
+\n
+router.post('/balance', async c => {
+  const actor = c.get('admin');
+  if (!['Super Admin', 'Developer'].includes(String(actor?.role || '')))
+    return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengecek saldo Otomax.' }, 403);
+  const config = await readConfig(c.env.DB);
+  if (!config.memberId || !config.authMode)
+    return c.json({ error: 'Konfigurasi Member ID dan autentikasi Otomax belum lengkap.' }, 409);
+  const relayUrl = String(c.env.OTOMAX_RELAY_URL || '');
+  const relaySecret = String(c.env.OTOMAX_RELAY_SECRET || '');
+  try {
+    const url = new URL(relayUrl);
+    if (url.protocol !== 'https:' || !url.pathname.endsWith('/otomax-relay.php') || url.search || url.hash || relaySecret.length < 32)
+      return c.json({ error: 'OTOMAX_RELAY_URL HTTPS dan OTOMAX_RELAY_SECRET belum dikonfigurasi dengan benar.' }, 503);
+  } catch { return c.json({ error: 'Relay Otomax belum dikonfigurasi.' }, 503); }
+  let payload: Record<string,string> = { authMode: config.authMode, memberID: config.memberId };
+  try {
+    if (config.authMode === 'sign' && config.signEncrypted) payload.sign = await decryptSecret(config.signEncrypted, c.env.SESSION_SECRET);
+    else if (config.authMode === 'pin_password' && config.pinEncrypted && config.passwordEncrypted) {
+      payload.pin = await decryptSecret(config.pinEncrypted, c.env.SESSION_SECRET);
+      payload.password = await decryptSecret(config.passwordEncrypted, c.env.SESSION_SECRET);
+    } else return c.json({ error: 'Kredensial Otomax belum lengkap untuk metode autentikasi terpilih.' }, 409);
+    const started = Date.now();
+    const response = await fetch(relayUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-NcPulsa-Otomax-Key': relaySecret },
+      body: JSON.stringify({ action: 'balance', payload }),
+      signal: AbortSignal.timeout(30000)
+    });
+    const relay = await response.json() as any;
+    const providerStatus = Number(relay?.provider_http_status || 0);
+    const raw = String(relay?.raw || relay?.error || 'Relay response invalid').slice(0, 8000);
+    await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
+      .bind(crypto.randomUUID(), 'otomax-api', 'balance', 'balance:' + Date.now(), providerStatus, raw, Date.now() - started, new Date().toISOString()).run();
+    if (!response.ok || relay?.ok !== true) return c.json({ error: relay?.error || 'Relay Otomax gagal dihubungi.', relayHttpStatus: response.status }, 502);
+    return c.json({ ok: true, providerHttpStatus: providerStatus, raw });
+  } catch (error) {
+    return c.json({ error: error instanceof Error ? error.message : 'Gagal menghubungi relay Otomax.' }, 502);
+  }
 });
 \nexport default router;
