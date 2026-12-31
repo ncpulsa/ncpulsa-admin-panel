@@ -2520,7 +2520,13 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                                     if (rootCategoryEnabled("aktivasi perdana")) CategoryShortcut(rootCategoryLabel("A Perdana", "aktivasi perdana"), Icons.Default.AddCard, rootCategoryIcon("aktivasi perdana")) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" } else Spacer(Modifier.width(72.dp).height(108.dp))
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    if (rootCategoryEnabled("tvkabel", "tv")) CategoryShortcut(rootCategoryLabel("TV", "tvkabel", "tv"), Icons.Default.Tv, rootCategoryIcon("tvkabel", "tv")) { destination = ""; destinationConfirmed = false; selectedCategory = "TV Kabel" }
+                                    if (rootCategoryEnabled("tvkabel", "tv")) {
+                                        CategoryShortcut(rootCategoryLabel("TV", "tvkabel", "tv"), Icons.Default.Tv, rootCategoryIcon("tvkabel", "tv")) { destination = ""; destinationConfirmed = false; selectedCategory = "TV Kabel" }
+                                    } else {
+                                        Spacer(Modifier.width(72.dp).height(108.dp))
+                                    }
+                                    repeat(3) { Spacer(Modifier.width(72.dp).height(108.dp)) }
+                                }
 
                                 // Kategori induk tambahan dari panel tampil otomatis tanpa update APK.
                                 additionalRootCategories.distinctBy { it.first.trim().lowercase() }.chunked(4).forEach { categoryRow ->
@@ -2574,8 +2580,9 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                                 CategoryShortcut("PDAM", Icons.Default.WaterDrop) { destination = ""; destinationConfirmed = false; selectedCategory = "PDHM Pascabayar" }
                                 CategoryShortcut("Omni", Icons.Default.Public) { destination = ""; destinationConfirmed = false; selectedCategory = "Omni Pascabayar" }
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 CategoryShortcut("Lainnya", Icons.Default.MoreHoriz) { destination = ""; destinationConfirmed = false; selectedCategory = "Pascabayar Lainnya" }
+                                repeat(3) { Spacer(Modifier.width(72.dp).height(108.dp)) }
                             }
                         }
                     }
