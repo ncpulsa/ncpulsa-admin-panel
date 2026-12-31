@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.153: globally order prepaid shortcuts and nest e-money providers.
-        versionCode = 276
-        versionName = "0.6.153"
+        // 0.6.154: robust PLN and E-Money category alias routing.
+        versionCode = 277
+        versionName = "0.6.154"
     }
 
     signingConfigs {
