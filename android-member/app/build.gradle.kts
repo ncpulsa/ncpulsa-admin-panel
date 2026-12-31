@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.146: respect all-disabled provider child menus.
-        versionCode = 269
-        versionName = "0.6.146"
+        // 0.6.149: four-column category shortcuts, deduplicated labels, and E-Money icon support.
+        versionCode = 272
+        versionName = "0.6.149"
     }
 
     signingConfigs {
