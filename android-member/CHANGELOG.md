@@ -1,3 +1,9 @@
+## 0.6.156 (279) — 2027-01-01
+- Perbarui skema cache katalog lokal agar APK tidak memakai cache lama yang belum memuat penanda `is_promo`.
+- Pisahkan produk NORMAL dan PROMO berdasarkan flag resmi katalog; dukung nilai boolean, angka, dan teks agar SKU promo tidak salah tampil sebagai normal.
+- Badge PROMO pada kartu produk mengikuti flag katalog yang sama dengan filter pilihan produk.
+- Tidak mengubah SKU, harga, saldo, Deposit, API pembelian, maupun alur transaksi.
+
 ## 0.6.155 (278)
 - Get Kontak tersedia pada seluruh kategori selain Game.
 - Pisahkan katalog TV prabayar dan pascabayar dengan deteksi penanda pascabayar saat product_type tidak disediakan.
