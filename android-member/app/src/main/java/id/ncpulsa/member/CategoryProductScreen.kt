@@ -70,6 +70,16 @@ internal data class CategoryScreenArgs(
 private fun normalizeCatalogKey(value: String): String =
     value.trim().lowercase().replace(Regex("[^a-z0-9]"), "")
 
+/** Read the promo flag from both current API JSON and legacy-compatible scalar encodings. */
+internal fun isPromoCatalogProduct(product: JSONObject): Boolean {
+    return when (val value = product.opt("is_promo")) {
+        is Boolean -> value
+        is Number -> value.toInt() == 1
+        is String -> value.trim().lowercase() in setOf("1", "true", "yes", "promo")
+        else -> false
+    }
+}
+
 /**
  * Admin provider_key values are stable identifiers and may be shorter than the
  * supplier's display brand (for example ffmax / pubgm). Normalize known aliases
@@ -486,12 +496,12 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     val visibleProducts = visibleProductsState.orEmpty()
     var selectedPromoFilter by remember(args.category, args.brandFilter, detectedOperator?.name, selectedProductGroup, args.destinationConfirmed) { androidx.compose.runtime.mutableStateOf("UNSELECTED") }
     var showProductFilterSheet by remember(args.category, args.brandFilter, detectedOperator?.name, selectedProductGroup, args.destinationConfirmed) { androidx.compose.runtime.mutableStateOf(false) }
-    val promoAvailable = visibleProducts.any { it.optInt("is_promo", 0) == 1 }
+    val promoAvailable = visibleProducts.any(::isPromoCatalogProduct)
     val filteredVisibleProducts = remember(visibleProducts, selectedPromoFilter, promoAvailable) {
         when {
             !promoAvailable -> visibleProducts
-            selectedPromoFilter == "GENERAL" -> visibleProducts.filter { it.optInt("is_promo", 0) != 1 }
-            selectedPromoFilter == "PROMO" -> visibleProducts.filter { it.optInt("is_promo", 0) == 1 }
+            selectedPromoFilter == "GENERAL" -> visibleProducts.filterNot(::isPromoCatalogProduct)
+            selectedPromoFilter == "PROMO" -> visibleProducts.filter(::isPromoCatalogProduct)
             else -> emptyList()
         }
     }
