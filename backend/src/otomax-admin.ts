@@ -4,7 +4,7 @@ import { decryptSecret, encryptSecret } from './security';
 
 const router = new Hono<{ Bindings: Env; Variables: { admin: any } }>();
 const DEFAULT_PATTERNS = [
-  { id: 'success', label: 'Sukses', pattern: 'R#(?<refid>\\d+).+\\.(?<tujuan>\\d+) SUKSES\\. SN\\/Ref: (?<serial_number>.+) Hrg (?<price>[.\\d]+)\\. Sal (?<balance>[.\\d]+)\\. (?<skip2>.+)', status: 'success', enabled: true, priority: 10, replyTemplate: '' },
+  { id: 'success', label: 'Sukses', pattern: 'R#\\s*(?<refid>\\d*)\\s+(?<product_code>[^.\\s]+)\\.(?<tujuan>\\d+) SUKSES\\. SN\\/Ref: (?<serial_number>.+) Hrg (?<price>[.\\d]+)\\. Sal (?<balance>[.\\d]+)\\. (?<skip2>.+)', status: 'success', enabled: true, priority: 10, replyTemplate: '' },
   { id: 'duplicate_success', label: 'Sudah pernah sukses', pattern: '\\D*(?<tujuan>\\d+) sdh.*status Sukses\\. SN: (?<sn>.+)\\. Saldo', status: 'success', enabled: true, priority: 20, replyTemplate: '' },
   { id: 'pending', label: 'Proses', pattern: '\\D*(?<tujuan>\\d+) akan segera diproses', status: 'pending', enabled: true, priority: 30, replyTemplate: '' },
   { id: 'still_processing', label: 'Masih dalam proses', pattern: '\\D*(?<tujuan>\\d+) masih dalam proses', status: 'pending', enabled: true, priority: 35, replyTemplate: '' },
