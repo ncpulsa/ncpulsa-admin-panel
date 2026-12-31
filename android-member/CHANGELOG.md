@@ -1,3 +1,10 @@
+## 0.6.151 (274) — 2027-01-01
+- Tampilkan ikon resmi setiap brand game yang diatur melalui submenu Game pada Admin Panel.
+- Cocokkan induk kategori Game maupun Games agar ikon dan urutan submenu yang disetel di panel terbaca di Member APK.
+- Pertahankan fallback katalog lama jika submenu Game belum dikonfigurasi; kategori nonaktif tetap tidak ditampilkan.
+- Label game ditampilkan dalam beberapa baris agar nama panjang tidak terpotong.
+- Tidak mengubah SKU, harga, tujuan transaksi, maupun alur pembelian.
+
 ## 0.6.146 (269)
 - Keep provider menus empty when all configured E-Wallet or Game child categories are disabled.
 - Do not fall back to catalog-derived shortcuts after the Admin Panel has configured child menus.
