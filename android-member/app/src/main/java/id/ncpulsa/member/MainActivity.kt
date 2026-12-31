@@ -3407,10 +3407,10 @@ private fun CategoryIcon(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val bitmapState = produceState<Bitmap?>(initialValue = null, iconUrl) {
-        value = if (iconUrl.isNullOrBlank()) null else loadCategoryIcon(context, iconUrl)
+    var bitmap by remember(iconUrl) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(iconUrl) {
+        bitmap = if (iconUrl.isNullOrBlank()) null else loadCategoryIcon(context, iconUrl)
     }
-    val bitmap = bitmapState.value
     if (bitmap != null) {
         Image(
             bitmap = bitmap!!.asImageBitmap(),
