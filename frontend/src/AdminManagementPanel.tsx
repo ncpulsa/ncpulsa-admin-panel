@@ -288,7 +288,14 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
         {!isCategory && <><th>Saldo</th><th>PIN Transaksi</th></>}<th>Status</th><th>Aksi</th>
       </tr></thead><tbody>{visible.map((row, index) => <tr key={row.id}>
         
-        {isCategory ? <><td><b>{row.name}</b></td><td>{row.slug}</td><td>{row.icon || '—'}</td><td>{row.sort_order ?? 0}</td></> :
+        {isCategory ? <><td><b>{row.name}</b></td><td>{row.slug}</td><td>
+          {row.icon_url ? <div title={row.icon_url} style={{display:'flex',alignItems:'center',gap:8,minWidth:96}}>
+            <img src={row.icon_url} alt={'Ikon ' + row.name} loading="lazy" referrerPolicy="no-referrer"
+              onError={e => { e.currentTarget.style.display='none'; }}
+              style={{width:38,height:38,objectFit:'contain',padding:3,background:'#f8fafc',border:'1px solid #dbe4ee',borderRadius:9,flexShrink:0}} />
+            <span className="muted tiny">{row.icon || 'Ikon gambar'}</span>
+          </div> : <span>{row.icon || '—'}</span>}
+        </td><td>{row.sort_order ?? 0}</td></> :
           <><td><b>{row.username}</b></td><td>{row.name}</td><td>{row.email || row.phone || '—'}</td><td>{row.level}</td><td><b>{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(row.balance || 0))}</b></td></>}
         {!isCategory && <td>
           <span className="pill">{(Number(row.transaction_pin_failed_attempts || 0) >= 5 || (row.transaction_pin_locked_until && Date.parse(row.transaction_pin_locked_until) > Date.now())) ? 'Terkunci' : row.transaction_pin_configured ? (row.transaction_pin_enabled ? 'Aktif' : 'Nonaktif') : 'Belum diatur'}</span>

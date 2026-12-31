@@ -1,5 +1,13 @@
 # Changelog NcPulsa Admin Panel
 
+## [1.2.85] — Pratinjau Ikon Kategori di Panel
+- **Tanggal:** 2027-01-01 (Asia/Jakarta)
+- **Fitur:** Kolom Ikon pada Manajemen Kategori menampilkan thumbnail dari `icon_url`; URL tetap dapat diubah melalui form Edit/Tambah yang sudah memiliki preview.
+- **Kompatibilitas:** Kategori tanpa URL gambar tetap menampilkan nilai ikon lama; alur kategori, status, urutan, provider_key, dan manajemen member tidak diubah.
+- **Pengujian:** Menunggu pemeriksaan build dan regression test CI.
+- **Deploy:** Belum; perubahan menunggu PR dan pemeriksaan.
+- **Sinkronisasi Ro0TN3T:** Menunggu hasil pemeriksaan ncpulsa.
+
 Semua perubahan penting dicatat di sini. Gunakan format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) dengan judul rilis yang deskriptif.
 
 ## [1.2.77] — Akses Aman Domain Panel Kustom
