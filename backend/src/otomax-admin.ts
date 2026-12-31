@@ -305,13 +305,25 @@ router.post('/balance', async c => {
   }
 
   let relay: any;
-  try { relay = await response.json(); }
-  catch {
+  const relayText = await response.text();
+  try { relay = JSON.parse(relayText); }
+  catch (parseError) {
+    const contentType = response.headers.get('content-type') || '(tidak dikirim)';
+    const safePreview = relayText.slice(0, 1600)
+      .replace(/("(?:sign|pin|password|secret|memberID)"\s*:\s*")[^"]*"/gi, '$1[DISEMBUNYIKAN]"')
+      .replace(/((?:sign|pin|password|secret|memberID)=)[^&\s"'<>]+/gi, '$1[DISEMBUNYIKAN]');
     return c.json({
-      error: 'Tahap 2/3 gagal: hosting relay tidak mengembalikan JSON yang valid.',
+      error: 'Tahap 2/3 gagal: respons hosting relay bukan JSON valid.',
       stage: 'relay_response',
       relayHttpStatus: response.status,
-      hint: 'Periksa apakah URL mengarah tepat ke otomax-relay.php dan hosting menjalankan PHP, bukan menampilkan halaman HTML/error.'
+      relayContentType: contentType,
+      relayBodyPreview: safePreview || '(body respons kosong)',
+      diagnostics: {
+        parseError: parseError instanceof Error ? parseError.message : String(parseError),
+        responseBytes: new TextEncoder().encode(relayText).length,
+        relayUrl: relayUrl.replace(/\?.*$/, '')
+      },
+      hint: 'Periksa cuplikan respons. HTML biasanya menunjukkan halaman error hosting/WAF; body kosong menunjukkan PHP berhenti sebelum mengirim JSON. Jangan kirim secret atau kredensial.'
     }, 502);
   }
 
@@ -331,8 +343,21 @@ router.post('/balance', async c => {
     return c.json({ error: relay?.error || 'Hosting relay menolak permintaan cek saldo.', stage: 'relay_to_host', relayHttpStatus: relayStatus, diagnostics, hint }, 502);
   }
 
+  const ipMismatch = /(?:alamat\s+ip|ip\s+address)\s*[:=]?\s*((?:\d{1,3}\.){3}\d{1,3})[^\r\n]{0,120}(?:tidak\s+sesuai|not\s+match|mismatch|not\s+allowed|not\s+whitelisted)/i.exec(raw);
+  if (ipMismatch) {
+    return c.json({
+      error: 'Otomax menolak alamat IP sumber koneksi.',
+      stage: 'provider_ip_not_whitelisted',
+      providerHttpStatus: providerStatus,
+      rejectedIp: ipMismatch[1],
+      raw,
+      diagnostics,
+      hint: 'IP yang disebut dalam respons adalah alamat yang ditolak Otomax. Minta provider memastikan apakah alamat tersebut merupakan IPv4 publik outbound hosting NcPulsa dan apakah sudah di-whitelist.'
+    }, 502);
+  }
+
   if (providerStatus < 200 || providerStatus >= 300) {
-    const accessDenied = providerStatus === 401 || providerStatus === 403 || /forbidden|unauthori[sz]ed|whitelist|ip.?not.?allowed|access denied/i.test(raw);
+    const accessDenied = providerStatus === 401 || providerStatus === 403 || /forbidden|unauthori[sz]ed|whitelist|alamat\s+ip|ip.?not.?allowed|access denied/i.test(raw);
     return c.json({
       error: 'Tahap 3/3: IP Center Otomax sudah merespons, tetapi permintaan cek saldo ditolak.',
       stage: 'provider_rejected',
