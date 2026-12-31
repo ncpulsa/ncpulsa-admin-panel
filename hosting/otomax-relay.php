@@ -30,7 +30,18 @@ if (!is_array($input)) respond(400, ['ok' => false, 'error' => 'Invalid JSON']);
 
 $action = (string)($input['action'] ?? '');
 $payload = is_array($input['payload'] ?? null) ? $input['payload'] : [];
-$api = 'http://apirakan.com:9000/';
+$apiCenter = trim((string)($payload['apiCenter'] ?? 'http://apirakan.com:9000/'));
+$apiParts = parse_url($apiCenter);
+$host = strtolower((string)($apiParts['host'] ?? ''));
+$isProviderHost = $host === 'apirakan.com';
+$isPublicIpv4 = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+if (($apiParts['scheme'] ?? '') !== 'http' || (!$isProviderHost && !$isPublicIpv4) ||
+    (int)($apiParts['port'] ?? 0) !== 9000 || isset($apiParts['user']) || isset($apiParts['pass']) ||
+    isset($apiParts['query']) || isset($apiParts['fragment']) ||
+    !in_array($apiParts['path'] ?? '/', ['', '/'], true)) {
+    respond(400, ['ok' => false, 'error' => 'Invalid Otomax IP Center. Use provider hostname or public IPv4 on port 9000.']);
+}
+$api = 'http://' . $host . ':9000/';
 $params = [];
 
 $clean = static function (string $key, int $max = 128) use ($payload): string {
