@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.150: prevent duplicate SMS/Telp shortcuts from alternate Panel spellings.
-        versionCode = 273
-        versionName = "0.6.150"
+        // 0.6.151: render official custom game icons from Admin Panel category settings.
+        versionCode = 274
+        versionName = "0.6.151"
     }
 
     signingConfigs {
