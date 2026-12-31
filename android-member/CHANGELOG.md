@@ -1,3 +1,11 @@
+## 0.6.153 (276) — 2027-01-01
+- Susun seluruh shortcut kategori prabayar dalam satu grid berdasarkan `sort_order` kategori induk dari Admin Panel.
+- Pindahkan Dana, OVO, Shopee, dan LinkAja ke dalam submenu E-Money; ikon E-Money mengikuti posisi induknya.
+- Rapikan grid menjadi empat ikon per baris dan hilangkan pemisahan kelompok yang menyebabkan jarak/baris kosong.
+- Urutan serta status aktif/nonaktif kategori tetap mengikuti Admin Panel; Pascabayar tetap berada di bagian tersendiri.
+- Pertahankan fallback menu lama saat metadata kategori belum tersedia dan pertahankan alur transaksi masing-masing kategori.
+- Tidak mengubah SKU, harga, saldo, transaksi, maupun API pembelian.
+
 ## 0.6.152 (275) — 2027-01-01
 - Urutan menu utama Pulsa, Data, Token PLN, dan Game sekarang mengikuti nilai `sort_order` dari Admin Panel.
 - Perubahan urutan tampil setelah metadata kategori diperbarui melalui refresh katalog/menu; urutan bawaan tetap digunakan jika metadata kategori belum tersedia.
@@ -5,51 +13,12 @@
 - Tidak mengubah produk, SKU, harga, saldo, maupun transaksi.
 
 ## 0.6.151 (274) — 2027-01-01
-- Tampilkan ikon resmi setiap brand game yang diatur melalui submenu Game pada Admin Panel.
-- Cocokkan induk kategori Game maupun Games agar ikon dan urutan submenu yang disetel di panel terbaca di Member APK.
-- Pertahankan fallback katalog lama jika submenu Game belum dikonfigurasi; kategori nonaktif tetap tidak ditampilkan.
-- Label game ditampilkan dalam beberapa baris agar nama panjang tidak terpotong.
-- Tidak mengubah SKU, harga, tujuan transaksi, maupun alur pembelian.
-
-## 0.6.146 (269)
-- Keep provider menus empty when all configured E-Wallet or Game child categories are disabled.
-- Do not fall back to catalog-derived shortcuts after the Admin Panel has configured child menus.
-- Preserve catalog fallback only when no provider child categories have been configured.
-
-## 0.6.145 (268)
-- Display active custom root categories configured from Admin Panel in the Member APK.
-- Use category names and optional HTTPS icons from metadata; filter products by the selected category name.
-- Keep existing built-in transaction flows and exclude postpaid categories from the additional prepaid shortcuts.
-
-## 0.6.144 (267)
-- Correct cached icon file-size validation for Kotlin's Long type.
-- Keep remote category icon caching, bounded bitmap decoding, fallback icons, and category refresh behavior.
-
-## 0.6.143 (266)
-- Refresh category metadata whenever the member refreshes the product catalog, so panel changes appear without logout/login.
-- Keep cached category icons and bundled/Material fallback behavior.
-- Use API-compatible content-length checks for the app's minimum Android version.
-
-## 0.6.142 (265)
-- Render custom HTTPS icons configured in the Admin Panel for E-Wallet and Game provider shortcuts.
-- Cache downloaded icons locally and limit image size/dimensions to protect low-memory devices.
-- Fall back to existing bundled icons or Material icons when the URL is empty or image loading fails.
-- Continue using configured provider keys and aliases for product filtering.
-
-## 0.6.141 (264)
-- Normalize Admin Panel provider keys against Digiflazz display-brand aliases.
-- Support stable keys such as `ffmax`, `pubgm`, and `pubglite` without mixing products from other game providers.
-- Preserve E-Wallet filtering and existing catalog fallback behavior.
-
-## 0.6.140 (263)
-- Integrate active E-Wallet and Game child menus from the Admin category metadata endpoint.
-- Display panel-configured names and sort order; use `provider_key` for product filtering.
-- Preserve catalog-derived menu fallback when metadata is unavailable or not configured.
-- Keep Game shortcuts in a four-column mobile layout.
-
-## 0.6.139 (262) — 2026-12-31
-- Ubah daftar penyedia Game menjadi empat menu per baris di halaman Member.
-- Mempertahankan pemilihan provider dan alur transaksi Game yang sudah ada.
+- Tampilkan ikon resmi brand game yang dikonfigurasi melalui submenu Games di Admin Panel.
+- Baca induk kategori bernama Game maupun Games, termasuk slug otomatis `games-*`, sehingga ikon dan urutan submenu tampil di Member APK.
+- Tampilkan menu game dalam empat kolom dan biarkan nama panjang membungkus ke baris berikutnya.
+- Sinkronkan alias ejaan SMS/Telp agar kategori bawaan tidak muncul ganda.
+- Pertahankan fallback katalog saat submenu Game belum dikonfigurasi; status nonaktif tetap dihormati.
+- Tidak mengubah SKU, harga, tujuan produk, API transaksi, maupun alur pembelian.
 
 ## [0.6.99] - 2026-12-20
 

@@ -1643,13 +1643,11 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
 
     val purchasePrefs = remember { context.getSharedPreferences("ncpulsa_purchase", 0) }
     var products by remember { mutableStateOf(emptyList<JSONObject>()) }
-    var categoryMenuItems by remember { mutableStateOf(emptyList<JSONObject>()) }
-    var categoryMenuLoaded by remember { mutableStateOf(false) }
     var productsLoading by remember { mutableStateOf(false) }
-
     var productsError by remember { mutableStateOf("") }
     var productRefresh by remember { mutableIntStateOf(0) }
-
+    var categoryMenuItems by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var categoryMenuLoaded by remember { mutableStateOf(false) }
     // Refresh kategori bersamaan dengan refresh katalog agar perubahan panel
     // terlihat tanpa pengguna harus logout/login kembali.
     LaunchedEffect(token, productRefresh) {
@@ -1688,14 +1686,13 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
             .sorted()
             .toList()
     }
-
     // Child kategori aktif dari panel menjadi sumber menu utama. Status induk
     // dibaca terpisah agar kategori induk yang sengaja dinonaktifkan tidak muncul
     // kembali melalui fallback katalog lama.
     val walletParent = remember(categoryMenuItems) {
         categoryMenuItems.firstOrNull {
             (it.isNull("parent_id") || it.optString("parent_id").isBlank() || it.optString("parent_id") == "null") &&
-                (it.optString("name").equals("E-Wallet", true) || it.optString("slug").equals("e-wallet", true) || it.optString("name").equals("E-Money", true) || it.optString("slug").lowercase() in setOf("e-money", "emoney"))
+                (it.optString("name").equals("E-Wallet", true) || it.optString("name").equals("E-Money", true) || it.optString("slug").equals("e-wallet", true) || it.optString("slug").equals("e-money", true) || it.optString("slug").equals("emoney", true))
         }
     }
     val rootCategoryRows = remember(categoryMenuItems) {
@@ -1747,7 +1744,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     }
     val configuredWalletMenus = remember(categoryMenuItems) {
         categoryMenuItems.filter {
-            (it.optString("parent_name").equals("E-Wallet", ignoreCase = true) || it.optString("parent_slug").equals("e-wallet", ignoreCase = true) || it.optString("parent_name").equals("E-Money", ignoreCase = true) || it.optString("parent_slug").lowercase() in setOf("e-money", "emoney")) &&
+            (it.optString("parent_name").equals("E-Wallet", ignoreCase = true) || it.optString("parent_name").equals("E-Money", ignoreCase = true) || it.optString("parent_slug").equals("e-wallet", ignoreCase = true) || it.optString("parent_slug").equals("e-money", ignoreCase = true) || it.optString("parent_slug").equals("emoney", ignoreCase = true)) &&
                 it.optString("status").equals("active", ignoreCase = true) &&
                 it.optString("parent_status").equals("active", ignoreCase = true)
         }.sortedWith(compareBy<JSONObject> { it.optInt("sort_order", 0) }.thenBy { it.optString("name") })
@@ -1766,9 +1763,10 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     val hasConfiguredWalletChildren = remember(categoryMenuItems) {
         categoryMenuItems.any {
             it.optString("parent_name").equals("E-Wallet", ignoreCase = true) ||
-                it.optString("parent_slug").equals("e-wallet", ignoreCase = true) ||
                 it.optString("parent_name").equals("E-Money", ignoreCase = true) ||
-                it.optString("parent_slug").lowercase() in setOf("e-money", "emoney")
+                it.optString("parent_slug").equals("e-wallet", ignoreCase = true) ||
+                it.optString("parent_slug").equals("e-money", ignoreCase = true) ||
+                it.optString("parent_slug").equals("emoney", ignoreCase = true)
         }
     }
     val hasConfiguredGameChildren = remember(categoryMenuItems) {
@@ -2473,111 +2471,92 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                             Text("Prabayar", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         }
                         Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            // Urutan menu utama mengikuti sort_order dari Admin Panel.
-                            // Urutan bawaan hanya dipakai jika kategori belum memiliki metadata.
-                            val primaryMenuOrder = remember(rootCategoryRows) {
-                                val defaults = listOf("pulsa", "data", "token", "game")
-                                defaults.withIndex().sortedWith(
-                                    compareBy<IndexedValue<String>> { item ->
-                                        val aliases = when (item.value) {
-                                            "pulsa" -> setOf("pulsa")
-                                            "data" -> setOf("paketdata", "data")
-                                            "token" -> setOf("tokenpln", "pln")
-                                            else -> setOf("game", "games")
+                            // Semua shortcut prabayar berasal dari kategori induk aktif dan
+                            // disusun global memakai sort_order Admin Panel (bukan per kelompok).
+                            val orderedPrepaidMenuEntries = remember(rootCategoryRows, categoryMenuLoaded) {
+                                val configured = rootCategoryRows.asSequence()
+                                    .filter { it.optString("status").equals("active", ignoreCase = true) }
+                                    .filterNot { row ->
+                                        val name = row.optString("name").lowercase().replace(Regex("[^a-z0-9]"), "")
+                                        val slug = row.optString("slug").lowercase().replace(Regex("[^a-z0-9]"), "")
+                                        name.contains("pascabayar") || slug.contains("pascabayar")
+                                    }
+                                    .sortedWith(
+                                        compareBy<JSONObject> { it.optInt("sort_order", Int.MAX_VALUE) }
+                                            .thenBy { it.optString("name").lowercase() }
+                                    )
+                                    .mapNotNull { row ->
+                                        val label = row.optString("name").trim()
+                                        val key = (row.optString("slug").ifBlank { label })
+                                            .lowercase().replace(Regex("[^a-z0-9]"), "")
+                                        if (label.isBlank()) return@mapNotNull null
+                                        val target = when (key) {
+                                            "pulsa" -> "Pulsa"
+                                            "paketdata", "data" -> "Paket Data"
+                                            "tokenpln", "pln" -> "Token PLN"
+                                            "game", "games" -> "Game"
+                                            "ewallet", "emoney", "wallet", "uangelektronik" -> "E-Wallet"
+                                            "paketsmstelepon", "paketsmstelpon", "paketsmsdantelpon",
+                                            "pakettelepon", "paketstelpon", "smstelp" -> "Paket SMS & Telepon"
+                                            "voucher" -> "Voucher"
+                                            "aktivasivoucher" -> "Aktivasi Voucher"
+                                            "aktivasiperdana" -> "Aktivasi Perdana"
+                                            "tv", "tvkabel" -> "TV Kabel"
+                                            else -> if (key.startsWith("games")) "Game" else label
                                         }
-                                        val row = rootCategoryRows.firstOrNull { category ->
-                                            val name = category.optString("name").lowercase().replace(Regex("[^a-z0-9]"), "")
-                                            val slug = category.optString("slug").lowercase().replace(Regex("[^a-z0-9]"), "")
-                                            aliases.any { alias -> alias == name || alias == slug }
-                                        }
-                                        row?.optInt("sort_order", item.index + 1) ?: item.index + 1
-                                    }.thenBy { it.index }
-                                ).map { it.value }
+                                        Triple(label, target, row.optString("icon_url").takeIf { it.startsWith("https://", true) })
+                                    }.toList()
+                                if (configured.isNotEmpty()) configured else listOf(
+                                    Triple("Pulsa", "Pulsa", null),
+                                    Triple("Data", "Paket Data", null),
+                                    Triple("PLN", "Token PLN", null),
+                                    Triple("Games", "Game", null)
+                                )
                             }
-                            val visiblePrimaryMenu = primaryMenuOrder.filter { key ->
-                                when (key) {
-                                    "pulsa" -> rootCategoryEnabled("pulsa")
-                                    "data" -> rootCategoryEnabled("paketdata", "data")
-                                    "token" -> rootCategoryEnabled("tokenpln", "pln")
-                                    "game" -> gameParentEnabled
-                                    else -> false
+                            val visiblePrepaidMenuEntries = if (showAllCategories) {
+                                orderedPrepaidMenuEntries
+                            } else {
+                                orderedPrepaidMenuEntries.filter { (_, target, _) ->
+                                    target in setOf("Pulsa", "Paket Data", "Token PLN", "Game", "E-Wallet")
                                 }
                             }
-                            visiblePrimaryMenu.chunked(4).forEach { categoryRow ->
+                            visiblePrepaidMenuEntries.chunked(4).forEach { menuRow ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    categoryRow.forEach { key ->
-                                        when (key) {
-                                            "pulsa" -> CategoryShortcut(rootCategoryLabel("Pulsa", "pulsa"), Icons.Default.PhoneAndroid, rootCategoryIcon("pulsa")) {
-                                                destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa"
-                                            }
-                                            "data" -> CategoryShortcut(rootCategoryLabel("Data", "paketdata", "data"), Icons.Default.Language, rootCategoryIcon("paketdata", "data")) {
-                                                destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data"
-                                            }
-                                            "token" -> CategoryShortcut(rootCategoryLabel("Token", "tokenpln", "pln"), Icons.Default.Bolt, rootCategoryIcon("tokenpln", "pln")) {
-                                                destination = ""
-                                                destinationConfirmed = false
-                                                plnInquiry = null
-                                                plnDetailsVisible = false
-                                                purchaseError = ""
-                                                selectedCategory = "Token PLN"
-                                            }
-                                            "game" -> CategoryShortcut(rootCategoryLabel("Game", "game", "games"), Icons.Default.SportsEsports, rootCategoryIcon("game", "games")) {
-                                                destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game"
+                                    menuRow.forEach { (label, target, iconUrl) ->
+                                        val shortcutIcon = when (target) {
+                                            "Pulsa" -> Icons.Default.PhoneAndroid
+                                            "Paket Data" -> Icons.Default.Language
+                                            "Token PLN" -> Icons.Default.Bolt
+                                            "Game" -> Icons.Default.SportsEsports
+                                            "E-Wallet" -> Icons.Default.Wallet
+                                            "Paket SMS & Telepon" -> Icons.Default.PhoneInTalk
+                                            "Voucher" -> Icons.Default.ConfirmationNumber
+                                            "Aktivasi Voucher" -> Icons.Default.SimCard
+                                            "Aktivasi Perdana" -> Icons.Default.AddCard
+                                            "TV Kabel" -> Icons.Default.Tv
+                                            else -> Icons.Default.Category
+                                        }
+                                        CategoryShortcut(label, shortcutIcon, iconUrl) {
+                                            destination = ""
+                                            destinationConfirmed = false
+                                            selectedWalletBrand = ""
+                                            selectedGameBrand = ""
+                                            selectedVoucherBrand = ""
+                                            when (target) {
+                                                "Token PLN" -> {
+                                                    plnInquiry = null
+                                                    plnDetailsVisible = false
+                                                    purchaseError = ""
+                                                    selectedCategory = "Token PLN"
+                                                }
+                                                "Game" -> selectedCategory = "Game"
+                                                "E-Wallet" -> selectedCategory = "E-Wallet"
+                                                "Voucher" -> selectedCategory = "Voucher"
+                                                else -> selectedCategory = target
                                             }
                                         }
                                     }
-                                    repeat(4 - categoryRow.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
-                                }
-                            }
-                            // Provider mengikuti nama, urutan, dan status dari Admin Panel.
-                            // Shortcut "Semua" tetap tersedia selama induk E-Wallet aktif.
-                            if (walletParentEnabled) {
-                                (walletMenuEntries + listOf(Triple("", rootCategoryLabel("E-Wallet", "e-wallet", "e-money", "emoney"), rootCategoryIcon("e-wallet", "e-money", "emoney")))).distinctBy { it.second.trim().lowercase() }.chunked(4).forEach { providers ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        providers.forEach { (providerKey, providerLabel, iconUrl) ->
-                                            CategoryShortcut(
-                                                providerLabel,
-                                                if (providerKey.isBlank()) Icons.Default.Wallet else Icons.Default.AccountBalanceWallet,
-                                                iconUrl
-                                            ) {
-                                                destination = ""
-                                                destinationConfirmed = false
-                                                selectedWalletBrand = providerKey
-                                                selectedCategory = "E-Wallet"
-                                            }
-                                        }
-                                        repeat(4 - providers.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
-                                    }
-                                }
-                            }
-                            if (showAllCategories) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    if (rootCategoryEnabled("paketsmstelepon", "paketsmstelpon", "paketsmsdantelpon", "pakettelepon", "paketstelpon", "smstelp")) CategoryShortcut(rootCategoryLabel("SMS/Telp", "paketsmstelepon", "paketsmstelpon", "paketsmsdantelpon", "pakettelepon", "paketstelpon", "smstelp"), Icons.Default.PhoneInTalk, rootCategoryIcon("paketsmstelepon", "paketsmstelpon", "paketsmsdantelpon", "pakettelepon", "paketstelpon", "smstelp")) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket SMS & Telepon" } else Spacer(Modifier.width(72.dp).height(108.dp))
-                                    if (rootCategoryEnabled("voucher")) CategoryShortcut(rootCategoryLabel("Voucher", "voucher"), Icons.Default.ConfirmationNumber, rootCategoryIcon("voucher")) { destination = ""; selectedVoucherBrand = ""; destinationConfirmed = false; selectedCategory = "Voucher" } else Spacer(Modifier.width(72.dp).height(108.dp))
-                                    if (rootCategoryEnabled("aktivasi voucher")) CategoryShortcut(rootCategoryLabel("A Voucher", "aktivasi voucher"), Icons.Default.SimCard, rootCategoryIcon("aktivasi voucher")) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" } else Spacer(Modifier.width(72.dp).height(108.dp))
-                                    if (rootCategoryEnabled("aktivasi perdana")) CategoryShortcut(rootCategoryLabel("A Perdana", "aktivasi perdana"), Icons.Default.AddCard, rootCategoryIcon("aktivasi perdana")) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" } else Spacer(Modifier.width(72.dp).height(108.dp))
-                                }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    if (rootCategoryEnabled("tvkabel", "tv")) {
-                                        CategoryShortcut(rootCategoryLabel("TV", "tvkabel", "tv"), Icons.Default.Tv, rootCategoryIcon("tvkabel", "tv")) { destination = ""; destinationConfirmed = false; selectedCategory = "TV Kabel" }
-                                    } else {
-                                        Spacer(Modifier.width(72.dp).height(108.dp))
-                                    }
-                                    repeat(3) { Spacer(Modifier.width(72.dp).height(108.dp)) }
-                                }
-
-                                // Kategori induk tambahan dari panel tampil otomatis tanpa update APK.
-                                additionalRootCategories.distinctBy { it.first.trim().lowercase() }.chunked(4).forEach { categoryRow ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        categoryRow.forEach { (name, slug, iconUrl) ->
-                                            CategoryShortcut(name, Icons.Default.Category, iconUrl) {
-                                                destination = ""
-                                                destinationConfirmed = false
-                                                selectedCategory = name
-                                            }
-                                        }
-                                        repeat(4 - categoryRow.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
-                                    }
+                                    repeat(4 - menuRow.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
                                 }
                             }
                             if (productsLoading && selectedCategory != null) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
@@ -2617,9 +2596,8 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                                 CategoryShortcut("PDAM", Icons.Default.WaterDrop) { destination = ""; destinationConfirmed = false; selectedCategory = "PDHM Pascabayar" }
                                 CategoryShortcut("Omni", Icons.Default.Public) { destination = ""; destinationConfirmed = false; selectedCategory = "Omni Pascabayar" }
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 CategoryShortcut("Lainnya", Icons.Default.MoreHoriz) { destination = ""; destinationConfirmed = false; selectedCategory = "Pascabayar Lainnya" }
-                                repeat(3) { Spacer(Modifier.width(72.dp).height(108.dp)) }
                             }
                         }
                     }
@@ -2888,23 +2866,57 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (voucherBrands.isEmpty() && !productsLoading) EmptyHistory("Voucher belum tersedia", "Produk voucher belum aktif di katalog.")
-                    CategoryShortcutGrid(voucherBrands.map { MemberCategoryShortcut(it, Icons.Default.ConfirmationNumber) }) { brand ->
-                        selectedVoucherBrand = brand
-                        destination = ""
-                        destinationConfirmed = false
+                    voucherBrands.forEach { brand ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                selectedVoucherBrand = brand
+                                destination = ""
+                                destinationConfirmed = false
+                            },
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.ConfirmationNumber, contentDescription = null, tint = Blue)
+                                Spacer(Modifier.width(12.dp))
+                                Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+                            }
+                        }
                     }
                 }
                         } else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isBlank()) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    if (walletMenuEntries.isEmpty() && !productsLoading) EmptyHistory("E-Wallet belum tersedia", "Produk DANA/OVO atau e-wallet lain belum aktif di katalog.")
-                    CategoryShortcutGrid(walletMenuEntries.map { (providerKey, label, iconUrl) -> MemberCategoryShortcut(label, Icons.Default.AccountBalanceWallet, iconUrl) }) { label -> walletMenuEntries.firstOrNull { it.second.equals(label, true) }?.let { (providerKey, _, _) -> selectedWalletBrand = providerKey; destination = ""; destinationConfirmed = false } }
+                    val walletSubmenuEntries = if (categoryMenuLoaded && hasConfiguredWalletChildren) {
+                        walletMenuEntries
+                    } else {
+                        walletBrands.map { Triple(it, it, null) }
+                    }
+                    if (walletSubmenuEntries.isEmpty() && !productsLoading) EmptyHistory("E-Wallet belum tersedia", "Produk DANA/OVO atau e-wallet lain belum aktif di katalog.")
+                    walletSubmenuEntries.forEach { (providerKey, brand, _) ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                selectedWalletBrand = providerKey.ifBlank { brand }
+                                destination = ""
+                                destinationConfirmed = false
+                            },
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Blue)
+                                Spacer(Modifier.width(12.dp))
+                                Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+                            }
+                        }
+                    }
                 }
             } else if (selectedCategory == "Game" && selectedGameBrand.isBlank()) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (gameMenuEntries.isEmpty() && !productsLoading) EmptyHistory("Game belum tersedia", "Produk game belum aktif di katalog.")
-                    // Empat shortcut per baris; label dan urutan mengikuti panel.
                     gameMenuEntries.distinctBy { it.second.trim().lowercase() }.chunked(4).forEach { rowMenus ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -3516,38 +3528,6 @@ private suspend fun loadCategoryIcon(context: Context, rawUrl: String): Bitmap? 
             connection.disconnect()
         }
     }
-
-
-private data class MemberCategoryShortcut(
-    val label: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val iconUrl: String? = null
-)
-
-@Composable
-private fun CategoryShortcutGrid(
-    entries: List<MemberCategoryShortcut>,
-    onClick: (String) -> Unit
-) {
-    entries.filter { it.label.isNotBlank() }
-        .distinctBy { it.label.trim().lowercase() }
-        .chunked(4)
-        .forEach { rowEntries ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                rowEntries.forEach { entry ->
-                    CategoryShortcut(entry.label, entry.icon, entry.iconUrl) {
-                        onClick(entry.label)
-                    }
-                }
-                repeat(4 - rowEntries.size) {
-                    Spacer(Modifier.width(72.dp).height(108.dp))
-                }
-            }
-        }
-}
 
 @Composable
 private fun CategoryShortcut(
@@ -4937,13 +4917,7 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
         }
         val walletScrollState = rememberScrollState()
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            Column(
-                Modifier.fillMaxSize()
-                    .verticalScroll(walletScrollState)
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 14.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
+            Column(Modifier.fillMaxSize().verticalScroll(walletScrollState).padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (showHistory) {
             if (loading) CircularProgressIndicator()
             if (!loading && deposits.isEmpty()) EmptyHistory("Belum ada deposit", "Permintaan deposit yang dibuat akan tampil di halaman ini.")
@@ -5172,12 +5146,6 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
             )
         }
 
-
-        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
-
-        if (error.isNotBlank() && loading) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
-            }
-        }
         if (activeDeposit != null && showDepositDialog) {
             val deposit = activeDeposit!!
             val transferAmount = deposit.optLong("transfer_amount")
@@ -5188,167 +5156,94 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                 title = { NcPopupHeader("Detail Deposit") },
                 text = {
                     Column(
-                        Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(13.dp)
+                        Modifier.fillMaxWidth().heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(11.dp)
                     ) {
-                        val createdAt = deposit.optString("created_at")
-                        val methodLabel = when {
-                            selectedPaymentMethod == "qris" -> "QRIS"
-                            selectedPaymentMethod.startsWith("ewallet:") -> "E-Wallet"
-                            selectedPaymentMethod.startsWith("bank:") -> "Transfer Bank"
-                            else -> selectedPaymentLabel.ifBlank { "Metode pembayaran" }
+                        Text("METODE PEMBAYARAN", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            selectedPaymentLabel.ifBlank {
+                                when {
+                                    selectedPaymentMethod == "qris" -> "QRIS"
+                                    selectedPaymentMethod.startsWith("ewallet:") -> "E-Wallet"
+                                    selectedPaymentMethod.startsWith("bank:") -> "Transfer Bank"
+                                    else -> "Metode pembayaran"
+                                }
+                            },
+                            color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold
+                        )
+                        Text("BAYAR TEPAT SEJUMLAH", color = Color.Gray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(rupiah(transferAmount), color = Blue, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { clipboard.setText(AnnotatedString(transferAmount.toString())) }) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text("Copy")
+                            }
                         }
-                        val reference = deposit.optString("transaction_reference")
-                            .ifBlank { deposit.optString("reference") }
-                            .ifBlank { deposit.optString("payment_reference") }
-
-                        if (status == "approved") {
-                            Surface(
-                                color = Color(0xFFEAF8EF),
-                                shape = RoundedCornerShape(18.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    Modifier.fillMaxWidth().padding(18.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                                ) {
-                                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF16803C), modifier = Modifier.size(42.dp))
-                                    Text("DEPOSIT BERHASIL", color = Color(0xFF16803C), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Text(rupiah(transferAmount), color = Navy, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
-                                    Text("Saldo deposit telah berhasil diproses.", color = Color(0xFF47745A), fontSize = 11.sp)
+                        Text(
+                            when {
+                                selectedPaymentMethod == "qris" -> "Pindai kode QRIS di bawah, lalu masukkan nominal pembayaran yang tertera."
+                                selectedPaymentMethod.startsWith("ewallet:") -> "Kirim pembayaran ke akun e-wallet yang ditampilkan di bawah."
+                                selectedPaymentMethod.startsWith("bank:") -> "Transfer ke rekening bank yang ditampilkan di bawah."
+                                else -> "Selesaikan pembayaran menggunakan metode yang dipilih."
+                            },
+                            color = Color(0xFF64748B), fontSize = 11.sp
+                        )
+                        Text("Nominal pembayaran sudah termasuk kode unik.", color = Color(0xFF64748B), fontSize = 11.sp)
+                        HorizontalDivider(color = Page)
+                        if (bankAccounts.isNotEmpty() && (selectedPaymentMethod.isBlank() || selectedPaymentMethod.startsWith("bank:"))) {
+                            Text("TRANSFER KE REKENING BANK", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                bankAccounts.filter { selectedPaymentMethod.isBlank() || selectedPaymentMethod == "bank:" + it.optString("account_number") }.forEach { bank ->
+                                    Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(bank.optString("bank_name", "Transfer bank"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(bank.optString("account_number"), color = Blue, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                                            TextButton(onClick = { clipboard.setText(AnnotatedString(bank.optString("account_number"))) }) {
+                                                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
+                                                Spacer(Modifier.width(3.dp))
+                                                Text("Copy", fontSize = 11.sp)
+                                            }
+                                        }
+                                        Text("Atas nama " + bank.optString("account_name"), color = Color.DarkGray, fontSize = 11.sp)
+                                    }
                                 }
                             }
-                            Text("RINCIAN TRANSAKSI", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Column(
-                                Modifier.fillMaxWidth().background(Page, RoundedCornerShape(14.dp)).padding(13.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                HorizontalDivider(color = Color(0xFFDCE5E8))
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("Tanggal transaksi", color = Color.Gray, fontSize = 10.sp)
-                                    Text(createdAt.ifBlank { "-" }, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                }
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("Metode pembayaran", color = Color.Gray, fontSize = 10.sp)
-                                    Text(methodLabel, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                }
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("Nominal deposit", color = Color.Gray, fontSize = 10.sp)
-                                    Text(rupiah(deposit.optLong("amount", transferAmount)), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                }
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text("Total pembayaran", color = Color.Gray, fontSize = 10.sp)
-                                    Text(rupiah(transferAmount), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                                }
-                                if (reference.isNotBlank()) {
-                                    HorizontalDivider(color = Color(0xFFDCE5E8))
+                        }
+                        if (ewallets.isNotEmpty() && (selectedPaymentMethod.isBlank() || selectedPaymentMethod.startsWith("ewallet:"))) {
+                            HorizontalDivider(color = Page)
+                            Text("E-WALLET", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            ewallets.filter { selectedPaymentMethod.isBlank() || selectedPaymentMethod == "ewallet:" + it.optString("accountNumber") }.forEach { wallet ->
+                                Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(wallet.optString("name"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text("Referensi transaksi", color = Color.Gray, fontSize = 10.sp)
-                                            Text(reference, color = Navy, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                        }
-                                        TextButton(onClick = { clipboard.setText(AnnotatedString(reference)) }) {
+                                        Text(wallet.optString("accountNumber"), color = Blue, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { clipboard.setText(AnnotatedString(wallet.optString("accountNumber"))) }) {
                                             Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
-                                            Spacer(Modifier.width(4.dp))
+                                            Spacer(Modifier.width(3.dp))
                                             Text("Copy", fontSize = 11.sp)
                                         }
                                     }
+                                    Text("Atas nama " + wallet.optString("accountName"), color = Color.DarkGray, fontSize = 11.sp)
                                 }
-                            }
-                            Text("Simpan bukti transaksi ini. Terima kasih telah menggunakan NcPulsa.", color = Color(0xFF64748B), fontSize = 11.sp)
-                        } else {
-                            val statusTitle = when (status) {
-                                "rejected" -> "DEPOSIT DITOLAK"
-                                "expired" -> "DEPOSIT KEDALUWARSA"
-                                "cancelled" -> "DEPOSIT DIBATALKAN"
-                                else -> "MENUNGGU PEMBAYARAN"
-                            }
-                            val statusTint = when (status) {
-                                "rejected", "expired", "cancelled" -> Color(0xFFB42318)
-                                else -> Color(0xFFB7791F)
-                            }
-                            Surface(color = statusTint.copy(alpha = 0.09f), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text(statusTitle, color = statusTint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    Text(
-                                        when (status) {
-                                            "rejected" -> "Permintaan deposit ini ditolak. Lihat catatan admin untuk informasi lebih lanjut."
-                                            "expired" -> "Batas waktu pembayaran telah berakhir. Buat permintaan deposit baru jika masih diperlukan."
-                                            "cancelled" -> "Permintaan deposit ini telah dibatalkan."
-                                            else -> "Selesaikan pembayaran menggunakan nominal dan metode di bawah sebelum batas waktu."
-                                        },
-                                        color = Navy, fontSize = 11.sp
-                                    )
-                                }
-                            }
-                            Text("RINCIAN PEMBAYARAN", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(14.dp)).padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("Metode pembayaran", color = Color.Gray, fontSize = 10.sp)
-                                Text(methodLabel, color = Navy, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                Text("Nominal yang harus dibayar", color = Color.Gray, fontSize = 10.sp)
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(rupiah(transferAmount), color = Blue, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                                    TextButton(onClick = { clipboard.setText(AnnotatedString(transferAmount.toString())) }) {
-                                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(13.dp))
-                                        Spacer(Modifier.width(3.dp))
-                                        Text("Copy", fontSize = 11.sp)
-                                    }
-                                }
-                            }
-                            if (status == "pending") {
-                                Text(
-                                    when {
-                                        selectedPaymentMethod == "qris" -> "Pindai kode QRIS di bawah, lalu bayar sesuai nominal yang tertera."
-                                        selectedPaymentMethod.startsWith("ewallet:") -> "Kirim pembayaran ke akun e-wallet yang ditampilkan di bawah."
-                                        selectedPaymentMethod.startsWith("bank:") -> "Transfer ke rekening bank yang ditampilkan di bawah."
-                                        else -> "Selesaikan pembayaran menggunakan metode yang dipilih."
-                                    },
-                                    color = Color(0xFF64748B), fontSize = 11.sp
-                                )
-                                if (bankAccounts.isNotEmpty() && (selectedPaymentMethod.isBlank() || selectedPaymentMethod.startsWith("bank:"))) {
-                                    Text("TRANSFER BANK", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    bankAccounts.filter { selectedPaymentMethod.isBlank() || selectedPaymentMethod == "bank:" + it.optString("account_number") }.forEach { bank ->
-                                        Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            Text(bank.optString("bank_name", "Transfer bank"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(bank.optString("account_number"), color = Blue, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                                TextButton(onClick = { clipboard.setText(AnnotatedString(bank.optString("account_number"))) }) { Text("Copy", fontSize = 11.sp) }
-                                            }
-                                            Text("Atas nama " + bank.optString("account_name"), color = Color.DarkGray, fontSize = 11.sp)
-                                        }
-                                    }
-                                }
-                                if (ewallets.isNotEmpty() && (selectedPaymentMethod.isBlank() || selectedPaymentMethod.startsWith("ewallet:"))) {
-                                    Text("E-WALLET", color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    ewallets.filter { selectedPaymentMethod.isBlank() || selectedPaymentMethod == "ewallet:" + it.optString("accountNumber") }.forEach { wallet ->
-                                        Column(Modifier.fillMaxWidth().background(Page, RoundedCornerShape(12.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            Text(wallet.optString("name"), color = Navy, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(wallet.optString("accountNumber"), color = Blue, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                                TextButton(onClick = { clipboard.setText(AnnotatedString(wallet.optString("accountNumber"))) }) { Text("Copy", fontSize = 11.sp) }
-                                            }
-                                            Text("Atas nama " + wallet.optString("accountName"), color = Color.DarkGray, fontSize = 11.sp)
-                                        }
-                                    }
-                                }
-                                if (qrisImageUrl.isNotBlank() && (selectedPaymentMethod.isBlank() || selectedPaymentMethod == "qris")) {
-                                    Text(qrisName.ifBlank { "QRIS" }, color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    if (qrisBitmap != null) {
-                                        Image(bitmap = qrisBitmap!!.asImageBitmap(), contentDescription = "Kode QRIS pembayaran", modifier = Modifier.fillMaxWidth().heightIn(max = 250.dp), contentScale = ContentScale.Fit)
-                                    } else {
-                                        Text("Gambar QRIS belum dapat dimuat. Periksa koneksi internet atau hubungi admin.", color = Color(0xFFB42318), fontSize = 11.sp)
-                                    }
-                                }
-                                if (deposit.optString("expires_at").isNotBlank()) {
-                                    Text("Batas pembayaran: " + deposit.optString("expires_at"), color = Color(0xFF9A6700), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                }
-                                Text("Saldo akan masuk setelah pembayaran diterima dan diverifikasi admin.", color = Color.Gray, fontSize = 10.sp)
-                            }
-                            if (deposit.optString("admin_note").isNotBlank()) {
-                                Text("Catatan admin: " + deposit.optString("admin_note"), color = Color(0xFF64748B), fontSize = 11.sp)
                             }
                         }
+                        if (qrisImageUrl.isNotBlank() && (selectedPaymentMethod.isBlank() || selectedPaymentMethod == "qris")) {
+                            HorizontalDivider(color = Page)
+                            Text(qrisName.ifBlank { "QRIS" }, color = Navy, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            if (qrisBitmap != null) {
+                                Image(bitmap = qrisBitmap!!.asImageBitmap(), contentDescription = "Kode QRIS pembayaran", modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp), contentScale = ContentScale.Fit)
+                            } else {
+                                Text("Gambar QRIS belum dapat dimuat. Periksa koneksi internet atau hubungi admin.", color = Color(0xFFB42318), fontSize = 11.sp)
+                            }
+                        }
+                        if (!hasPaymentMethods) {
+                            Text(paymentMethodsError.ifBlank { bankError.ifBlank { "Belum ada metode pembayaran yang aktif. Hubungi admin NcPulsa." } }, color = Color(0xFFB42318), fontSize = 12.sp)
+                        }
+                        if (deposit.optString("expires_at").isNotBlank()) {
+                            Text("Batas pembayaran: " + deposit.optString("expires_at"), color = Color(0xFF9A6700), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Text("Saldo masuk setelah pembayaran diterima dan diverifikasi admin. Gunakan hanya metode pembayaran resmi yang ditampilkan di atas.", color = Color.Gray, fontSize = 10.sp)
                         if (cancelError.isNotBlank()) Text(cancelError, color = Color(0xFFB42318), fontSize = 11.sp)
                     }
                 },
@@ -5400,9 +5295,13 @@ private fun WalletHistoryScreen(token: String, balance: Long, modifier: Modifier
                 dismissButton = { }
             )
         }
-    }
-}
+        if (error.isNotBlank()) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
 
+        if (error.isNotBlank() && loading) Text(error, color = Color(0xFFB42318), fontSize = 12.sp)
+        }
+        }
+        }
+    }
 }
 
 @Composable
