@@ -2473,27 +2473,61 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                             Text("Prabayar", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         }
                         Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            // Susunan menu prabayar dibuat konsisten: 4 shortcut pada setiap baris.
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                if (rootCategoryEnabled("pulsa")) {
-                                    CategoryShortcut(rootCategoryLabel("Pulsa", "pulsa"), Icons.Default.PhoneAndroid, rootCategoryIcon("pulsa")) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
-                                } else Spacer(Modifier.width(72.dp).height(108.dp))
-                                if (rootCategoryEnabled("paketdata", "data")) {
-                                    CategoryShortcut(rootCategoryLabel("Data", "paketdata", "data"), Icons.Default.Language, rootCategoryIcon("paketdata", "data")) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
-                                } else Spacer(Modifier.width(72.dp).height(108.dp))
-                                if (rootCategoryEnabled("tokenpln", "pln")) {
-                                    CategoryShortcut(rootCategoryLabel("Token", "tokenpln", "pln"), Icons.Default.Bolt, rootCategoryIcon("tokenpln", "pln")) {
-                                        destination = ""
-                                        destinationConfirmed = false
-                                        plnInquiry = null
-                                        plnDetailsVisible = false
-                                        purchaseError = ""
-                                        selectedCategory = "Token PLN"
+                            // Urutan menu utama mengikuti sort_order dari Admin Panel.
+                            // Urutan bawaan hanya dipakai jika kategori belum memiliki metadata.
+                            val primaryMenuOrder = remember(rootCategoryRows) {
+                                val defaults = listOf("pulsa", "data", "token", "game")
+                                defaults.withIndex().sortedWith(
+                                    compareBy<IndexedValue<String>> { item ->
+                                        val aliases = when (item.value) {
+                                            "pulsa" -> setOf("pulsa")
+                                            "data" -> setOf("paketdata", "data")
+                                            "token" -> setOf("tokenpln", "pln")
+                                            else -> setOf("game", "games")
+                                        }
+                                        val row = rootCategoryRows.firstOrNull { category ->
+                                            val name = category.optString("name").lowercase().replace(Regex("[^a-z0-9]"), "")
+                                            val slug = category.optString("slug").lowercase().replace(Regex("[^a-z0-9]"), "")
+                                            aliases.any { alias -> alias == name || alias == slug }
+                                        }
+                                        row?.optInt("sort_order", item.index + 1) ?: item.index + 1
+                                    }.thenBy { it.index }
+                                ).map { it.value }
+                            }
+                            val visiblePrimaryMenu = primaryMenuOrder.filter { key ->
+                                when (key) {
+                                    "pulsa" -> rootCategoryEnabled("pulsa")
+                                    "data" -> rootCategoryEnabled("paketdata", "data")
+                                    "token" -> rootCategoryEnabled("tokenpln", "pln")
+                                    "game" -> gameParentEnabled
+                                    else -> false
+                                }
+                            }
+                            visiblePrimaryMenu.chunked(4).forEach { categoryRow ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    categoryRow.forEach { key ->
+                                        when (key) {
+                                            "pulsa" -> CategoryShortcut(rootCategoryLabel("Pulsa", "pulsa"), Icons.Default.PhoneAndroid, rootCategoryIcon("pulsa")) {
+                                                destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa"
+                                            }
+                                            "data" -> CategoryShortcut(rootCategoryLabel("Data", "paketdata", "data"), Icons.Default.Language, rootCategoryIcon("paketdata", "data")) {
+                                                destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data"
+                                            }
+                                            "token" -> CategoryShortcut(rootCategoryLabel("Token", "tokenpln", "pln"), Icons.Default.Bolt, rootCategoryIcon("tokenpln", "pln")) {
+                                                destination = ""
+                                                destinationConfirmed = false
+                                                plnInquiry = null
+                                                plnDetailsVisible = false
+                                                purchaseError = ""
+                                                selectedCategory = "Token PLN"
+                                            }
+                                            "game" -> CategoryShortcut(rootCategoryLabel("Game", "game", "games"), Icons.Default.SportsEsports, rootCategoryIcon("game", "games")) {
+                                                destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game"
+                                            }
+                                        }
                                     }
-                                } else Spacer(Modifier.width(72.dp).height(108.dp))
-                                if (gameParentEnabled) {
-                                    CategoryShortcut(rootCategoryLabel("Game", "game"), Icons.Default.SportsEsports, rootCategoryIcon("game")) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
-                                } else Spacer(Modifier.width(72.dp).height(108.dp))
+                                    repeat(4 - categoryRow.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
+                                }
                             }
                             // Provider mengikuti nama, urutan, dan status dari Admin Panel.
                             // Shortcut "Semua" tetap tersedia selama induk E-Wallet aktif.

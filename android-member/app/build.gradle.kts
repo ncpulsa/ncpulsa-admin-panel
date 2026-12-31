@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.151: render official custom game icons from Admin Panel category settings.
-        versionCode = 274
-        versionName = "0.6.151"
+        // 0.6.152: follow Admin Panel sort_order for the main prepaid shortcuts.
+        versionCode = 275
+        versionName = "0.6.152"
     }
 
     signingConfigs {
