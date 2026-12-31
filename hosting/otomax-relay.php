@@ -107,12 +107,32 @@ curl_setopt_array($curl, [
 ]);
 $response = curl_exec($curl);
 $status = (int)curl_getinfo($curl, CURLINFO_HTTP_CODE);
+$curlErrno = (int)curl_errno($curl);
+$curlError = (string)curl_error($curl);
+$connectTime = (float)curl_getinfo($curl, CURLINFO_CONNECT_TIME);
+$primaryIp = (string)curl_getinfo($curl, CURLINFO_PRIMARY_IP);
+$localIp = (string)curl_getinfo($curl, CURLINFO_LOCAL_IP);
 curl_close($curl);
+$diagnostics = [
+    'curl_errno' => $curlErrno,
+    'curl_error' => $curlError,
+    'connect_time_seconds' => $connectTime,
+    'resolved_provider_ip' => $primaryIp,
+    // This is the hosting interface address, NOT necessarily its public NAT/outbound IP.
+    'hosting_local_interface_ip' => $localIp,
+    'target_host' => $host,
+    'target_port' => 9000,
+];
 if ($response === false) {
-    respond(502, ['ok' => false, 'error' => 'Otomax connection failed']);
+    $hint = 'Periksa koneksi outbound hosting ke apirakan.com:9000, firewall, DNS, dan apakah port TCP 9000 diizinkan.';
+    if ($curlErrno === 6) $hint = 'DNS hosting gagal menerjemahkan apirakan.com. Periksa DNS resolver hosting.';
+    elseif ($curlErrno === 7) $hint = 'Koneksi TCP ke IP Center ditolak/tidak dapat dibuka. Minta hosting mengizinkan koneksi outbound TCP port 9000.';
+    elseif ($curlErrno === 28) $hint = 'Koneksi ke IP Center timeout. Minta hosting cek firewall/rute outbound TCP 9000 dan minta provider cek akses dari IPv4 outbound hosting.';
+    respond(502, ['ok' => false, 'error' => 'Hosting relay gagal terhubung ke IP Center Otomax.', 'hint' => $hint, 'diagnostics' => $diagnostics]);
 }
 respond(200, [
     'ok' => true,
     'provider_http_status' => $status,
     'raw' => substr((string)$response, 0, 8000),
+    'diagnostics' => $diagnostics,
 ]);
