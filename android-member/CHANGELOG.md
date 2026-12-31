@@ -1,3 +1,43 @@
+## 0.6.146 (269)
+- Keep provider menus empty when all configured E-Wallet or Game child categories are disabled.
+- Do not fall back to catalog-derived shortcuts after the Admin Panel has configured child menus.
+- Preserve catalog fallback only when no provider child categories have been configured.
+
+## 0.6.145 (268)
+- Display active custom root categories configured from Admin Panel in the Member APK.
+- Use category names and optional HTTPS icons from metadata; filter products by the selected category name.
+- Keep existing built-in transaction flows and exclude postpaid categories from the additional prepaid shortcuts.
+
+## 0.6.144 (267)
+- Correct cached icon file-size validation for Kotlin's Long type.
+- Keep remote category icon caching, bounded bitmap decoding, fallback icons, and category refresh behavior.
+
+## 0.6.143 (266)
+- Refresh category metadata whenever the member refreshes the product catalog, so panel changes appear without logout/login.
+- Keep cached category icons and bundled/Material fallback behavior.
+- Use API-compatible content-length checks for the app's minimum Android version.
+
+## 0.6.142 (265)
+- Render custom HTTPS icons configured in the Admin Panel for E-Wallet and Game provider shortcuts.
+- Cache downloaded icons locally and limit image size/dimensions to protect low-memory devices.
+- Fall back to existing bundled icons or Material icons when the URL is empty or image loading fails.
+- Continue using configured provider keys and aliases for product filtering.
+
+## 0.6.141 (264)
+- Normalize Admin Panel provider keys against Digiflazz display-brand aliases.
+- Support stable keys such as `ffmax`, `pubgm`, and `pubglite` without mixing products from other game providers.
+- Preserve E-Wallet filtering and existing catalog fallback behavior.
+
+## 0.6.140 (263)
+- Integrate active E-Wallet and Game child menus from the Admin category metadata endpoint.
+- Display panel-configured names and sort order; use `provider_key` for product filtering.
+- Preserve catalog-derived menu fallback when metadata is unavailable or not configured.
+- Keep Game shortcuts in a four-column mobile layout.
+
+## 0.6.139 (262) — 2026-12-31
+- Ubah daftar penyedia Game menjadi empat menu per baris di halaman Member.
+- Mempertahankan pemilihan provider dan alur transaksi Game yang sudah ada.
+
 ## [0.6.99] - 2026-12-20
 
 ### Penguncian Live Chat setelah diselesaikan admin

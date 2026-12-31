@@ -1643,9 +1643,27 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
 
     val purchasePrefs = remember { context.getSharedPreferences("ncpulsa_purchase", 0) }
     var products by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var categoryMenuItems by remember { mutableStateOf(emptyList<JSONObject>()) }
+    var categoryMenuLoaded by remember { mutableStateOf(false) }
     var productsLoading by remember { mutableStateOf(false) }
+
     var productsError by remember { mutableStateOf("") }
     var productRefresh by remember { mutableIntStateOf(0) }
+
+    // Refresh kategori bersamaan dengan refresh katalog agar perubahan panel
+    // terlihat tanpa pengguna harus logout/login kembali.
+    LaunchedEffect(token, productRefresh) {
+        try {
+            val response = NcPulsaApi.categories(token)
+            val rows = response.optJSONArray("items")
+            if (rows != null) {
+                categoryMenuItems = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                categoryMenuLoaded = true
+            }
+        } catch (_: Exception) {
+            // Keep the last successful category configuration on transient errors.
+        }
+    }
     var catalogLoadedForToken by remember { mutableStateOf<String?>(null) }
     var catalogLoadedRefresh by remember { mutableIntStateOf(-1) }
     var catalogVersion by remember { mutableStateOf("") }
@@ -1670,6 +1688,109 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
             .sorted()
             .toList()
     }
+
+    // Child kategori aktif dari panel menjadi sumber menu utama. Status induk
+    // dibaca terpisah agar kategori induk yang sengaja dinonaktifkan tidak muncul
+    // kembali melalui fallback katalog lama.
+    val walletParent = remember(categoryMenuItems) {
+        categoryMenuItems.firstOrNull {
+            (it.isNull("parent_id") || it.optString("parent_id").isBlank() || it.optString("parent_id") == "null") &&
+                (it.optString("name").equals("E-Wallet", true) || it.optString("slug").equals("e-wallet", true))
+        }
+    }
+    val rootCategoryRows = remember(categoryMenuItems) {
+        categoryMenuItems.filter {
+            it.isNull("parent_id") || it.optString("parent_id").isBlank() || it.optString("parent_id") == "null"
+        }
+    }
+    fun rootCategory(vararg aliases: String): JSONObject? {
+        val keys = aliases.map { it.lowercase().replace(Regex("[^a-z0-9]"), "") }.toSet()
+        return rootCategoryRows.firstOrNull { row ->
+            val name = row.optString("name").lowercase().replace(Regex("[^a-z0-9]"), "")
+            val slug = row.optString("slug").lowercase().replace(Regex("[^a-z0-9]"), "")
+            name in keys || slug in keys
+        }
+    }
+    fun rootCategoryEnabled(vararg aliases: String): Boolean {
+        val row = rootCategory(*aliases)
+        return !categoryMenuLoaded || row == null || row.optString("status").equals("active", ignoreCase = true)
+    }
+    fun rootCategoryLabel(fallback: String, vararg aliases: String): String =
+        rootCategory(*aliases)?.optString("name")?.takeIf { it.isNotBlank() } ?: fallback
+    fun rootCategoryIcon(vararg aliases: String): String? =
+        rootCategory(*aliases)?.optString("icon_url")?.takeIf { it.startsWith("https://", true) }
+
+    val additionalRootCategories = remember(rootCategoryRows) {
+        val builtIn = setOf(
+            "pulsa", "paketdata", "data", "tokenpln", "pln", "game", "games",
+            "ewallet", "emoney", "wallet", "uangelektronik",
+            "paketsmstelepon", "pakettelepon", "smstelp", "voucher",
+            "aktivasivoucher", "aktivasi perdana".replace(" ", ""),
+            "tv", "tvkabel", "lainnya"
+        )
+        rootCategoryRows.filter { row ->
+            val nameKey = row.optString("name").lowercase().replace(Regex("[^a-z0-9]"), "")
+            val slugKey = row.optString("slug").lowercase().replace(Regex("[^a-z0-9]"), "")
+            row.optString("status").equals("active", ignoreCase = true) &&
+                nameKey !in builtIn && slugKey !in builtIn &&
+                !nameKey.contains("pascabayar") && !slugKey.contains("pascabayar")
+        }.sortedWith(compareBy<JSONObject> { it.optInt("sort_order", 0) }.thenBy { it.optString("name") })
+            .map { Triple(it.optString("name"), it.optString("slug"), it.optString("icon_url").takeIf { url -> url.startsWith("https://", true) }) }
+    }
+
+    val gameParent = remember(categoryMenuItems) {
+        categoryMenuItems.firstOrNull {
+            (it.isNull("parent_id") || it.optString("parent_id").isBlank() || it.optString("parent_id") == "null") &&
+                (it.optString("name").equals("Game", true) || it.optString("slug").equals("game", true))
+        }
+    }
+    val configuredWalletMenus = remember(categoryMenuItems) {
+        categoryMenuItems.filter {
+            (it.optString("parent_name").equals("E-Wallet", ignoreCase = true) || it.optString("parent_slug").equals("e-wallet", ignoreCase = true)) &&
+                it.optString("status").equals("active", ignoreCase = true) &&
+                it.optString("parent_status").equals("active", ignoreCase = true)
+        }.sortedWith(compareBy<JSONObject> { it.optInt("sort_order", 0) }.thenBy { it.optString("name") })
+            .map { Triple(it.optString("provider_key").ifBlank { it.optString("name") }, it.optString("name"), it.optString("icon_url").takeIf { url -> url.startsWith("https://", true) }) }
+            .filter { it.first.isNotBlank() && it.second.isNotBlank() }
+    }
+    val configuredGameMenus = remember(categoryMenuItems) {
+        categoryMenuItems.filter {
+            (it.optString("parent_name").equals("Game", ignoreCase = true) || it.optString("parent_slug").equals("game", ignoreCase = true)) &&
+                it.optString("status").equals("active", ignoreCase = true) &&
+                it.optString("parent_status").equals("active", ignoreCase = true)
+        }.sortedWith(compareBy<JSONObject> { it.optInt("sort_order", 0) }.thenBy { it.optString("name") })
+            .map { Triple(it.optString("provider_key").ifBlank { it.optString("name") }, it.optString("name"), it.optString("icon_url").takeIf { url -> url.startsWith("https://", true) }) }
+            .filter { it.first.isNotBlank() && it.second.isNotBlank() }
+    }
+    val hasConfiguredWalletChildren = remember(categoryMenuItems) {
+        categoryMenuItems.any {
+            it.optString("parent_name").equals("E-Wallet", ignoreCase = true) ||
+                it.optString("parent_slug").equals("e-wallet", ignoreCase = true)
+        }
+    }
+    val hasConfiguredGameChildren = remember(categoryMenuItems) {
+        categoryMenuItems.any {
+            it.optString("parent_name").equals("Game", ignoreCase = true) ||
+                it.optString("parent_slug").equals("game", ignoreCase = true)
+        }
+    }
+
+    val walletMenuEntries = when {
+        categoryMenuLoaded && walletParent?.optString("status").equals("inactive", ignoreCase = true) -> emptyList()
+        categoryMenuLoaded && hasConfiguredWalletChildren -> configuredWalletMenus
+        configuredWalletMenus.isNotEmpty() -> configuredWalletMenus
+        else -> walletBrands.map { Triple(it, it, null) }
+    }
+    val gameMenuEntries = when {
+        categoryMenuLoaded && gameParent?.optString("status").equals("inactive", ignoreCase = true) -> emptyList()
+        categoryMenuLoaded && hasConfiguredGameChildren -> configuredGameMenus
+        configuredGameMenus.isNotEmpty() -> configuredGameMenus
+        else -> gameBrands.map { Triple(it, it, null) }
+    }
+    val walletParentEnabled = !categoryMenuLoaded || walletParent == null ||
+        walletParent.optString("status").equals("active", ignoreCase = true)
+    val gameParentEnabled = !categoryMenuLoaded || gameParent == null ||
+        gameParent.optString("status").equals("active", ignoreCase = true)
     // Cache larger catalog-derived menus as well; recompositions from dialogs,
     // text input, or navigation must not regroup the full product list.
     val postpaidCategories = remember(products) {
@@ -2348,47 +2469,70 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                         Column(Modifier.padding(horizontal = 10.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             // Susunan menu prabayar dibuat konsisten: 4 shortcut pada setiap baris.
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                CategoryShortcut("Pulsa", Icons.Default.PhoneAndroid) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
-                                CategoryShortcut("Data", Icons.Default.Language) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
-                                CategoryShortcut("Token", Icons.Default.Bolt) {
-                                    destination = ""
-                                    destinationConfirmed = false
-                                    plnInquiry = null
-                                    plnDetailsVisible = false
-                                    purchaseError = ""
-                                    selectedCategory = "Token PLN"
-                                }
-                                CategoryShortcut("Game", Icons.Default.SportsEsports) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
+                                if (rootCategoryEnabled("pulsa")) {
+                                    CategoryShortcut(rootCategoryLabel("Pulsa", "pulsa"), Icons.Default.PhoneAndroid, rootCategoryIcon("pulsa")) { destination = ""; destinationConfirmed = false; selectedCategory = "Pulsa" }
+                                } else Spacer(Modifier.width(72.dp).height(108.dp))
+                                if (rootCategoryEnabled("paketdata", "data")) {
+                                    CategoryShortcut(rootCategoryLabel("Data", "paketdata", "data"), Icons.Default.Language, rootCategoryIcon("paketdata", "data")) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket Data" }
+                                } else Spacer(Modifier.width(72.dp).height(108.dp))
+                                if (rootCategoryEnabled("tokenpln", "pln")) {
+                                    CategoryShortcut(rootCategoryLabel("Token", "tokenpln", "pln"), Icons.Default.Bolt, rootCategoryIcon("tokenpln", "pln")) {
+                                        destination = ""
+                                        destinationConfirmed = false
+                                        plnInquiry = null
+                                        plnDetailsVisible = false
+                                        purchaseError = ""
+                                        selectedCategory = "Token PLN"
+                                    }
+                                } else Spacer(Modifier.width(72.dp).height(108.dp))
+                                if (gameParentEnabled) {
+                                    CategoryShortcut(rootCategoryLabel("Game", "game"), Icons.Default.SportsEsports, rootCategoryIcon("game")) { destination = ""; selectedGameBrand = ""; destinationConfirmed = false; selectedCategory = "Game" }
+                                } else Spacer(Modifier.width(72.dp).height(108.dp))
                             }
-                            // Empat shortcut per baris. Provider utama E-Wallet
-                            // dapat dibuka langsung tanpa melewati daftar penyedia.
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                CategoryShortcut("DANA", Icons.Default.AccountBalanceWallet) {
-                                    destination = ""; destinationConfirmed = false
-                                    selectedWalletBrand = "DANA"; selectedCategory = "E-Wallet"
-                                }
-                                CategoryShortcut("OVO", Icons.Default.AccountBalanceWallet) {
-                                    destination = ""; destinationConfirmed = false
-                                    selectedWalletBrand = "OVO"; selectedCategory = "E-Wallet"
-                                }
-                                CategoryShortcut("GoPay", Icons.Default.AccountBalanceWallet) {
-                                    destination = ""; destinationConfirmed = false
-                                    selectedWalletBrand = "GoPay"; selectedCategory = "E-Wallet"
-                                }
-                                CategoryShortcut("E-Wallet", Icons.Default.Wallet) {
-                                    destination = ""; destinationConfirmed = false
-                                    selectedWalletBrand = ""; selectedCategory = "E-Wallet"
+                            // Provider mengikuti nama, urutan, dan status dari Admin Panel.
+                            // Shortcut "Semua" tetap tersedia selama induk E-Wallet aktif.
+                            if (walletParentEnabled) {
+                                (walletMenuEntries + listOf(Triple("", rootCategoryLabel("E-Wallet", "e-wallet"), rootCategoryIcon("e-wallet")))).chunked(4).forEach { providers ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        providers.forEach { (providerKey, providerLabel, iconUrl) ->
+                                            CategoryShortcut(
+                                                providerLabel,
+                                                if (providerKey.isBlank()) Icons.Default.Wallet else Icons.Default.AccountBalanceWallet,
+                                                iconUrl
+                                            ) {
+                                                destination = ""
+                                                destinationConfirmed = false
+                                                selectedWalletBrand = providerKey
+                                                selectedCategory = "E-Wallet"
+                                            }
+                                        }
+                                        repeat(4 - providers.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
+                                    }
                                 }
                             }
                             if (showAllCategories) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    CategoryShortcut("SMS/Telp", Icons.Default.PhoneInTalk) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket SMS & Telepon" }
-                                    CategoryShortcut("Voucher", Icons.Default.ConfirmationNumber) { destination = ""; selectedVoucherBrand = ""; destinationConfirmed = false; selectedCategory = "Voucher" }
-                                    CategoryShortcut("A Voucher", Icons.Default.SimCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" }
-                                    CategoryShortcut("A Perdana", Icons.Default.AddCard) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" }
+                                    if (rootCategoryEnabled("paketsmstelepon", "pakettelepon", "smstelp")) CategoryShortcut(rootCategoryLabel("SMS/Telp", "paketsmstelepon", "pakettelepon", "smstelp"), Icons.Default.PhoneInTalk, rootCategoryIcon("paketsmstelepon", "pakettelepon", "smstelp")) { destination = ""; destinationConfirmed = false; selectedCategory = "Paket SMS & Telepon" } else Spacer(Modifier.width(72.dp).height(108.dp))
+                                    if (rootCategoryEnabled("voucher")) CategoryShortcut(rootCategoryLabel("Voucher", "voucher"), Icons.Default.ConfirmationNumber, rootCategoryIcon("voucher")) { destination = ""; selectedVoucherBrand = ""; destinationConfirmed = false; selectedCategory = "Voucher" } else Spacer(Modifier.width(72.dp).height(108.dp))
+                                    if (rootCategoryEnabled("aktivasi voucher")) CategoryShortcut(rootCategoryLabel("A Voucher", "aktivasi voucher"), Icons.Default.SimCard, rootCategoryIcon("aktivasi voucher")) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Voucher" } else Spacer(Modifier.width(72.dp).height(108.dp))
+                                    if (rootCategoryEnabled("aktivasi perdana")) CategoryShortcut(rootCategoryLabel("A Perdana", "aktivasi perdana"), Icons.Default.AddCard, rootCategoryIcon("aktivasi perdana")) { destination = ""; destinationConfirmed = false; selectedCategory = "Aktivasi Perdana" } else Spacer(Modifier.width(72.dp).height(108.dp))
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    CategoryShortcut("TV", Icons.Default.Tv) { destination = ""; destinationConfirmed = false; selectedCategory = "TV Kabel" }
+                                    if (rootCategoryEnabled("tvkabel", "tv")) CategoryShortcut(rootCategoryLabel("TV", "tvkabel", "tv"), Icons.Default.Tv, rootCategoryIcon("tvkabel", "tv")) { destination = ""; destinationConfirmed = false; selectedCategory = "TV Kabel" }
+
+                                // Kategori induk tambahan dari panel tampil otomatis tanpa update APK.
+                                additionalRootCategories.chunked(4).forEach { categoryRow ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        categoryRow.forEach { (name, slug, iconUrl) ->
+                                            CategoryShortcut(name, Icons.Default.Category, iconUrl) {
+                                                destination = ""
+                                                destinationConfirmed = false
+                                                selectedCategory = name
+                                            }
+                                        }
+                                        repeat(4 - categoryRow.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
+                                    }
+                                }
                                 }
                             }
                             if (productsLoading && selectedCategory != null) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
@@ -2720,14 +2864,29 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                         } else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isBlank()) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    if (walletBrands.isEmpty() && !productsLoading) EmptyHistory("E-Wallet belum tersedia", "Produk DANA/OVO atau e-wallet lain belum aktif di katalog.")
-                    walletBrands.forEach { brand -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedWalletBrand = brand; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
+                    if (walletMenuEntries.isEmpty() && !productsLoading) EmptyHistory("E-Wallet belum tersedia", "Produk DANA/OVO atau e-wallet lain belum aktif di katalog.")
+                    walletMenuEntries.forEach { (providerKey, label, iconUrl) -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedWalletBrand = providerKey; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { CategoryIcon(iconUrl, label, Icons.Default.AccountBalanceWallet, Modifier.size(32.dp)); Spacer(Modifier.width(12.dp)); Text(label, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
                 }
             } else if (selectedCategory == "Game" && selectedGameBrand.isBlank()) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    if (gameBrands.isEmpty() && !productsLoading) EmptyHistory("Game belum tersedia", "Produk game belum aktif di katalog.")
-                    gameBrands.forEach { brand -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedGameBrand = brand; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Blue); Spacer(Modifier.width(12.dp)); Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
+                    if (gameMenuEntries.isEmpty() && !productsLoading) EmptyHistory("Game belum tersedia", "Produk game belum aktif di katalog.")
+                    // Empat shortcut per baris; label dan urutan mengikuti panel.
+                    gameMenuEntries.chunked(4).forEach { rowMenus ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            rowMenus.forEach { (providerKey, label, iconUrl) ->
+                                CategoryShortcut(label, Icons.Default.SportsEsports, iconUrl) {
+                                    selectedGameBrand = providerKey
+                                    destination = ""
+                                    destinationConfirmed = false
+                                }
+                            }
+                            repeat(4 - rowMenus.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
+                        }
+                    }
                 }
             } else when (selectedCategory) {
                 "Pulsa" -> PulsaScreen(categoryArgs)
@@ -3241,10 +3400,96 @@ private fun categoryShortcutImage(label: String): String? = when {
 }
 
 @Composable
-private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+private fun CategoryIcon(
+    iconUrl: String?,
+    label: String,
+    fallback: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
-    val imageName = categoryShortcutImage(label)
-    val imageRes = imageName?.let { context.resources.getIdentifier(it, "drawable", context.packageName) } ?: 0
+    val bitmap by produceState<Bitmap?>(initialValue = null, iconUrl) {
+        value = if (iconUrl.isNullOrBlank()) null else loadCategoryIcon(context, iconUrl)
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = label,
+            contentScale = ContentScale.Fit,
+            modifier = modifier
+        )
+    } else {
+        val imageName = categoryShortcutImage(label)
+        val imageRes = imageName?.let { context.resources.getIdentifier(it, "drawable", context.packageName) } ?: 0
+        if (imageRes != 0) {
+            Image(painter = painterResource(imageRes), contentDescription = label, contentScale = ContentScale.Fit, modifier = modifier)
+        } else {
+            Icon(fallback, contentDescription = label, tint = Blue, modifier = modifier)
+        }
+    }
+}
+
+private suspend fun loadCategoryIcon(context: Context, rawUrl: String): Bitmap? =
+    withContext(Dispatchers.IO) {
+        val iconUrl = rawUrl.trim()
+        if (!iconUrl.startsWith("https://", ignoreCase = true)) return@withContext null
+        val cacheDirectory = File(context.cacheDir, "category-icons")
+        val cacheKey = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(iconUrl.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val cachedFile = File(cacheDirectory, "$cacheKey.img")
+        if (cachedFile.isFile && cachedFile.length() in 1L..1_500_000L) {
+            BitmapFactory.decodeFile(cachedFile.absolutePath)?.let { return@withContext it }
+        }
+        val connection = (URL(iconUrl).openConnection() as? java.net.HttpURLConnection)
+            ?: return@withContext null
+        try {
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 7000
+            connection.readTimeout = 7000
+            connection.setRequestProperty("Accept", "image/*")
+            if (connection.responseCode !in 200..299) return@withContext null
+            if (!connection.contentType.orEmpty().lowercase().startsWith("image/")) return@withContext null
+            if (connection.contentLength > 1_500_000) return@withContext null
+            val output = ByteArrayOutputStream()
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > 1_500_000) return@withContext null
+                    output.write(buffer, 0, count)
+                }
+            }
+            val bytes = output.toByteArray()
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0 ||
+                bounds.outWidth > 4096 || bounds.outHeight > 4096
+            ) return@withContext null
+            var sampleSize = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > 512) sampleSize *= 2
+            val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOptions)
+                ?: return@withContext null
+            cacheDirectory.mkdirs()
+            runCatching { cachedFile.writeBytes(bytes) }
+            decoded
+        } catch (_: Exception) {
+            null
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+@Composable
+private fun CategoryShortcut(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconUrl: String? = null,
+    onClick: () -> Unit
+) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
@@ -3260,16 +3505,7 @@ private fun CategoryShortcut(label: String, icon: androidx.compose.ui.graphics.v
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically)
         ) {
-            if (imageRes != 0) {
-                Image(
-                    painter = painterResource(imageRes),
-                    contentDescription = label,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(58.dp)
-                )
-            } else {
-                Spacer(Modifier.size(58.dp))
-            }
+            CategoryIcon(iconUrl, label, icon, Modifier.size(58.dp))
             Text(
                 label,
                 color = Navy,
