@@ -1,3 +1,9 @@
+## 0.6.152 (275) — 2027-01-01
+- Urutan menu utama Pulsa, Data, Token PLN, dan Game sekarang mengikuti nilai `sort_order` dari Admin Panel.
+- Perubahan urutan tampil setelah metadata kategori diperbarui melalui refresh katalog/menu; urutan bawaan tetap digunakan jika metadata kategori belum tersedia.
+- Pertahankan status aktif/nonaktif, label, ikon khusus, dan alur pembelian setiap kategori.
+- Tidak mengubah produk, SKU, harga, saldo, maupun transaksi.
+
 ## 0.6.151 (274) — 2027-01-01
 - Tampilkan ikon resmi setiap brand game yang diatur melalui submenu Game pada Admin Panel.
 - Cocokkan induk kategori Game maupun Games agar ikon dan urutan submenu yang disetel di panel terbaca di Member APK.
