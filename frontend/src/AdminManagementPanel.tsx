@@ -316,7 +316,7 @@ export default function AdminManagementPanel({ kind, request, isSuperAdmin = fal
           <div className="form-grid">
             <label>Nama kategori<input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}/></label>
             <label>Slug<input value={form.slug} onChange={e => setForm({ ...form, slug: e.target.value })}/></label>
-            <label>Ikon bawaan<input value={form.icon} onChange={e => setForm({ ...form, icon: e.target.value })}/></label>
+            
             <label>URL ikon gambar (HTTPS)<input type="url" placeholder="https://..." value={form.icon_url || ''} onChange={e => setForm({ ...form, icon_url: e.target.value })}/></label>
             {form.icon_url && <div style={{gridColumn:'1 / -1',display:'flex',alignItems:'center',gap:12,padding:10,border:'1px solid #dbe4ee',borderRadius:10}}><img src={form.icon_url} alt="Preview ikon kategori" referrerPolicy="no-referrer" onError={e => {e.currentTarget.style.opacity='0.25';}} style={{width:48,height:48,objectFit:'contain',borderRadius:8}}/><small>Preview ikon. Jika URL gagal dimuat, APK memakai ikon bawaan.</small></div>}
             <label>Kategori induk<select value={form.parent_id || ''} onChange={e => setForm({ ...form, parent_id: e.target.value })}><option value="">Kategori utama</option>{rows.filter(row => row.id !== editing.id && !row.parent_id).map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
