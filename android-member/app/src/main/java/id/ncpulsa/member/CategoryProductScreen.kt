@@ -100,7 +100,19 @@ private fun providerFilterMatches(actualProvider: String, configuredKey: String)
  */
 internal fun isPostpaidCatalogProduct(product: JSONObject): Boolean {
     val type = normalizeCatalogKey(product.optString("product_type"))
-    return type in setOf("postpaid", "pasca", "pascabayar", "postpaidproduct")
+    // An explicit supplier type is authoritative; infer only when the feed omits it.
+    if (type in setOf("prepaid", "prabayar", "prepaidproduct")) return false
+    if (type in setOf("postpaid", "pasca", "pascabayar", "postpaidproduct")) return true
+    val serviceText = listOf(
+        product.optString("category"), product.optString("category_slug"),
+        product.optString("name"), product.optString("brand"),
+        product.optString("code"), product.optString("description")
+    ).joinToString(" ").lowercase()
+    val compact = normalizeCatalogKey(serviceText)
+    return listOf(
+        "pascabayar", "postpaid", "postpaidproduct", "tagihanbulanan",
+        "tvpascabayar", "tvpostpaid"
+    ).any(compact::contains)
 }
 
 /**
@@ -623,7 +635,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     )
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (phoneNumberCategory || categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln") || categoryKey.contains("pascabayar")) {
+                    if (!gameCategory) {
                         OutlinedButton(
                             onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
                             shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
@@ -827,7 +839,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     )
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln")) {
+                    if (!gameCategory) {
                         OutlinedButton(
                             onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
                             shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
