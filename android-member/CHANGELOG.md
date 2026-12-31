@@ -1,3 +1,9 @@
+## 0.6.154 (277) — 2027-01-01
+- Kenali kategori PLN/Token PLN dari label maupun slug yang memiliki akhiran, sehingga form nomor meter dan tombol CEK nama pelanggan tetap tersedia.
+- Kenali induk E-Money/E-Wallet dari nama dan slug normalisasi; tampilkan submenu penyedia berdasarkan metadata aktif panel sebelum membuka produk.
+- Pertahankan urutan kategori, ikon, filter produk, dan seluruh alur transaksi lainnya.
+- Tidak mengubah SKU, harga, saldo, Deposit, maupun API pembelian.
+
 ## 0.6.153 (276) — 2027-01-01
 - Susun shortcut prabayar dalam satu grid berdasarkan `sort_order` kategori induk Admin Panel.
 - Jadikan E-Money satu menu induk pada posisi yang diatur panel; penyedia E-Money dibuka dari submenu.
