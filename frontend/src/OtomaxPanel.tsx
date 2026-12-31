@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
 type Pattern = { id: string; label: string; pattern: string; status: string; enabled: boolean; priority: number };
+type ProductOption = { id: string; name: string; provider_sku?: string|null; product_type: string; status: string };
+type Mapping = { id:string; product_id:string; provider_sku:string; cost_price:number; selling_price:number; status:string; name:string; brand?:string; category_name:string };
 type Settings = { enabled: boolean; apiCenter: string; memberIdConfigured: boolean; authMode: 'sign'|'pin_password'; signConfigured: boolean; pinConfigured: boolean; passwordConfigured: boolean; pollIntervalSeconds: number; responsePatterns: Pattern[] };
 async function call(path: string, init: RequestInit = {}) {
   const response = await fetch(API + path, { ...init, credentials: 'include', headers: { 'Content-Type': 'application/json', ...(init.headers || {}) } });
@@ -11,6 +13,9 @@ async function call(path: string, init: RequestInit = {}) {
 }
 export default function OtomaxPanel() {
   const [settings, setSettings] = useState<Settings|null>(null);
+  const [products, setProducts] = useState<ProductOption[]>([]);
+  const [mappings, setMappings] = useState<Mapping[]>([]);
+  const [productForm, setProductForm] = useState({ productId:'', providerSku:'', costPrice:'', sellingPrice:'', status:'inactive' });
   const [form, setForm] = useState({ apiCenter: 'http://apirakan.com:9000/', memberId: '', authMode: 'sign' as 'sign'|'pin_password', sign: '', pin: '', password: '', enabled: false, pollIntervalSeconds: 60 });
   const [patterns, setPatterns] = useState<Pattern[]>([]);
   const [sample, setSample] = useState('SUKSES');
@@ -20,7 +25,7 @@ export default function OtomaxPanel() {
   const [error, setError] = useState('');
   async function load() {
     setBusy(true); setError('');
-    try { const data = await call('/api/provider/otomax/settings'); setSettings(data); setPatterns(data.responsePatterns || []); setForm(v => ({ ...v, apiCenter: data.apiCenter, authMode: data.authMode, enabled: data.enabled, pollIntervalSeconds: data.pollIntervalSeconds })); }
+    try { const [data, productData, mappingData] = await Promise.all([call('/api/provider/otomax/settings'), call('/api/products?limit=1000&offset=0'), call('/api/provider/otomax/products')]); setSettings(data); setPatterns(data.responsePatterns || []); setProducts(productData.items || []); setMappings(mappingData.items || []); setForm(v => ({ ...v, apiCenter: data.apiCenter, authMode: data.authMode, enabled: data.enabled, pollIntervalSeconds: data.pollIntervalSeconds })); }
     catch (e:any) { setError(e.message || 'Gagal memuat pengaturan Otomax.'); }
     finally { setBusy(false); }
   }
@@ -35,7 +40,7 @@ export default function OtomaxPanel() {
     } catch (e:any) { setError(e.message || 'Gagal menyimpan pengaturan.'); }
     finally { setBusy(false); }
   }
-  async function testPattern() {
+  async function saveProduct() {\n    setBusy(true); setError(''); setMessage('');\n    try { await call('/api/provider/otomax/products', { method:'POST', body:JSON.stringify({ ...productForm, costPrice:Number(productForm.costPrice), sellingPrice:Number(productForm.sellingPrice) }) }); setProductForm({ productId:'', providerSku:'', costPrice:'', sellingPrice:'', status:'inactive' }); setMessage('Pemetaan produk Otomax berhasil disimpan.'); await load(); } catch(e:any) { setError(e.message || 'Gagal menyimpan produk Otomax.'); } finally { setBusy(false); }\n  }\n  async function updateProduct(item: Mapping, patch: Partial<Mapping>) {\n    const next={...item,...patch}; setBusy(true); setError('');\n    try { await call('/api/provider/otomax/products/'+item.id,{method:'PUT',body:JSON.stringify({providerSku:next.provider_sku,costPrice:Number(next.cost_price),sellingPrice:Number(next.selling_price),status:next.status})}); await load(); } catch(e:any) { setError(e.message || 'Gagal memperbarui produk Otomax.'); } finally { setBusy(false); }\n  }\n  async function deleteProduct(item: Mapping) { if(!window.confirm('Hapus pemetaan SKU Otomax untuk '+item.name+'? Produk utama tidak ikut dihapus.'))return; setBusy(true); setError(''); try { await call('/api/provider/otomax/products/'+item.id,{method:'DELETE'}); await load(); } catch(e:any) { setError(e.message || 'Gagal menghapus pemetaan.'); } finally { setBusy(false); }\n  }\n  async function testPattern() {
     setTestResult(null); setError('');
     try { setTestResult(await call('/api/provider/otomax/patterns/test', { method: 'POST', body: JSON.stringify({ sample, responsePatterns: patterns }) })); }
     catch (e:any) { setError(e.message || 'Gagal menguji pola respons.'); }
@@ -55,6 +60,19 @@ export default function OtomaxPanel() {
       <label className="check-row"><input type="checkbox" checked={form.enabled} onChange={e=>setForm({...form,enabled:e.target.checked})}/> Aktifkan koneksi Otomax</label>
       <p className="muted tiny">Kredensial dienkripsi di server. Jangan kirim PIN, password, atau SIGN melalui chat. Interval awal minimal 30 detik untuk menghindari permintaan status terlalu sering.</p>
       <div className="actions"><button className="primary" disabled={busy} onClick={()=>void save()}>{busy?'Menyimpan…':'Simpan Pengaturan Otomax'}</button><button className="secondary" disabled={busy} onClick={()=>void load()}>Muat Ulang</button></div>
+    </div>
+    <div className="panel">
+      <div className="panel-head"><div><h3>Produk Otomax</h3><p className="muted tiny">Buat produk terpisah di menu Produk NcPulsa tanpa SKU Digiflazz, lalu petakan SKU Otomax di sini. Harga modal dan jual disimpan terpisah.</p></div><span className="pill">{mappings.length} produk</span></div>
+      <div className="form-grid">
+        <label>Produk NcPulsa<select value={productForm.productId} onChange={e=>setProductForm({...productForm,productId:e.target.value})}><option value="">Pilih produk tanpa SKU Digiflazz</option>{products.filter(p=>!p.provider_sku && p.product_type==='prepaid' && p.status==='active' && !mappings.some(m=>m.product_id===p.id)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label>SKU / Kode Otomax<input value={productForm.providerSku} onChange={e=>setProductForm({...productForm,providerSku:e.target.value})} placeholder="Contoh: PL20"/></label>
+        <label>Harga Modal Otomax (Rp)<input type="number" min="0" value={productForm.costPrice} onChange={e=>setProductForm({...productForm,costPrice:e.target.value})}/></label>
+        <label>Harga Jual Member (Rp)<input type="number" min="0" value={productForm.sellingPrice} onChange={e=>setProductForm({...productForm,sellingPrice:e.target.value})}/></label>
+        <label>Status<select value={productForm.status} onChange={e=>setProductForm({...productForm,status:e.target.value})}><option value="inactive">Nonaktif (aman)</option><option value="active">Aktif</option></select></label>
+      </div>
+      <div className="actions"><button className="primary" disabled={busy || !productForm.productId || !productForm.providerSku || productForm.costPrice==='' || productForm.sellingPrice===''} onClick={()=>void saveProduct()}>Tambah Produk Otomax</button></div>
+      <div className="table-wrap"><table><thead><tr><th>Produk</th><th>SKU Otomax</th><th>Modal</th><th>Jual</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{mappings.map(item=><tr key={item.id}><td>{item.name}<small className="muted">{item.category_name}</small></td><td><input value={item.provider_sku} onChange={e=>setMappings(rows=>rows.map(x=>x.id===item.id?{...x,provider_sku:e.target.value}:x))} onBlur={()=>void updateProduct(item,{provider_sku:item.provider_sku})}/></td><td><input type="number" min="0" value={item.cost_price} onChange={e=>setMappings(rows=>rows.map(x=>x.id===item.id?{...x,cost_price:Number(e.target.value)}:x))} onBlur={()=>void updateProduct(item,{cost_price:item.cost_price})}/></td><td><input type="number" min={item.cost_price} value={item.selling_price} onChange={e=>setMappings(rows=>rows.map(x=>x.id===item.id?{...x,selling_price:Number(e.target.value)}:x))} onBlur={()=>void updateProduct(item,{selling_price:item.selling_price})}/></td><td><select value={item.status} onChange={e=>void updateProduct(item,{status:e.target.value})}><option value="inactive">Nonaktif</option><option value="active">Aktif</option></select></td><td><button className="secondary" type="button" onClick={()=>void deleteProduct(item)}>Hapus</button></td></tr>)}{!mappings.length&&<tr><td colSpan={6} className="muted">Belum ada pemetaan produk Otomax.</td></tr>}</tbody></table></div>
+      <p className="muted tiny">Pemetaan ini belum mengirim transaksi. Produk yang diaktifkan baru bisa digunakan setelah routing transaksi Otomax dan relay server selesai diuji.</p>
     </div>
     <div className="panel">
       <div className="panel-head"><div><h3>Pola Respons Otomax</h3><p className="muted tiny">Uji contoh teks secara lokal di API. Respons yang tidak cocok harus tetap dianggap belum diketahui.</p></div></div>
