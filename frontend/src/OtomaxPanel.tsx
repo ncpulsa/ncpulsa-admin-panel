@@ -12,6 +12,7 @@ async function call(path: string, init: RequestInit = {}) {
 export default function OtomaxPanel() {
   const [settings, setSettings] = useState<Settings|null>(null);
   const [form, setForm] = useState({ apiCenter: 'http://apirakan.com:9000/', memberId: '', authMode: 'sign' as 'sign'|'pin_password', sign: '', pin: '', password: '', enabled: false, pollIntervalSeconds: 60 });
+  const [patterns, setPatterns] = useState<Pattern[]>([]);
   const [sample, setSample] = useState('SUKSES');
   const [testResult, setTestResult] = useState<any>(null);
   const [busy, setBusy] = useState(false);
@@ -19,7 +20,7 @@ export default function OtomaxPanel() {
   const [error, setError] = useState('');
   async function load() {
     setBusy(true); setError('');
-    try { const data = await call('/api/provider/otomax/settings'); setSettings(data); setForm(v => ({ ...v, apiCenter: data.apiCenter, authMode: data.authMode, enabled: data.enabled, pollIntervalSeconds: data.pollIntervalSeconds })); }
+    try { const data = await call('/api/provider/otomax/settings'); setSettings(data); setPatterns(data.responsePatterns || []); setForm(v => ({ ...v, apiCenter: data.apiCenter, authMode: data.authMode, enabled: data.enabled, pollIntervalSeconds: data.pollIntervalSeconds })); }
     catch (e:any) { setError(e.message || 'Gagal memuat pengaturan Otomax.'); }
     finally { setBusy(false); }
   }
@@ -27,7 +28,7 @@ export default function OtomaxPanel() {
   async function save() {
     setBusy(true); setError(''); setMessage('');
     try {
-      await call('/api/provider/otomax/settings', { method: 'PUT', body: JSON.stringify({ ...form, memberId: form.memberId || undefined, sign: form.sign || undefined, pin: form.pin || undefined, password: form.password || undefined }) });
+      await call('/api/provider/otomax/settings', { method: 'PUT', body: JSON.stringify({ ...form, responsePatterns: patterns, memberId: form.memberId || undefined, sign: form.sign || undefined, pin: form.pin || undefined, password: form.password || undefined }) });
       setForm(v => ({ ...v, memberId: '', sign: '', pin: '', password: '' }));
       setMessage('Pengaturan Otomax berhasil disimpan. Kredensial disimpan terenkripsi dan tidak ditampilkan kembali.');
       await load();
@@ -36,7 +37,7 @@ export default function OtomaxPanel() {
   }
   async function testPattern() {
     setTestResult(null); setError('');
-    try { setTestResult(await call('/api/provider/otomax/patterns/test', { method: 'POST', body: JSON.stringify({ sample, responsePatterns: settings?.responsePatterns }) })); }
+    try { setTestResult(await call('/api/provider/otomax/patterns/test', { method: 'POST', body: JSON.stringify({ sample, responsePatterns: patterns }) })); }
     catch (e:any) { setError(e.message || 'Gagal menguji pola respons.'); }
   }
   if (!settings && busy) return <div className="panel"><p className="muted">Memuat pengaturan Otomax…</p></div>;
@@ -57,11 +58,12 @@ export default function OtomaxPanel() {
     </div>
     <div className="panel">
       <div className="panel-head"><div><h3>Pola Respons Otomax</h3><p className="muted tiny">Uji contoh teks secara lokal di API. Respons yang tidak cocok harus tetap dianggap belum diketahui.</p></div></div>
-      <div className="table-wrap"><table><thead><tr><th>Nama pola</th><th>Regex</th><th>Status</th><th>Aktif</th></tr></thead><tbody>{(settings?.responsePatterns||[]).map(p=><tr key={p.id}><td>{p.label}</td><td><code>{p.pattern}</code></td><td>{p.status}</td><td>{p.enabled?'Ya':'Tidak'}</td></tr>)}</tbody></table></div>
+      <div className="table-wrap"><table><thead><tr><th>Nama pola</th><th>Regex</th><th>Status</th><th>Prioritas</th><th>Aktif</th><th></th></tr></thead><tbody>{patterns.map((p,index)=><tr key={p.id}><td><input aria-label="Nama pola" value={p.label} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,label:e.target.value}:x))}/></td><td><input aria-label="Regex pola" value={p.pattern} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,pattern:e.target.value}:x))}/></td><td><select value={p.status} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,status:e.target.value}:x))}><option value="success">Sukses</option><option value="pending">Proses</option><option value="failed">Gagal</option><option value="customer_error">Kesalahan tujuan</option><option value="unknown">Belum diketahui</option></select></td><td><input type="number" min="0" max="10000" value={p.priority} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,priority:Number(e.target.value)}:x))}/></td><td><input type="checkbox" checked={p.enabled} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,enabled:e.target.checked}:x))}/></td><td><button className="secondary" type="button" onClick={()=>setPatterns(rows=>rows.filter((_,i)=>i!==index))}>Hapus</button></td></tr>)}</tbody></table></div>
+      <div className="actions"><button className="secondary" type="button" onClick={()=>setPatterns(rows=>[...rows,{id:'custom_'+Date.now(),label:'Pola baru',pattern:'KATA KUNCI',status:'pending',enabled:true,priority:Math.max(0,...rows.map(x=>x.priority))+10}])}>Tambah Pola</button><button className="primary" type="button" disabled={busy} onClick={()=>void save()}>Simpan Koneksi & Pola Respons</button></div>
       <label>Contoh respons<textarea rows={3} value={sample} onChange={e=>setSample(e.target.value)} placeholder="Tempel respons Otomax untuk menguji pola"/></label>
       <div className="actions"><button className="secondary" onClick={()=>void testPattern()}>Uji Pola Respons</button></div>
       {testResult && <p className={testResult.matched?'success':'muted'}>{testResult.matched ? 'Cocok: '+testResult.label+' → '+testResult.status : 'Tidak ada pola cocok. Status: belum diketahui.'}</p>}
-      <p className="muted tiny">Pola bawaan tersedia untuk SUKSES, SUDAH PERNAH SUKSES, PROSES, MASIH DALAM PROSES, GAGAL, TUJUAN SALAH, dan SUDAH PERNAH MENUNGGU JAWABAN. Pengeditan pola lengkap akan ditambahkan sebelum routing transaksi diaktifkan.</p>
+      <p className="muted tiny">Pola bawaan tersedia untuk SUKSES, SUDAH PERNAH SUKSES, PROSES, MASIH DALAM PROSES, GAGAL, TUJUAN SALAH, dan SUDAH PERNAH MENUNGGU JAWABAN. Atur prioritas agar pola yang lebih spesifik diperiksa lebih dahulu.</p>
     </div>
     <div className="panel"><h3>Catatan keamanan koneksi</h3><p className="muted tiny">Otomax yang diberikan menggunakan HTTP, bukan HTTPS. Walaupun akses dari Worker ke relay dapat memakai HTTPS, komunikasi relay menuju Otomax tetap tidak terenkripsi. IP whitelist harus memakai IPv4 outbound hosting yang statis dan sudah dikonfirmasi provider hosting.</p></div>
   </div>;
