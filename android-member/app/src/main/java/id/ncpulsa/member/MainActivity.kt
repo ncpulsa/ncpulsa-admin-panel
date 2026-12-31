@@ -2541,7 +2541,6 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                                         repeat(4 - categoryRow.size) { Spacer(Modifier.width(72.dp).height(108.dp)) }
                                     }
                                 }
-                                }
                             }
                             if (productsLoading && selectedCategory != null) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                             if (productsError.isNotBlank()) Text(productsError, color = Color(0xFFB42318), fontSize = 12.sp)
