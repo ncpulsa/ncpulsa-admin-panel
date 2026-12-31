@@ -122,4 +122,73 @@ router.post('/patterns/test', async c => {
   }
   return c.json({ matched: false, status: 'unknown', message: 'Tidak ada pola yang cocok. Respons harus diperlakukan sebagai status belum diketahui, bukan gagal.' });
 });
-export default router;
+
+async function canManage(c: any): Promise<boolean> {
+  const actor = c.get('admin');
+  return ['Super Admin', 'Developer'].includes(String(actor?.role || ''));
+}
+router.get('/products', async c => {
+  const rows = await c.env.DB.prepare(`SELECT m.id,m.product_id,m.provider_sku,m.cost_price,m.selling_price,m.status,m.created_at,m.updated_at,
+    p.name,p.brand,p.category_id,p.product_type,p.status product_status,cat.name category_name
+    FROM otomax_product_mappings m JOIN products p ON p.id=m.product_id
+    JOIN categories cat ON cat.id=p.category_id ORDER BY m.created_at DESC`).all<any>();
+  return c.json({ items: rows.results || [] });
+});
+router.post('/products', async c => {
+  if (!(await canManage(c))) return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengelola produk Otomax.' }, 403);
+  const body = await c.req.json<any>().catch(() => ({}));
+  const productId = String(body.productId || '').trim();
+  const providerSku = String(body.providerSku || '').trim();
+  const costPrice = Number(body.costPrice), sellingPrice = Number(body.sellingPrice);
+  const status = body.status === 'active' ? 'active' : 'inactive';
+  if (!productId || providerSku.length < 1 || providerSku.length > 100 || !/^[A-Za-z0-9._-]+$/.test(providerSku) ||
+      !Number.isSafeInteger(costPrice) || costPrice < 0 || !Number.isSafeInteger(sellingPrice) || sellingPrice < costPrice)
+    return c.json({ error: 'Produk, SKU Otomax, harga modal, dan harga jual tidak valid.' }, 400);
+  const product = await c.env.DB.prepare('SELECT id,provider_sku,product_type,status FROM products WHERE id=?').bind(productId).first<any>();
+  if (!product) return c.json({ error: 'Produk NcPulsa tidak ditemukan. Buat produk baru di menu Produk terlebih dahulu.' }, 404);
+  if (product.provider_sku) return c.json({ error: 'Produk ini sudah memiliki SKU provider. Buat produk terpisah untuk Otomax agar katalog Digiflazz tidak berubah.' }, 409);
+  if (String(product.product_type || 'prepaid').toLowerCase() !== 'prepaid') return c.json({ error: 'Tahap awal integrasi Otomax hanya mendukung produk prabayar.' }, 400);
+  const now = new Date().toISOString();
+  try {
+    await c.env.DB.prepare('INSERT INTO otomax_product_mappings(id,product_id,provider_sku,cost_price,selling_price,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)')
+      .bind(crypto.randomUUID(), productId, providerSku, costPrice, sellingPrice, status, now, now).run();
+  } catch {
+    return c.json({ error: 'Produk atau SKU Otomax sudah terdaftar.' }, 409);
+  }
+  const actor = c.get('admin');
+  await c.env.DB.prepare('INSERT INTO admin_logs(id,admin_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?,?)')
+    .bind(crypto.randomUUID(), String(actor.id), 'otomax.product_created', 'otomax_product', productId, JSON.stringify({ providerSku, costPrice, sellingPrice, status }), now).run();
+  return c.json({ ok: true, productId, providerSku }, 201);
+});
+router.put('/products/:id', async c => {
+  if (!(await canManage(c))) return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengelola produk Otomax.' }, 403);
+  const id = c.req.param('id'), body = await c.req.json<any>().catch(() => ({}));
+  const providerSku = String(body.providerSku || '').trim();
+  const costPrice = Number(body.costPrice), sellingPrice = Number(body.sellingPrice);
+  const status = body.status === 'active' ? 'active' : 'inactive';
+  if (providerSku.length < 1 || providerSku.length > 100 || !/^[A-Za-z0-9._-]+$/.test(providerSku) ||
+      !Number.isSafeInteger(costPrice) || costPrice < 0 || !Number.isSafeInteger(sellingPrice) || sellingPrice < costPrice)
+    return c.json({ error: 'SKU dan harga Otomax tidak valid.' }, 400);
+  const now = new Date().toISOString();
+  try {
+    const result = await c.env.DB.prepare('UPDATE otomax_product_mappings SET provider_sku=?,cost_price=?,selling_price=?,status=?,updated_at=? WHERE id=?')
+      .bind(providerSku, costPrice, sellingPrice, status, now, id).run();
+    if (Number(result.meta.changes || 0) !== 1) return c.json({ error: 'Pemetaan produk Otomax tidak ditemukan.' }, 404);
+  } catch { return c.json({ error: 'SKU Otomax sudah digunakan produk lain.' }, 409); }
+  const actor = c.get('admin');
+  await c.env.DB.prepare('INSERT INTO admin_logs(id,admin_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?,?)')
+    .bind(crypto.randomUUID(), String(actor.id), 'otomax.product_updated', 'otomax_product', id, JSON.stringify({ providerSku, costPrice, sellingPrice, status }), now).run();
+  return c.json({ ok: true, updatedAt: now });
+});
+router.delete('/products/:id', async c => {
+  if (!(await canManage(c))) return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengelola produk Otomax.' }, 403);
+  const id = c.req.param('id');
+  const row = await c.env.DB.prepare('SELECT product_id,provider_sku FROM otomax_product_mappings WHERE id=?').bind(id).first<any>();
+  if (!row) return c.json({ error: 'Pemetaan produk Otomax tidak ditemukan.' }, 404);
+  await c.env.DB.prepare('DELETE FROM otomax_product_mappings WHERE id=?').bind(id).run();
+  const actor = c.get('admin'), now = new Date().toISOString();
+  await c.env.DB.prepare('INSERT INTO admin_logs(id,admin_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?,?)')
+    .bind(crypto.randomUUID(), String(actor.id), 'otomax.product_deleted', 'otomax_product', id, JSON.stringify({ providerSku: row.provider_sku }), now).run();
+  return c.json({ ok: true });
+});
+\nexport default router;
