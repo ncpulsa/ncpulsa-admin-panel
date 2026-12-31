@@ -216,7 +216,7 @@ router.post('/transaction/test', async c => {
   if (!['Super Admin', 'Developer'].includes(String(actor?.role || ''))) return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengirim tes transaksi Otomax.' }, 403);
   const body = await c.req.json<any>().catch(() => ({}));
   const product = String(body.product || '').trim(), dest = String(body.dest || '').trim(), qty = String(body.qty ?? '1').trim(), refID = String(body.refID || '').trim();
-  if (!/^[A-Za-z0-9._-]{1,100}$/.test(product) || !/^[0-9+]{3,80}$/.test(dest) || !/^[0-9]{1,8}$/.test(qty) || Number(qty) < 1 || !/^[A-Za-z0-9._-]{3,100}$/.test(refID))
+  if (!/^[A-Za-z0-9._-]{1,100}$/.test(product) || !/^[A-Za-z0-9+._-]{3,80}$/.test(dest) || !/^[0-9]{1,8}$/.test(qty) || Number(qty) < 1 || !/^[A-Za-z0-9._-]{3,100}$/.test(refID))
     return c.json({ error: 'Kode produk, tujuan, qty, atau REFID tidak valid.' }, 400);
   const config = await readConfig(c.env.DB);
   if (!config.memberId || !config.authMode) return c.json({ error: 'Username / Member ID dan autentikasi Otomax belum lengkap.' }, 409);
@@ -232,12 +232,16 @@ router.post('/transaction/test', async c => {
       payload.pin = await decryptSecret(config.pinEncrypted, c.env.SESSION_SECRET);
       payload.password = await decryptSecret(config.passwordEncrypted, c.env.SESSION_SECRET);
     } else return c.json({ error: 'Kredensial Otomax belum lengkap untuk metode autentikasi terpilih.' }, 409);
-    const started = Date.now();
+    const previous = await c.env.DB.prepare("SELECT id FROM provider_request_logs WHERE provider='otomax-api' AND mode='transaction_test' AND request_ref=? LIMIT 1").bind(refID).first<any>();
+    if (previous) return c.json({ error: 'REFID ini sudah pernah dipakai untuk tes transaksi. Periksa hasil sebelumnya atau gunakan REFID baru; jangan kirim ulang transaksi yang statusnya belum jelas.', refID }, 409);
+    const started = Date.now(), logId = crypto.randomUUID();
+    await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
+      .bind(logId, 'otomax-api', 'transaction_test', refID, 0, 'REQUEST_STARTED — menunggu respons provider', 0, new Date().toISOString()).run();
     const response = await fetch(relayUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-NcPulsa-Otomax-Key': relaySecret }, body: JSON.stringify({ action: 'transaction', payload }), signal: AbortSignal.timeout(30000) });
     const relay = await response.json() as any, providerStatus = Number(relay?.provider_http_status || 0);
     const raw = String(relay?.raw || relay?.error || 'Relay response invalid').slice(0, 8000);
-    await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
-      .bind(crypto.randomUUID(), 'otomax-api', 'transaction_test', refID, providerStatus, raw, Date.now() - started, new Date().toISOString()).run();
+    await c.env.DB.prepare('UPDATE provider_request_logs SET http_status=?,response_body=?,duration_ms=? WHERE id=?')
+      .bind(providerStatus, raw, Date.now() - started, logId).run();
     if (!response.ok || relay?.ok !== true) return c.json({ error: relay?.error || 'Relay Otomax gagal dihubungi.', relayHttpStatus: response.status, refID }, 502);
     if (providerStatus < 200 || providerStatus >= 300) return c.json({ error: 'Provider Otomax tidak menerima permintaan transaksi tes.', providerHttpStatus: providerStatus, raw, refID }, 502);
     const patterns = config.responsePatterns || [...DEFAULT_PATTERNS];
