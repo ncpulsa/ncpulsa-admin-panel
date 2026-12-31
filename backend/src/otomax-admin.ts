@@ -51,7 +51,8 @@ function validatePatterns(value: unknown) {
     if (!/^[a-zA-Z0-9_-]{1,48}$/.test(id) || !label || !pattern || !['success', 'pending', 'failed', 'customer_error', 'unknown'].includes(status) || !Number.isSafeInteger(priority) || priority < 0 || priority > 10000)
       throw new Error('Pola respons memiliki ID, label, regex, status, atau prioritas yang tidak valid.');
     try { new RegExp(pattern, 'i'); } catch { throw new Error('Regex tidak valid pada pola: ' + label); }
-    const replyTemplate = String(item?.replyTemplate || '').slice(0, 240);\n    return { id, label, pattern, status, enabled: item?.enabled !== false, priority, replyTemplate };
+    const replyTemplate = String(item?.replyTemplate || '').slice(0, 240);
+    return { id, label, pattern, status, enabled: item?.enabled !== false, priority, replyTemplate };
   });
 }
 router.get('/settings', async c => {
