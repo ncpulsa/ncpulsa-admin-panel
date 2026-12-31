@@ -4,7 +4,8 @@ declare(strict_types=1);
 /**
  * NcPulsa Otomax relay.
  * Upload as a NEW file (otomax-relay.php); do not replace digiflazz-relay.php.
- * Requires HTTPS on the hosting side and OTOMAX_RELAY_SECRET in the PHP environment.
+ * Requires config-otomax.php beside this file (or update the require path
+ * if the config is stored outside the public web directory).
  */
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, max-age=0');
@@ -18,9 +19,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     header('Allow: POST');
     respond(405, ['ok' => false, 'error' => 'Method not allowed']);
 }
-$secret = (string)(getenv('OTOMAX_RELAY_SECRET') ?: '');
+define('NCPULSA_OTOMAX_RELAY', true);
+$configFile = __DIR__ . '/config-otomax.php';
+if (!is_file($configFile)) {
+    respond(503, ['ok' => false, 'error' => 'Otomax relay config file is missing']);
+}
+require_once $configFile;
+$secret = (string)NCPULSA_OTOMAX_RELAY_SECRET;
 $provided = (string)($_SERVER['HTTP_X_NCPULSA_OTOMAX_KEY'] ?? '');
-if (strlen($secret) < 32 || !hash_equals($secret, $provided)) {
+if (!hash_equals($secret, $provided)) {
     respond(401, ['ok' => false, 'error' => 'Unauthorized']);
 }
 $raw = file_get_contents('php://input');
@@ -46,7 +53,7 @@ $params = [];
 
 $clean = static function (string $key, int $max = 128) use ($payload): string {
     $value = trim((string)($payload[$key] ?? ''));
-    if ($value === '' || strlen($value) > $max || preg_match('/[\r\n\x00]/', $value)) {
+    if ($value === '' || strlen($value) > $max || preg_match('/[\\r\\n\\x00]/', $value)) {
         respond(400, ['ok' => false, 'error' => 'Invalid field: ' . $key]);
     }
     return $value;
@@ -99,7 +106,6 @@ curl_setopt_array($curl, [
     CURLOPT_HTTPHEADER => ['Accept: text/plain, application/json'],
 ]);
 $response = curl_exec($curl);
-$curlError = curl_error($curl);
 $status = (int)curl_getinfo($curl, CURLINFO_HTTP_CODE);
 curl_close($curl);
 if ($response === false) {
