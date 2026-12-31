@@ -268,7 +268,10 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             incomingArgs.onSelectProduct(product)
         }
     )
-    val categoryKey = args.category.lowercase()
+    val rawCategoryKey = args.category.trim().lowercase().replace(Regex("\\s+"), " ")
+    // Older category records can expose the short label "PLN" instead of
+    // "Token PLN"; keep the dedicated meter inquiry flow for both labels.
+    val categoryKey = if (rawCategoryKey in setOf("pln", "token listrik")) "token pln" else rawCategoryKey
     // Operator detection is only for cellular products. E-wallet still uses a phone number,
     // but its provider is chosen from the product catalog, never inferred from the prefix.
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon"
