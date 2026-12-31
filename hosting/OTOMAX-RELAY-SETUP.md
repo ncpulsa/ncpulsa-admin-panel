@@ -8,6 +8,19 @@ File relay: `hosting/otomax-relay.php`
 - Jangan upload sebelum provider hosting mengonfirmasi IPv4 outbound publik yang tetap (static), serta koneksi keluar ke `apirakan.com:9000` diizinkan.
 - Otomax hanya menerima HTTP. Kredensial dan data transaksi pada jalur hosting → Otomax tidak terenkripsi; pahami risiko ini sebelum mengaktifkan transaksi sungguhan.
 
+## IP Center dan daftar IP provider
+Konfigurasi tujuan IP Center wajib menggunakan hostname berikut, bukan alamat IP numerik:
+
+`http://apirakan.com:9000/`
+
+Dengan memakai hostname, perubahan alamat IP di belakang domain tidak mengharuskan perubahan konfigurasi NcPulsa selama hostname dan port tetap sama. Relay PHP mengunci host tujuan tersebut dan tidak menerima URL tujuan dari request pengguna.
+
+Provider memberikan daftar IP pengirim berikut:
+- `103.93.130.56`
+- `95.111.202.52`
+
+Catat kedua alamat tersebut sebagai informasi IP pengirim/whitelist dari provider. **Jangan menganggapnya sebagai IP outbound hosting NcPulsa.** Untuk whitelist sisi OtomaX, tetap minta provider hosting mengonfirmasi IPv4 outbound publik statis milik server hosting NcPulsa; itulah alamat yang harus diberikan ke OtomaX jika mereka meminta IP sumber koneksi. Jangan mengganti hostname IP Center dengan salah satu IP pengirim di atas.
+
 ## Persyaratan hosting
 1. PHP 7.4 atau lebih baru.
 2. Ekstensi PHP cURL aktif.
