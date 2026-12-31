@@ -25,7 +25,7 @@ export default function OtomaxPanel() {
   const [error, setError] = useState('');
   async function load() {
     setBusy(true); setError('');
-    try { const [data, productData, mappingData] = await Promise.all([call('/api/provider/otomax/settings'), call('/api/products?limit=1000&offset=0'), call('/api/provider/otomax/products')]); setSettings(data); setPatterns(data.responsePatterns || []); setProducts(productData.items || []); setMappings(mappingData.items || []); setForm(v => ({ ...v, apiCenter: data.apiCenter, authMode: data.authMode, enabled: data.enabled, pollIntervalSeconds: data.pollIntervalSeconds })); }
+    try { const [data, productData, mappingData] = await Promise.all([call('/api/provider/otomax/settings'), (async()=>{const all:ProductOption[]=[];for(let offset=0;offset<10000;offset+=100){const page=await call('/api/products?limit=100&offset='+offset);const rows=page.items||[];all.push(...rows);if(rows.length<100)break;}return all;})(), call('/api/provider/otomax/products')]); setSettings(data); setPatterns(data.responsePatterns || []); setProducts(productData); setMappings(mappingData.items || []); setForm(v => ({ ...v, apiCenter: data.apiCenter, authMode: data.authMode, enabled: data.enabled, pollIntervalSeconds: data.pollIntervalSeconds })); }
     catch (e:any) { setError(e.message || 'Gagal memuat pengaturan Otomax.'); }
     finally { setBusy(false); }
   }
