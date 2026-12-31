@@ -1695,7 +1695,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     val walletParent = remember(categoryMenuItems) {
         categoryMenuItems.firstOrNull {
             (it.isNull("parent_id") || it.optString("parent_id").isBlank() || it.optString("parent_id") == "null") &&
-                (it.optString("name").equals("E-Wallet", true) || it.optString("slug").equals("e-wallet", true))
+                (it.optString("name").equals("E-Wallet", true) || it.optString("slug").equals("e-wallet", true) || it.optString("name").equals("E-Money", true) || it.optString("slug").lowercase() in setOf("e-money", "emoney"))
         }
     }
     val rootCategoryRows = remember(categoryMenuItems) {
@@ -1746,7 +1746,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     }
     val configuredWalletMenus = remember(categoryMenuItems) {
         categoryMenuItems.filter {
-            (it.optString("parent_name").equals("E-Wallet", ignoreCase = true) || it.optString("parent_slug").equals("e-wallet", ignoreCase = true)) &&
+            (it.optString("parent_name").equals("E-Wallet", ignoreCase = true) || it.optString("parent_slug").equals("e-wallet", ignoreCase = true) || it.optString("parent_name").equals("E-Money", ignoreCase = true) || it.optString("parent_slug").lowercase() in setOf("e-money", "emoney")) &&
                 it.optString("status").equals("active", ignoreCase = true) &&
                 it.optString("parent_status").equals("active", ignoreCase = true)
         }.sortedWith(compareBy<JSONObject> { it.optInt("sort_order", 0) }.thenBy { it.optString("name") })
@@ -1765,7 +1765,9 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     val hasConfiguredWalletChildren = remember(categoryMenuItems) {
         categoryMenuItems.any {
             it.optString("parent_name").equals("E-Wallet", ignoreCase = true) ||
-                it.optString("parent_slug").equals("e-wallet", ignoreCase = true)
+                it.optString("parent_slug").equals("e-wallet", ignoreCase = true) ||
+                it.optString("parent_name").equals("E-Money", ignoreCase = true) ||
+                it.optString("parent_slug").lowercase() in setOf("e-money", "emoney")
         }
     }
     val hasConfiguredGameChildren = remember(categoryMenuItems) {
@@ -2492,7 +2494,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                             // Provider mengikuti nama, urutan, dan status dari Admin Panel.
                             // Shortcut "Semua" tetap tersedia selama induk E-Wallet aktif.
                             if (walletParentEnabled) {
-                                (walletMenuEntries + listOf(Triple("", rootCategoryLabel("E-Wallet", "e-wallet"), rootCategoryIcon("e-wallet")))).chunked(4).forEach { providers ->
+                                (walletMenuEntries + listOf(Triple("", rootCategoryLabel("E-Wallet", "e-wallet", "e-money", "emoney"), rootCategoryIcon("e-wallet", "e-money", "emoney")))).distinctBy { it.second.trim().lowercase() }.chunked(4).forEach { providers ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         providers.forEach { (providerKey, providerLabel, iconUrl) ->
                                             CategoryShortcut(
@@ -2521,7 +2523,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                                     if (rootCategoryEnabled("tvkabel", "tv")) CategoryShortcut(rootCategoryLabel("TV", "tvkabel", "tv"), Icons.Default.Tv, rootCategoryIcon("tvkabel", "tv")) { destination = ""; destinationConfirmed = false; selectedCategory = "TV Kabel" }
 
                                 // Kategori induk tambahan dari panel tampil otomatis tanpa update APK.
-                                additionalRootCategories.chunked(4).forEach { categoryRow ->
+                                additionalRootCategories.distinctBy { it.first.trim().lowercase() }.chunked(4).forEach { categoryRow ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         categoryRow.forEach { (name, slug, iconUrl) ->
                                             CategoryShortcut(name, Icons.Default.Category, iconUrl) {
@@ -2842,37 +2844,24 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (voucherBrands.isEmpty() && !productsLoading) EmptyHistory("Voucher belum tersedia", "Produk voucher belum aktif di katalog.")
-                    voucherBrands.forEach { brand ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                selectedVoucherBrand = brand
-                                destination = ""
-                                destinationConfirmed = false
-                            },
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.ConfirmationNumber, contentDescription = null, tint = Blue)
-                                Spacer(Modifier.width(12.dp))
-                                Text(brand, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
-                            }
-                        }
+                    CategoryShortcutGrid(voucherBrands.map { MemberCategoryShortcut(it, Icons.Default.ConfirmationNumber) }) { brand ->
+                        selectedVoucherBrand = brand
+                        destination = ""
+                        destinationConfirmed = false
                     }
                 }
                         } else if (selectedCategory == "E-Wallet" && selectedWalletBrand.isBlank()) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (walletMenuEntries.isEmpty() && !productsLoading) EmptyHistory("E-Wallet belum tersedia", "Produk DANA/OVO atau e-wallet lain belum aktif di katalog.")
-                    walletMenuEntries.forEach { (providerKey, label, iconUrl) -> Card(modifier = Modifier.fillMaxWidth().clickable { selectedWalletBrand = providerKey; destination = ""; destinationConfirmed = false }, colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) { Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) { CategoryIcon(iconUrl, label, Icons.Default.AccountBalanceWallet, Modifier.size(32.dp)); Spacer(Modifier.width(12.dp)); Text(label, color = Navy, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray) } } }
+                    CategoryShortcutGrid(walletMenuEntries.map { (providerKey, label, iconUrl) -> MemberCategoryShortcut(label, Icons.Default.AccountBalanceWallet, iconUrl) }) { label -> walletMenuEntries.firstOrNull { it.second.equals(label, true) }?.let { (providerKey, _, _) -> selectedWalletBrand = providerKey; destination = ""; destinationConfirmed = false } }
                 }
             } else if (selectedCategory == "Game" && selectedGameBrand.isBlank()) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (productsLoading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     if (gameMenuEntries.isEmpty() && !productsLoading) EmptyHistory("Game belum tersedia", "Produk game belum aktif di katalog.")
                     // Empat shortcut per baris; label dan urutan mengikuti panel.
-                    gameMenuEntries.chunked(4).forEach { rowMenus ->
+                    gameMenuEntries.distinctBy { it.second.trim().lowercase() }.chunked(4).forEach { rowMenus ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -3484,6 +3473,38 @@ private suspend fun loadCategoryIcon(context: Context, rawUrl: String): Bitmap? 
         }
     }
 
+
+private data class MemberCategoryShortcut(
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val iconUrl: String? = null
+)
+
+@Composable
+private fun CategoryShortcutGrid(
+    entries: List<MemberCategoryShortcut>,
+    onClick: (String) -> Unit
+) {
+    entries.filter { it.label.isNotBlank() }
+        .distinctBy { it.label.trim().lowercase() }
+        .chunked(4)
+        .forEach { rowEntries ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                rowEntries.forEach { entry ->
+                    CategoryShortcut(entry.label, entry.icon, entry.iconUrl) {
+                        onClick(entry.label)
+                    }
+                }
+                repeat(4 - rowEntries.size) {
+                    Spacer(Modifier.width(72.dp).height(108.dp))
+                }
+            }
+        }
+}
+
 @Composable
 private fun CategoryShortcut(
     label: String,
@@ -3496,7 +3517,7 @@ private fun CategoryShortcut(
         shape = RoundedCornerShape(20.dp),
         color = Color.White,
         shadowElevation = 0.dp,
-        modifier = Modifier.width(72.dp).height(108.dp)
+        modifier = Modifier.width(72.dp).heightIn(min = 108.dp)
     ) {
         Column(
             modifier = Modifier
@@ -3504,18 +3525,17 @@ private fun CategoryShortcut(
                 .background(Brush.linearGradient(listOf(Color.White, Color(0xFFF2FAFB))))
                 .padding(horizontal = 3.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically)
+            verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)
         ) {
-            CategoryIcon(iconUrl, label, icon, Modifier.size(58.dp))
+            CategoryIcon(iconUrl, label, icon, Modifier.size(48.dp))
             Text(
-                label,
+                label.trim(),
                 color = Navy,
-                fontSize = 10.sp,
+                fontSize = if (label.length > 18) 8.sp else 9.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false,
+                softWrap = true,
                 textAlign = TextAlign.Center,
-                lineHeight = 12.sp
+                lineHeight = 9.sp
             )
         }
     }
