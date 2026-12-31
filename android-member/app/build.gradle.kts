@@ -14,8 +14,8 @@ android {
         minSdk = 23
         targetSdk = 36
         // 0.6.154: robust PLN and E-Money category alias routing.
-        versionCode = 277
-        versionName = "0.6.154"
+        versionCode = 278
+        versionName = "0.6.155"
     }
 
     signingConfigs {
