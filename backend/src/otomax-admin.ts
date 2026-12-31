@@ -211,6 +211,45 @@ router.delete('/products/:id', async c => {
 });
 
 
+router.post('/transaction/test', async c => {
+  const actor = c.get('admin');
+  if (!['Super Admin', 'Developer'].includes(String(actor?.role || ''))) return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengirim tes transaksi Otomax.' }, 403);
+  const body = await c.req.json<any>().catch(() => ({}));
+  const product = String(body.product || '').trim(), dest = String(body.dest || '').trim(), qty = String(body.qty ?? '1').trim(), refID = String(body.refID || '').trim();
+  if (!/^[A-Za-z0-9._-]{1,100}$/.test(product) || !/^[0-9+]{3,80}$/.test(dest) || !/^[0-9]{1,8}$/.test(qty) || Number(qty) < 1 || !/^[A-Za-z0-9._-]{3,100}$/.test(refID))
+    return c.json({ error: 'Kode produk, tujuan, qty, atau REFID tidak valid.' }, 400);
+  const config = await readConfig(c.env.DB);
+  if (!config.memberId || !config.authMode) return c.json({ error: 'Username / Member ID dan autentikasi Otomax belum lengkap.' }, 409);
+  const relayUrl = String(c.env.OTOMAX_RELAY_URL || ''), relaySecret = String(c.env.OTOMAX_RELAY_SECRET || '');
+  try {
+    const url = new URL(relayUrl);
+    if (url.protocol !== 'https:' || !url.pathname.endsWith('/otomax-relay.php') || url.search || url.hash || relaySecret.length < 32) return c.json({ error: 'OTOMAX_RELAY_URL HTTPS dan OTOMAX_RELAY_SECRET belum dikonfigurasi dengan benar.' }, 503);
+  } catch { return c.json({ error: 'Relay Otomax belum dikonfigurasi.' }, 503); }
+  const payload: Record<string,string> = { apiCenter: validApiCenter(config.apiCenter), authMode: config.authMode, memberID: config.memberId, product, qty, dest, refID };
+  try {
+    if (config.authMode === 'sign' && config.signEncrypted) payload.sign = await decryptSecret(config.signEncrypted, c.env.SESSION_SECRET);
+    else if (config.authMode === 'pin_password' && config.pinEncrypted && config.passwordEncrypted) {
+      payload.pin = await decryptSecret(config.pinEncrypted, c.env.SESSION_SECRET);
+      payload.password = await decryptSecret(config.passwordEncrypted, c.env.SESSION_SECRET);
+    } else return c.json({ error: 'Kredensial Otomax belum lengkap untuk metode autentikasi terpilih.' }, 409);
+    const started = Date.now();
+    const response = await fetch(relayUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-NcPulsa-Otomax-Key': relaySecret }, body: JSON.stringify({ action: 'transaction', payload }), signal: AbortSignal.timeout(30000) });
+    const relay = await response.json() as any, providerStatus = Number(relay?.provider_http_status || 0);
+    const raw = String(relay?.raw || relay?.error || 'Relay response invalid').slice(0, 8000);
+    await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
+      .bind(crypto.randomUUID(), 'otomax-api', 'transaction_test', refID, providerStatus, raw, Date.now() - started, new Date().toISOString()).run();
+    if (!response.ok || relay?.ok !== true) return c.json({ error: relay?.error || 'Relay Otomax gagal dihubungi.', relayHttpStatus: response.status, refID }, 502);
+    if (providerStatus < 200 || providerStatus >= 300) return c.json({ error: 'Provider Otomax tidak menerima permintaan transaksi tes.', providerHttpStatus: providerStatus, raw, refID }, 502);
+    const patterns = config.responsePatterns || [...DEFAULT_PATTERNS];
+    let parsed: any = { matched: false, status: 'unknown', message: 'Tidak ada pola respons yang cocok. Periksa status langsung di Otomax.' };
+    for (const item of [...patterns].filter(p => p.enabled).sort((a,b) => a.priority-b.priority)) {
+      const match = new RegExp(item.pattern, 'i').exec(raw);
+      if (match) { parsed = { matched: true, patternId: item.id, label: item.label, status: item.status, captures: match.groups || {} }; break; }
+    }
+    return c.json({ ok: true, refID, providerHttpStatus: providerStatus, raw, parsed, warning: 'Permintaan trx sudah dikirim. Ini dapat menjadi transaksi sungguhan dan memotong saldo provider.' });
+  } catch (error) { return c.json({ error: error instanceof Error ? error.message : 'Gagal menghubungi relay Otomax.', refID }, 502); }
+});
+
 router.post('/balance', async c => {
   const actor = c.get('admin');
   if (!['Super Admin', 'Developer'].includes(String(actor?.role || '')))
