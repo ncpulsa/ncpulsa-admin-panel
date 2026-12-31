@@ -372,8 +372,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             in setOf("e-wallet", "e-money", "emoney", "wallet", "uang elektronik") -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || providerFilterMatches(walletProviderName(p), args.brandFilter))
                             "token pln" -> !postpaid && catalogCategoryIsAny(p, "PLN", "Token PLN")
                             "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || providerFilterMatches(gameProviderName(p), args.brandFilter))
-                            "tv", "tv pascabayar" -> postpaid && tvRelated
-                            "tv kabel" -> !postpaid && tvRelated
+                            "tv pascabayar" -> postpaid && tvRelated
+                            "tv", "tv kabel" -> !postpaid && tvRelated
                             "pln pascabayar" -> postpaid && listOf("pln", "listrik").any(haystack::contains)
                             "internet pascabayar" -> postpaid && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
                             "telepon pascabayar" -> postpaid && listOf("telepon", "telkom").any(haystack::contains)
