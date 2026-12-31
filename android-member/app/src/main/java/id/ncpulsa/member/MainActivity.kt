@@ -1742,7 +1742,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     val gameParent = remember(categoryMenuItems) {
         categoryMenuItems.firstOrNull {
             (it.isNull("parent_id") || it.optString("parent_id").isBlank() || it.optString("parent_id") == "null") &&
-                (it.optString("name").equals("Game", true) || it.optString("slug").equals("game", true))
+                (it.optString("name").equals("Game", true) || it.optString("name").equals("Games", true) || it.optString("slug").equals("game", true) || it.optString("slug").equals("games", true) || it.optString("slug").startsWith("games-", true))
         }
     }
     val configuredWalletMenus = remember(categoryMenuItems) {
@@ -1756,7 +1756,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     }
     val configuredGameMenus = remember(categoryMenuItems) {
         categoryMenuItems.filter {
-            (it.optString("parent_name").equals("Game", ignoreCase = true) || it.optString("parent_slug").equals("game", ignoreCase = true)) &&
+            (it.optString("parent_name").equals("Game", ignoreCase = true) || it.optString("parent_name").equals("Games", ignoreCase = true) || it.optString("parent_slug").equals("game", ignoreCase = true) || it.optString("parent_slug").equals("games", ignoreCase = true) || it.optString("parent_slug").startsWith("games-", ignoreCase = true)) &&
                 it.optString("status").equals("active", ignoreCase = true) &&
                 it.optString("parent_status").equals("active", ignoreCase = true)
         }.sortedWith(compareBy<JSONObject> { it.optInt("sort_order", 0) }.thenBy { it.optString("name") })
@@ -1774,7 +1774,10 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     val hasConfiguredGameChildren = remember(categoryMenuItems) {
         categoryMenuItems.any {
             it.optString("parent_name").equals("Game", ignoreCase = true) ||
-                it.optString("parent_slug").equals("game", ignoreCase = true)
+                it.optString("parent_name").equals("Games", ignoreCase = true) ||
+                it.optString("parent_slug").equals("game", ignoreCase = true) ||
+                it.optString("parent_slug").equals("games", ignoreCase = true) ||
+                it.optString("parent_slug").startsWith("games-", ignoreCase = true)
         }
     }
 
