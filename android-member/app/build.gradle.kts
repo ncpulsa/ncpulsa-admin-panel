@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.154: robust PLN and E-Money category alias routing.
-        versionCode = 278
-        versionName = "0.6.155"
+        // 0.6.156: refresh legacy catalog cache and separate promo SKU metadata.
+        versionCode = 279
+        versionName = "0.6.156"
     }
 
     signingConfigs {
