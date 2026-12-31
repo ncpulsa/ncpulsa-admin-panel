@@ -1695,13 +1695,18 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     val walletParent = remember(categoryMenuItems) {
         categoryMenuItems.firstOrNull {
             (it.isNull("parent_id") || it.optString("parent_id").isBlank() || it.optString("parent_id") == "null") &&
-                (it.optString("name").equals("E-Wallet", true) || it.optString("slug").equals("e-wallet", true) || it.optString("name").equals("E-Money", true) || it.optString("slug").lowercase() in setOf("e-money", "emoney"))
+                (isWalletCategoryKey(it.optString("name")) || isWalletCategoryKey(it.optString("slug")))
         }
     }
     val rootCategoryRows = remember(categoryMenuItems) {
         categoryMenuItems.filter {
             it.isNull("parent_id") || it.optString("parent_id").isBlank() || it.optString("parent_id") == "null"
         }
+    }
+    fun isWalletCategoryKey(value: String): Boolean {
+        val key = value.lowercase().replace(Regex("[^a-z0-9]"), "")
+        return key.startsWith("ewallet") || key.startsWith("emoney") ||
+            key.startsWith("wallet") || key.startsWith("uangelektronik")
     }
     fun rootCategory(vararg aliases: String): JSONObject? {
         val keys = aliases.map { it.lowercase().replace(Regex("[^a-z0-9]"), "") }.toSet()
@@ -1747,7 +1752,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     }
     val configuredWalletMenus = remember(categoryMenuItems) {
         categoryMenuItems.filter {
-            (it.optString("parent_name").equals("E-Wallet", ignoreCase = true) || it.optString("parent_slug").equals("e-wallet", ignoreCase = true) || it.optString("parent_name").equals("E-Money", ignoreCase = true) || it.optString("parent_slug").lowercase() in setOf("e-money", "emoney")) &&
+            (isWalletCategoryKey(it.optString("parent_name")) || isWalletCategoryKey(it.optString("parent_slug"))) &&
                 it.optString("status").equals("active", ignoreCase = true) &&
                 it.optString("parent_status").equals("active", ignoreCase = true)
         }.sortedWith(compareBy<JSONObject> { it.optInt("sort_order", 0) }.thenBy { it.optString("name") })
@@ -1765,10 +1770,8 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     }
     val hasConfiguredWalletChildren = remember(categoryMenuItems) {
         categoryMenuItems.any {
-            it.optString("parent_name").equals("E-Wallet", ignoreCase = true) ||
-                it.optString("parent_slug").equals("e-wallet", ignoreCase = true) ||
-                it.optString("parent_name").equals("E-Money", ignoreCase = true) ||
-                it.optString("parent_slug").lowercase() in setOf("e-money", "emoney")
+            isWalletCategoryKey(it.optString("parent_name")) ||
+                isWalletCategoryKey(it.optString("parent_slug"))
         }
     }
     val hasConfiguredGameChildren = remember(categoryMenuItems) {
@@ -2498,6 +2501,12 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                                             "tokenpln", "pln" -> "Token PLN"
                                             "game", "games" -> "Game"
                                             "ewallet", "emoney", "wallet", "uangelektronik" -> "E-Wallet"
+                                            else -> when {
+                                                key.startsWith("tokenpln") || key.startsWith("pln") -> "Token PLN"
+                                                isWalletCategoryKey(key) -> "E-Wallet"
+                                                key.startsWith("games") -> "Game"
+                                                else -> label
+                                            }
                                             "paketsmstelepon", "paketsmstelpon", "paketsmsdantelpon",
                                             "pakettelepon", "paketstelpon", "smstelp" -> "Paket SMS & Telepon"
                                             "voucher" -> "Voucher"
