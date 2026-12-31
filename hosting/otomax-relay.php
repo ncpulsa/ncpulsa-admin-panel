@@ -1,0 +1,101 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * NcPulsa Otomax relay.
+ * Upload as a NEW file (otomax-relay.php); do not replace digiflazz-relay.php.
+ * Requires HTTPS on the hosting side and OTOMAX_RELAY_SECRET in the PHP environment.
+ */
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store, max-age=0');
+
+function respond(int $status, array $body): never {
+    http_response_code($status);
+    echo json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    header('Allow: POST');
+    respond(405, ['ok' => false, 'error' => 'Method not allowed']);
+}
+$secret = (string)(getenv('OTOMAX_RELAY_SECRET') ?: '');
+$provided = (string)($_SERVER['HTTP_X_NCPULSA_OTOMAX_KEY'] ?? '');
+if (strlen($secret) < 32 || !hash_equals($secret, $provided)) {
+    respond(401, ['ok' => false, 'error' => 'Unauthorized']);
+}
+$raw = file_get_contents('php://input');
+if ($raw === false || strlen($raw) > 16384) respond(413, ['ok' => false, 'error' => 'Invalid request size']);
+$input = json_decode($raw, true);
+if (!is_array($input)) respond(400, ['ok' => false, 'error' => 'Invalid JSON']);
+
+$action = (string)($input['action'] ?? '');
+$payload = is_array($input['payload'] ?? null) ? $input['payload'] : [];
+$api = 'http://apirakan.com:9000/';
+$params = [];
+
+$clean = static function (string $key, int $max = 128) use ($payload): string {
+    $value = trim((string)($payload[$key] ?? ''));
+    if ($value === '' || strlen($value) > $max || preg_match('/[\r\n\x00]/', $value)) {
+        respond(400, ['ok' => false, 'error' => 'Invalid field: ' . $key]);
+    }
+    return $value;
+};
+
+if ($action === 'transaction') {
+    $authMode = (string)($payload['authMode'] ?? '');
+    $params = [
+        'product' => $clean('product', 100),
+        'qty' => $clean('qty', 8),
+        'dest' => $clean('dest', 80),
+        'refID' => $clean('refID', 100),
+        'memberID' => $clean('memberID', 100),
+    ];
+    if (!preg_match('/^[0-9]+$/', $params['qty'])) respond(400, ['ok' => false, 'error' => 'Invalid quantity']);
+    if ($authMode === 'sign') {
+        $params['sign'] = $clean('sign', 512);
+    } elseif ($authMode === 'pin_password') {
+        $params['pin'] = $clean('pin', 128);
+        $params['password'] = $clean('password', 256);
+    } else {
+        respond(400, ['ok' => false, 'error' => 'Invalid auth mode']);
+    }
+    $path = 'trx';
+} elseif ($action === 'balance') {
+    $authMode = (string)($payload['authMode'] ?? '');
+    $params = ['memberID' => $clean('memberID', 100)];
+    if ($authMode === 'sign') {
+        $params['sign'] = $clean('sign', 512);
+    } elseif ($authMode === 'pin_password') {
+        $params['pin'] = $clean('pin', 128);
+        $params['password'] = $clean('password', 256);
+    } else {
+        respond(400, ['ok' => false, 'error' => 'Invalid auth mode']);
+    }
+    $path = 'balance';
+} else {
+    respond(400, ['ok' => false, 'error' => 'Unsupported action']);
+}
+
+if (!function_exists('curl_init')) respond(503, ['ok' => false, 'error' => 'PHP cURL extension is required']);
+$url = $api . $path . '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+$curl = curl_init($url);
+curl_setopt_array($curl, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_FOLLOWLOCATION => false,
+    CURLOPT_CONNECTTIMEOUT => 8,
+    CURLOPT_TIMEOUT => 25,
+    CURLOPT_HTTPGET => true,
+    CURLOPT_HTTPHEADER => ['Accept: text/plain, application/json'],
+]);
+$response = curl_exec($curl);
+$curlError = curl_error($curl);
+$status = (int)curl_getinfo($curl, CURLINFO_HTTP_CODE);
+curl_close($curl);
+if ($response === false) {
+    respond(502, ['ok' => false, 'error' => 'Otomax connection failed', 'detail' => substr($curlError, 0, 180)]);
+}
+respond(200, [
+    'ok' => true,
+    'provider_http_status' => $status,
+    'raw' => substr((string)$response, 0, 8000),
+]);
