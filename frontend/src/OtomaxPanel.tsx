@@ -20,6 +20,7 @@ export default function OtomaxPanel() {
   const [patterns, setPatterns] = useState<Pattern[]>([]);
   const [sample, setSample] = useState('SUKSES');
   const [testResult, setTestResult] = useState<any>(null);
+  const [balance, setBalance] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -40,7 +41,7 @@ export default function OtomaxPanel() {
     } catch (e:any) { setError(e.message || 'Gagal menyimpan pengaturan.'); }
     finally { setBusy(false); }
   }
-  async function saveProduct() {\n    setBusy(true); setError(''); setMessage('');\n    try { await call('/api/provider/otomax/products', { method:'POST', body:JSON.stringify({ ...productForm, costPrice:Number(productForm.costPrice), sellingPrice:Number(productForm.sellingPrice) }) }); setProductForm({ productId:'', providerSku:'', costPrice:'', sellingPrice:'', status:'inactive' }); setMessage('Pemetaan produk Otomax berhasil disimpan.'); await load(); } catch(e:any) { setError(e.message || 'Gagal menyimpan produk Otomax.'); } finally { setBusy(false); }\n  }\n  async function updateProduct(item: Mapping, patch: Partial<Mapping>) {\n    const next={...item,...patch}; setBusy(true); setError('');\n    try { await call('/api/provider/otomax/products/'+item.id,{method:'PUT',body:JSON.stringify({providerSku:next.provider_sku,costPrice:Number(next.cost_price),sellingPrice:Number(next.selling_price),status:next.status})}); await load(); } catch(e:any) { setError(e.message || 'Gagal memperbarui produk Otomax.'); } finally { setBusy(false); }\n  }\n  async function deleteProduct(item: Mapping) { if(!window.confirm('Hapus pemetaan SKU Otomax untuk '+item.name+'? Produk utama tidak ikut dihapus.'))return; setBusy(true); setError(''); try { await call('/api/provider/otomax/products/'+item.id,{method:'DELETE'}); await load(); } catch(e:any) { setError(e.message || 'Gagal menghapus pemetaan.'); } finally { setBusy(false); }\n  }\n  async function testPattern() {
+  async function saveProduct() {\n    setBusy(true); setError(''); setMessage('');\n    try { await call('/api/provider/otomax/products', { method:'POST', body:JSON.stringify({ ...productForm, costPrice:Number(productForm.costPrice), sellingPrice:Number(productForm.sellingPrice) }) }); setProductForm({ productId:'', providerSku:'', costPrice:'', sellingPrice:'', status:'inactive' }); setMessage('Pemetaan produk Otomax berhasil disimpan.'); await load(); } catch(e:any) { setError(e.message || 'Gagal menyimpan produk Otomax.'); } finally { setBusy(false); }\n  }\n  async function updateProduct(item: Mapping, patch: Partial<Mapping>) {\n    const next={...item,...patch}; setBusy(true); setError('');\n    try { await call('/api/provider/otomax/products/'+item.id,{method:'PUT',body:JSON.stringify({providerSku:next.provider_sku,costPrice:Number(next.cost_price),sellingPrice:Number(next.selling_price),status:next.status})}); await load(); } catch(e:any) { setError(e.message || 'Gagal memperbarui produk Otomax.'); } finally { setBusy(false); }\n  }\n  async function deleteProduct(item: Mapping) { if(!window.confirm('Hapus pemetaan SKU Otomax untuk '+item.name+'? Produk utama tidak ikut dihapus.'))return; setBusy(true); setError(''); try { await call('/api/provider/otomax/products/'+item.id,{method:'DELETE'}); await load(); } catch(e:any) { setError(e.message || 'Gagal menghapus pemetaan.'); } finally { setBusy(false); }\n  }\n  async function checkBalance() { setBalance(null); setError(''); setBusy(true); try { const result=await call('/api/provider/otomax/balance',{method:'POST',body:JSON.stringify({})}); setBalance(result); } catch(e:any) { setError(e.message || 'Gagal mengecek saldo Otomax.'); } finally { setBusy(false); } }\n  async function testPattern() {
     setTestResult(null); setError('');
     try { setTestResult(await call('/api/provider/otomax/patterns/test', { method: 'POST', body: JSON.stringify({ sample, responsePatterns: patterns }) })); }
     catch (e:any) { setError(e.message || 'Gagal menguji pola respons.'); }
@@ -59,6 +60,8 @@ export default function OtomaxPanel() {
       </div>
       <label className="check-row"><input type="checkbox" checked={form.enabled} onChange={e=>setForm({...form,enabled:e.target.checked})}/> Aktifkan koneksi Otomax</label>
       <p className="muted tiny">Kredensial dienkripsi di server. Jangan kirim PIN, password, atau SIGN melalui chat. Interval awal minimal 30 detik untuk menghindari permintaan status terlalu sering.</p>
+      <div className="actions"><button className="secondary" disabled={busy} onClick={()=>void checkBalance()}>Cek Saldo Otomax</button></div>
+      {balance && <div className="alert success"><b>Respons saldo Otomax</b><pre>{balance.raw}</pre><small>HTTP provider: {balance.providerHttpStatus}</small></div>}
       <div className="actions"><button className="primary" disabled={busy} onClick={()=>void save()}>{busy?'Menyimpan…':'Simpan Pengaturan Otomax'}</button><button className="secondary" disabled={busy} onClick={()=>void load()}>Muat Ulang</button></div>
     </div>
     <div className="panel">
