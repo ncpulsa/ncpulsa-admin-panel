@@ -70,6 +70,16 @@ internal data class CategoryScreenArgs(
 private fun normalizeCatalogKey(value: String): String =
     value.trim().lowercase().replace(Regex("[^a-z0-9]"), "")
 
+/** Read the promo flag from both current API JSON and legacy-compatible scalar encodings. */
+internal fun isPromoCatalogProduct(product: JSONObject): Boolean {
+    return when (val value = product.opt("is_promo")) {
+        is Boolean -> value
+        is Number -> value.toInt() == 1
+        is String -> value.trim().lowercase() in setOf("1", "true", "yes", "promo")
+        else -> false
+    }
+}
+
 /**
  * Admin provider_key values are stable identifiers and may be shorter than the
  * supplier's display brand (for example ffmax / pubgm). Normalize known aliases
@@ -100,7 +110,19 @@ private fun providerFilterMatches(actualProvider: String, configuredKey: String)
  */
 internal fun isPostpaidCatalogProduct(product: JSONObject): Boolean {
     val type = normalizeCatalogKey(product.optString("product_type"))
-    return type in setOf("postpaid", "pasca", "pascabayar", "postpaidproduct")
+    // An explicit supplier type is authoritative; infer only when the feed omits it.
+    if (type in setOf("prepaid", "prabayar", "prepaidproduct")) return false
+    if (type in setOf("postpaid", "pasca", "pascabayar", "postpaidproduct")) return true
+    val serviceText = listOf(
+        product.optString("category"), product.optString("category_slug"),
+        product.optString("name"), product.optString("brand"),
+        product.optString("code"), product.optString("description")
+    ).joinToString(" ").lowercase()
+    val compact = normalizeCatalogKey(serviceText)
+    return listOf(
+        "pascabayar", "postpaid", "postpaidproduct", "tagihanbulanan",
+        "tvpascabayar", "tvpostpaid"
+    ).any(compact::contains)
 }
 
 /**
@@ -268,7 +290,10 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
             incomingArgs.onSelectProduct(product)
         }
     )
-    val categoryKey = args.category.lowercase()
+    val rawCategoryKey = args.category.trim().lowercase().replace(Regex("\\s+"), " ")
+    // Older category records can expose the short label "PLN" instead of
+    // "Token PLN"; keep the dedicated meter inquiry flow for both labels.
+    val categoryKey = if (rawCategoryKey in setOf("pln", "token listrik")) "token pln" else rawCategoryKey
     // Operator detection is only for cellular products. E-wallet still uses a phone number,
     // but its provider is chosen from the product catalog, never inferred from the prefix.
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon"
@@ -357,8 +382,8 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             in setOf("e-wallet", "e-money", "emoney", "wallet", "uang elektronik") -> !postpaid && isEWalletCatalogProduct(p) && (args.brandFilter.isBlank() || providerFilterMatches(walletProviderName(p), args.brandFilter))
                             "token pln" -> !postpaid && catalogCategoryIsAny(p, "PLN", "Token PLN")
                             "game" -> !postpaid && isGameCatalogProduct(p) && (args.brandFilter.isBlank() || providerFilterMatches(gameProviderName(p), args.brandFilter))
-                            "tv", "tv pascabayar" -> postpaid && tvRelated
-                            "tv kabel" -> !postpaid && tvRelated
+                            "tv pascabayar" -> postpaid && tvRelated
+                            "tv", "tv kabel" -> !postpaid && tvRelated
                             "pln pascabayar" -> postpaid && listOf("pln", "listrik").any(haystack::contains)
                             "internet pascabayar" -> postpaid && listOf("internet", "indihome", "speedy", "wifi", "tv kabel").any(haystack::contains)
                             "telepon pascabayar" -> postpaid && listOf("telepon", "telkom").any(haystack::contains)
@@ -471,12 +496,12 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     val visibleProducts = visibleProductsState.orEmpty()
     var selectedPromoFilter by remember(args.category, args.brandFilter, detectedOperator?.name, selectedProductGroup, args.destinationConfirmed) { androidx.compose.runtime.mutableStateOf("UNSELECTED") }
     var showProductFilterSheet by remember(args.category, args.brandFilter, detectedOperator?.name, selectedProductGroup, args.destinationConfirmed) { androidx.compose.runtime.mutableStateOf(false) }
-    val promoAvailable = visibleProducts.any { it.optInt("is_promo", 0) == 1 }
+    val promoAvailable = visibleProducts.any(::isPromoCatalogProduct)
     val filteredVisibleProducts = remember(visibleProducts, selectedPromoFilter, promoAvailable) {
         when {
             !promoAvailable -> visibleProducts
-            selectedPromoFilter == "GENERAL" -> visibleProducts.filter { it.optInt("is_promo", 0) != 1 }
-            selectedPromoFilter == "PROMO" -> visibleProducts.filter { it.optInt("is_promo", 0) == 1 }
+            selectedPromoFilter == "GENERAL" -> visibleProducts.filterNot(::isPromoCatalogProduct)
+            selectedPromoFilter == "PROMO" -> visibleProducts.filter(::isPromoCatalogProduct)
             else -> emptyList()
         }
     }
@@ -620,7 +645,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     )
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (phoneNumberCategory || categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln") || categoryKey.contains("pascabayar")) {
+                    if (!gameCategory) {
                         OutlinedButton(
                             onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
                             shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),
@@ -824,7 +849,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                     )
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (categoryKey in listOf("voucher", "aktivasi voucher", "aktivasi perdana", "tv", "tv kabel", "token pln")) {
+                    if (!gameCategory) {
                         OutlinedButton(
                             onClick = args.onContact, modifier = Modifier.weight(1f).height(54.dp),
                             shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 8.dp),

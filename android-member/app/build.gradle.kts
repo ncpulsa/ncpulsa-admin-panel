@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.153: globally order prepaid shortcuts and nest e-money providers.
-        versionCode = 276
-        versionName = "0.6.153"
+        // 0.6.156: refresh legacy catalog cache and separate promo SKU metadata.
+        versionCode = 279
+        versionName = "0.6.156"
     }
 
     signingConfigs {

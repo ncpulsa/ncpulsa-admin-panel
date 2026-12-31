@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
+import id.ncpulsa.member.isPromoCatalogProduct
 
 /** Model tampilan item katalog khusus Pulsa dan paket seluler. */
 internal data class PulsaProductItem(
@@ -48,7 +49,7 @@ internal fun PulsaProductList(
                 availabilityStatus = item.availabilityStatus,
                 availabilityMessage = item.availabilityMessage,
                 purchaseEnabled = item.purchaseEnabled,
-                isPromo = item.product.optInt("is_promo", 0) == 1,
+                isPromo = isPromoCatalogProduct(item.product),
                 onClick = { if (item.purchaseEnabled) onSelectProduct(item.product) }
             )
         }

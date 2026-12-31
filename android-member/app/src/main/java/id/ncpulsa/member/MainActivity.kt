@@ -1689,13 +1689,19 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
             .toList()
     }
 
+    fun isWalletCategoryKey(value: String): Boolean {
+        val key = value.lowercase().replace(Regex("[^a-z0-9]"), "")
+        return key.startsWith("ewallet") || key.startsWith("emoney") ||
+            key.startsWith("wallet") || key.startsWith("uangelektronik")
+    }
+
     // Child kategori aktif dari panel menjadi sumber menu utama. Status induk
     // dibaca terpisah agar kategori induk yang sengaja dinonaktifkan tidak muncul
     // kembali melalui fallback katalog lama.
     val walletParent = remember(categoryMenuItems) {
         categoryMenuItems.firstOrNull {
             (it.isNull("parent_id") || it.optString("parent_id").isBlank() || it.optString("parent_id") == "null") &&
-                (it.optString("name").equals("E-Wallet", true) || it.optString("slug").equals("e-wallet", true) || it.optString("name").equals("E-Money", true) || it.optString("slug").lowercase() in setOf("e-money", "emoney"))
+                (isWalletCategoryKey(it.optString("name")) || isWalletCategoryKey(it.optString("slug")))
         }
     }
     val rootCategoryRows = remember(categoryMenuItems) {
@@ -1747,7 +1753,7 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     }
     val configuredWalletMenus = remember(categoryMenuItems) {
         categoryMenuItems.filter {
-            (it.optString("parent_name").equals("E-Wallet", ignoreCase = true) || it.optString("parent_slug").equals("e-wallet", ignoreCase = true) || it.optString("parent_name").equals("E-Money", ignoreCase = true) || it.optString("parent_slug").lowercase() in setOf("e-money", "emoney")) &&
+            (isWalletCategoryKey(it.optString("parent_name")) || isWalletCategoryKey(it.optString("parent_slug"))) &&
                 it.optString("status").equals("active", ignoreCase = true) &&
                 it.optString("parent_status").equals("active", ignoreCase = true)
         }.sortedWith(compareBy<JSONObject> { it.optInt("sort_order", 0) }.thenBy { it.optString("name") })
@@ -1765,10 +1771,8 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
     }
     val hasConfiguredWalletChildren = remember(categoryMenuItems) {
         categoryMenuItems.any {
-            it.optString("parent_name").equals("E-Wallet", ignoreCase = true) ||
-                it.optString("parent_slug").equals("e-wallet", ignoreCase = true) ||
-                it.optString("parent_name").equals("E-Money", ignoreCase = true) ||
-                it.optString("parent_slug").lowercase() in setOf("e-money", "emoney")
+            isWalletCategoryKey(it.optString("parent_name")) ||
+                isWalletCategoryKey(it.optString("parent_slug"))
         }
     }
     val hasConfiguredGameChildren = remember(categoryMenuItems) {
@@ -2492,19 +2496,20 @@ private fun HomeScreen(token: String, name: String, memberUsername: String, bala
                                         val key = (row.optString("slug").ifBlank { label })
                                             .lowercase().replace(Regex("[^a-z0-9]"), "")
                                         if (label.isBlank()) return@mapNotNull null
-                                        val target = when (key) {
-                                            "pulsa" -> "Pulsa"
-                                            "paketdata", "data" -> "Paket Data"
-                                            "tokenpln", "pln" -> "Token PLN"
-                                            "game", "games" -> "Game"
-                                            "ewallet", "emoney", "wallet", "uangelektronik" -> "E-Wallet"
-                                            "paketsmstelepon", "paketsmstelpon", "paketsmsdantelpon",
-                                            "pakettelepon", "paketstelpon", "smstelp" -> "Paket SMS & Telepon"
-                                            "voucher" -> "Voucher"
-                                            "aktivasivoucher" -> "Aktivasi Voucher"
-                                            "aktivasiperdana" -> "Aktivasi Perdana"
-                                            "tv", "tvkabel" -> "TV Kabel"
-                                            else -> if (key.startsWith("games")) "Game" else label
+                                        val target = when {
+                                            key == "pulsa" -> "Pulsa"
+                                            key == "paketdata" || key == "data" -> "Paket Data"
+                                            key == "tokenpln" || key == "pln" ||
+                                                key.startsWith("tokenpln") || key.startsWith("pln") -> "Token PLN"
+                                            key == "game" || key == "games" || key.startsWith("games") -> "Game"
+                                            isWalletCategoryKey(key) -> "E-Wallet"
+                                            key in setOf("paketsmstelepon", "paketsmstelpon", "paketsmsdantelpon",
+                                                "pakettelepon", "paketstelpon", "smstelp") -> "Paket SMS & Telepon"
+                                            key == "voucher" -> "Voucher"
+                                            key == "aktivasivoucher" -> "Aktivasi Voucher"
+                                            key == "aktivasiperdana" -> "Aktivasi Perdana"
+                                            key == "tv" || key == "tvkabel" -> "TV Kabel"
+                                            else -> label
                                         }
                                         Triple(label, target, row.optString("icon_url").takeIf { it.startsWith("https://", true) })
                                     }.toList()
