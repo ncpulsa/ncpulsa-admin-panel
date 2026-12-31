@@ -257,42 +257,110 @@ router.post('/transaction/test', async c => {
 router.post('/balance', async c => {
   const actor = c.get('admin');
   if (!['Super Admin', 'Developer'].includes(String(actor?.role || '')))
-    return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengecek saldo Otomax.' }, 403);
+    return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengecek saldo Otomax.', stage: 'permission' }, 403);
   const config = await readConfig(c.env.DB);
   if (!config.memberId || !config.authMode)
-    return c.json({ error: 'Konfigurasi Member ID dan autentikasi Otomax belum lengkap.' }, 409);
-  const relayUrl = String(c.env.OTOMAX_RELAY_URL || '');
+    return c.json({ error: 'Member ID atau metode autentikasi Otomax belum diisi. Buka Pengaturan Otomax, lengkapi kredensial, lalu simpan.', stage: 'credentials', hint: 'Periksa Member ID dan metode SIGN atau PIN + Password.' }, 409);
+
+  const relayUrl = String(c.env.OTOMAX_RELAY_URL || '').trim();
   const relaySecret = String(c.env.OTOMAX_RELAY_SECRET || '');
+  if (!relayUrl) return c.json({ error: 'Tahap 1/3 gagal: URL relay Otomax belum diisi pada konfigurasi Worker.', stage: 'relay_config', hint: 'Isi OTOMAX_RELAY_URL dengan URL HTTPS lengkap yang berakhir /otomax-relay.php.' }, 503);
+  if (relaySecret.length < 32) return c.json({ error: 'Tahap 1/3 gagal: secret relay Otomax belum ada atau kurang dari 32 karakter.', stage: 'relay_config', hint: 'Atur OTOMAX_RELAY_SECRET pada Worker dengan secret yang sama persis seperti di config-otomax.php. Jangan kirim secret ke chat.' }, 503);
   try {
     const url = new URL(relayUrl);
-    if (url.protocol !== 'https:' || !url.pathname.endsWith('/otomax-relay.php') || url.search || url.hash || relaySecret.length < 32)
-      return c.json({ error: 'OTOMAX_RELAY_URL HTTPS dan OTOMAX_RELAY_SECRET belum dikonfigurasi dengan benar.' }, 503);
-  } catch { return c.json({ error: 'Relay Otomax belum dikonfigurasi.' }, 503); }
+    if (url.protocol !== 'https:' || !url.pathname.endsWith('/otomax-relay.php') || url.search || url.hash)
+      return c.json({ error: 'Tahap 1/3 gagal: URL relay harus HTTPS dan path harus berakhir /otomax-relay.php tanpa query atau hash.', stage: 'relay_config', hint: 'Periksa nilai OTOMAX_RELAY_URL pada Worker.' }, 503);
+  } catch {
+    return c.json({ error: 'Tahap 1/3 gagal: format OTOMAX_RELAY_URL tidak valid.', stage: 'relay_config', hint: 'Gunakan URL HTTPS publik untuk file otomax-relay.php.' }, 503);
+  }
+
   let payload: Record<string,string> = { apiCenter: validApiCenter(config.apiCenter), authMode: config.authMode, memberID: config.memberId };
   try {
     if (config.authMode === 'sign' && config.signEncrypted) payload.sign = await decryptSecret(config.signEncrypted, c.env.SESSION_SECRET);
     else if (config.authMode === 'pin_password' && config.pinEncrypted && config.passwordEncrypted) {
       payload.pin = await decryptSecret(config.pinEncrypted, c.env.SESSION_SECRET);
       payload.password = await decryptSecret(config.passwordEncrypted, c.env.SESSION_SECRET);
-    } else return c.json({ error: 'Kredensial Otomax belum lengkap untuk metode autentikasi terpilih.' }, 409);
-    const started = Date.now();
-    const response = await fetch(relayUrl, {
+    } else return c.json({ error: 'Kredensial Otomax belum lengkap untuk metode autentikasi terpilih.', stage: 'credentials', hint: 'Simpan ulang SIGN atau PIN dan Password yang benar.' }, 409);
+  } catch {
+    return c.json({ error: 'Kredensial Otomax tidak dapat dibuka. Periksa SESSION_SECRET Worker; jangan mengubahnya sembarangan karena dapat memengaruhi data terenkripsi lain.', stage: 'credentials_decrypt' }, 500);
+  }
+
+  const started = Date.now();
+  let response: Response;
+  try {
+    response = await fetch(relayUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-NcPulsa-Otomax-Key': relaySecret },
       body: JSON.stringify({ action: 'balance', payload }),
       signal: AbortSignal.timeout(30000)
     });
-    const relay = await response.json() as any;
-    const providerStatus = Number(relay?.provider_http_status || 0);
-    const raw = String(relay?.raw || relay?.error || 'Relay response invalid').slice(0, 8000);
-    await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
-      .bind(crypto.randomUUID(), 'otomax-api', 'balance', 'balance:' + Date.now(), providerStatus, raw, Date.now() - started, new Date().toISOString()).run();
-    if (!response.ok || relay?.ok !== true) return c.json({ error: relay?.error || 'Relay Otomax gagal dihubungi.', relayHttpStatus: response.status }, 502);
-    if (providerStatus < 200 || providerStatus >= 300) return c.json({ error: 'Provider Otomax tidak menerima permintaan cek saldo.', providerHttpStatus: providerStatus, raw }, 502);
-    return c.json({ ok: true, providerHttpStatus: providerStatus, raw });
   } catch (error) {
-    return c.json({ error: error instanceof Error ? error.message : 'Gagal menghubungi relay Otomax.' }, 502);
+    const detail = error instanceof Error ? error.message : String(error);
+    return c.json({
+      error: 'Tahap 2/3 gagal: Worker tidak berhasil menghubungi hosting relay Otomax.',
+      stage: 'worker_to_relay',
+      hint: 'Periksa DNS, SSL/HTTPS, hosting, firewall, dan URL relay. Ini belum membuktikan masalah whitelist IP Otomax.',
+      diagnostics: { error: detail, relayUrl: relayUrl.replace(/\?.*$/, '') }
+    }, 502);
   }
+
+  let relay: any;
+  try { relay = await response.json(); }
+  catch {
+    return c.json({
+      error: 'Tahap 2/3 gagal: hosting relay tidak mengembalikan JSON yang valid.',
+      stage: 'relay_response',
+      relayHttpStatus: response.status,
+      hint: 'Periksa apakah URL mengarah tepat ke otomax-relay.php dan hosting menjalankan PHP, bukan menampilkan halaman HTML/error.'
+    }, 502);
+  }
+
+  const providerStatus = Number(relay?.provider_http_status || 0);
+  const raw = String(relay?.raw || relay?.error || 'Respons relay kosong').slice(0, 8000);
+  const diagnostics = relay?.diagnostics && typeof relay.diagnostics === 'object' ? relay.diagnostics : undefined;
+  const duration = Date.now() - started;
+  await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
+    .bind(crypto.randomUUID(), 'otomax-api', 'balance', 'balance:' + Date.now(), providerStatus || response.status, JSON.stringify({ raw, relayError: relay?.error || null, diagnostics: diagnostics || null }).slice(0, 8000), duration, new Date().toISOString()).run();
+
+  if (!response.ok || relay?.ok !== true) {
+    const relayStatus = response.status;
+    let hint = String(relay?.hint || '');
+    if (relayStatus === 401) hint = 'HTTP 401 dari hosting relay: secret di Worker OTOMAX_RELAY_SECRET tidak sama dengan NCPULSA_OTOMAX_RELAY_SECRET pada config-otomax.php.';
+    else if (relayStatus === 404) hint = 'HTTP 404: periksa lokasi file otomax-relay.php dan path OTOMAX_RELAY_URL.';
+    else if (relayStatus === 403) hint = 'HTTP 403 dari hosting: periksa aturan keamanan, .htaccess, ModSecurity, atau firewall hosting.';
+    return c.json({ error: relay?.error || 'Hosting relay menolak permintaan cek saldo.', stage: 'relay_to_host', relayHttpStatus: relayStatus, diagnostics, hint }, 502);
+  }
+
+  if (providerStatus < 200 || providerStatus >= 300) {
+    const accessDenied = providerStatus === 401 || providerStatus === 403 || /forbidden|unauthori[sz]ed|whitelist|ip.?not.?allowed|access denied/i.test(raw);
+    return c.json({
+      error: 'Tahap 3/3: IP Center Otomax sudah merespons, tetapi permintaan cek saldo ditolak.',
+      stage: 'provider_rejected',
+      providerHttpStatus: providerStatus,
+      raw,
+      diagnostics,
+      hint: accessDenied
+        ? 'Kemungkinan akses akun/IP ditolak. Minta provider Otomax memeriksa apakah IPv4 publik OUTBOUND hosting ncpulsa.my.id sudah di-whitelist, sekaligus verifikasi Member ID dan SIGN/PIN/Password. Minta hosting memastikan IP outbound statis; jangan memakai IP server masuk atau IP Cloudflare.'
+        : 'Periksa kode HTTP dan respons mentah provider. Pastikan IP Center, Member ID, metode autentikasi, dan status akun benar.'
+    }, 502);
+  }
+
+  const accessDeniedText = /forbidden|unauthori[sz]ed|whitelist|ip.?not.?allowed|access denied/i.test(raw);
+  return c.json({
+    ok: true,
+    providerHttpStatus: providerStatus,
+    raw,
+    diagnostics: {
+      stage: 'complete',
+      message: 'Worker → hosting relay → IP Center berhasil dijangkau.',
+      relayHttpStatus: response.status,
+      providerHttpStatus: providerStatus,
+      durationMs: duration,
+      ...(diagnostics || {}),
+      ...(accessDeniedText ? { warning: 'Respons HTTP sukses tetapi teks provider memuat indikasi penolakan akses. Periksa whitelist dan kredensial.' } : {})
+    },
+    hint: accessDeniedText ? 'Periksa whitelist IPv4 publik outbound hosting dan kredensial akun ke provider.' : 'Koneksi jaringan berhasil. Periksa isi respons saldo di bawah.'
+  });
 });
 
 export default router;

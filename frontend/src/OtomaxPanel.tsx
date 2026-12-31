@@ -8,7 +8,7 @@ type Settings = { enabled: boolean; apiCenter: string; memberIdConfigured: boole
 async function call(path: string, init: RequestInit = {}) {
   const response = await fetch(API + path, { ...init, credentials: 'include', headers: { 'Content-Type': 'application/json', ...(init.headers || {}) } });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || 'Permintaan gagal.');
+  if (!response.ok) { const error:any = new Error(data.error || 'Permintaan gagal.'); error.details = data; throw error; }
   return data;
 }
 export default function OtomaxPanel() {
@@ -61,7 +61,7 @@ export default function OtomaxPanel() {
     catch(e:any) { setError(e.message || 'Tes transaksi Otomax gagal.'); }
     finally { setBusy(false); }
   }
-  async function checkBalance() { setBalance(null); setError(''); setBusy(true); try { const result=await call('/api/provider/otomax/balance',{method:'POST',body:JSON.stringify({})}); setBalance(result); } catch(e:any) { setError(e.message || 'Gagal mengecek saldo Otomax.'); } finally { setBusy(false); } }
+  async function checkBalance() { setBalance(null); setError(''); setBusy(true); try { const result=await call('/api/provider/otomax/balance',{method:'POST',body:JSON.stringify({})}); setBalance(result); } catch(e:any) { setBalance({ ok:false, error:e.message || 'Gagal mengecek saldo Otomax.', ...(e.details || {}) }); } finally { setBusy(false); } }
   async function testPattern() {
     setTestResult(null); setError('');
     try { setTestResult(await call('/api/provider/otomax/patterns/test', { method: 'POST', body: JSON.stringify({ sample, responsePatterns: patterns }) })); }
@@ -82,7 +82,7 @@ export default function OtomaxPanel() {
       <label className="check-row"><input type="checkbox" checked={form.enabled} onChange={e=>setForm({...form,enabled:e.target.checked})}/> Aktifkan koneksi Otomax</label>
       <p className="muted tiny">Alamat IP Center bisa diganti di sini jika provider memberikan IP Center baru. Gunakan http://apirakan.com:9000/ atau http://IP-PUBLIK:9000/; jangan masukkan IP pengirim provider. Kredensial dienkripsi di server. Jangan kirim PIN, password, atau SIGN melalui chat. Interval awal minimal 30 detik untuk menghindari permintaan status terlalu sering.</p>
       <div className="actions"><button className="secondary" disabled={busy} onClick={()=>void checkBalance()}>Cek Saldo Otomax</button></div>
-      {balance && <div className="alert success"><b>Respons saldo Otomax</b><pre>{balance.raw}</pre><small>HTTP provider: {balance.providerHttpStatus}</small></div>}
+      {balance && <div className={balance.ok ? 'alert success' : 'alert error'}><b>{balance.ok ? 'Hasil pemeriksaan saldo Otomax' : 'Log diagnostik koneksi Otomax'}</b><p>{balance.error || balance.hint || 'Respons diterima dari provider.'}</p>{balance.stage && <p><b>Tahap:</b> {balance.stage}</p>}{balance.relayHttpStatus !== undefined && <p><b>HTTP relay:</b> {balance.relayHttpStatus}</p>}{balance.providerHttpStatus !== undefined && <p><b>HTTP IP Center:</b> {balance.providerHttpStatus}</p>}{balance.hint && <p><b>Petunjuk:</b> {balance.hint}</p>}{balance.diagnostics && <details open><summary>Detail teknis koneksi</summary><pre>{JSON.stringify(balance.diagnostics,null,2)}</pre></details>}{balance.raw && <details open><summary>Respons mentah IP Center</summary><pre>{balance.raw}</pre></details>}</div>}
       <div className="actions"><button className="primary" disabled={busy} onClick={()=>void save()}>{busy?'Menyimpan…':'Simpan Pengaturan Otomax'}</button><button className="secondary" disabled={busy} onClick={()=>void load()}>Muat Ulang</button></div>
     </div>
     <div className="panel">
@@ -120,6 +120,6 @@ export default function OtomaxPanel() {
       {testResult && <p className={testResult.matched?'success':'muted'}>{testResult.matched ? 'Cocok: '+testResult.label+' → '+testResult.status : 'Tidak ada pola cocok. Status: belum diketahui.'}</p>}
       <p className="muted tiny">Pola bawaan tersedia untuk SUKSES, SUDAH PERNAH SUKSES, PROSES, MASIH DALAM PROSES, GAGAL, TUJUAN SALAH, dan SUDAH PERNAH MENUNGGU JAWABAN. Atur prioritas agar pola yang lebih spesifik diperiksa lebih dahulu.</p>
     </div>
-    <div className="panel"><h3>Catatan keamanan koneksi</h3><p className="muted tiny">Otomax yang diberikan menggunakan HTTP, bukan HTTPS. Walaupun akses dari Worker ke relay dapat memakai HTTPS, komunikasi relay menuju Otomax tetap tidak terenkripsi. IP whitelist harus memakai IPv4 outbound hosting yang statis dan sudah dikonfirmasi provider hosting.</p></div>
+    <div className="panel"><h3>Catatan keamanan koneksi</h3><p className="muted tiny">Otomax yang diberikan menggunakan HTTP, bukan HTTPS. Walaupun akses dari Worker ke relay dapat memakai HTTPS, komunikasi relay menuju Otomax tetap tidak terenkripsi. Jika provider menolak akses, minta whitelist IPv4 publik OUTBOUND hosting yang statis. IP ini harus dikonfirmasi oleh penyedia hosting; jangan gunakan IP server masuk, IP lokal, atau IP Cloudflare. Log Cek Saldo menampilkan tahap dan detail koneksi tanpa membuka kredensial.</p></div>
   </div>;
 }
