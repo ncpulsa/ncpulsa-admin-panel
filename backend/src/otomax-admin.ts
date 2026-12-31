@@ -192,7 +192,8 @@ router.delete('/products/:id', async c => {
     .bind(crypto.randomUUID(), String(actor.id), 'otomax.product_deleted', 'otomax_product', id, JSON.stringify({ providerSku: row.provider_sku }), now).run();
   return c.json({ ok: true });
 });
-\n
+
+
 router.post('/balance', async c => {
   const actor = c.get('admin');
   if (!['Super Admin', 'Developer'].includes(String(actor?.role || '')))
@@ -232,4 +233,5 @@ router.post('/balance', async c => {
     return c.json({ error: error instanceof Error ? error.message : 'Gagal menghubungi relay Otomax.' }, 502);
   }
 });
-\nexport default router;
+
+export default router;
