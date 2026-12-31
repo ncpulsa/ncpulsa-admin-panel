@@ -28,11 +28,11 @@ internal object ProductCatalogCache {
         val items: JSONArray
     )
 
-    private const val PREFS = "ncpulsa_catalog_cache_v1"
+    private const val PREFS = "ncpulsa_catalog_cache_v2"
     private const val PAYLOAD_KEY = "encrypted_payload"
-    private const val KEY_ALIAS = "ncpulsa_product_catalog_cache_v1"
+    private const val KEY_ALIAS = "ncpulsa_product_catalog_cache_v2"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
-    private const val AAD = "NcPulsa:member-catalog:v1"
+    private const val AAD = "NcPulsa:member-catalog:v2"
 
     fun read(context: Context, sessionToken: String): Snapshot? {
         return try {
