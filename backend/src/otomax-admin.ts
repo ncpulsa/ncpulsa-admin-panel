@@ -147,6 +147,7 @@ router.post('/products', async c => {
   const product = await c.env.DB.prepare('SELECT id,provider_sku,product_type,status FROM products WHERE id=?').bind(productId).first<any>();
   if (!product) return c.json({ error: 'Produk NcPulsa tidak ditemukan. Buat produk baru di menu Produk terlebih dahulu.' }, 404);
   if (product.provider_sku) return c.json({ error: 'Produk ini sudah memiliki SKU provider. Buat produk terpisah untuk Otomax agar katalog Digiflazz tidak berubah.' }, 409);
+  if (String(product.status || '').toLowerCase() !== 'inactive') return c.json({ error: 'Nonaktifkan produk ini di menu Produk terlebih dahulu. Produk Otomax harus tetap tersembunyi sampai routing transaksi dan relay selesai diuji.' }, 409);
   if (String(product.product_type || 'prepaid').toLowerCase() !== 'prepaid') return c.json({ error: 'Tahap awal integrasi Otomax hanya mendukung produk prabayar.' }, 400);
   const now = new Date().toISOString();
   try {
