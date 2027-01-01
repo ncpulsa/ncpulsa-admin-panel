@@ -1,5 +1,17 @@
 # Changelog NcPulsa Admin Panel
 
+## [1.2.93] — Otomax Lebih Rapi: Halaman Terpisah & Tes Transaksi Pop-up
+- **Tanggal:** 2027-01-01 (Asia/Jakarta)
+- **Fitur baru:** Menu Otomax dipisah menjadi Koneksi Otomax, Produk Otomax, dan Pola Respons Otomax; Tes Transaksi Otomax dibuka melalui dialog pop-up.
+- **Perbaikan:** Form tes transaksi tidak lagi menumpuk di halaman koneksi; konfirmasi browser bawaan diganti dialog dengan peringatan dan persetujuan eksplisit.
+- **Fitur lama dipertahankan:** API koneksi, cek saldo, penyimpanan kredensial terenkripsi, mapping SKU, harga modal/jual, status mapping, hapus mapping, pola respons, dan endpoint transaksi tes tetap menggunakan endpoint yang sama.
+- **Keamanan:** Mapping produk tetap nonaktif secara default; tes transaksi tetap diperingatkan sebagai transaksi nyata yang dapat memotong saldo.
+- **Pengujian:** Menunggu build frontend, typecheck backend, test backend, dan pemeriksaan regresi.
+- **PR/commit:** Branch feature/otomax-ui-pages-1.2.93; PR menunggu hasil pemeriksaan.
+- **Sinkronisasi:** ncpulsa; Ro0TN3T menunggu verifikasi limit dan sinkronisasi terpisah.
+- **Deploy:** Belum; produksi tidak diubah.
+- **Risiko/rollback:** Kembalikan rilis sebelumnya bila ditemukan regresi; tidak ada migrasi database pada perubahan UI ini.
+
 ## [1.2.85] — Pratinjau Ikon Kategori di Panel
 - **Tanggal:** 2027-01-01 (Asia/Jakarta)
 - **Fitur:** Kolom Ikon pada Manajemen Kategori menampilkan thumbnail dari `icon_url`; URL tetap dapat diubah melalui form Edit/Tambah yang sudah memiliki preview.
