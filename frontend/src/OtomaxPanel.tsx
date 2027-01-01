@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
 type Pattern = { id: string; label: string; pattern: string; status: string; enabled: boolean; priority: number; replyTemplate?: string };
-type ProductOption = { id: string; name: string; provider_sku?: string|null; product_type: string; status: string };
+type ProductOption = { id: string; name: string; provider_sku?: string|null; product_type: string; status: string; category_name?: string|null };
 type Mapping = { id:string; product_id:string; provider_sku:string; cost_price:number; selling_price:number; status:string; name:string; brand?:string; category_name:string };
 type Settings = { enabled: boolean; apiCenter: string; memberIdConfigured: boolean; authMode: 'sign'|'pin_password'; signConfigured: boolean; pinConfigured: boolean; passwordConfigured: boolean; pollIntervalSeconds: number; responsePatterns: Pattern[] };
 async function call(path: string, init: RequestInit = {}) {
@@ -11,7 +11,7 @@ async function call(path: string, init: RequestInit = {}) {
   if (!response.ok) { const error:any = new Error(data.error || 'Permintaan gagal.'); error.details = data; throw error; }
   return data;
 }
-export default function OtomaxPanel({ view = 'connection' }: { view?: 'connection' | 'products' | 'patterns' | 'test' }) {
+export default function OtomaxPanel({ view = 'connection' }: { view?: 'connection' | 'products' | 'patterns' | 'test' | 'balance' }) {
   const [settings, setSettings] = useState<Settings|null>(null);
   const [products, setProducts] = useState<ProductOption[]>([]);
   const [mappings, setMappings] = useState<Mapping[]>([]);
@@ -20,6 +20,7 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
   const [patterns, setPatterns] = useState<Pattern[]>([]);
   const [sample, setSample] = useState('SUKSES');
   const [testResult, setTestResult] = useState<any>(null);
+  const [reviewResult, setReviewResult] = useState<any>(null);
   const [balance, setBalance] = useState<any>(null);
   const [transactionForm, setTransactionForm] = useState({ product: '', dest: '', qty: '1', refID: '' });
   const [transactionResult, setTransactionResult] = useState<any>(null);
@@ -35,7 +36,7 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
     finally { setBusy(false); }
   }
   useEffect(() => { void load(); }, []);
-  useEffect(() => { setTestOpen(view === 'test'); setTestAcknowledged(false); }, [view]);
+  useEffect(() => { setTestOpen(false); setTestAcknowledged(false); }, [view]);
   async function save() {
     setBusy(true); setError(''); setMessage('');
     try {
@@ -65,15 +66,28 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
     finally { setBusy(false); }
   }
   async function checkBalance() { setBalance(null); setError(''); setBusy(true); try { const result=await call('/api/provider/otomax/balance',{method:'POST',body:JSON.stringify({})}); setBalance(result); } catch(e:any) { setBalance({ ok:false, error:e.message || 'Gagal mengecek saldo Otomax.', ...(e.details || {}) }); } finally { setBusy(false); } }
+  function reviewPattern(item: Pattern) {
+    setReviewResult(null);
+    const required = ['refid','tujuan','serial_number','price','balance'];
+    try {
+      const regex = new RegExp(item.pattern);
+      const match = regex.exec(sample);
+      const groupNames = [...item.pattern.matchAll(/\(\?<([A-Za-z_$][A-Za-z0-9_$]*)>/g)].map(x=>x[1]);
+      const missing = required.filter(name=>!groupNames.includes(name));
+      setReviewResult({ valid:true, matched:!!match, groups:groupNames, missing, captures:match?.groups || null, match:match?.[0] || null, index:match?.index ?? null });
+    } catch(e:any) {
+      setReviewResult({ valid:false, error:e.message || 'Format regex tidak valid.' });
+    }
+  }
   async function testPattern() {
     setTestResult(null); setError('');
     try { setTestResult(await call('/api/provider/otomax/patterns/test', { method: 'POST', body: JSON.stringify({ sample, responsePatterns: patterns }) })); }
     catch (e:any) { setError(e.message || 'Gagal menguji pola respons.'); }
   }
   if (!settings && busy) return <div className="panel"><p className="muted">Memuat pengaturan Otomax…</p></div>;
-  return <div className="page-stack">
+  return <div className="page-stack otomax-workspace">
     {error && <div className="alert error">{error}</div>}{message && <div className="alert success">{message}</div>}
-    {(view === 'connection' || view === 'test') && <div className="panel">
+    {view === 'connection' && <div className="panel">
       <div className="panel-head"><div><h3>Koneksi Otomax</h3><p className="muted tiny">Terpisah dari Digiflazz. Produk Digiflazz dan alur transaksi lama tidak diubah.</p></div><span className={settings?.enabled ? 'pill success' : 'pill warn'}>{settings?.enabled ? 'Aktif' : 'Nonaktif'}</span></div>
       <div className="form-grid">
         <label>IP Center / Alamat Server Otomax<input value={form.apiCenter} onChange={e=>setForm({...form,apiCenter:e.target.value})} placeholder="http://apirakan.com:9000/"/></label>
@@ -83,10 +97,21 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
         <label>Interval cek status (detik)<input type="number" min="30" max="300" value={form.pollIntervalSeconds} onChange={e=>setForm({...form,pollIntervalSeconds:Number(e.target.value)})}/></label>
       </div>
       <label className="check-row"><input type="checkbox" checked={form.enabled} onChange={e=>setForm({...form,enabled:e.target.checked})}/> Aktifkan koneksi Otomax</label>
-      <p className="muted tiny">Alamat IP Center bisa diganti di sini jika provider memberikan IP Center baru. Gunakan http://apirakan.com:9000/ atau http://IP-PUBLIK:9000/; jangan masukkan IP pengirim provider. Kredensial dienkripsi di server. Jangan kirim PIN, password, atau SIGN melalui chat. Interval awal minimal 30 detik untuk menghindari permintaan status terlalu sering.</p>
-      <div className="actions"><button className="secondary" disabled={busy} onClick={()=>void checkBalance()}>Cek Saldo Otomax</button></div>
-      {balance && <div className={balance.ok ? 'alert success' : 'alert error'}><b>{balance.ok ? 'Hasil pemeriksaan saldo Otomax' : 'Log diagnostik koneksi Otomax'}</b><p>{balance.error || balance.hint || 'Respons diterima dari provider.'}</p>{balance.stage && <p><b>Tahap:</b> {balance.stage}</p>}{balance.relayHttpStatus !== undefined && <p><b>HTTP relay:</b> {balance.relayHttpStatus}</p>}{balance.providerHttpStatus !== undefined && <p><b>HTTP IP Center:</b> {balance.providerHttpStatus}</p>}{balance.rejectedIp && <p><b>IP yang ditolak Otomax:</b> <code>{balance.rejectedIp}</code></p>}{balance.relayContentType && <p><b>Content-Type relay:</b> {balance.relayContentType}</p>}{balance.hint && <p><b>Petunjuk:</b> {balance.hint}</p>}{balance.relayBodyPreview && <details open><summary>Respons hosting relay (cuplikan aman)</summary><pre>{balance.relayBodyPreview}</pre></details>}{balance.diagnostics && <details open><summary>Detail teknis koneksi</summary><pre>{JSON.stringify(balance.diagnostics,null,2)}</pre></details>}{balance.raw && <details open><summary>Respons mentah IP Center</summary><pre>{balance.raw}</pre></details>}</div>}
-      <div className="actions"><button className="primary" disabled={busy} onClick={()=>void save()}>{busy?'Menyimpan…':'Simpan Pengaturan Otomax'}</button><button className="secondary" disabled={busy} onClick={()=>void load()}>Muat Ulang</button><button className="secondary" disabled={busy} onClick={()=>{setTestOpen(true);setTestAcknowledged(false);setTransactionResult(null);}}>Tes Transaksi Otomax</button></div>
+      <p className="muted tiny">Gunakan hostname IP Center resmi provider: http://apirakan.com:9000/. Jangan mengganti dengan IP pengirim provider atau alamat IP lain tanpa instruksi resmi provider. Kredensial dienkripsi di server. Jangan kirim PIN, password, atau SIGN melalui chat. Interval awal minimal 30 detik untuk menghindari permintaan status terlalu sering.</p>
+      <div className="actions"><button className="primary" disabled={busy} onClick={()=>void save()}>{busy?'Menyimpan…':'Simpan Pengaturan Otomax'}</button><button className="secondary" disabled={busy} onClick={()=>void load()}>Muat Ulang</button></div>
+    </div>}
+    {view === 'balance' && <div className="panel">
+      <div className="panel-head"><div><h3>Cek Saldo Otomax</h3><p className="muted tiny">Periksa saldo akun Otomax secara manual. Halaman ini terpisah dari pengaturan koneksi dan tes transaksi.</p></div><span className={settings?.enabled ? 'pill success' : 'pill warn'}>{settings?.enabled ? 'Koneksi aktif' : 'Koneksi nonaktif'}</span></div>
+      <p className="muted tiny">Pastikan Setting Otomax sudah benar. Pemeriksaan saldo tidak mengirim transaksi pembelian.</p>
+      <div className="actions"><button className="primary" disabled={busy || !settings?.memberIdConfigured} onClick={()=>void checkBalance()}>{busy?'Memeriksa…':'Periksa Saldo Otomax'}</button><button className="secondary" disabled={busy} onClick={()=>void load()}>Muat Ulang Status</button></div>
+      {!settings?.memberIdConfigured && <p className="muted tiny">Lengkapi Username / Member ID dan autentikasi pada halaman Setting Otomax terlebih dahulu.</p>}
+      {balance && <div className={balance.ok ? 'alert success' : 'alert error'}><b>{balance.ok ? 'Hasil pemeriksaan saldo Otomax' : 'Log diagnostik koneksi Otomax'}</b><p>{balance.error || balance.hint || 'Respons diterima dari provider.'}</p>{balance.balance !== undefined && <p><b>Saldo:</b> Rp {Number(balance.balance).toLocaleString('id-ID')}</p>}{balance.stage && <p><b>Tahap:</b> {balance.stage}</p>}{balance.relayHttpStatus !== undefined && <p><b>HTTP relay:</b> {balance.relayHttpStatus}</p>}{balance.providerHttpStatus !== undefined && <p><b>HTTP IP Center:</b> {balance.providerHttpStatus}</p>}{balance.rejectedIp && <p><b>IP yang ditolak Otomax:</b> <code>{balance.rejectedIp}</code></p>}{balance.relayContentType && <p><b>Content-Type relay:</b> {balance.relayContentType}</p>}{balance.hint && <p><b>Petunjuk:</b> {balance.hint}</p>}{balance.relayBodyPreview && <details open><summary>Respons hosting relay (cuplikan aman)</summary><pre>{balance.relayBodyPreview}</pre></details>}{balance.diagnostics && <details open><summary>Detail teknis koneksi</summary><pre>{JSON.stringify(balance.diagnostics,null,2)}</pre></details>}{balance.raw && <details open><summary>Respons mentah IP Center</summary><pre>{balance.raw}</pre></details>}</div>}
+    </div>}
+    {view === 'test' && <div className="panel">
+      <div className="panel-head"><div><h3>Tes Transaksi Otomax</h3><p className="muted tiny">Halaman ini hanya menampilkan petunjuk. Form transaksi tidak dibuka otomatis.</p></div><span className={settings?.enabled ? 'pill success' : 'pill warn'}>{settings?.enabled ? 'Koneksi aktif' : 'Koneksi nonaktif'}</span></div>
+      <div className="alert error"><b>Perhatian:</b> Tes dapat mengirim pesanan nyata dan memotong saldo Otomax. Pastikan kode produk, tujuan, dan izin pengujian sudah benar.</div>
+      <div className="actions"><button className="primary" disabled={busy || !settings?.memberIdConfigured} onClick={()=>{setError('');setTransactionResult(null);setTestAcknowledged(false);setTestOpen(true);}}>Buka Form Tes Transaksi</button></div>
+      {!settings?.memberIdConfigured && <p className="muted tiny">Lengkapi Setting Otomax terlebih dahulu sebelum membuka form tes.</p>}
     </div>}
     {testOpen && <div className="otomax-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy){setTestOpen(false);setTestAcknowledged(false);}}}>
       <section className="otomax-modal" role="dialog" aria-modal="true" aria-labelledby="otomax-test-title">
@@ -107,23 +132,66 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
     {view === 'products' && <div className="panel">
       <div className="panel-head"><div><h3>Produk Otomax</h3><p className="muted tiny">Buat produk terpisah di menu Produk NcPulsa tanpa SKU Digiflazz dan biarkan statusnya Nonaktif. Produk tetap tersembunyi dari Member sampai routing dan relay lolos pengujian. Harga modal dan jual disimpan terpisah.</p></div><span className="pill">{mappings.length} produk</span></div>
       <div className="form-grid">
-        <label>Produk NcPulsa<select value={productForm.productId} onChange={e=>setProductForm({...productForm,productId:e.target.value})}><option value="">Pilih produk nonaktif tanpa SKU Digiflazz</option>{products.filter(p=>!p.provider_sku && p.product_type==='prepaid' && p.status==='inactive' && !mappings.some(m=>m.product_id===p.id)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label>Produk NcPulsa<select value={productForm.productId} onChange={e=>setProductForm({...productForm,productId:e.target.value})}><option value="">Pilih kategori lalu produk</option>{Object.entries(products.filter(p=>!p.provider_sku && p.product_type==='prepaid' && p.status==='inactive' && !mappings.some(m=>m.product_id===p.id)).reduce((groups,p)=>{const category=p.category_name||'Kategori belum diatur';(groups[category] ||= []).push(p);return groups;},{} as Record<string,ProductOption[]>)).sort(([a],[b])=>a.localeCompare(b)).map(([category,items])=><optgroup key={category} label={'Kategori: '+category}>{items.sort((a,b)=>a.name.localeCompare(b.name)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>)}</select></label>
         <label>SKU / Kode Otomax<input value={productForm.providerSku} onChange={e=>setProductForm({...productForm,providerSku:e.target.value})} placeholder="Contoh: PL20"/></label>
         <label>Harga Modal Otomax (Rp)<input type="number" min="0" value={productForm.costPrice} onChange={e=>setProductForm({...productForm,costPrice:e.target.value})}/></label>
         <label>Harga Jual Member (Rp)<input type="number" min="0" value={productForm.sellingPrice} onChange={e=>setProductForm({...productForm,sellingPrice:e.target.value})}/></label>
         <label>Status<select value={productForm.status} onChange={e=>setProductForm({...productForm,status:e.target.value})}><option value="inactive">Nonaktif (aman)</option><option value="active">Aktif</option></select></label>
       </div>
       <div className="actions"><button className="primary" disabled={busy || !productForm.productId || !productForm.providerSku || productForm.costPrice==='' || productForm.sellingPrice===''} onClick={()=>void saveProduct()}>Tambah Produk Otomax</button></div>
-      <div className="table-wrap"><table><thead><tr><th>Produk</th><th>SKU Otomax</th><th>Modal</th><th>Jual</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{mappings.map(item=><tr key={item.id}><td>{item.name}<small className="muted">{item.category_name}</small></td><td><input value={item.provider_sku} onChange={e=>setMappings(rows=>rows.map(x=>x.id===item.id?{...x,provider_sku:e.target.value}:x))} onBlur={()=>void updateProduct(item,{provider_sku:item.provider_sku})}/></td><td><input type="number" min="0" value={item.cost_price} onChange={e=>setMappings(rows=>rows.map(x=>x.id===item.id?{...x,cost_price:Number(e.target.value)}:x))} onBlur={()=>void updateProduct(item,{cost_price:item.cost_price})}/></td><td><input type="number" min={item.cost_price} value={item.selling_price} onChange={e=>setMappings(rows=>rows.map(x=>x.id===item.id?{...x,selling_price:Number(e.target.value)}:x))} onBlur={()=>void updateProduct(item,{selling_price:item.selling_price})}/></td><td><select value={item.status} onChange={e=>void updateProduct(item,{status:e.target.value})}><option value="inactive">Nonaktif</option><option value="active">Aktif</option></select></td><td><button className="secondary" type="button" onClick={()=>void deleteProduct(item)}>Hapus</button></td></tr>)}{!mappings.length&&<tr><td colSpan={6} className="muted">Belum ada pemetaan produk Otomax.</td></tr>}</tbody></table></div>
+      <div className="table-wrap"><table><thead><tr><th>Kategori</th><th>Produk NcPulsa</th><th>SKU Otomax</th><th>Modal</th><th>Jual</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{mappings.map(item=><tr key={item.id}><td>{item.category_name || '—'}</td><td>{item.name}</td><td><input value={item.provider_sku} onChange={e=>setMappings(rows=>rows.map(x=>x.id===item.id?{...x,provider_sku:e.target.value}:x))} onBlur={()=>void updateProduct(item,{provider_sku:item.provider_sku})}/></td><td><input type="number" min="0" value={item.cost_price} onChange={e=>setMappings(rows=>rows.map(x=>x.id===item.id?{...x,cost_price:Number(e.target.value)}:x))} onBlur={()=>void updateProduct(item,{cost_price:item.cost_price})}/></td><td><input type="number" min={item.cost_price} value={item.selling_price} onChange={e=>setMappings(rows=>rows.map(x=>x.id===item.id?{...x,selling_price:Number(e.target.value)}:x))} onBlur={()=>void updateProduct(item,{selling_price:item.selling_price})}/></td><td><select value={item.status} onChange={e=>void updateProduct(item,{status:e.target.value})}><option value="inactive">Nonaktif</option><option value="active">Aktif</option></select></td><td><button className="secondary" type="button" onClick={()=>void deleteProduct(item)}>Hapus</button></td></tr>)}{!mappings.length&&<tr><td colSpan={7} className="muted">Belum ada pemetaan produk Otomax.</td></tr>}</tbody></table></div>
       <p className="muted tiny">Pemetaan ini belum mengirim transaksi. Produk yang diaktifkan baru bisa digunakan setelah routing transaksi Otomax dan relay server selesai diuji.</p>
     </div>}
-    {view === 'patterns' && <div className="panel">
+    {view === 'connection' && <div className="panel">
       <div className="panel-head"><div><h3>Pola Respons Otomax</h3><p className="muted tiny">Uji contoh teks secara lokal di API. Respons yang tidak cocok harus tetap dianggap belum diketahui.</p></div></div>
-      <div className="table-wrap"><table><thead><tr><th>Nama pola</th><th>Regex</th><th>Status</th><th>Prioritas</th><th>Parameter balasan</th><th>Aktif</th><th></th></tr></thead><tbody>{patterns.map((p,index)=><tr key={p.id}><td><input aria-label="Nama pola" value={p.label} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,label:e.target.value}:x))}/></td><td><input aria-label="Regex pola" value={p.pattern} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,pattern:e.target.value}:x))}/></td><td><select value={p.status} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,status:e.target.value}:x))}><option value="success">Sukses</option><option value="pending">Proses</option><option value="failed">Gagal</option><option value="customer_error">Kesalahan tujuan</option><option value="unknown">Belum diketahui</option></select></td><td><input type="number" min="0" max="10000" value={p.priority} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,priority:Number(e.target.value)}:x))}/></td><td><input aria-label="Parameter balasan" value={p.replyTemplate || ''} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,replyTemplate:e.target.value}:x))} placeholder="Contoh: keterangan=[keterangan]"/></td><td><input type="checkbox" checked={p.enabled} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,enabled:e.target.checked}:x))}/></td><td><button className="secondary" type="button" onClick={()=>setPatterns(rows=>rows.filter((_,i)=>i!==index))}>Hapus</button></td></tr>)}</tbody></table></div>
+      <div className="table-wrap"><table><thead><tr><th>Nama pola</th><th>Regex</th><th>Status</th><th>Prioritas</th><th>Parameter balasan</th><th>Aktif</th><th></th></tr></thead><tbody>{patterns.map((p,index)=><tr key={p.id}><td><input aria-label="Nama pola" value={p.label} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,label:e.target.value}:x))}/></td><td><input aria-label="Regex pola" value={p.pattern} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,pattern:e.target.value}:x))}/></td><td><select value={p.status} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,status:e.target.value}:x))}><option value="success">Sukses</option><option value="pending">Proses</option><option value="failed">Gagal</option><option value="customer_error">Kesalahan tujuan</option><option value="unknown">Belum diketahui</option></select></td><td><input type="number" min="0" max="10000" value={p.priority} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,priority:Number(e.target.value)}:x))}/></td><td><input aria-label="Parameter balasan" value={p.replyTemplate || ''} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,replyTemplate:e.target.value}:x))} placeholder="Contoh: keterangan=[keterangan]"/></td><td><input type="checkbox" checked={p.enabled} onChange={e=>setPatterns(rows=>rows.map((x,i)=>i===index?{...x,enabled:e.target.checked}:x))}/></td><td><div className="actions"><button className="secondary" type="button" onClick={()=>reviewPattern(p)}>Review</button><button className="secondary" type="button" onClick={()=>setPatterns(rows=>rows.filter((_,i)=>i!==index))}>Hapus</button></div></td></tr>)}</tbody></table></div>
       <div className="actions"><button className="secondary" type="button" onClick={()=>setPatterns(rows=>[...rows,{id:'custom_'+Date.now(),label:'Pola baru',pattern:'KATA KUNCI',status:'pending',enabled:true,priority:Math.max(0,...rows.map(x=>x.priority))+10}])}>Tambah Pola</button><button className="primary" type="button" disabled={busy} onClick={()=>void save()}>Simpan Koneksi & Pola Respons</button></div>
-      <label>Contoh respons<textarea rows={3} value={sample} onChange={e=>setSample(e.target.value)} placeholder="Tempel respons Otomax untuk menguji pola"/></label>
-      <div className="actions"><button className="secondary" onClick={()=>void testPattern()}>Uji Pola Respons</button></div>
+      <label>Contoh respons untuk review<textarea rows={3} value={sample} onChange={e=>setSample(e.target.value)} placeholder="Tempel satu baris respons Otomax yang sebenarnya"/></label>
+      <p className="muted tiny">Tekan Review pada baris pola untuk memeriksa sintaks regex, nama capture, dan hasil tangkapan dari contoh respons di atas. Review dilakukan lokal di browser; belum menyimpan perubahan.</p>
+      {reviewResult && <div className={reviewResult.valid ? (reviewResult.matched ? 'alert success' : 'alert error') : 'alert error'}>
+        <b>{reviewResult.valid ? (reviewResult.matched ? 'Regex valid — contoh respons cocok' : 'Regex valid — contoh respons tidak cocok') : 'Regex tidak valid'}</b>
+        {reviewResult.error && <p>{reviewResult.error}</p>}
+        {reviewResult.valid && <><p><b>Nama capture:</b> {reviewResult.groups.length ? reviewResult.groups.join(', ') : 'Tidak ada named capture'}</p><p><b>Capture wajib yang belum ada:</b> {reviewResult.missing.length ? reviewResult.missing.join(', ') : 'Lengkap'}</p>{reviewResult.matched && <><p><b>Teks yang cocok:</b> <code>{reviewResult.match}</code> · indeks {reviewResult.index}</p><p><b>Hasil capture:</b></p><pre>{JSON.stringify(reviewResult.captures,null,2)}</pre></>}</>}
+      </div>}
+      <div className="actions"><button className="secondary" onClick={()=>void testPattern()}>Uji Pola Respons di API</button></div>
       {testResult && <p className={testResult.matched?'success':'muted'}>{testResult.matched ? 'Cocok: '+testResult.label+' → '+testResult.status : 'Tidak ada pola cocok. Status: belum diketahui.'}</p>}
+      <div className="panel" style={{marginTop:12}}><h4>Contoh pola sukses dengan named capture</h4><pre>{'R#(?<refid>\\d+).+\\.(?<tujuan>\\d+) SUKSES\\. SN\\/Ref: (?<serial_number>.+) Hrg (?<price>[.\\d]+)\\. Sal (?<balance>[.\\d]+)\\. (?<skip2>.+)'}</pre><p className="muted tiny">Capture utama: refid, tujuan, serial_number, price, balance. Capture skip2 bersifat tambahan. Gunakan backslash sebelum titik yang memang harus literal, bukan wildcard.</p>
+      <h4>Arti setiap named capture</h4>
+      <div className="table-wrap"><table><thead><tr><th>Nama capture</th><th>Bagian respons yang diambil</th><th>Tujuan</th></tr></thead><tbody>
+        <tr><td><code>refid</code></td><td>Nomor referensi setelah R#</td><td>Mengaitkan balasan provider dengan transaksi yang dikirim.</td></tr>
+        <tr><td><code>tujuan</code></td><td>Nomor tujuan setelah pemisah titik</td><td>Mencocokkan nomor pelanggan/tujuan transaksi.</td></tr>
+        <tr><td><code>serial_number</code></td><td>Teks setelah SN/Ref:</td><td>Menyimpan serial number atau referensi bukti transaksi.</td></tr>
+        <tr><td><code>price</code></td><td>Angka setelah Hrg</td><td>Mengambil harga yang dilaporkan provider.</td></tr>
+        <tr><td><code>balance</code></td><td>Angka setelah Sal</td><td>Mengambil sisa saldo provider setelah transaksi.</td></tr>
+        <tr><td><code>skip2</code></td><td>Sisa teks setelah saldo hingga akhir respons</td><td>Menangkap keterangan tambahan provider yang belum punya kolom khusus. Nama skip2 hanya nama variabel; bukan perintah untuk melewati transaksi, bukan status sukses/gagal, dan tidak wajib untuk pencocokan transaksi. Data ini hanya tersedia sebagai capture tambahan untuk pemeriksaan/pengembangan.</td></tr>
+      </tbody></table></div>
+      <h4>Arti simbol dan bagian regex</h4>
+      <div className="table-wrap"><table><thead><tr><th>Potongan</th><th>Arti</th><th>Contoh penggunaan</th></tr></thead><tbody>
+        <tr><td><code>R#</code></td><td>Teks tetap yang harus muncul persis sebagai awalan referensi.</td><td>Respons harus memiliki awalan R#.</td></tr>
+        <tr><td><code>(?&lt;nama&gt;...)</code></td><td>Named capture: mengambil teks yang cocok di dalam kurung dan menyimpannya dengan nama tertentu.</td><td><code>(?&lt;refid&gt;\\d+)</code> menyimpan angka referensi sebagai refid.</td></tr>
+        <tr><td><code>\\d</code></td><td>Satu digit angka 0 sampai 9.</td><td><code>\\d+</code> mengambil rangkaian angka.</td></tr>
+        <tr><td><code>+</code></td><td>Elemen sebelumnya harus muncul minimal satu kali.</td><td><code>.+</code> mengambil satu karakter atau lebih.</td></tr>
+        <tr><td><code>*</code></td><td>Elemen sebelumnya boleh tidak ada atau muncul berkali-kali.</td><td><code>.*</code> cocok meski keterangan tambahan kosong.</td></tr>
+        <tr><td><code>.</code></td><td>Wildcard: satu karakter apa pun, bukan titik tanda baca.</td><td><code>.+</code> mengambil teks; gunakan <code>\\.</code> untuk titik sungguhan.</td></tr>
+        <tr><td><code>\\.</code></td><td>Titik literal yang harus benar-benar ada pada respons.</td><td>Memisahkan nomor referensi dan nomor tujuan jika format provider memakai titik.</td></tr>
+        <tr><td><code>[...]</code></td><td>Character class: hanya satu karakter dari pilihan di dalam kurung siku.</td><td><code>[.\\d]+</code> menerima digit dan titik pada angka harga/saldo.</td></tr>
+        <tr><td><code>\\/</code></td><td>Garis miring; pada JavaScript regex slash dapat ditulis escaped.</td><td><code>SN\\/Ref</code> cocok dengan teks SN/Ref.</td></tr>
+        <tr><td><code>\u0020</code></td><td>Spasi literal yang harus sesuai dengan respons.</td><td>Spasi di antara label Hrg dan angka harga.</td></tr>
+        <tr><td><code>^</code> / <code>$</code></td><td>Penanda awal dan akhir teks. Tidak dipakai pada contoh saat ini.</td><td>Tambahkan jika ingin memastikan seluruh baris cocok, bukan hanya sebagian.</td></tr>
+      </tbody></table></div>
+      <h4>Arti pengaturan setiap pola</h4>
+      <div className="table-wrap"><table><thead><tr><th>Pengaturan</th><th>Fungsi</th><th>Catatan</th></tr></thead><tbody>
+        <tr><td>Nama pola</td><td>Nama yang mudah dikenali admin, misalnya Respons Sukses.</td><td>Untuk identifikasi di daftar pola.</td></tr>
+        <tr><td>Regex</td><td>Aturan untuk mengenali format teks balasan Otomax.</td><td>Harus sesuai format respons provider yang sebenarnya.</td></tr>
+        <tr><td>Status</td><td>Status transaksi yang ditetapkan jika pola cocok: Sukses, Proses, Gagal, Kesalahan tujuan, atau Belum diketahui.</td><td>Jangan memberi status sukses pada pola yang hanya menunjukkan proses.</td></tr>
+        <tr><td>Prioritas</td><td>Urutan pemeriksaan pola; angka prioritas lebih tinggi dimaksudkan diperiksa lebih dahulu jika implementasi server mengurutkannya demikian.</td><td>Pastikan urutan server sesuai dan pola spesifik tidak tertutup pola umum.</td></tr>
+        <tr><td>Parameter balasan</td><td>Template/parameter tambahan yang digunakan oleh mekanisme balasan yang mendukungnya.</td><td>Isi mengikuti format yang dipakai backend; contoh placeholder bukan jaminan semua variabel tersedia.</td></tr>
+        <tr><td>Aktif</td><td>Menentukan apakah pola diikutkan dalam pengenalan respons.</td><td>Nonaktifkan pola yang belum siap tanpa menghapusnya.</td></tr>
+        <tr><td>Review</td><td>Memeriksa sintaks regex dan mencoba pola pada contoh respons di browser.</td><td>Tidak mengirim transaksi dan tidak menyimpan perubahan.</td></tr>
+        <tr><td>Uji Pola Respons di API</td><td>Mengirim contoh dan daftar pola ke endpoint pengujian backend.</td><td>Ini menguji parser API, bukan mengirim transaksi pembelian.</td></tr>
+      </tbody></table></div>
+      <div className="alert"><b>Alur membaca contoh:</b> Regex berjalan dari kiri ke kanan. Teks tetap seperti <code>SUKSES</code>, <code>SN/Ref:</code>, <code>Hrg</code>, dan <code>Sal</code> menjadi penanda. Named capture mengambil nilai yang berada setelah penanda tersebut. Jika ejaan, spasi, urutan, atau tanda baca dari provider berbeda, pola mungkin tidak cocok. Selalu tempel respons asli dari Otomax ke kolom contoh lalu tekan Review sebelum menyimpan pola.</div>
+      <div className="alert"><b>Catatan penting tentang skip2:</b> Pada pola <code>(?&lt;skip2&gt;.+)</code>, tanda <code>.+</code> berarti mengambil satu karakter atau lebih sampai akhir teks yang cocok. Karena itu, seluruh keterangan sesudah bagian saldo masuk ke capture bernama <code>skip2</code>. Jika tidak ada teks tambahan, pola ini bisa gagal cocok; gunakan <code>(?&lt;skip2&gt;.*)</code> bila bagian tambahan boleh kosong.</div></div>
       <p className="muted tiny">Pola bawaan tersedia untuk SUKSES, SUDAH PERNAH SUKSES, PROSES, MASIH DALAM PROSES, GAGAL, TUJUAN SALAH, dan SUDAH PERNAH MENUNGGU JAWABAN. Atur prioritas agar pola yang lebih spesifik diperiksa lebih dahulu.</p>
     </div>}
     {view === 'connection' && <div className="panel"><h3>Catatan keamanan koneksi</h3><p className="muted tiny">Otomax yang diberikan menggunakan HTTP, bukan HTTPS. Walaupun akses dari Worker ke relay dapat memakai HTTPS, komunikasi relay menuju Otomax tetap tidak terenkripsi. Jika provider menolak akses, minta whitelist IPv4 publik OUTBOUND hosting yang statis. IP ini harus dikonfirmasi oleh penyedia hosting; jangan gunakan IP server masuk, IP lokal, atau IP Cloudflare. Log Cek Saldo menampilkan tahap dan detail koneksi tanpa membuka kredensial.</p></div>}
