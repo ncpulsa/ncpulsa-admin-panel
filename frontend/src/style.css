@@ -1799,3 +1799,45 @@ label{
 .otomax-modal .form-grid{margin:0}
 .otomax-modal .check-row{margin:0;padding:12px;border:1px solid #dce8e8;border-radius:10px;background:#f7fbfb}
 @media(max-width:640px){.otomax-modal-backdrop{padding:10px;align-items:flex-end}.otomax-modal{max-height:92dvh;padding:17px;border-radius:18px 18px 12px 12px}.otomax-modal .form-grid{grid-template-columns:1fr}}
+
+
+/* Otomax workspace: clear hierarchy, consistent spacing, and mobile-safe tables. */
+.otomax-workspace{gap:18px}
+.otomax-workspace>.panel{min-width:0;padding:clamp(16px,2.2vw,24px);border:1px solid #dce7ed;border-radius:16px;background:#fff;box-shadow:0 5px 18px rgba(24,55,78,.045)}
+.otomax-workspace>.panel>.panel-head{align-items:flex-start;gap:16px;margin-bottom:20px;padding-bottom:15px;border-bottom:1px solid #eaf0f4}
+.otomax-workspace>.panel>.panel-head h3{margin:0 0 6px;color:#18394b;font-size:17px;font-weight:750;letter-spacing:-.2px}
+.otomax-workspace>.panel>.panel-head p{max-width:760px;margin:0;line-height:1.55}
+.otomax-workspace .form-grid{gap:16px;margin:16px 0}
+.otomax-workspace .form-grid label{display:flex;flex-direction:column;gap:7px;color:#385166;font-size:12px;font-weight:650}
+.otomax-workspace .form-grid input,.otomax-workspace .form-grid select{min-height:43px}
+.otomax-workspace .check-row{display:flex;align-items:flex-start;gap:9px;margin:14px 0;padding:12px 14px;border:1px solid #dce9eb;border-radius:11px;background:#f7fbfb;color:#365366;font-size:12px;line-height:1.5}
+.otomax-workspace .check-row input{flex:0 0 auto;margin-top:2px}
+.otomax-workspace .actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:14px 0}
+.otomax-workspace .actions button{min-height:40px;padding:9px 15px;border-radius:9px;font-weight:650}
+.otomax-workspace .table-wrap{width:100%;max-width:100%;margin:16px 0;overflow-x:auto;border:1px solid #e1eaf0;border-radius:12px;background:#fff;overscroll-behavior-inline:contain}
+.otomax-workspace table{width:100%;min-width:760px;border-collapse:separate;border-spacing:0}
+.otomax-workspace th{padding:12px 13px;background:#f3f8fa;color:#476174;font-size:11px;font-weight:750;letter-spacing:.025em;text-align:left;white-space:nowrap;border-bottom:1px solid #dfe9ee}
+.otomax-workspace td{padding:11px 13px;border-bottom:1px solid #edf2f5;color:#304b5e;font-size:12px;vertical-align:middle}
+.otomax-workspace tbody tr:last-child td{border-bottom:0}
+.otomax-workspace tbody tr:hover{background:#fbfefe}
+.otomax-workspace td input:not([type=checkbox]),.otomax-workspace td select{min-width:105px;min-height:36px;padding:7px 9px;font-size:12px}
+.otomax-workspace pre{max-width:100%;overflow:auto;padding:13px 15px;border:1px solid #e0e9ee;border-radius:10px;background:#f5f8fa;color:#24465b;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.otomax-workspace .alert{border-radius:11px;line-height:1.55}
+.otomax-workspace .alert p{margin:7px 0}
+.otomax-workspace h4{margin:20px 0 9px;color:#24485c;font-size:13px;font-weight:750}
+.otomax-workspace .muted.tiny{line-height:1.55}
+.otomax-workspace .pill{flex:0 0 auto}
+.otomax-workspace .otomax-modal{gap:16px}
+.otomax-workspace button:focus-visible,.otomax-workspace input:focus-visible,.otomax-workspace select:focus-visible,.otomax-workspace textarea:focus-visible{outline:3px solid rgba(23,162,184,.24);outline-offset:2px}
+@media(max-width:640px){
+ .otomax-workspace{gap:12px}
+ .otomax-workspace>.panel{padding:15px;border-radius:13px}
+ .otomax-workspace>.panel>.panel-head{flex-direction:column;gap:9px;margin-bottom:14px}
+ .otomax-workspace .form-grid{grid-template-columns:1fr;gap:10px}
+ .otomax-workspace .actions{align-items:stretch}
+ .otomax-workspace .actions button{flex:1 1 auto}
+ .otomax-workspace .table-wrap{margin:12px 0;border-radius:10px}
+ .otomax-workspace th,.otomax-workspace td{padding:10px}
+ .otomax-workspace .alert{padding:12px}
+}
+@media(prefers-reduced-motion:reduce){.otomax-workspace *{scroll-behavior:auto;transition:none}}
