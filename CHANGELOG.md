@@ -4,7 +4,7 @@
 - **Diperbaiki:** Hierarki judul, jarak antarbagian, keterbacaan tabel, tampilan formulir, area hasil, dan perilaku layout pada layar ponsel.
 - **Diubah:** Styling Otomax diberi ruang lingkup khusus agar tidak mengubah tampilan halaman admin lain; tabel tetap dapat digeser horizontal pada layar kecil.
 - **Fitur lama diverifikasi:** Perubahan hanya pada class wrapper dan CSS presentasi. Koneksi, pemetaan produk, pola respons, cek saldo, serta form tes transaksi tetap dipertahankan pada source; pengujian runtime belum dilakukan.
-- **Pengujian CI:** Frontend and Workspace Build Check LULUS (run #262); Admin Panel Version Guard LULUS (run #339); Deposit feature validation LULUS (run #847). Dependency Security Audit GAGAL (run #1357): 3 temuan high pada dependency toolchain `wrangler`, `miniflare`, dan `ws`; tidak dilakukan downgrade paksa atau perubahan dependency tanpa validasi. Uji browser manual tetap BELUM dilakukan.
+- **Pengujian CI sumber Ro0TN3T:** Frontend and Workspace Build Check LULUS (run #262); Admin Panel Version Guard LULUS (run #339); Deposit feature validation LULUS (run #847); Dependency Security Audit GAGAL (run #1357) dengan 3 temuan high. **Validasi akun ncpulsa:** baseline v1.2.93 sudah lulus audit dengan 0 kerentanan; audit/build untuk port v1.2.99 menunggu hasil CI PR #215. Uji browser manual tetap BELUM dilakukan.
 - **PR/commit:** PR #345; perubahan v1.2.99 ditambahkan pada branch `feature/otomax-menu-cleanup-1.2.94`.
 - **Sinkronisasi:** Belum disinkronkan ke ncpulsa; branch ini berada di Ro0TN3T.
 - **Deploy:** Belum; menunggu review, pengujian, dan merge.
