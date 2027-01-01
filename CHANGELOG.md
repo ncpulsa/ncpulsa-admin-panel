@@ -1,4 +1,74 @@
+## [1.2.99] — Penyempurnaan Tampilan Profesional Otomax
+- **Tanggal:** 2027-01-01 (Asia/Jakarta)
+- **Fitur baru:** Tidak ada perubahan fitur atau alur transaksi.
+- **Diperbaiki:** Hierarki judul, jarak antarbagian, keterbacaan tabel, tampilan formulir, area hasil, dan perilaku layout pada layar ponsel.
+- **Diubah:** Styling Otomax diberi ruang lingkup khusus agar tidak mengubah tampilan halaman admin lain; tabel tetap dapat digeser horizontal pada layar kecil.
+- **Fitur lama diverifikasi:** Perubahan hanya pada class wrapper dan CSS presentasi. Koneksi, pemetaan produk, pola respons, cek saldo, serta form tes transaksi tetap dipertahankan pada source; pengujian runtime belum dilakukan.
+- **Pengujian CI:** Frontend and Workspace Build Check LULUS (run #262); Admin Panel Version Guard LULUS (run #339); Deposit feature validation LULUS (run #847). Dependency Security Audit GAGAL (run #1357): 3 temuan high pada dependency toolchain `wrangler`, `miniflare`, dan `ws`; tidak dilakukan downgrade paksa atau perubahan dependency tanpa validasi. Uji browser manual tetap BELUM dilakukan.
+- **PR/commit:** PR #345; perubahan v1.2.99 ditambahkan pada branch `feature/otomax-menu-cleanup-1.2.94`.
+- **Sinkronisasi:** Belum disinkronkan ke ncpulsa; branch ini berada di Ro0TN3T.
+- **Deploy:** Belum; menunggu review, pengujian, dan merge.
+- **Risiko/rollback:** Perubahan CSS presentasi dan class wrapper; rollback dengan mengembalikan commit perubahan v1.2.99.
+
 # Changelog NcPulsa Admin Panel
+
+## [1.2.98] — Panduan Lengkap Pola Respons Otomax
+- **Tanggal:** 2027-01-01 (Asia/Jakarta)
+- **Dokumentasi:** Menjelaskan seluruh named capture, simbol regex utama, wildcard versus titik literal, digit, character class, pengulangan, slash, serta penanda awal/akhir.
+- **Pengaturan pola:** Menjelaskan nama pola, regex, status, prioritas, template balasan, aktif/nonaktif, Review lokal, dan pengujian API.
+- **Panduan penggunaan:** Menambahkan alur membaca pola dari kiri ke kanan dan anjuran menguji menggunakan respons asli provider.
+- **Fitur lama dipertahankan:** Editor pola, Review, hasil capture, pengujian API, menu saldo dan tes transaksi.
+- **Pengujian:** Belum menjalani build/typecheck dan regresi CI.
+- **PR/commit:** Perubahan lanjutan pada PR #345.
+- **Sinkronisasi:** Branch PR Ro0TN3T; belum disinkronkan ke ncpulsa.
+- **Deploy:** Belum.
+- **Risiko/rollback:** Dokumentasi UI saja; tidak mengubah parser, API, database, atau alur transaksi.
+
+## [1.2.97] — Penjelasan Named Capture Pola Respons Otomax
+- **Tanggal:** 2027-01-01 (Asia/Jakarta)
+- **Dokumentasi UI:** Menambahkan tabel arti capture `refid`, `tujuan`, `serial_number`, `price`, `balance`, dan `skip2` pada halaman Pola Respons Otomax.
+- **Penjelasan khusus skip2:** Ditegaskan bahwa `(?<skip2>.+)` menangkap sisa teks setelah saldo, hanya sebagai data tambahan; bukan perintah skip transaksi atau status transaksi. Dijelaskan pula bahwa `.*` dapat dipakai jika bagian tambahan boleh kosong.
+- **Fitur lama dipertahankan:** Review regex lokal, hasil capture, uji pola API, pengaturan prioritas/status, dan pola respons yang sudah ada.
+- **Pengujian:** Perubahan dokumentasi UI belum menjalani build/typecheck atau regresi CI.
+- **PR/commit:** Perubahan lanjutan pada PR #345.
+- **Sinkronisasi:** Pada branch PR Ro0TN3T; belum disinkronkan ke ncpulsa.
+- **Deploy:** Belum.
+- **Risiko/rollback:** Penjelasan UI saja; tidak mengubah regex tersimpan, parser server, endpoint, atau transaksi.
+ 
+## [1.2.96] — Review Pola Respons Otomax & Named Capture
+- **Tanggal:** 2027-01-01 (Asia/Jakarta)
+- **Fitur baru:** Tombol Review pada setiap pola untuk memvalidasi sintaks regex, menampilkan nama named capture, mengidentifikasi capture penting yang belum tersedia, dan mencoba pencocokan terhadap contoh respons.
+- **Contoh pola:** Menambahkan contoh format respons SUKSES dengan capture `refid`, `tujuan`, `serial_number`, `price`, `balance`, dan `skip2`; titik literal dijelaskan agar tidak menjadi wildcard.
+- **Fitur lama dipertahankan:** Simpan pola, prioritas, status, aktif/nonaktif, template balasan, uji pola melalui API, halaman saldo dan tes transaksi Otomax.
+- **Pengujian:** Review regex sisi browser disiapkan; build/typecheck dan regresi CI belum dijalankan.
+- **PR/commit:** Perubahan lanjutan pada PR #345.
+- **Sinkronisasi:** Ro0TN3T; ncpulsa belum disinkronkan.
+- **Deploy:** Belum.
+- **Risiko/rollback:** UI review berjalan lokal; tidak mengubah parser transaksi server atau database. Regex produksi tetap perlu dites melalui endpoint API.
+
+## [1.2.95] — Kategori Produk & Cek Saldo Otomax Mandiri
+- **Tanggal:** 2027-01-01 (Asia/Jakarta)
+- **Fitur baru:** Submenu khusus Cek Saldo Otomax; saldo dan diagnostik koneksi ditampilkan pada halaman tersendiri tanpa menumpuk di Setting Otomax.
+- **Perbaikan kategori:** Form pemetaan Produk Otomax mengelompokkan pilihan berdasarkan kategori NcPulsa dan tabel pemetaan menampilkan kolom Kategori serta Produk secara terpisah.
+- **Fitur lama dipertahankan:** Setting koneksi/kredensial, pola respons, pemetaan SKU, harga modal/jual, status, hapus mapping, dan tes transaksi manual dengan pop-up serta persetujuan risiko.
+- **Pengujian:** Menunggu build/typecheck dan pemeriksaan regresi.
+- **PR/commit:** Perubahan lanjutan pada PR #345; menunggu commit baru.
+- **Sinkronisasi:** Ro0TN3T; ncpulsa belum disinkronkan.
+- **Deploy:** Belum; menunggu verifikasi dan merge.
+- **Risiko/rollback:** Perubahan UI; endpoint saldo `/api/provider/otomax/balance` yang sudah ada tetap digunakan; tidak ada migrasi database.
+
+## [1.2.94] — Provider Otomax Terpisah & Tes Manual
+- **Tanggal:** 2027-01-01 (Asia/Jakarta)
+- **Fitur baru:** Menu mandiri Provider Otomax di sidebar dengan tiga submenu: Setting Otomax, Produk Otomax, dan Tes Transaksi Otomax.
+- **Perbaikan:** Membuka submenu Tes Transaksi Otomax tidak lagi langsung memunculkan modal; form tes baru muncul setelah admin menekan tombol Buka Form Tes Transaksi.
+- **Perubahan:** Pola Respons Otomax tetap tersedia di halaman Setting Otomax agar seluruh pengaturan provider berada dalam satu kelompok tanpa menambah submenu keempat.
+- **Fitur lama dipertahankan:** Koneksi dan kredensial terenkripsi, cek saldo dan diagnostik, mapping SKU, harga modal/jual, status mapping, hapus mapping, pola respons dan uji pola, serta endpoint tes transaksi tetap dipertahankan.
+- **Keamanan:** Form tes tetap menampilkan peringatan transaksi nyata dan meminta persetujuan eksplisit sebelum pengiriman.
+- **Pengujian:** Menunggu build dan pemeriksaan regresi CI.
+- **PR/commit:** Branch `feature/otomax-menu-cleanup-1.2.94`; PR menunggu.
+- **Sinkronisasi:** Perubahan dibuat pada repo resmi Ro0TN3T; ncpulsa belum disinkronkan.
+- **Deploy:** Menunggu merge dan deployment Cloudflare Pages.
+- **Risiko/rollback:** UI saja; tidak ada perubahan API atau migrasi database. Rollback dengan revert commit rilis ini.
 
 ## [1.2.93] — Otomax Lebih Rapi: Halaman Terpisah & Tes Transaksi Pop-up
 - **Tanggal:** 2027-01-01 (Asia/Jakarta)
