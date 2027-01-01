@@ -73,7 +73,7 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
   if (!settings && busy) return <div className="panel"><p className="muted">Memuat pengaturan Otomax…</p></div>;
   return <div className="page-stack">
     {error && <div className="alert error">{error}</div>}{message && <div className="alert success">{message}</div>}
-    {view === 'connection' && <div className="panel">
+    {(view === 'connection' || view === 'test') && <div className="panel">
       <div className="panel-head"><div><h3>Koneksi Otomax</h3><p className="muted tiny">Terpisah dari Digiflazz. Produk Digiflazz dan alur transaksi lama tidak diubah.</p></div><span className={settings?.enabled ? 'pill success' : 'pill warn'}>{settings?.enabled ? 'Aktif' : 'Nonaktif'}</span></div>
       <div className="form-grid">
         <label>IP Center / Alamat Server Otomax<input value={form.apiCenter} onChange={e=>setForm({...form,apiCenter:e.target.value})} placeholder="http://apirakan.com:9000/"/></label>
@@ -105,7 +105,6 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
       </section>
     </div>}
     {view === 'products' && <div className="panel">
-    <div className="panel">
       <div className="panel-head"><div><h3>Produk Otomax</h3><p className="muted tiny">Buat produk terpisah di menu Produk NcPulsa tanpa SKU Digiflazz dan biarkan statusnya Nonaktif. Produk tetap tersembunyi dari Member sampai routing dan relay lolos pengujian. Harga modal dan jual disimpan terpisah.</p></div><span className="pill">{mappings.length} produk</span></div>
       <div className="form-grid">
         <label>Produk NcPulsa<select value={productForm.productId} onChange={e=>setProductForm({...productForm,productId:e.target.value})}><option value="">Pilih produk nonaktif tanpa SKU Digiflazz</option>{products.filter(p=>!p.provider_sku && p.product_type==='prepaid' && p.status==='inactive' && !mappings.some(m=>m.product_id===p.id)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
