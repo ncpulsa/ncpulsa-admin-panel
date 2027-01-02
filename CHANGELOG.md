@@ -1,3 +1,15 @@
+## [1.3.6] — Penyempurnaan Popup Pola Respon & Koneksi OtomaX
+- **Tanggal:** 2027-01-02 (Asia/Jakarta)
+- **Fitur baru:** Form **Tambah Pola Respon** dibuka dalam popup terpisah; tersedia **Preview / Review Respon** dalam dialog yang menampilkan validasi regex, template JSON, dan hasil capture jika contoh cocok.
+- **Perbaikan UI:** Kolom Putih (contoh respons) dan Kolom Hitam (regex) ditata berdampingan di layar lebar dan bertumpuk di ponsel. Pengaturan Lanjutan tetap ringkas dan dapat dibuka saat diperlukan.
+- **Pengaturan koneksi:** Kontrol **Aktifkan koneksi OtomaX** diperbarui menjadi switch dengan indikator Aktif/Nonaktif dan keterangan bahwa perubahan berlaku setelah pengaturan disimpan. Logika penyimpanan dan status koneksi tidak diubah.
+- **Fitur lama dipertahankan:** Pola respons yang sudah ada, status, kata kunci, named capture, Review Respon, prioritas, parameter balasan, penghapusan pola, serta seluruh halaman koneksi/produk/saldo/tes transaksi tetap dipertahankan.
+- **Pengujian:** Pemeriksaan kode dan diff; build/typecheck, security audit, serta version guard menunggu CI PR. Uji visual browser/perangkat belum dilakukan.
+- **Commit / PR:** Branch `feat/otomax-pattern-modal-settings-ui-v1.3.6`; commit dan PR dicatat setelah dibuat.
+- **Sinkronisasi:** Dikembangkan di `ncpulsa`; sinkronisasi ke `Ro0TN3T/main` menunggu CI dan merge.
+- **Deploy:** Belum. Tidak ada perubahan Worker, D1, secrets, relay, atau transaksi.
+- **Rollback:** Kembalikan `OtomaxPanel.tsx`, CSS, versi paket, dan changelog ke versi sebelumnya.
+
 ## [1.3.5] — Tombol Tutup Pesan Customer Service
 - **Tanggal:** 2027-01-02 (Asia/Jakarta)
 - **Fitur baru:** Tombol **Tutup Pesan** muncul setelah percakapan berstatus `resolved` dan menggunakan endpoint Worker `POST /api/support/tickets/:id/close`.
