@@ -272,6 +272,7 @@ router.post('/transaction/test', async c => {
   const actor = c.get('admin');
   if (!['Super Admin', 'Developer'].includes(String(actor?.role || ''))) return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengirim tes transaksi Otomax.' }, 403);
   const body = await c.req.json<any>().catch(() => ({}));
+  if (body.acknowledgeRisk !== true) return c.json({ error: 'Persetujuan risiko wajib dikirim dari server sebelum tes transaksi. Permintaan ini dapat menjadi transaksi sungguhan dan memotong saldo provider.' }, 400);
   const product = String(body.product || '').trim(), dest = String(body.dest || '').trim(), qty = String(body.qty ?? '1').trim(), refID = String(body.refID || '').trim();
   if (!/^[A-Za-z0-9._-]{1,100}$/.test(product) || !/^[A-Za-z0-9+._-]{3,80}$/.test(dest) || !/^[0-9]{1,8}$/.test(qty) || Number(qty) < 1 || !/^[A-Za-z0-9._-]{3,100}$/.test(refID))
     return c.json({ error: 'Kode produk, tujuan, qty, atau REFID tidak valid.' }, 400);
