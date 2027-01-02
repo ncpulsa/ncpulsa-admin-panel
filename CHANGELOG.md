@@ -1,6 +1,7 @@
 ## v1.3.10 — Isolasi Toggle Koneksi OtomaX
 
 - Memisahkan state visual tombol Aktifkan koneksi OtomaX ke komponen kecil agar perubahan switch tidak memicu render ulang seluruh workspace OtomaX.
+- Mengganti input checkbox tersembunyi dengan tombol switch native ber-`role="switch"` dan `aria-checked`, sehingga interaksi visual tidak bergantung pada input yang diposisikan absolut.
 - Nilai switch tetap disimpan sebagai draft lokal dan baru dikirim saat tombol Simpan Pengaturan Otomax ditekan.
 - Pengaturan provider, kredensial, endpoint, database, produk, dan alur transaksi tidak diubah.
 - Pengujian: menunggu hasil CI build, validasi, audit, dan pemeriksaan regresi.
