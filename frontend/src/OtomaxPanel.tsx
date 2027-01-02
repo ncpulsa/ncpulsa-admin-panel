@@ -1,4 +1,23 @@
 import { Component, useEffect, useRef, useState } from 'react';
+
+function OtomaxConnectionToggle({ initialEnabled, onChange }: { initialEnabled: boolean; onChange: (enabled: boolean) => void }) {
+  const [enabled, setEnabled] = useState(initialEnabled);
+  useEffect(() => { setEnabled(initialEnabled); }, [initialEnabled]);
+  function toggle() {
+    const next = !enabled;
+    setEnabled(next);
+    onChange(next);
+  }
+  return <section className={'otomax-connection-toggle ' + (enabled ? 'is-enabled' : 'is-disabled')}>
+    <div className="otomax-connection-toggle-copy"><b>Aktifkan koneksi OtomaX</b><span>{enabled ? 'Koneksi akan diaktifkan setelah pengaturan disimpan.' : 'Koneksi OtomaX saat ini dinonaktifkan.'}</span></div>
+    <div className="otomax-switch">
+      <button type="button" className="otomax-switch-control" role="switch" aria-checked={enabled} aria-label="Aktifkan koneksi OtomaX" onClick={toggle}>
+        <span className="otomax-switch-track" aria-hidden="true"><span className="otomax-switch-thumb"/></span>
+      </button>
+      <span className="otomax-switch-state" aria-live="polite">{enabled ? 'AKTIF' : 'NONAKTIF'}</span>
+    </div>
+  </section>;
+}
 import type { ErrorInfo } from 'react';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
@@ -39,6 +58,7 @@ function OtomaxPanelContent({ view = 'connection' }: { view?: 'connection' | 'pr
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const enabledTouchedRef = useRef(false);
+  const enabledDraftRef = useRef(false);
   async function load() {
     setBusy(true); setError('');
     try {
@@ -46,7 +66,8 @@ function OtomaxPanelContent({ view = 'connection' }: { view?: 'connection' | 'pr
       const data = await call('/api/provider/otomax/settings');
       setSettings(data);
       const enabledFromApi = data.enabled === true || data.enabled === 1 || data.enabled === '1' || data.enabled === 'true';
-      setForm(v => ({ ...v, apiCenter: data.apiCenter || v.apiCenter, authMode: data.authMode || v.authMode, enabled: enabledTouchedRef.current ? v.enabled : enabledFromApi, pollIntervalSeconds: Number(data.pollIntervalSeconds) || v.pollIntervalSeconds }));
+      if (!enabledTouchedRef.current) enabledDraftRef.current = enabledFromApi;
+      setForm(v => ({ ...v, apiCenter: data.apiCenter || v.apiCenter, authMode: data.authMode || v.authMode, pollIntervalSeconds: Number(data.pollIntervalSeconds) || v.pollIntervalSeconds }));
       setPatterns(Array.isArray(data.responsePatterns) ? data.responsePatterns : []);
       const optionalResults = await Promise.allSettled([
         (async()=>{const all:ProductOption[]=[];for(let offset=0;offset<10000;offset+=100){const page=await call('/api/provider/otomax/products/available?limit=100&offset='+offset);const rows=Array.isArray(page.items)?page.items:[];all.push(...rows);if(rows.length<100)break;}return all;})(),
@@ -70,7 +91,7 @@ function OtomaxPanelContent({ view = 'connection' }: { view?: 'connection' | 'pr
   async function save() {
     setBusy(true); setError(''); setMessage('');
     try {
-      await call('/api/provider/otomax/settings', { method: 'PUT', body: JSON.stringify({ ...form, responsePatterns: patterns, memberId: form.memberId || undefined, sign: form.sign || undefined, pin: form.pin || undefined, password: form.password || undefined }) });
+      await call('/api/provider/otomax/settings', { method: 'PUT', body: JSON.stringify({ ...form, enabled: enabledDraftRef.current, responsePatterns: patterns, memberId: form.memberId || undefined, sign: form.sign || undefined, pin: form.pin || undefined, password: form.password || undefined }) });
       setForm(v => ({ ...v, memberId: '', sign: '', pin: '', password: '' }));
       setMessage('Pengaturan Otomax berhasil disimpan. Kredensial disimpan terenkripsi dan tidak ditampilkan kembali.');
       await load();
@@ -167,7 +188,7 @@ function OtomaxPanelContent({ view = 'connection' }: { view?: 'connection' | 'pr
         {form.authMode==='sign' ? <label>SIGN<input type="password" autoComplete="new-password" value={form.sign} onChange={e=>setForm({...form,sign:e.target.value})} placeholder={settings?.signConfigured?'Sudah tersimpan — isi hanya jika ingin mengganti':'Masukkan SIGN Otomax'}/></label> : <><label>PIN<input type="password" autoComplete="new-password" value={form.pin} onChange={e=>setForm({...form,pin:e.target.value})} placeholder={settings?.pinConfigured?'Sudah tersimpan — isi hanya jika ingin mengganti':'PIN SW Pulsa'}/></label><label>Password<input type="password" autoComplete="new-password" value={form.password} onChange={e=>setForm({...form,password:e.target.value})} placeholder={settings?.passwordConfigured?'Sudah tersimpan — isi hanya jika ingin mengganti':'Password SW Pulsa'}/></label></>}
         <label>Interval cek status (detik)<input type="number" min="30" max="300" value={form.pollIntervalSeconds} onChange={e=>setForm({...form,pollIntervalSeconds:Number(e.target.value)})}/></label>
       </div>
-      <section className={'otomax-connection-toggle '+(form.enabled?'is-enabled':'is-disabled')}><div className="otomax-connection-toggle-copy"><b>Aktifkan koneksi OtomaX</b><span>{form.enabled?'Koneksi akan diaktifkan setelah pengaturan disimpan.':'Koneksi OtomaX saat ini dinonaktifkan.'}</span></div><label className="otomax-switch" aria-label="Aktifkan koneksi OtomaX"><input type="checkbox" checked={form.enabled} onChange={e=>{const enabled=e.currentTarget.checked;enabledTouchedRef.current=true;setForm(current=>({...current,enabled}));}}/><span className="otomax-switch-track"/><span className="otomax-switch-state">{form.enabled?'AKTIF':'NONAKTIF'}</span></label></section>
+      <OtomaxConnectionToggle initialEnabled={settings?.enabled === true} onChange={enabled => { enabledTouchedRef.current = true; enabledDraftRef.current = enabled; }}/>
       <p className="muted tiny">Gunakan hostname IP Center resmi provider: http://apirakan.com:9000/. Jangan mengganti dengan IP pengirim provider atau alamat IP lain tanpa instruksi resmi provider. Kredensial dienkripsi di server. Jangan kirim PIN, password, atau SIGN melalui chat. Interval awal minimal 30 detik untuk menghindari permintaan status terlalu sering.</p>
       <div className="actions"><button className="primary" disabled={busy} onClick={()=>void save()}>{busy?'Menyimpan…':'Simpan Pengaturan Otomax'}</button><button className="secondary" disabled={busy} onClick={()=>void load()}>Muat Ulang</button></div>
     </div>}
