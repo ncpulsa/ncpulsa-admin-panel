@@ -1885,3 +1885,17 @@ label{
  .otomax-pattern-fields label:first-child:nth-last-child(3){grid-column:auto}
  .otomax-pattern-code-label textarea{font-size:11px}
 }
+
+/* Editor pola respons: susunan formulir H2H Serpul, responsif untuk ponsel. */
+.otomax-serpul-editor{min-width:0;max-width:100%}
+.otomax-serpul-list{display:grid;gap:14px;margin:14px 0}
+.otomax-serpul-item{min-width:0;padding:15px;border:1px solid #dce7e9;border-radius:8px;background:#fff}
+.otomax-serpul-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 11px;margin:0 0 13px;border-bottom:1px solid #e7edef;color:#284e5a;font-size:13px}
+.otomax-serpul-enabled{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600}
+.otomax-serpul-label{display:flex;flex-direction:column;gap:6px;margin:0 0 13px;color:#334e59;font-size:12px;font-weight:700}
+.otomax-serpul-label input,.otomax-serpul-label select{box-sizing:border-box;width:100%;min-width:0;min-height:42px;padding:9px 11px;border:1px solid #d5e0e4;border-radius:6px;background:#fff;color:#243f4c;font-size:13px}
+.otomax-serpul-label textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:11px;border:1px solid #d5e0e4;border-radius:6px;background:#fff;color:#243f4c;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical;overflow-wrap:anywhere}
+.otomax-serpul-advanced{margin:10px 0 12px;padding:10px 12px;border:1px solid #e1e9ec;border-radius:7px;background:#f8fbfc}
+.otomax-serpul-advanced summary{cursor:pointer;color:#28717b;font-size:12px;font-weight:700}
+.otomax-serpul-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-top:12px}
+@media(max-width:640px){.otomax-serpul-item{padding:12px}.otomax-serpul-footer{grid-template-columns:1fr}.otomax-serpul-label textarea{font-size:11px}}
