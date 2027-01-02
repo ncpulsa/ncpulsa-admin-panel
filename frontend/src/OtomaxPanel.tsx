@@ -94,21 +94,22 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
   async function checkTransactionStatus() { setTransactionStatusResult(null); setError(''); setBusy(true); try { const result=await call('/api/provider/otomax/transaction/status',{method:'POST',body:JSON.stringify({refID:statusRefId.trim()})}); setTransactionStatusResult(result); await load(); } catch(e:any) { setTransactionStatusResult({ok:false,...(e.details||{}),error:e.message||'Gagal memeriksa status transaksi.'}); } finally { setBusy(false); } }
   function reviewPattern(item: Pattern) {
     setReviewResult(null);
-    // Use this pattern's own example synchronously; React state updates are async.
-    const example = String(item.example || '').trim();
-    if (!example) {
-      setReviewResult({ valid:false, error:'Isi Kolom Hitam dengan contoh respons asli sebelum menguji pola ini.' });
+    const regexText = String(item.pattern || '').trim();
+    const responseText = String(item.example || '').trim();
+    if (!regexText) {
+      setReviewResult({ valid:false, error:'Isi Kolom Hitam dengan regex sebelum Review Respon.' });
       return;
     }
-    setSample(example);
     try {
-      const regex = new RegExp(item.pattern, 'i');
-      const match = regex.exec(example);
-      const groupNames = [...item.pattern.matchAll(/\(\?<([A-Za-z_$][A-Za-z0-9_$]*)>/g)].map(x=>x[1]);
+      const regex = new RegExp(regexText, 'i');
+      const groupNames = [...regexText.matchAll(/\\(\\?<([A-Za-z_$][A-Za-z0-9_$]*)>/g)].map(x=>x[1]);
+      const template = Object.fromEntries(groupNames.map(name=>[name,'']));
+      const match = responseText ? regex.exec(responseText) : null;
       setReviewResult({
-        valid:true, matched:!!match, groups:groupNames, missing:[],
+        valid:true, matched:!!match, groups:groupNames, template,
         captures:match?.groups || null, match:match?.[0] || null,
-        index:match?.index ?? null, testedLabel:item.label, testedStatus:item.status
+        index:match?.index ?? null, testedLabel:item.label, testedStatus:item.status,
+        hasSample:!!responseText
       });
     } catch(e:any) {
       setReviewResult({ valid:false, error:e.message || 'Format regex tidak valid.', testedLabel:item.label });
@@ -219,7 +220,7 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
     </div>}
     {view === 'patterns' && <div className="panel otomax-serpul-editor">
       <div className="panel-head"><div><h3>Pola Respon Prabayar</h3><p className="muted tiny">Format pengaturan mengikuti susunan H2H Serpul.</p></div><span className="pill">{patterns.length} pola</span></div>
-      <div className="otomax-serpul-guide"><b>Susunan pola respon H2H</b><span>Setiap pola memiliki Status Respon, Catatan Respon, Kata Kunci, Kolom Putih (regex), dan Kolom Hitam (contoh respons). Tambahkan beberapa pola GAGAL untuk keterangan yang berbeda.</span></div>
+      <div className="otomax-serpul-guide"><b>Susunan pola respon H2H</b><span>Setiap pola memiliki Status Respon, Catatan Respon, Kata Kunci, Kolom Putih (contoh respons), dan Kolom Hitam (regex). Tambahkan beberapa pola GAGAL untuk keterangan yang berbeda.</span></div>
       <div className="otomax-serpul-list">{[
         {key:'success',title:'SUKSES',hint:'Respons transaksi sukses dari provider.'},
         {key:'pending',title:'PROSES / BERHASIL',hint:'Respons yang menandakan transaksi masih diproses atau selesai sesuai format provider.'},
@@ -234,17 +235,18 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
           <label className="otomax-serpul-label">Catatan Respon<input value={p.label} onChange={e=>setPatterns(all=>all.map(x=>x.id===p.id?{...x,label:e.target.value}:x))} placeholder="Contoh: Nomor Tujuan Salah"/></label>
           <label className="otomax-serpul-label">Kata Kunci<input value={p.keyword||''} onChange={e=>setPatterns(all=>all.map(x=>x.id===p.id?{...x,keyword:e.target.value}:x))} placeholder="Contoh: SUKSES / BERHASIL / GAGAL"/></label>
           <div className="otomax-serpul-columns">
-            <label className="otomax-serpul-label otomax-serpul-white">Kolom Putih<textarea rows={5} spellCheck={false} value={p.pattern} onChange={e=>setPatterns(all=>all.map(x=>x.id===p.id?{...x,pattern:e.target.value}:x))} placeholder="Regex / pola pencocokan respons"/></label>
-            <label className="otomax-serpul-label otomax-serpul-black">Kolom Hitam<textarea rows={5} spellCheck={false} value={p.example||''} onChange={e=>setPatterns(all=>all.map(x=>x.id===p.id?{...x,example:e.target.value}:x))} placeholder="Contoh respons asli dari provider"/></label>
+            <label className="otomax-serpul-label otomax-serpul-white">Kolom Putih — Contoh Respon<textarea rows={5} spellCheck={false} value={p.example||''} onChange={e=>setPatterns(all=>all.map(x=>x.id===p.id?{...x,example:e.target.value}:x))} placeholder="Tempel respons asli dari OtomaX untuk mengisi nilai JSON"/></label>
+            <label className="otomax-serpul-label otomax-serpul-black">Kolom Hitam — Pola Regex<textarea rows={5} spellCheck={false} value={p.pattern} onChange={e=>setPatterns(all=>all.map(x=>x.id===p.id?{...x,pattern:e.target.value}:x))} placeholder={String.raw`R#(?<refid>\\d+).+\\.(?<tujuan>\\d+) SUKSES. SN/Ref: (?<serial_number>.+) Hrg (?<price>[.\\d]+). Sal (?<balance>[.\\d]+). (?<skip2>.+)`}/></label>
           </div>
+          <div className="actions"><button className="secondary" type="button" onClick={()=>reviewPattern(p)}>Review Respon</button></div>
           <details className="otomax-serpul-advanced"><summary>Pengaturan Lanjutan</summary><div className="otomax-serpul-footer"><label className="otomax-serpul-label">Prioritas<input type="number" min="0" max="10000" value={p.priority} onChange={e=>setPatterns(all=>all.map(x=>x.id===p.id?{...x,priority:Number(e.target.value)}:x))}/></label><label className="otomax-serpul-label">Parameter Balasan<input value={p.replyTemplate||''} onChange={e=>setPatterns(all=>all.map(x=>x.id===p.id?{...x,replyTemplate:e.target.value}:x))} placeholder="Opsional"/></label></div></details>
           <div className="actions"><button className="secondary" type="button" onClick={()=>reviewPattern(p)}>Uji Pola</button><button className="secondary" type="button" onClick={()=>setPatterns(all=>all.filter(x=>x.id!==p.id))}>Hapus Pola</button></div>
         </article>)}
         {!rows.length&&<div className="otomax-serpul-empty">Belum ada pola pada status ini. Tekan Tambah Pola Respon untuk membuatnya.</div>}
       </section>})}</div>
       <div className="actions"><button className="secondary" type="button" onClick={()=>setPatterns(rows=>[...rows,{id:'custom_'+Date.now(),label:'Catatan respon baru',keyword:'',pattern:'',example:'',status:'failed',enabled:true,priority:Math.max(0,...rows.map(x=>x.priority))+10,replyTemplate:''}])}>Tambah Pola Respon</button><button className="primary" type="button" disabled={busy} onClick={()=>void save()}>Simpan Pola Respon</button></div>
-      <p className="muted tiny">Kolom Putih berisi regex pencocokan, sedangkan Kolom Hitam berisi contoh respons asli provider. Sesuaikan pola dengan format respons OtomaX.</p>
-      {reviewResult&&<div className={reviewResult.valid?(reviewResult.matched?'alert success':'alert error'):'alert error'}><b>{reviewResult.valid?(reviewResult.matched?'Regex valid — contoh cocok':'Regex valid — contoh tidak cocok'):'Regex tidak valid'}</b>{reviewResult.error&&<p>{reviewResult.error}</p>}{reviewResult.valid&&<><p>Pola diuji: {reviewResult.testedLabel || 'Pola respons'} · Status: {reviewResult.testedStatus || '—'}</p><p>Named capture: {reviewResult.groups.join(', ')||'Tidak ada'}</p>{reviewResult.matched&&<pre>{JSON.stringify(reviewResult.captures,null,2)}</pre>}</>}</div>}
+      <p className="muted tiny">Kolom Putih berisi contoh respons asli, sedangkan Kolom Hitam berisi regex. Review Respon menghasilkan template JSON dari named capture dan nilai JSON jika contoh respons cocok. Sesuaikan pola dengan format respons OtomaX.</p>
+      {reviewResult&&<div className={reviewResult.valid?(reviewResult.matched?'alert success':'alert error'):'alert error'}><b>{reviewResult.valid?(reviewResult.matched?'Regex valid — contoh cocok':'Regex valid — contoh tidak cocok'):'Regex tidak valid'}</b>{reviewResult.error&&<p>{reviewResult.error}</p>}{reviewResult.valid&&<><p>Pola diuji: {reviewResult.testedLabel || 'Pola respons'} · Status: {reviewResult.testedStatus || '—'}</p><p>Named capture: {reviewResult.groups.join(', ')||'Tidak ada'}</p>{!reviewResult.hasSample&&<p className="muted tiny">Template JSON dibuat dari nama capture. Isi Kolom Putih dengan respons asli untuk melihat nilai hasil parsing.</p>}<h4>Template JSON</h4><pre>{JSON.stringify(reviewResult.template,null,2)}</pre>{reviewResult.hasSample&&<><p>{reviewResult.matched?'Contoh respons berhasil diparsing.':'Contoh respons tidak cocok dengan regex.'}</p>{reviewResult.matched&&<><h4>Hasil Review JSON</h4><pre>{JSON.stringify(reviewResult.captures,null,2)}</pre></>}</>}</>}</div>}
     </div>}
     {view === 'connection' && <div className="panel"><h3>Catatan keamanan koneksi</h3><p className="muted tiny">Otomax yang diberikan menggunakan HTTP, bukan HTTPS. Walaupun akses dari Worker ke relay dapat memakai HTTPS, komunikasi relay menuju Otomax tetap tidak terenkripsi. Jika provider menolak akses, minta whitelist IPv4 publik OUTBOUND hosting yang statis. IP ini harus dikonfirmasi oleh penyedia hosting; jangan gunakan IP server masuk, IP lokal, atau IP Cloudflare. Log Cek Saldo menampilkan tahap dan detail koneksi tanpa membuka kredensial.</p></div>}
   </div>;
