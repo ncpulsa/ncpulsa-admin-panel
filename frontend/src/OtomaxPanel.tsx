@@ -13,6 +13,8 @@ async function call(path: string, init: RequestInit = {}) {
 }
 export default function OtomaxPanel({ view = 'connection' }: { view?: 'connection' | 'products' | 'patterns' | 'test' | 'balance' }) {
   const [settings, setSettings] = useState<Settings|null>(null);
+  const [providerStatus, setProviderStatus] = useState<any>(null);
+  const [requestLogs, setRequestLogs] = useState<any[]>([]);
   const [products, setProducts] = useState<ProductOption[]>([]);
   const [mappings, setMappings] = useState<Mapping[]>([]);
   const [productForm, setProductForm] = useState({ productId:'', providerSku:'', costPrice:'', sellingPrice:'', status:'inactive' });
@@ -31,7 +33,7 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
   const [error, setError] = useState('');
   async function load() {
     setBusy(true); setError('');
-    try { const [data, productData, mappingData] = await Promise.all([call('/api/provider/otomax/settings'), (async()=>{const all:ProductOption[]=[];for(let offset=0;offset<10000;offset+=100){const page=await call('/api/products?limit=100&offset='+offset);const rows=page.items||[];all.push(...rows);if(rows.length<100)break;}return all;})(), call('/api/provider/otomax/products')]); setSettings(data); setPatterns(data.responsePatterns || []); setProducts(productData); setMappings(mappingData.items || []); setForm(v => ({ ...v, apiCenter: data.apiCenter, authMode: data.authMode, enabled: data.enabled, pollIntervalSeconds: data.pollIntervalSeconds })); }
+    try { const [data, productData, mappingData, statusData, logData] = await Promise.all([call('/api/provider/otomax/settings'), (async()=>{const all:ProductOption[]=[];for(let offset=0;offset<10000;offset+=100){const page=await call('/api/products?limit=100&offset='+offset);const rows=page.items||[];all.push(...rows);if(rows.length<100)break;}return all;})(), call('/api/provider/otomax/products'), call('/api/provider/otomax/status'), call('/api/provider/otomax/logs?limit=20')]); setSettings(data); setProviderStatus(statusData); setRequestLogs(logData.items || []); setPatterns(data.responsePatterns || []); setProducts(productData); setMappings(mappingData.items || []); setForm(v => ({ ...v, apiCenter: data.apiCenter, authMode: data.authMode, enabled: data.enabled, pollIntervalSeconds: data.pollIntervalSeconds })); }
     catch (e:any) { setError(e.message || 'Gagal memuat pengaturan Otomax.'); }
     finally { setBusy(false); }
   }
@@ -89,6 +91,7 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
     {error && <div className="alert error">{error}</div>}{message && <div className="alert success">{message}</div>}
     {view === 'connection' && <div className="panel">
       <div className="panel-head"><div><h3>Koneksi Otomax</h3><p className="muted tiny">Terpisah dari Digiflazz. Produk Digiflazz dan alur transaksi lama tidak diubah.</p></div><span className={settings?.enabled ? 'pill success' : 'pill warn'}>{settings?.enabled ? 'Aktif' : 'Nonaktif'}</span></div>
+      {providerStatus && <div className="alert"><b>Status konfigurasi:</b> {providerStatus.configurationReady ? 'Lengkap' : 'Belum lengkap'} · {providerStatus.enabled ? 'Diaktifkan' : 'Nonaktif'}<div className="table-wrap"><table><tbody>{Object.entries(providerStatus.checks || {}).map(([key,value])=><tr key={key}><td>{key}</td><td>{value ? 'OK' : 'Belum siap'}</td></tr>)}</tbody></table></div><p className="muted tiny">{providerStatus.note}</p></div>}
       <div className="form-grid">
         <label>IP Center / Alamat Server Otomax<input value={form.apiCenter} onChange={e=>setForm({...form,apiCenter:e.target.value})} placeholder="http://apirakan.com:9000/"/></label>
         <label>Username / Member ID<input value={form.memberId} onChange={e=>setForm({...form,memberId:e.target.value})} placeholder={settings?.memberIdConfigured?'Sudah tersimpan — isi hanya jika ingin mengganti':'Username akun Otomax'}/></label>
@@ -105,6 +108,7 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
       <p className="muted tiny">Pastikan Setting Otomax sudah benar. Pemeriksaan saldo tidak mengirim transaksi pembelian.</p>
       <div className="actions"><button className="primary" disabled={busy || !settings?.memberIdConfigured} onClick={()=>void checkBalance()}>{busy?'Memeriksa…':'Periksa Saldo Otomax'}</button><button className="secondary" disabled={busy} onClick={()=>void load()}>Muat Ulang Status</button></div>
       {!settings?.memberIdConfigured && <p className="muted tiny">Lengkapi Username / Member ID dan autentikasi pada halaman Setting Otomax terlebih dahulu.</p>}
+      <div className="panel" style={{marginTop:12}}><div className="panel-head"><h4>Riwayat Permintaan Otomax</h4><button className="secondary" type="button" disabled={busy} onClick={()=>void load()}>Muat Ulang</button></div><div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Jenis</th><th>REFID</th><th>HTTP</th><th>Durasi</th><th>Respons</th></tr></thead><tbody>{requestLogs.map(log=><tr key={log.id}><td>{log.created_at}</td><td>{log.mode}</td><td>{log.request_ref}</td><td>{log.http_status}</td><td>{log.duration_ms} ms</td><td><details><summary>Lihat</summary><pre>{log.response_body}</pre></details></td></tr>)}{!requestLogs.length&&<tr><td colSpan={6} className="muted">Belum ada riwayat permintaan.</td></tr>}</tbody></table></div></div>
       {balance && <div className={balance.ok ? 'alert success' : 'alert error'}><b>{balance.ok ? 'Hasil pemeriksaan saldo Otomax' : 'Log diagnostik koneksi Otomax'}</b><p>{balance.error || balance.hint || 'Respons diterima dari provider.'}</p>{balance.balance !== undefined && <p><b>Saldo:</b> Rp {Number(balance.balance).toLocaleString('id-ID')}</p>}{balance.stage && <p><b>Tahap:</b> {balance.stage}</p>}{balance.relayHttpStatus !== undefined && <p><b>HTTP relay:</b> {balance.relayHttpStatus}</p>}{balance.providerHttpStatus !== undefined && <p><b>HTTP IP Center:</b> {balance.providerHttpStatus}</p>}{balance.rejectedIp && <p><b>IP yang ditolak Otomax:</b> <code>{balance.rejectedIp}</code></p>}{balance.relayContentType && <p><b>Content-Type relay:</b> {balance.relayContentType}</p>}{balance.hint && <p><b>Petunjuk:</b> {balance.hint}</p>}{balance.relayBodyPreview && <details open><summary>Respons hosting relay (cuplikan aman)</summary><pre>{balance.relayBodyPreview}</pre></details>}{balance.diagnostics && <details open><summary>Detail teknis koneksi</summary><pre>{JSON.stringify(balance.diagnostics,null,2)}</pre></details>}{balance.raw && <details open><summary>Respons mentah IP Center</summary><pre>{balance.raw}</pre></details>}</div>}
     </div>}
     {view === 'test' && <div className="panel">
