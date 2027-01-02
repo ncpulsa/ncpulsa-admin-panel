@@ -1,3 +1,10 @@
+## 0.6.157 (280) — 2027-01-02
+- Perketat penyaringan katalog Pulsa, Paket Data, Paket Telepon, dan SMS berdasarkan operator yang terdeteksi dari nomor tujuan.
+- Kolom brand menjadi acuan utama; produk dari operator berbeda tidak ikut tampil hanya karena teks kategori/nama lain cocok.
+- Jika brand tidak tersedia, cocokkan operator pada nama, kategori, dan deskripsi; label campuran/ambigu ditolak agar katalog tidak mencampur operator.
+- Pertahankan pemetaan prefix, termasuk 0852/0853 Telkomsel dan 0851 By.U.
+- Tidak mengubah SKU, harga, saldo, API, provider, maupun alur pembelian.
+
 ## 0.6.156 (279) — 2027-01-01
 - Perbarui skema cache katalog lokal agar APK tidak memakai cache lama yang belum memuat penanda `is_promo`.
 - Pisahkan produk NORMAL dan PROMO berdasarkan flag resmi katalog; dukung nilai boolean, angka, dan teks agar SKU promo tidak salah tampil sebagai normal.
