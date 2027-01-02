@@ -1789,26 +1789,17 @@ label{
 }
 
 
-/* Otomax: separate views and focused transaction dialog */
-.otomax-modal-backdrop{position:fixed;inset:0;z-index:1200;background:rgba(12,28,39,.58);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:18px}
-.otomax-modal{width:min(680px,100%);max-height:min(88dvh,900px);overflow:auto;background:#fff;border:1px solid #dce8e8;border-radius:18px;padding:22px;box-shadow:0 24px 80px rgba(9,30,45,.28);display:flex;flex-direction:column;gap:14px}
-.otomax-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
-.otomax-modal-head h3{margin:0 0 5px}
-.otomax-modal-head p{margin:0}
-.otomax-modal .alert{margin:0}
-.otomax-modal .form-grid{margin:0}
-.otomax-modal .check-row{margin:0;padding:12px;border:1px solid #dce8e8;border-radius:10px;background:#f7fbfb}
-@media(max-width:640px){.otomax-modal-backdrop{padding:10px;align-items:flex-end}.otomax-modal{max-height:92dvh;padding:17px;border-radius:18px 18px 12px 12px}.otomax-modal .form-grid{grid-template-columns:1fr}}
 
+/* OtomaX styles — consolidated and scoped; no global selectors. */
 
-/* Otomax workspace: clear hierarchy, consistent spacing, and mobile-safe tables. */
-.otomax-workspace{gap:18px}
+/* Workspace and section surfaces */
+.otomax-workspace{display:flex;flex-direction:column;gap:18px;min-width:0}
 .otomax-workspace>.panel{min-width:0;padding:clamp(16px,2.2vw,24px);border:1px solid #dce7ed;border-radius:16px;background:#fff;box-shadow:0 5px 18px rgba(24,55,78,.045)}
-.otomax-workspace>.panel>.panel-head{align-items:flex-start;gap:16px;margin-bottom:20px;padding-bottom:15px;border-bottom:1px solid #eaf0f4}
+.otomax-workspace>.panel>.panel-head{display:flex;align-items:flex-start;gap:16px;margin-bottom:20px;padding-bottom:15px;border-bottom:1px solid #eaf0f4}
 .otomax-workspace>.panel>.panel-head h3{margin:0 0 6px;color:#18394b;font-size:17px;font-weight:750;letter-spacing:-.2px}
 .otomax-workspace>.panel>.panel-head p{max-width:760px;margin:0;line-height:1.55}
-.otomax-workspace .form-grid{gap:16px;margin:16px 0}
-.otomax-workspace .form-grid label{display:flex;flex-direction:column;gap:7px;color:#385166;font-size:12px;font-weight:650}
+.otomax-workspace .form-grid{gap:16px;margin:16px 0;align-items:start}
+.otomax-workspace .form-grid label{display:flex;flex-direction:column;gap:7px;min-width:0;color:#385166;font-size:12px;font-weight:650}
 .otomax-workspace .form-grid input,.otomax-workspace .form-grid select{min-height:43px}
 .otomax-workspace .check-row{display:flex;align-items:flex-start;gap:9px;margin:14px 0;padding:12px 14px;border:1px solid #dce9eb;border-radius:11px;background:#f7fbfb;color:#365366;font-size:12px;line-height:1.5}
 .otomax-workspace .check-row input{flex:0 0 auto;margin-top:2px}
@@ -1827,8 +1818,76 @@ label{
 .otomax-workspace h4{margin:20px 0 9px;color:#24485c;font-size:13px;font-weight:750}
 .otomax-workspace .muted.tiny{line-height:1.55}
 .otomax-workspace .pill{flex:0 0 auto}
-.otomax-workspace .otomax-modal{gap:16px}
 .otomax-workspace button:focus-visible,.otomax-workspace input:focus-visible,.otomax-workspace select:focus-visible,.otomax-workspace textarea:focus-visible{outline:3px solid rgba(23,162,184,.24);outline-offset:2px}
+
+/* Transaction test dialog */
+.otomax-modal-backdrop{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(12,28,39,.58);backdrop-filter:blur(3px)}
+.otomax-modal{display:flex;flex-direction:column;gap:16px;width:min(680px,100%);max-height:min(88dvh,900px);overflow:auto;padding:22px;border:1px solid #dce8e8;border-radius:18px;background:#fff;box-shadow:0 24px 80px rgba(9,30,45,.28)}
+.otomax-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.otomax-modal-head h3{margin:0 0 5px}
+.otomax-modal-head p{margin:0}
+.otomax-modal .alert,.otomax-modal .form-grid{margin:0}
+.otomax-modal .check-row{margin:0}
+
+/* Product mapping and pricelist */
+.otomax-product-picker{margin:16px 0;padding:16px;border:1px solid #dce9ed;border-radius:14px;background:linear-gradient(145deg,#f8fcfc,#fff)}
+.otomax-picker-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.otomax-picker-heading>div{min-width:0}
+.otomax-picker-heading b{color:#21475a;font-size:14px}
+.otomax-picker-heading p{max-width:620px;margin:5px 0 0}
+.otomax-workspace details>summary{cursor:pointer;color:#1b6674;font-weight:700}
+.otomax-workspace details[open]>summary{margin-bottom:12px}
+.otomax-workspace .otomax-product-picker .form-grid{margin:10px 0 0}
+
+/* Connection status summary */
+.otomax-connection-head{align-items:flex-start!important}
+.otomax-connection-head>div{min-width:0}
+.otomax-connection-head p{max-width:680px}
+.otomax-status-panel{display:grid;gap:12px;min-width:0;margin:0 0 18px;padding:14px;border:1px solid #e0e9ee;border-radius:13px;background:#f7fafb}
+.otomax-status-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.otomax-status-summary-item{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:12px 14px;border:1px solid #e0e9ee;border-radius:10px;background:#fff}
+.otomax-status-summary-item span{color:#607583;font-size:12px;font-weight:600}
+.otomax-status-summary-item strong{flex:0 0 auto;font-size:12px}
+.otomax-status-summary-item .is-ready,.otomax-status-check .is-ready{color:#16804f}
+.otomax-status-summary-item .is-missing,.otomax-status-check .is-missing{color:#a56a13}
+.otomax-status-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.otomax-status-check{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:10px 11px;border:1px solid #e1ebef;border-radius:9px;background:#fff;color:#476174;font-size:12px}
+.otomax-status-check span{min-width:0;overflow-wrap:anywhere;text-transform:capitalize}
+.otomax-status-check strong{flex:0 0 auto;font-size:11px}
+
+/* H2H response-pattern editor */
+.otomax-serpul-editor{min-width:0;max-width:100%}
+.otomax-serpul-guide{display:grid;gap:5px;margin:14px 0;padding:13px 15px;border:1px solid #d9e7e9;border-left:4px solid #1596a2;border-radius:9px;background:#f4fafb;color:#294b57;font-size:12px}
+.otomax-serpul-guide span{color:#60747c;line-height:1.55}
+.otomax-serpul-list{display:grid;gap:14px;margin:14px 0}
+.otomax-serpul-group{min-width:0;margin:0 0 16px;padding:13px;border:1px solid #dbe6e9;border-radius:11px;background:#f8fbfc}
+.otomax-serpul-group-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;padding:2px 2px 12px;border-bottom:1px solid #dce7e9}
+.otomax-serpul-group-head>div{display:grid;gap:4px;min-width:0}
+.otomax-serpul-group-head b{color:#244956;font-size:14px}
+.otomax-serpul-group-head small{color:#6a7c84;font-size:11px;font-weight:400;line-height:1.45}
+.otomax-serpul-group-head>span{flex:0 0 auto;padding:5px 9px;border-radius:20px;background:#e7f1f3;color:#37616b;font-size:11px;font-weight:700}
+.otomax-serpul-item{min-width:0;margin:0 0 11px;padding:15px;border:1px solid #dce7e9;border-radius:9px;background:#fff;box-shadow:0 2px 8px rgba(25,65,76,.045)}
+.otomax-serpul-item:last-of-type{margin-bottom:0}
+.otomax-serpul-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 13px;padding:0 0 11px;border-bottom:1px solid #e7edef;color:#284e5a;font-size:13px}
+.otomax-serpul-enabled{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;white-space:nowrap}
+.otomax-serpul-label{display:flex;flex-direction:column;gap:6px;min-width:0;margin:0 0 13px;color:#334e59;font-size:12px;font-weight:700}
+.otomax-serpul-label input,.otomax-serpul-label select,.otomax-serpul-label textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%}
+.otomax-serpul-label input,.otomax-serpul-label select{min-height:42px;padding:9px 11px;border:1px solid #d5e0e4;border-radius:7px;background:#fff;color:#243f4c;font-size:13px}
+.otomax-serpul-label textarea{min-height:126px;padding:11px;border:1px solid #d5e0e4;border-radius:7px;background:#f7fafb;color:#243f4c;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical;overflow-wrap:anywhere}
+.otomax-serpul-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.otomax-serpul-white textarea{background:#fff;color:#233f4c;border-color:#cfdde1}
+.otomax-serpul-black textarea{background:#24343c;color:#f2f7f8;border-color:#24343c}
+.otomax-serpul-advanced{margin:10px 0 12px;padding:10px 12px;border:1px solid #e1e9ec;border-radius:7px;background:#f8fbfc}
+.otomax-serpul-advanced summary{cursor:pointer;color:#28717b;font-size:12px;font-weight:700}
+.otomax-serpul-advanced[open] summary{margin-bottom:10px}
+.otomax-serpul-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-top:4px}
+.otomax-serpul-empty{padding:14px;border:1px dashed #cbdadd;border-radius:8px;background:#fff;color:#75858b;font-size:12px}
+
+/* Responsive behavior */
+@media(max-width:900px){
+ .otomax-workspace{gap:14px}
+ .otomax-workspace>.panel{padding:18px}
+}
 @media(max-width:640px){
  .otomax-workspace{gap:12px}
  .otomax-workspace>.panel{padding:15px;border-radius:13px}
@@ -1838,100 +1897,23 @@ label{
  .otomax-workspace .actions button{flex:1 1 auto}
  .otomax-workspace .table-wrap{margin:12px 0;border-radius:10px}
  .otomax-workspace th,.otomax-workspace td{padding:10px}
- .otomax-workspace .alert{padding:12px}
-}
-@media(prefers-reduced-motion:reduce){.otomax-workspace *{scroll-behavior:auto;transition:none}}
-
-/* OtomaX v1.3.2: compact mobile-first product picker and advanced settings. */
-.otomax-product-picker{margin:16px 0;padding:16px;border:1px solid #dce9ed;border-radius:14px;background:linear-gradient(145deg,#f8fcfc,#fff)}
-.otomax-picker-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
-.otomax-picker-heading b{color:#21475a;font-size:14px}
-.otomax-picker-heading p{margin:5px 0 0;max-width:620px}
-.otomax-workspace details>summary{cursor:pointer;color:#1b6674;font-weight:700}
-.otomax-workspace details[open]>summary{margin-bottom:12px}
-.otomax-workspace .otomax-product-picker .form-grid{margin:10px 0 0}
-@media(max-width:640px){
+ .otomax-modal-backdrop{align-items:flex-end;padding:10px}
+ .otomax-modal{max-height:92dvh;padding:17px;border-radius:18px 18px 12px 12px}
+ .otomax-modal .form-grid{grid-template-columns:1fr}
  .otomax-picker-heading{flex-direction:column}
  .otomax-product-picker{padding:12px}
  .otomax-workspace .table-wrap table{min-width:720px}
+ .otomax-status-summary,.otomax-status-checks{grid-template-columns:1fr}
+ .otomax-status-summary-item{padding:11px 12px}
+ .otomax-status-check{padding:9px 10px}
+ .otomax-serpul-group{padding:9px}
+ .otomax-serpul-group-head{align-items:flex-start}
+ .otomax-serpul-item{padding:12px}
+ .otomax-serpul-columns{grid-template-columns:1fr;gap:0}
+ .otomax-serpul-columns textarea{min-height:118px}
+ .otomax-serpul-guide{padding:11px}
+ .otomax-serpul-footer{grid-template-columns:1fr}
 }
-
-/* Serpul-style response-pattern editor, adapted for OtomaX. */
-.otomax-pattern-guide{margin:14px 0;padding:14px 16px;border:1px solid #d7e9e9;border-radius:12px;background:#f5fbfa;color:#345568;font-size:13px;line-height:1.55}
-.otomax-pattern-guide ol{margin:8px 0 6px;padding-left:20px}
-.otomax-pattern-guide li{margin:4px 0}
-.otomax-pattern-list{display:grid;gap:14px;margin:16px 0}
-.otomax-pattern-card{min-width:0;padding:16px;border:1px solid #dce7ed;border-radius:14px;background:#fff;box-shadow:0 3px 12px rgba(24,55,78,.04)}
-.otomax-pattern-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
-.otomax-pattern-card-head>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.otomax-pattern-card-head strong{color:#24485c;font-size:14px}
-.otomax-pattern-status{display:inline-flex;padding:5px 9px;border-radius:20px;background:#e8f2f5;color:#385b6b;font-size:10px;font-weight:800;letter-spacing:.04em}
-.otomax-pattern-status.status-success{background:#e7f7ef;color:#16734a}
-.otomax-pattern-status.status-failed,.otomax-pattern-status.status-customer_error{background:#fff0ed;color:#b33d31}
-.otomax-pattern-status.status-pending{background:#fff7e7;color:#94640d}
-.otomax-pattern-toggle{display:flex;align-items:center;gap:7px;color:#456274;font-size:12px;font-weight:650;white-space:nowrap}
-.otomax-pattern-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
-.otomax-pattern-fields label,.otomax-pattern-code-label{display:flex;flex-direction:column;gap:7px;color:#385166;font-size:12px;font-weight:700}
-.otomax-pattern-fields label:first-child:nth-last-child(3){grid-column:1/-1}
-.otomax-pattern-fields input,.otomax-pattern-fields select{width:100%;min-width:0;min-height:42px}
-.otomax-pattern-code-label{margin:13px 0}
-.otomax-pattern-code-label textarea{width:100%;min-width:0;padding:11px;border:1px solid #d9e4e9;border-radius:10px;background:#f7fafb;color:#21445a;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
-.otomax-pattern-advanced{margin:12px 0;padding:11px 12px;border:1px solid #e4ecef;border-radius:10px;background:#fafcfd}
-.otomax-pattern-advanced summary{cursor:pointer;color:#276b77;font-size:12px;font-weight:700}
-@media(max-width:640px){
- .otomax-pattern-card{padding:12px}
- .otomax-pattern-card-head{align-items:flex-start}
- .otomax-pattern-fields{grid-template-columns:1fr;gap:10px}
- .otomax-pattern-fields label:first-child:nth-last-child(3){grid-column:auto}
- .otomax-pattern-code-label textarea{font-size:11px}
+@media(prefers-reduced-motion:reduce){
+ .otomax-workspace *{scroll-behavior:auto;transition:none}
 }
-
-/* Editor pola respons: susunan formulir H2H Serpul, responsif untuk ponsel. */
-.otomax-serpul-editor{min-width:0;max-width:100%}
-.otomax-serpul-list{display:grid;gap:14px;margin:14px 0}
-.otomax-serpul-item{min-width:0;padding:15px;border:1px solid #dce7e9;border-radius:8px;background:#fff}
-.otomax-serpul-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 11px;margin:0 0 13px;border-bottom:1px solid #e7edef;color:#284e5a;font-size:13px}
-.otomax-serpul-enabled{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600}
-.otomax-serpul-label{display:flex;flex-direction:column;gap:6px;margin:0 0 13px;color:#334e59;font-size:12px;font-weight:700}
-.otomax-serpul-label input,.otomax-serpul-label select{box-sizing:border-box;width:100%;min-width:0;min-height:42px;padding:9px 11px;border:1px solid #d5e0e4;border-radius:6px;background:#fff;color:#243f4c;font-size:13px}
-.otomax-serpul-label textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:11px;border:1px solid #d5e0e4;border-radius:6px;background:#fff;color:#243f4c;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical;overflow-wrap:anywhere}
-.otomax-serpul-advanced{margin:10px 0 12px;padding:10px 12px;border:1px solid #e1e9ec;border-radius:7px;background:#f8fbfc}
-.otomax-serpul-advanced summary{cursor:pointer;color:#28717b;font-size:12px;font-weight:700}
-.otomax-serpul-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-top:12px}
-@media(max-width:640px){.otomax-serpul-item{padding:12px}.otomax-serpul-footer{grid-template-columns:1fr}.otomax-serpul-label textarea{font-size:11px}}
-
-/* OtomaX mobile status summary: prevent technical keys from forcing a wide table. */
-.otomax-connection-head{align-items:flex-start!important}
-.otomax-connection-head>div{min-width:0}
-.otomax-connection-head p{max-width:680px}
-.otomax-status-panel{display:grid;gap:12px;min-width:0;margin:0 0 18px;padding:14px;border:1px solid #e0e9ee;border-radius:13px;background:#f7fafb}
-.otomax-status-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.otomax-status-summary-item{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:12px 14px;border:1px solid #e0e9ee;border-radius:10px;background:#fff}
-.otomax-status-summary-item span{color:#607583;font-size:12px;font-weight:600}
-.otomax-status-summary-item strong{flex:0 0 auto;font-size:12px}
-.otomax-status-summary-item .is-ready{color:#16804f}
-.otomax-status-summary-item .is-missing{color:#a56a13}
-.otomax-status-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.otomax-status-check{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:10px 11px;border:1px solid #e1ebef;border-radius:9px;background:#fff;color:#476174;font-size:12px}
-.otomax-status-check span{min-width:0;overflow-wrap:anywhere;text-transform:capitalize}
-.otomax-status-check strong{flex:0 0 auto;font-size:11px}
-.otomax-status-check .is-ready{color:#16804f}
-.otomax-status-check .is-missing{color:#a56a13}
-@media(max-width:640px){.otomax-status-summary,.otomax-status-checks{grid-template-columns:1fr}.otomax-status-summary-item{padding:11px 12px}.otomax-status-check{padding:9px 10px}}
-
-/* Serpul-style response pattern editor: status groups and distinct white/black columns. */
-.otomax-serpul-guide{display:grid;gap:5px;padding:13px 15px;margin:14px 0;border:1px solid #d9e7e9;border-left:4px solid #1596a2;border-radius:9px;background:#f4fafb;color:#294b57;font-size:12px}
-.otomax-serpul-guide span{color:#60747c;line-height:1.55}
-.otomax-serpul-group{min-width:0;padding:13px;margin:0 0 16px;border:1px solid #dbe6e9;border-radius:11px;background:#f8fbfc}
-.otomax-serpul-group-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 2px 12px;margin-bottom:12px;border-bottom:1px solid #dce7e9}
-.otomax-serpul-group-head>div{display:grid;gap:4px;min-width:0}
-.otomax-serpul-group-head b{font-size:14px;color:#244956}
-.otomax-serpul-group-head small{font-size:11px;font-weight:400;line-height:1.45;color:#6a7c84}
-.otomax-serpul-group-head>span{flex:0 0 auto;padding:5px 9px;border-radius:20px;background:#e7f1f3;color:#37616b;font-size:11px;font-weight:700}
-.otomax-serpul-item{box-shadow:0 2px 8px rgba(25,65,76,.045);margin:0 0 11px}
-.otomax-serpul-item:last-of-type{margin-bottom:0}
-.otomax-serpul-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
-.otomax-serpul-white textarea{background:#fff!important;color:#233f4c!important;border-color:#cfdde1!important}
-.otomax-serpul-black textarea{background:#24343c!important;color:#f2f7f8!important;border-color:#24343c!important}
-.otomax-serpul-empty{padding:14px;border:1px dashed #cbdadd;border-radius:8px;background:#fff;color:#75858b;font-size:12px}
-@media(max-width:640px){.otomax-serpul-group{padding:9px}.otomax-serpul-group-head{align-items:flex-start}.otomax-serpul-columns{grid-template-columns:1fr;gap:0}.otomax-serpul-columns textarea{min-height:118px}.otomax-serpul-guide{padding:11px}}
