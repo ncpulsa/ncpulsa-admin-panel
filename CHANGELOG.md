@@ -1,3 +1,11 @@
+## v1.3.10 — Isolasi Toggle Koneksi OtomaX
+
+- Memisahkan state visual tombol Aktifkan koneksi OtomaX ke komponen kecil agar perubahan switch tidak memicu render ulang seluruh workspace OtomaX.
+- Nilai switch tetap disimpan sebagai draft lokal dan baru dikirim saat tombol Simpan Pengaturan Otomax ditekan.
+- Pengaturan provider, kredensial, endpoint, database, produk, dan alur transaksi tidak diubah.
+- Pengujian: menunggu hasil CI build, validasi, audit, dan pemeriksaan regresi.
+- Tanggal: 2027-01-02.
+
 ## [1.3.9] — Proteksi Layar Kosong Admin Panel & Isolasi Navigasi OtomaX
 - **Tanggal:** 2027-01-02 (Asia/Jakarta)
 - **Perbaikan:** Menambahkan Error Boundary pada root aplikasi agar error render yang lolos dari panel lokal ditampilkan sebagai pesan diagnostik dan tombol muat ulang, bukan layar putih seluruh aplikasi.
