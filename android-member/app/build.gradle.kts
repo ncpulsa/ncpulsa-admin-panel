@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.156: refresh legacy catalog cache and separate promo SKU metadata.
-        versionCode = 279
-        versionName = "0.6.156"
+        // 0.6.157: strictly filter mobile data/SMS/phone products by detected operator.
+        versionCode = 280
+        versionName = "0.6.157"
     }
 
     signingConfigs {
