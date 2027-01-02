@@ -293,7 +293,16 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
     val rawCategoryKey = args.category.trim().lowercase().replace(Regex("\\s+"), " ")
     // Older category records can expose the short label "PLN" instead of
     // "Token PLN"; keep the dedicated meter inquiry flow for both labels.
-    val categoryKey = if (rawCategoryKey in setOf("pln", "token listrik")) "token pln" else rawCategoryKey
+    // Normalize common Admin Panel labels and legacy spellings before deciding
+    // whether this is a cellular catalog. Some deployments call the same menus
+    // "Data" or "Paket Telpon" (without the second "e").
+    val categoryKey = when (normalizeCatalogKey(rawCategoryKey)) {
+        "pln", "tokenlistrik" -> "token pln"
+        "data", "paketdata", "internet" -> "paket data"
+        "pakettelepon", "pakettelpon", "paketsmstelepon", "paketsmstelpon",
+        "paketsmsdantelpon", "paketstelpon", "smstelp" -> "paket telepon"
+        else -> rawCategoryKey
+    }
     // Operator detection is only for cellular products. E-wallet still uses a phone number,
     // but its provider is chosen from the product catalog, never inferred from the prefix.
     val mobileCategory = categoryKey == "pulsa" || categoryKey == "paket data" || categoryKey == "paket telepon" || categoryKey == "paket sms & telepon"
@@ -375,7 +384,7 @@ internal fun CategoryProductScreen(incomingArgs: CategoryScreenArgs) {
                             "pulsa" -> !postpaid && catalogCategoryIsAny(p, "Pulsa")
                             "paket data" -> !postpaid && catalogCategoryIsAny(p, "Data", "Paket Data", "Internet")
                             "paket telepon", "paket sms & telepon" -> !postpaid &&
-                                catalogCategoryIsAny(p, "Paket SMS & Telpon", "Paket SMS & Telepon", "Paket Telepon", "SMS & Telepon")
+                                catalogCategoryIsAny(p, "Paket SMS & Telpon", "Paket SMS & Telepon", "Paket Telepon", "Paket Telpon", "SMS & Telepon")
                             "voucher" -> !postpaid && isVoucherCatalogProduct(p) && (args.brandFilter.isBlank() || voucherProviderName(p).equals(args.brandFilter, true))
                             "aktivasi voucher" -> !postpaid && catalogCategoryIsAny(p, "Aktivasi Voucher")
                             "aktivasi perdana" -> !postpaid && catalogCategoryIsAny(p, "Aktivasi Perdana")

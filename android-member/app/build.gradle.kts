@@ -13,9 +13,9 @@ android {
         applicationId = "id.ncpulsa.member"
         minSdk = 23
         targetSdk = 36
-        // 0.6.157: strictly filter mobile data/SMS/phone products by detected operator.
-        versionCode = 280
-        versionName = "0.6.157"
+        // 0.6.158: normalize Data and Paket Telpon aliases before operator filtering.
+        versionCode = 281
+        versionName = "0.6.158"
     }
 
     signingConfigs {

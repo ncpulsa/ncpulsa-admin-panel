@@ -1,3 +1,9 @@
+## 0.6.158 (281) — 2027-01-02
+- Normalisasi alias kategori seluler agar label Data, Paket Data, Paket Telepon, Paket Telpon, dan variasi SMS/Telepon selalu masuk ke filter operator berdasarkan prefix nomor tujuan.
+- Tambahkan alias kategori produk Paket Telpon pada pencocokan katalog, tanpa mengubah SKU atau metadata provider.
+- Pertahankan filter ketat brand/operator untuk mencegah produk Tri, XL, Telkomsel, dan operator lain tercampur.
+- Tidak mengubah harga, saldo, API, database, provider, maupun alur pembelian.
+
 ## 0.6.157 (280) — 2027-01-02
 - Perketat penyaringan katalog Pulsa, Paket Data, Paket Telepon, dan SMS berdasarkan operator yang terdeteksi dari nomor tujuan.
 - Kolom brand menjadi acuan utama; produk dari operator berbeda tidak ikut tampil hanya karena teks kategori/nama lain cocok.
