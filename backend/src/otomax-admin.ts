@@ -182,6 +182,25 @@ router.get('/logs', async c => {
   return c.json({ items: rows.results || [], limit });
 });
 
+router.get('/products/available', async c => {
+  const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || 100)));
+  const offset = Math.max(0, Number(c.req.query('offset') || 0));
+  const [rows, total] = await Promise.all([
+    c.env.DB.prepare(`SELECT p.id,p.name,p.provider_sku,p.product_type,p.status,cat.id category_id,cat.name category_name,cat.sort_order
+      FROM products p JOIN categories cat ON cat.id=p.category_id
+      WHERE p.status='inactive' AND p.product_type='prepaid' AND p.provider_sku IS NULL
+        AND cat.status='active'
+        AND NOT EXISTS (SELECT 1 FROM otomax_product_mappings m WHERE m.product_id=p.id)
+      ORDER BY cat.sort_order ASC,cat.name COLLATE NOCASE ASC,p.name COLLATE NOCASE ASC
+      LIMIT ? OFFSET ?`).bind(limit, offset).all<any>(),
+    c.env.DB.prepare(`SELECT COUNT(*) total FROM products p JOIN categories cat ON cat.id=p.category_id
+      WHERE p.status='inactive' AND p.product_type='prepaid' AND p.provider_sku IS NULL
+        AND cat.status='active'
+        AND NOT EXISTS (SELECT 1 FROM otomax_product_mappings m WHERE m.product_id=p.id)`).first<any>()
+  ]);
+  return c.json({ items: rows.results || [], total: Number(total?.total || 0), limit, offset });
+});
+
 router.get('/products', async c => {
   const rows = await c.env.DB.prepare(`SELECT m.id,m.product_id,m.provider_sku,m.cost_price,m.selling_price,m.status,m.created_at,m.updated_at,
     p.name,p.brand,p.category_id,p.product_type,p.status product_status,cat.name category_name
