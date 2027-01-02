@@ -1841,3 +1841,61 @@ label{
  .otomax-workspace .alert{padding:12px}
 }
 @media(prefers-reduced-motion:reduce){.otomax-workspace *{scroll-behavior:auto;transition:none}}
+
+/* OtomaX v1.3.2: compact mobile-first product picker and advanced settings. */
+.otomax-product-picker{margin:16px 0;padding:16px;border:1px solid #dce9ed;border-radius:14px;background:linear-gradient(145deg,#f8fcfc,#fff)}
+.otomax-picker-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.otomax-picker-heading b{color:#21475a;font-size:14px}
+.otomax-picker-heading p{margin:5px 0 0;max-width:620px}
+.otomax-workspace details>summary{cursor:pointer;color:#1b6674;font-weight:700}
+.otomax-workspace details[open]>summary{margin-bottom:12px}
+.otomax-workspace .otomax-product-picker .form-grid{margin:10px 0 0}
+@media(max-width:640px){
+ .otomax-picker-heading{flex-direction:column}
+ .otomax-product-picker{padding:12px}
+ .otomax-workspace .table-wrap table{min-width:720px}
+}
+
+/* Serpul-style response-pattern editor, adapted for OtomaX. */
+.otomax-pattern-guide{margin:14px 0;padding:14px 16px;border:1px solid #d7e9e9;border-radius:12px;background:#f5fbfa;color:#345568;font-size:13px;line-height:1.55}
+.otomax-pattern-guide ol{margin:8px 0 6px;padding-left:20px}
+.otomax-pattern-guide li{margin:4px 0}
+.otomax-pattern-list{display:grid;gap:14px;margin:16px 0}
+.otomax-pattern-card{min-width:0;padding:16px;border:1px solid #dce7ed;border-radius:14px;background:#fff;box-shadow:0 3px 12px rgba(24,55,78,.04)}
+.otomax-pattern-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.otomax-pattern-card-head>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.otomax-pattern-card-head strong{color:#24485c;font-size:14px}
+.otomax-pattern-status{display:inline-flex;padding:5px 9px;border-radius:20px;background:#e8f2f5;color:#385b6b;font-size:10px;font-weight:800;letter-spacing:.04em}
+.otomax-pattern-status.status-success{background:#e7f7ef;color:#16734a}
+.otomax-pattern-status.status-failed,.otomax-pattern-status.status-customer_error{background:#fff0ed;color:#b33d31}
+.otomax-pattern-status.status-pending{background:#fff7e7;color:#94640d}
+.otomax-pattern-toggle{display:flex;align-items:center;gap:7px;color:#456274;font-size:12px;font-weight:650;white-space:nowrap}
+.otomax-pattern-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.otomax-pattern-fields label,.otomax-pattern-code-label{display:flex;flex-direction:column;gap:7px;color:#385166;font-size:12px;font-weight:700}
+.otomax-pattern-fields label:first-child:nth-last-child(3){grid-column:1/-1}
+.otomax-pattern-fields input,.otomax-pattern-fields select{width:100%;min-width:0;min-height:42px}
+.otomax-pattern-code-label{margin:13px 0}
+.otomax-pattern-code-label textarea{width:100%;min-width:0;padding:11px;border:1px solid #d9e4e9;border-radius:10px;background:#f7fafb;color:#21445a;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+.otomax-pattern-advanced{margin:12px 0;padding:11px 12px;border:1px solid #e4ecef;border-radius:10px;background:#fafcfd}
+.otomax-pattern-advanced summary{cursor:pointer;color:#276b77;font-size:12px;font-weight:700}
+@media(max-width:640px){
+ .otomax-pattern-card{padding:12px}
+ .otomax-pattern-card-head{align-items:flex-start}
+ .otomax-pattern-fields{grid-template-columns:1fr;gap:10px}
+ .otomax-pattern-fields label:first-child:nth-last-child(3){grid-column:auto}
+ .otomax-pattern-code-label textarea{font-size:11px}
+}
+
+/* Editor pola respons: susunan formulir H2H Serpul, responsif untuk ponsel. */
+.otomax-serpul-editor{min-width:0;max-width:100%}
+.otomax-serpul-list{display:grid;gap:14px;margin:14px 0}
+.otomax-serpul-item{min-width:0;padding:15px;border:1px solid #dce7e9;border-radius:8px;background:#fff}
+.otomax-serpul-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 11px;margin:0 0 13px;border-bottom:1px solid #e7edef;color:#284e5a;font-size:13px}
+.otomax-serpul-enabled{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600}
+.otomax-serpul-label{display:flex;flex-direction:column;gap:6px;margin:0 0 13px;color:#334e59;font-size:12px;font-weight:700}
+.otomax-serpul-label input,.otomax-serpul-label select{box-sizing:border-box;width:100%;min-width:0;min-height:42px;padding:9px 11px;border:1px solid #d5e0e4;border-radius:6px;background:#fff;color:#243f4c;font-size:13px}
+.otomax-serpul-label textarea{box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:11px;border:1px solid #d5e0e4;border-radius:6px;background:#fff;color:#243f4c;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical;overflow-wrap:anywhere}
+.otomax-serpul-advanced{margin:10px 0 12px;padding:10px 12px;border:1px solid #e1e9ec;border-radius:7px;background:#f8fbfc}
+.otomax-serpul-advanced summary{cursor:pointer;color:#28717b;font-size:12px;font-weight:700}
+.otomax-serpul-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-top:12px}
+@media(max-width:640px){.otomax-serpul-item{padding:12px}.otomax-serpul-footer{grid-template-columns:1fr}.otomax-serpul-label textarea{font-size:11px}}

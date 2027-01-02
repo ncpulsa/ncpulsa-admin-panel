@@ -58,7 +58,9 @@ function validatePatterns(value: unknown) {
       throw new Error('Pola respons memiliki ID, label, regex, status, atau prioritas yang tidak valid.');
     try { new RegExp(pattern, 'i'); } catch { throw new Error('Regex tidak valid pada pola: ' + label); }
     const replyTemplate = String(item?.replyTemplate || '').slice(0, 240);
-    return { id, label, pattern, status, enabled: item?.enabled !== false, priority, replyTemplate };
+    const keyword = String(item?.keyword || '').trim().slice(0, 80);
+    const example = String(item?.example || '').slice(0, 1000);
+    return { id, label, keyword, pattern, example, status, enabled: item?.enabled !== false, priority, replyTemplate };
   });
 }
 router.get('/settings', async c => {
@@ -188,13 +190,13 @@ router.get('/products/available', async c => {
   const [rows, total] = await Promise.all([
     c.env.DB.prepare(`SELECT p.id,p.name,p.provider_sku,p.product_type,p.status,cat.id category_id,cat.name category_name,cat.sort_order
       FROM products p JOIN categories cat ON cat.id=p.category_id
-      WHERE p.status='inactive' AND p.product_type='prepaid' AND (p.provider_sku IS NULL OR TRIM(p.provider_sku)='')
+      WHERE p.status IN ('active','inactive') AND p.product_type='prepaid' AND (p.provider_sku IS NULL OR TRIM(p.provider_sku)='')
         AND cat.status='active'
         AND NOT EXISTS (SELECT 1 FROM otomax_product_mappings m WHERE m.product_id=p.id)
       ORDER BY cat.sort_order ASC,cat.name COLLATE NOCASE ASC,p.name COLLATE NOCASE ASC
       LIMIT ? OFFSET ?`).bind(limit, offset).all<any>(),
     c.env.DB.prepare(`SELECT COUNT(*) total FROM products p JOIN categories cat ON cat.id=p.category_id
-      WHERE p.status='inactive' AND p.product_type='prepaid' AND (p.provider_sku IS NULL OR TRIM(p.provider_sku)='')
+      WHERE p.status IN ('active','inactive') AND p.product_type='prepaid' AND (p.provider_sku IS NULL OR TRIM(p.provider_sku)='')
         AND cat.status='active'
         AND NOT EXISTS (SELECT 1 FROM otomax_product_mappings m WHERE m.product_id=p.id)`).first<any>()
   ]);
