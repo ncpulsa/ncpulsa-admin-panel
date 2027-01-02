@@ -1,3 +1,14 @@
+## [1.3.9] — Proteksi Layar Kosong Admin Panel & Isolasi Navigasi OtomaX
+- **Tanggal:** 2027-01-02 (Asia/Jakarta)
+- **Perbaikan:** Menambahkan Error Boundary pada root aplikasi agar error render yang lolos dari panel lokal ditampilkan sebagai pesan diagnostik dan tombol muat ulang, bukan layar putih seluruh aplikasi.
+- **Perbaikan:** Navigasi Setting OtomaX dan Cek Saldo OtomaX dikecualikan dari pemuatan data Dashboard yang tidak relevan.
+- **Fitur lama dipertahankan:** Seluruh halaman Admin, autentikasi, menu, API, fitur Digiflazz, deposit, produk, transaksi, live chat, pengaturan provider, serta seluruh halaman dan fungsi OtomaX tetap dipertahankan.
+- **Pengujian:** Menunggu build/typecheck, version guard, security audit, dan pemeriksaan regresi CI. Uji switch pada perangkat pengguna belum dilakukan.
+- **Commit / PR:** Branch `fix/otomax-root-blank-screen-v1.3.9`; PR setelah CI.
+- **Sinkronisasi:** Dikembangkan di `ncpulsa`; sinkronisasi ke `Ro0TN3T/main` setelah CI dan merge.
+- **Deploy:** Belum. Tidak mengubah Worker, D1, secrets, relay, kredensial provider, maupun transaksi.
+- **Risiko/rollback:** Perubahan frontend; rollback dengan mengembalikan `main.tsx`, `App.tsx`, `package.json`, dan changelog.
+
 ## [1.3.8] — Stabilitas Toggle & Pemuatan Koneksi OtomaX
 - **Tanggal:** 2027-01-02 (Asia/Jakarta)
 - **Diperbaiki:** Pemuatan pengaturan koneksi dipisahkan dari endpoint pendukung; kegagalan katalog, pemetaan, status, atau log tidak lagi menggagalkan seluruh halaman koneksi.
