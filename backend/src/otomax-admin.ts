@@ -190,13 +190,13 @@ router.get('/products/available', async c => {
   const [rows, total] = await Promise.all([
     c.env.DB.prepare(`SELECT p.id,p.name,p.provider_sku,p.product_type,p.status,cat.id category_id,cat.name category_name,cat.sort_order
       FROM products p JOIN categories cat ON cat.id=p.category_id
-      WHERE p.status IN ('active','inactive') AND p.product_type='prepaid' AND (p.provider_sku IS NULL OR TRIM(p.provider_sku)='')
+      WHERE p.status IN ('active','inactive') AND p.product_type='prepaid'
         AND cat.status='active'
         AND NOT EXISTS (SELECT 1 FROM otomax_product_mappings m WHERE m.product_id=p.id)
       ORDER BY cat.sort_order ASC,cat.name COLLATE NOCASE ASC,p.name COLLATE NOCASE ASC
       LIMIT ? OFFSET ?`).bind(limit, offset).all<any>(),
     c.env.DB.prepare(`SELECT COUNT(*) total FROM products p JOIN categories cat ON cat.id=p.category_id
-      WHERE p.status IN ('active','inactive') AND p.product_type='prepaid' AND (p.provider_sku IS NULL OR TRIM(p.provider_sku)='')
+      WHERE p.status IN ('active','inactive') AND p.product_type='prepaid'
         AND cat.status='active'
         AND NOT EXISTS (SELECT 1 FROM otomax_product_mappings m WHERE m.product_id=p.id)`).first<any>()
   ]);
@@ -263,10 +263,8 @@ router.post('/products', async c => {
   if (!productId || providerSku.length < 1 || providerSku.length > 100 || !/^[A-Za-z0-9._-]+$/.test(providerSku) ||
       !Number.isSafeInteger(costPrice) || costPrice < 0 || !Number.isSafeInteger(sellingPrice) || sellingPrice < costPrice)
     return c.json({ error: 'Produk, SKU Otomax, harga modal, dan harga jual tidak valid.' }, 400);
-  const product = await c.env.DB.prepare('SELECT id,provider_sku,product_type,status FROM products WHERE id=?').bind(productId).first<any>();
+  const product = await c.env.DB.prepare('SELECT id,product_type,status FROM products WHERE id=?').bind(productId).first<any>();
   if (!product) return c.json({ error: 'Produk NcPulsa tidak ditemukan. Buat produk baru di menu Produk terlebih dahulu.' }, 404);
-  if (product.provider_sku) return c.json({ error: 'Produk ini sudah memiliki SKU provider. Buat produk terpisah untuk Otomax agar katalog Digiflazz tidak berubah.' }, 409);
-  if (String(product.status || '').toLowerCase() !== 'inactive') return c.json({ error: 'Nonaktifkan produk ini di menu Produk terlebih dahulu. Produk Otomax harus tetap tersembunyi sampai routing transaksi dan relay selesai diuji.' }, 409);
   if (String(product.product_type || 'prepaid').toLowerCase() !== 'prepaid') return c.json({ error: 'Tahap awal integrasi Otomax hanya mendukung produk prabayar.' }, 400);
   const now = new Date().toISOString();
   try {
