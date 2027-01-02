@@ -26,6 +26,8 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
   const [balance, setBalance] = useState<any>(null);
   const [statusRefId, setStatusRefId] = useState('');
   const [transactionStatusResult, setTransactionStatusResult] = useState<any>(null);
+  const [priceImportText, setPriceImportText] = useState('SKU,HargaModal');
+  const [priceImportResult, setPriceImportResult] = useState<any>(null);
   const [transactionForm, setTransactionForm] = useState({ product: '', dest: '', qty: '1', refID: '' });
   const [transactionResult, setTransactionResult] = useState<any>(null);
   const [busy, setBusy] = useState(false);
@@ -49,6 +51,25 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
       setMessage('Pengaturan Otomax berhasil disimpan. Kredensial disimpan terenkripsi dan tidak ditampilkan kembali.');
       await load();
     } catch (e:any) { setError(e.message || 'Gagal menyimpan pengaturan.'); }
+    finally { setBusy(false); }
+  }
+  function parsePriceImport(text: string) {
+    return text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).filter((line,index)=>!(index===0 && /sku/i.test(line.split(/[\t,;]/)[0])).map(line=>{
+      const parts=line.split(/[\t,;]/).map(x=>x.trim().replace(/^["']|["']$/g,''));
+      return {sku:parts[0]||'',costPrice:Number(String(parts[1]||'').replace(/[^0-9]/g,''))};
+    });
+  }
+  async function previewPriceImport() {
+    setBusy(true); setError(''); setPriceImportResult(null);
+    try { setPriceImportResult(await call('/api/provider/otomax/products/import-pricelist',{method:'POST',body:JSON.stringify({items:parsePriceImport(priceImportText),apply:false})})); }
+    catch(e:any) { setError(e.message||'Gagal memeriksa pricelist.'); setPriceImportResult(e.details||null); }
+    finally { setBusy(false); }
+  }
+  async function applyPriceImport() {
+    if (!priceImportResult?.preview || !priceImportResult.matched) return;
+    setBusy(true); setError('');
+    try { const result=await call('/api/provider/otomax/products/import-pricelist',{method:'POST',body:JSON.stringify({items:parsePriceImport(priceImportText),apply:true})}); setPriceImportResult(result); setMessage('Harga modal OtomaX berhasil diperbarui: '+result.updated+' produk.'); await load(); }
+    catch(e:any) { setError(e.message||'Gagal menerapkan pricelist.'); }
     finally { setBusy(false); }
   }
   async function saveProduct() {
@@ -154,6 +175,20 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
     </div>}
     {view === 'products' && <div className="panel">
       <div className="panel-head"><div><h3>Produk Otomax</h3><p className="muted tiny">Buat produk terpisah di menu Produk NcPulsa tanpa SKU Digiflazz dan biarkan statusnya Nonaktif. Produk tetap tersembunyi dari Member sampai routing dan relay lolos pengujian. Harga modal dan jual disimpan terpisah.</p></div><span className="pill">{mappings.length} produk</span></div>
+      <div className="panel" style={{marginTop:12}}>
+        <h4>Impor Pricelist OtomaX</h4>
+        <p className="muted tiny">Tempel data ekspor provider dengan format SKU,HargaModal, satu produk per baris. Contoh: PL20,12500. Fitur ini menggunakan data pricelist dari provider; endpoint harga otomatis Rakan belum terverifikasi.</p>
+        <label>Data pricelist CSV / TSV<textarea rows={6} value={priceImportText} onChange={e=>{setPriceImportText(e.target.value);setPriceImportResult(null);}} placeholder={'SKU,HargaModal\nPL20,12500\nPL25,15000'}/></label>
+        <div className="actions"><button className="secondary" type="button" disabled={busy||!priceImportText.trim()} onClick={()=>void previewPriceImport()}>Periksa Data Pricelist</button><button className="primary" type="button" disabled={busy||!priceImportResult?.preview||!priceImportResult?.matched} onClick={()=>void applyPriceImport()}>Terapkan Harga Modal</button></div>
+        {priceImportResult && <div className={priceImportResult.error?'alert error':'alert'}>
+          <b>{priceImportResult.error||(priceImportResult.applied?'Impor harga selesai':'Hasil pemeriksaan pricelist')}</b>
+          <p>Total: {priceImportResult.total??priceImportResult.updated??0} · Cocok: {priceImportResult.matched??priceImportResult.updated??0} · Tidak cocok: {priceImportResult.unmatched??priceImportResult.unmatchedRows?.length??0} · Margin berisiko: {priceImportResult.marginWarnings??0}</p>
+          {priceImportResult.note&&<p>{priceImportResult.note}</p>}
+          {priceImportResult.rows?.length>0&&<div className="table-wrap"><table><thead><tr><th>SKU</th><th>Harga lama</th><th>Harga baru</th><th>Harga jual</th><th>Hasil</th></tr></thead><tbody>{priceImportResult.rows.map((r:any)=><tr key={r.row}><td>{r.sku}</td><td>{r.previousCostPrice??'—'}</td><td>{r.costPrice}</td><td>{r.sellingPrice??'—'}</td><td>{!r.matched?'SKU tidak ditemukan':r.marginWarning?'Modal melebihi harga jual':'Siap'}</td></tr>)}</tbody></table></div>}
+          {priceImportResult.unmatchedRows?.length>0&&<p>SKU tidak ditemukan: {priceImportResult.unmatchedRows.map((r:any)=>r.sku).join(', ')}</p>}
+        </div>}
+        <p className="muted tiny">Impor hanya mengubah harga modal pada SKU yang sudah dipetakan. Harga jual, status aktif/nonaktif, dan produk Digiflazz tetap. Produk tidak otomatis diaktifkan.</p>
+      </div>
       <div className="form-grid">
         <label>Produk NcPulsa<select value={productForm.productId} onChange={e=>setProductForm({...productForm,productId:e.target.value})}><option value="">Pilih kategori lalu produk</option>{Object.entries(products.filter(p=>!p.provider_sku && p.product_type==='prepaid' && p.status==='inactive' && !mappings.some(m=>m.product_id===p.id)).reduce((groups,p)=>{const category=p.category_name||'Kategori belum diatur';(groups[category] ||= []).push(p);return groups;},{} as Record<string,ProductOption[]>)).sort(([a],[b])=>a.localeCompare(b)).map(([category,items])=><optgroup key={category} label={'Kategori: '+category}>{items.sort((a,b)=>a.name.localeCompare(b.name)).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>)}</select></label>
         <label>SKU / Kode Otomax<input value={productForm.providerSku} onChange={e=>setProductForm({...productForm,providerSku:e.target.value})} placeholder="Contoh: PL20"/></label>
