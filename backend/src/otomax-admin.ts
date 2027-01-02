@@ -201,6 +201,31 @@ router.get('/products/available', async c => {
   return c.json({ items: rows.results || [], total: Number(total?.total || 0), limit, offset });
 });
 
+router.post('/products/import-pricelist', async c => {
+  if (!(await canManage(c))) return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengimpor harga Otomax.' }, 403);
+  const body = await c.req.json<any>().catch(() => ({}));
+  const items = Array.isArray(body.items) ? body.items : [];
+  const apply = body.apply === true;
+  if (!items.length || items.length > 500) return c.json({ error: 'Data pricelist harus berisi 1–500 baris.' }, 400);
+  const normalized = items.map((item: any, index: number) => ({ row: index + 1, sku: String(item?.sku || '').trim(), costPrice: Number(item?.costPrice) }));
+  const seen = new Set<string>(), duplicateRows = new Set<number>();
+  for (const item of normalized) { const key=item.sku.toUpperCase(); if(key && seen.has(key)) duplicateRows.add(item.row); if(key) seen.add(key); }
+  const invalid = normalized.filter(item => !/^[A-Za-z0-9._-]{1,100}$/.test(item.sku) || !Number.isSafeInteger(item.costPrice) || item.costPrice < 0 || duplicateRows.has(item.row));
+  if (invalid.length) return c.json({ error: 'Ada SKU/harga tidak valid atau SKU duplikat dalam file.', invalidRows: invalid.map(x => x.row) }, 400);
+  const skuList = [...new Set(normalized.map(x => x.sku))], placeholders = skuList.map(() => '?').join(',');
+  const found = await c.env.DB.prepare(`SELECT id,provider_sku,cost_price,selling_price,status FROM otomax_product_mappings WHERE provider_sku IN (${placeholders})`).bind(...skuList).all<any>();
+  const bySku = new Map((found.results || []).map((row: any) => [String(row.provider_sku).toUpperCase(), row]));
+  const rows = normalized.map(item => { const mapping: any=bySku.get(item.sku.toUpperCase()); return { row:item.row,sku:item.sku,costPrice:item.costPrice,matched:!!mapping,previousCostPrice:mapping?Number(mapping.cost_price):null,sellingPrice:mapping?Number(mapping.selling_price):null,status:mapping?.status||null,marginWarning:mapping?item.costPrice>Number(mapping.selling_price):false,mappingId:mapping?.id||null }; });
+  const matched=rows.filter(x=>x.matched), unmatched=rows.filter(x=>!x.matched);
+  if (!apply) return c.json({ok:true,preview:true,total:rows.length,matched:matched.length,unmatched:unmatched.length,marginWarnings:matched.filter(x=>x.marginWarning).length,rows});
+  if (!matched.length) return c.json({error:'Tidak ada SKU yang cocok dengan pemetaan OtomaX. Tidak ada harga yang diubah.',rows},409);
+  const now=new Date().toISOString(), actor=c.get('admin');
+  const statements=matched.map(item=>c.env.DB.prepare('UPDATE otomax_product_mappings SET cost_price=?,updated_at=? WHERE id=?').bind(item.costPrice,now,item.mappingId));
+  statements.push(c.env.DB.prepare('INSERT INTO admin_logs(id,admin_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?,?)').bind(crypto.randomUUID(),String(actor.id),'otomax.pricelist_imported','provider','otomax',JSON.stringify({imported:matched.length,unmatched:unmatched.length,marginWarnings:matched.filter(x=>x.marginWarning).length}),now));
+  await c.env.DB.batch(statements);
+  return c.json({ok:true,applied:true,updated:matched.length,unmatched:unmatched.length,marginWarnings:matched.filter(x=>x.marginWarning).length,unmatchedRows:unmatched,note:'Hanya harga modal yang diperbarui. Harga jual, SKU, status produk, dan katalog Digiflazz tidak diubah.'});
+});
+
 router.get('/products', async c => {
   const rows = await c.env.DB.prepare(`SELECT m.id,m.product_id,m.provider_sku,m.cost_price,m.selling_price,m.status,m.created_at,m.updated_at,
     p.name,p.brand,p.category_id,p.product_type,p.status product_status,cat.name category_name
