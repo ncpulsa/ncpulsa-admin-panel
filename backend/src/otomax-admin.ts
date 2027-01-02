@@ -12,7 +12,7 @@ const DEFAULT_PATTERNS = [
   { id: 'customer_error', label: 'Tujuan salah', keyword: 'GAGAL;Nomor tujuan salah', pattern: '\\D*(?<tujuan>\\d+) GAGAL\\. Nomor tujuan salah\\.', example: 'VXCT3.085742310288 GAGAL. Nomor tujuan salah. () Saldo 364.463 @21:23', status: 'customer_error', enabled: true, priority: 40, replyTemplate: '' },
   { id: 'duplicate_customer_error', label: 'Sudah pernah tujuan salah', keyword: 'sdh pernah;status Tujuan Salah', pattern: '\\D*(?<tujuan>\\d+) sdh.*status Tujuan Salah', example: 'SH10.082325065732 sdh pernah jam 21:21, status Tujuan Salah. SN: . Saldo 364.463-10.095=364.463. Trx ke-2/hr: SH10.2.082325065732.pin', status: 'customer_error', enabled: true, priority: 25, replyTemplate: '' },
   { id: 'unknown', label: 'Sudah pernah menunggu jawaban', keyword: 'sdh pernah;status Menunggu Jawaban', pattern: '\\D*(?<tujuan>\\d+) sdh.* status Menunggu Jawaban', example: 'SM20.088210870413 sdh pernah jam 20:35, status Menunggu Jawaban. SN: . Saldo Saldo 605.513-=605.513. Trx ke-2/hr: SM20.2.088210870413.pin', status: 'pending', enabled: true, priority: 60, replyTemplate: '' }
-;
+] as const;
 
 type StoredConfig = {
   enabled?: boolean;
