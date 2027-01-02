@@ -3,7 +3,20 @@ import { Component, useEffect, useRef, useState } from 'react';
 function OtomaxConnectionToggle({ initialEnabled, onChange }: { initialEnabled: boolean; onChange: (enabled: boolean) => void }) {
   const [enabled, setEnabled] = useState(initialEnabled);
   useEffect(() => { setEnabled(initialEnabled); }, [initialEnabled]);
-  return <section className={'otomax-connection-toggle ' + (enabled ? 'is-enabled' : 'is-disabled')}><div className="otomax-connection-toggle-copy"><b>Aktifkan koneksi OtomaX</b><span>{enabled ? 'Koneksi akan diaktifkan setelah pengaturan disimpan.' : 'Koneksi OtomaX saat ini dinonaktifkan.'}</span></div><label className="otomax-switch" aria-label="Aktifkan koneksi OtomaX"><input type="checkbox" checked={enabled} onChange={e => { const next = e.currentTarget.checked; setEnabled(next); onChange(next); }}/><span className="otomax-switch-track"/><span className="otomax-switch-state">{enabled ? 'AKTIF' : 'NONAKTIF'}</span></label></section>;
+  function toggle() {
+    const next = !enabled;
+    setEnabled(next);
+    onChange(next);
+  }
+  return <section className={'otomax-connection-toggle ' + (enabled ? 'is-enabled' : 'is-disabled')}>
+    <div className="otomax-connection-toggle-copy"><b>Aktifkan koneksi OtomaX</b><span>{enabled ? 'Koneksi akan diaktifkan setelah pengaturan disimpan.' : 'Koneksi OtomaX saat ini dinonaktifkan.'}</span></div>
+    <div className="otomax-switch">
+      <button type="button" className="otomax-switch-control" role="switch" aria-checked={enabled} aria-label="Aktifkan koneksi OtomaX" onClick={toggle}>
+        <span className="otomax-switch-track" aria-hidden="true"><span className="otomax-switch-thumb"/></span>
+      </button>
+      <span className="otomax-switch-state" aria-live="polite">{enabled ? 'AKTIF' : 'NONAKTIF'}</span>
+    </div>
+  </section>;
 }
 import type { ErrorInfo } from 'react';
 
