@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import './CustomerServicePanel.css';
-import {ArrowLeft,Search,Send,CheckCheck,MessageCircle,CheckCircle2,Trash2} from 'lucide-react';
+import {ArrowLeft,Search,Send,CheckCheck,MessageCircle,CheckCircle2,Trash2,LockKeyhole} from 'lucide-react';
 
 type Ticket={id:string;user_id:string;subject:string;status:string;created_at:string;updated_at:string;username:string;name:string;phone:string|null;email:string|null;last_message?:string;last_message_at?:string};
 type Message={id:string;sender_type:string;sender_id:string;message:string;created_at:string};
@@ -20,7 +20,7 @@ export default function CustomerServicePanel({request,isSuperAdmin=false}:Props)
  const [draft,setDraft]=useState('');
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
- const [confirmAction,setConfirmAction]=useState<'resolve'|'delete'|null>(null);
+ const [confirmAction,setConfirmAction]=useState<'resolve'|'close'|'delete'|null>(null);
 
  const [filter,setFilter]=useState('all');
  const [search,setSearch]=useState('');
@@ -79,6 +79,24 @@ export default function CustomerServicePanel({request,isSuperAdmin=false}:Props)
   }catch(e:any){setError(e.message||'Percakapan gagal diselesaikan');}
   finally{setBusy(false);}
  }
+ function closeTicket(){
+  if(!selected||busy||selected.status!=='resolved')return;
+  setConfirmAction('close');
+ }
+ async function confirmCloseTicket(){
+  if(!selected||busy||selected.status!=='resolved')return;
+  const ticket=selected;
+  setConfirmAction(null);
+  setBusy(true);setError('');
+  try{
+   await request('/api/support/tickets/'+encodeURIComponent(ticket.id)+'/close',{method:'POST'});
+   setSelected({...ticket,status:'closed'});
+   setTickets(current=>current.map(item=>item.id===ticket.id?{...item,status:'closed'}:item));
+   await loadTickets();
+   await loadMessages(ticket.id);
+  }catch(e:any){setError(e.message||'Percakapan gagal ditutup');}
+  finally{setBusy(false);}
+ }
  function permanentlyDeleteTicket(){
   if(!selected||busy||!isSuperAdmin)return;
   setConfirmAction('delete');
@@ -121,7 +139,7 @@ export default function CustomerServicePanel({request,isSuperAdmin=false}:Props)
    <div className="cs-ticket-list">
     {visibleTickets.length?visibleTickets.map(t=><button key={t.id} className={'cs-ticket '+(selected?.id===t.id?'active':'')} onClick={()=>chooseTicket(t)}>
      <span className="cs-ticket-avatar">{initials(t.name||t.username)}</span>
-     <span className="cs-ticket-copy"><span className="cs-ticket-top"><b>{t.name||t.username}</b><time>{formatTime(t.last_message_at||t.updated_at)}</time></span><span className="cs-ticket-preview"><b>{t.subject}</b><span>{t.last_message||'Belum ada pesan'}</span></span><span className={'cs-status '+(t.status==='closed'?'resolved':t.status)}>{t.status==='new'?'Baru':t.status==='processing'?'Diproses':t.status==='resolved'||t.status==='closed'?'Selesai':t.status}</span></span>
+     <span className="cs-ticket-copy"><span className="cs-ticket-top"><b>{t.name||t.username}</b><time>{formatTime(t.last_message_at||t.updated_at)}</time></span><span className="cs-ticket-preview"><b>{t.subject}</b><span>{t.last_message||'Belum ada pesan'}</span></span><span className={'cs-status '+(t.status==='closed'?'resolved':t.status)}>{t.status==='new'?'Baru':t.status==='processing'?'Diproses':t.status==='closed'?'Ditutup':t.status==='resolved'?'Selesai':t.status}</span></span>
     </button>):<div className="cs-empty">Belum ada percakapan yang cocok.</div>}
    </div>
    {filteredTickets.length>ticketPageSize&&<div className="cs-inbox-pagination"><span>{(ticketPage-1)*ticketPageSize+1}–{Math.min(ticketPage*ticketPageSize,filteredTickets.length)} dari {filteredTickets.length}</span><div><button disabled={ticketPage<=1} onClick={()=>setTicketPage(p=>Math.max(1,p-1))}>‹</button><b>{ticketPage}/{totalTicketPages}</b><button disabled={ticketPage>=totalTicketPages} onClick={()=>setTicketPage(p=>Math.min(totalTicketPages,p+1))}>›</button></div></div>}
@@ -131,7 +149,7 @@ export default function CustomerServicePanel({request,isSuperAdmin=false}:Props)
     <button className="cs-mobile-back" aria-label="Kembali ke daftar chat" onClick={()=>setMobileChatOpen(false)}><ArrowLeft size={21}/></button>
     <span className="cs-chat-avatar">{initials(selected.name||selected.username)}</span>
     <div className="cs-chat-person"><b>{selected.name||selected.username}</b><small>@{selected.username} · {selected.phone||'Tanpa nomor HP'}</small></div>
-    <div className="cs-chat-actions"><span className={'cs-status '+(selected.status==='closed'?'resolved':selected.status)}>{selected.status==='new'?'Baru':selected.status==='processing'?'Diproses':selected.status==='resolved'||selected.status==='closed'?'Selesai':selected.status}</span>{selected.status!=='resolved'&&selected.status!=='closed'&&<button className="cs-resolve-button" type="button" onClick={resolveTicket} disabled={busy} title="Selesaikan chat tanpa menghapus riwayat"><CheckCircle2 size={15}/><span>{busy?'Memproses…':'Selesaikan'}</span></button>}{isSuperAdmin&&<button className="cs-delete-button" type="button" onClick={permanentlyDeleteTicket} disabled={busy} title="Hapus chat dan seluruh pesannya"><Trash2 size={15}/><span>Hapus</span></button>}</div>
+    <div className="cs-chat-actions"><span className={'cs-status '+(selected.status==='closed'?'resolved':selected.status)}>{selected.status==='new'?'Baru':selected.status==='processing'?'Diproses':selected.status==='resolved'?'Selesai':selected.status==='closed'?'Ditutup':selected.status}</span>{selected.status!=='resolved'&&selected.status!=='closed'&&<button className="cs-resolve-button" type="button" onClick={resolveTicket} disabled={busy} title="Selesaikan chat tanpa menghapus riwayat"><CheckCircle2 size={15}/><span>{busy?'Memproses…':'Selesaikan'}</span></button>}{selected.status==='resolved'&&<button className="cs-close-button" type="button" onClick={closeTicket} disabled={busy} title="Tutup percakapan tanpa menghapus riwayat"><LockKeyhole size={15}/><span>{busy?'Memproses…':'Tutup Pesan'}</span></button>}{isSuperAdmin&&selected.status==='closed'&&<button className="cs-delete-button" type="button" onClick={permanentlyDeleteTicket} disabled={busy} title="Hapus chat dan seluruh pesannya"><Trash2 size={15}/><span>Hapus Permanen</span></button>}</div>
    </header>
    <div className="cs-chat-topic">{selected.subject}</div>
    {error&&mobileChatOpen&&<div className="cs-inline-error">{error}</div>}
@@ -145,6 +163,6 @@ export default function CustomerServicePanel({request,isSuperAdmin=false}:Props)
    <div className="cs-compose-hint">Enter untuk mengirim · Shift + Enter untuk baris baru</div></>:<div className="cs-finished-notice"><CheckCircle2 size={17}/><span>Percakapan sudah selesai. Riwayat chat tetap tersimpan. Jika perlu bantuan lagi, member dapat membuat chat baru.</span></div>}
    </>:<div className="cs-no-selection"><MessageCircle size={42}/><b>Pilih percakapan</b><span>Pilih pesan dari daftar untuk mulai membalas.</span></div>}
   </section>
-  {confirmAction&&<div className="cs-confirm-overlay" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setConfirmAction(null);}}><section className="cs-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="cs-confirm-title"><div className="cs-confirm-icon">{confirmAction==='delete'?<Trash2 size={23}/>:<CheckCircle2 size={23}/>}</div><div className="cs-confirm-copy"><h3 id="cs-confirm-title">{confirmAction==='delete'?'Hapus Chat?':'Selesaikan Percakapan?'}</h3><p>{confirmAction==='delete'?'Percakapan ini dan seluruh pesan di dalamnya akan dihapus. Data yang dihapus tidak dapat dipulihkan.':'Percakapan akan dipindahkan ke status Selesai. Seluruh riwayat dan pesan tetap tersimpan.'}</p></div><div className="cs-confirm-actions"><button type="button" className="cs-confirm-cancel" onClick={()=>setConfirmAction(null)} disabled={busy}>Batal</button><button type="button" className={'cs-confirm-submit '+(confirmAction==='delete'?'danger':'')} onClick={confirmAction==='delete'?confirmPermanentDeleteTicket:confirmResolveTicket} disabled={busy}>{busy?'Memproses…':confirmAction==='delete'?'Hapus':'Ya, Selesaikan'}</button></div></section></div>}
+  {confirmAction&&<div className="cs-confirm-overlay" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setConfirmAction(null);}}><section className="cs-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="cs-confirm-title"><div className="cs-confirm-icon">{confirmAction==='delete'?<Trash2 size={23}/>:confirmAction==='close'?<LockKeyhole size={23}/>:<CheckCircle2 size={23}/>}</div><div className="cs-confirm-copy"><h3 id="cs-confirm-title">{confirmAction==='delete'?'Hapus Chat?':confirmAction==='close'?'Tutup Percakapan?':'Selesaikan Percakapan?'}</h3><p>{confirmAction==='delete'?'Percakapan ini dan seluruh pesan di dalamnya akan dihapus. Data yang dihapus tidak dapat dipulihkan.':confirmAction==='close'?'Percakapan akan dipindahkan ke status Ditutup. Semua pesan dan riwayat tetap tersimpan.':'Percakapan akan dipindahkan ke status Selesai. Seluruh riwayat dan pesan tetap tersimpan.'}</p></div><div className="cs-confirm-actions"><button type="button" className="cs-confirm-cancel" onClick={()=>setConfirmAction(null)} disabled={busy}>Batal</button><button type="button" className={'cs-confirm-submit '+(confirmAction==='delete'?'danger':'')} onClick={confirmAction==='delete'?confirmPermanentDeleteTicket:confirmAction==='close'?confirmCloseTicket:confirmResolveTicket} disabled={busy}>{busy?'Memproses…':confirmAction==='delete'?'Hapus Permanen':confirmAction==='close'?'Ya, Tutup Pesan':'Ya, Selesaikan'}</button></div></section></div>}
  </div>;
 }

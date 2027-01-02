@@ -1,3 +1,15 @@
+## [1.3.5] — Tombol Tutup Pesan Customer Service
+- **Tanggal:** 2027-01-02 (Asia/Jakarta)
+- **Fitur baru:** Tombol **Tutup Pesan** muncul setelah percakapan berstatus `resolved` dan menggunakan endpoint Worker `POST /api/support/tickets/:id/close`.
+- **Perbaikan:** Status `closed` kini ditampilkan sebagai **Ditutup**. Tombol **Hapus Permanen** hanya ditampilkan untuk Super Admin ketika tiket sudah `closed`.
+- **Perubahan:** Penambahan dialog konfirmasi penutupan; penutupan hanya mengubah status tiket dan mempertahankan seluruh pesan. Versi Admin Panel dinaikkan dari 1.3.4 menjadi 1.3.5.
+- **Fitur lama dipertahankan:** Daftar/cari/filter tiket, balas chat, polling pesan, penyelesaian tiket, dan penghapusan permanen yang sudah ada tetap dipertahankan.
+- **Pengujian:** Pemeriksaan kode memastikan endpoint close yang sudah ada digunakan; build/typecheck dan seluruh CI masih menunggu hasil PR. Uji visual browser/perangkat belum dilakukan.
+- **Commit / PR:** Branch `feat/customer-service-close-button-v1.3.5`; commit dan PR akan dicatat setelah dibuat.
+- **Sinkronisasi:** Perubahan dikembangkan pada `ncpulsa`; sinkronisasi ke `Ro0TN3T/main` menunggu CI dan merge.
+- **Deploy:** Belum; tidak ada perubahan Worker produksi, D1, secrets, atau data chat.
+- **Risiko / rollback:** Perubahan UI dan versi frontend saja; rollback dengan mengembalikan file CustomerServicePanel dan versi paket ke rilis sebelumnya.
+
 ## [1.2.99] — Penyempurnaan Tampilan Profesional Otomax
 - **Tanggal:** 2027-01-01 (Asia/Jakarta)
 - **Fitur baru:** Tidak ada perubahan fitur atau alur transaksi.

@@ -90,3 +90,7 @@
 /* Balon AI dibuat berbeda dari member dan admin agar sumber balasan mudah dikenali. */
 .cs-message.ai{align-self:flex-start;background:#eeeaff;border:1px solid #d8ceff;border-left:3px solid #8064d8;border-top-left-radius:4px;color:#34265f}
 .cs-message.ai small{color:#7564a6}
+
+
+/* Tombol tutup hanya muncul setelah percakapan berstatus resolved. */
+.cs-close-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 11px;border:1px solid #c8d7e8;border-radius:9px;background:#eef4fb;color:#315b86;font-size:11px;font-weight:750;white-space:nowrap}.cs-close-button:disabled{opacity:.5;cursor:wait}.cs-close-button:hover:not(:disabled){background:#e2edf9}@media(max-width:650px){.cs-close-button{min-height:32px;padding:0 8px;font-size:10px}.cs-close-button span{display:none}}
