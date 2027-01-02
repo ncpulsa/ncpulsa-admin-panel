@@ -102,7 +102,7 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
     }
     try {
       const regex = new RegExp(regexText, 'i');
-      const groupNames = [...regexText.matchAll(/\\(\\?<([A-Za-z_$][A-Za-z0-9_$]*)>/g)].map(x=>x[1]);
+      const groupNames = [...regexText.matchAll(/\(\?<([A-Za-z_$][A-Za-z0-9_$]*)>/g)].map(x=>x[1]);
       const template = Object.fromEntries(groupNames.map(name=>[name,'']));
       const match = responseText ? regex.exec(responseText) : null;
       setReviewResult({
@@ -236,7 +236,7 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
           <label className="otomax-serpul-label">Kata Kunci<input value={p.keyword||''} onChange={e=>setPatterns(all=>all.map(x=>x.id===p.id?{...x,keyword:e.target.value}:x))} placeholder="Contoh: SUKSES / BERHASIL / GAGAL"/></label>
           <div className="otomax-serpul-columns">
             <label className="otomax-serpul-label otomax-serpul-white">Kolom Putih — Contoh Respon<textarea rows={5} spellCheck={false} value={p.example||''} onChange={e=>setPatterns(all=>all.map(x=>x.id===p.id?{...x,example:e.target.value}:x))} placeholder="Tempel respons asli dari OtomaX untuk mengisi nilai JSON"/></label>
-            <label className="otomax-serpul-label otomax-serpul-black">Kolom Hitam — Pola Regex<textarea rows={5} spellCheck={false} value={p.pattern} onChange={e=>setPatterns(all=>all.map(x=>x.id===p.id?{...x,pattern:e.target.value}:x))} placeholder={String.raw`R#(?<refid>\\d+).+\\.(?<tujuan>\\d+) SUKSES. SN/Ref: (?<serial_number>.+) Hrg (?<price>[.\\d]+). Sal (?<balance>[.\\d]+). (?<skip2>.+)`}/></label>
+            <label className="otomax-serpul-label otomax-serpul-black">Kolom Hitam — Pola Regex<textarea rows={5} spellCheck={false} value={p.pattern} onChange={e=>setPatterns(all=>all.map(x=>x.id===p.id?{...x,pattern:e.target.value}:x))} placeholder={String.raw`R#(?<refid>\d+).+\.(?<tujuan>\d+) SUKSES. SN/Ref: (?<serial_number>.+) Hrg (?<price>[.\d]+). Sal (?<balance>[.\d]+). (?<skip2>.+)`}/></label>
           </div>
           <div className="actions"><button className="secondary" type="button" onClick={()=>reviewPattern(p)}>Review Respon</button></div>
           <details className="otomax-serpul-advanced"><summary>Pengaturan Lanjutan</summary><div className="otomax-serpul-footer"><label className="otomax-serpul-label">Prioritas<input type="number" min="0" max="10000" value={p.priority} onChange={e=>setPatterns(all=>all.map(x=>x.id===p.id?{...x,priority:Number(e.target.value)}:x))}/></label><label className="otomax-serpul-label">Parameter Balasan<input value={p.replyTemplate||''} onChange={e=>setPatterns(all=>all.map(x=>x.id===p.id?{...x,replyTemplate:e.target.value}:x))} placeholder="Opsional"/></label></div></details>
