@@ -207,7 +207,15 @@ router.post('/products/import-pricelist', async c => {
   const items = Array.isArray(body.items) ? body.items : [];
   const apply = body.apply === true;
   if (!items.length || items.length > 500) return c.json({ error: 'Data pricelist harus berisi 1–500 baris.' }, 400);
-  const normalized = items.map((item: any, index: number) => ({ row: index + 1, sku: String(item?.sku || '').trim(), costPrice: Number(item?.costPrice) }));
+  type PriceImportItem = { row: number; sku: string; costPrice: number };
+  type PriceImportPreviewRow = {
+    row: number; sku: string; costPrice: number; matched: boolean;
+    previousCostPrice: number | null; sellingPrice: number | null; status: string | null;
+    marginWarning: boolean; mappingId: string | null;
+  };
+  const normalized: PriceImportItem[] = items.map((item: any, index: number): PriceImportItem => ({
+    row: index + 1, sku: String(item?.sku || '').trim(), costPrice: Number(item?.costPrice)
+  }));
   const seen = new Set<string>(), duplicateRows = new Set<number>();
   for (const item of normalized) { const key=item.sku.toUpperCase(); if(key && seen.has(key)) duplicateRows.add(item.row); if(key) seen.add(key); }
   const invalid = normalized.filter(item => !/^[A-Za-z0-9._-]{1,100}$/.test(item.sku) || !Number.isSafeInteger(item.costPrice) || item.costPrice < 0 || duplicateRows.has(item.row));
@@ -215,7 +223,17 @@ router.post('/products/import-pricelist', async c => {
   const skuList = [...new Set(normalized.map(x => x.sku))], placeholders = skuList.map(() => '?').join(',');
   const found = await c.env.DB.prepare(`SELECT id,provider_sku,cost_price,selling_price,status FROM otomax_product_mappings WHERE provider_sku IN (${placeholders})`).bind(...skuList).all<any>();
   const bySku = new Map((found.results || []).map((row: any) => [String(row.provider_sku).toUpperCase(), row]));
-  const rows = normalized.map(item => { const mapping: any=bySku.get(item.sku.toUpperCase()); return { row:item.row,sku:item.sku,costPrice:item.costPrice,matched:!!mapping,previousCostPrice:mapping?Number(mapping.cost_price):null,sellingPrice:mapping?Number(mapping.selling_price):null,status:mapping?.status||null,marginWarning:mapping?item.costPrice>Number(mapping.selling_price):false,mappingId:mapping?.id||null }; });
+  const rows: PriceImportPreviewRow[] = normalized.map((item: PriceImportItem): PriceImportPreviewRow => {
+    const mapping: any = bySku.get(item.sku.toUpperCase());
+    return {
+      row: item.row, sku: item.sku, costPrice: item.costPrice, matched: !!mapping,
+      previousCostPrice: mapping ? Number(mapping.cost_price) : null,
+      sellingPrice: mapping ? Number(mapping.selling_price) : null,
+      status: mapping?.status ? String(mapping.status) : null,
+      marginWarning: mapping ? item.costPrice > Number(mapping.selling_price) : false,
+      mappingId: mapping?.id ? String(mapping.id) : null
+    };
+  });
   const matched=rows.filter(x=>x.matched), unmatched=rows.filter(x=>!x.matched);
   if (!apply) return c.json({ok:true,preview:true,total:rows.length,matched:matched.length,unmatched:unmatched.length,marginWarnings:matched.filter(x=>x.marginWarning).length,rows});
   if (!matched.length) return c.json({error:'Tidak ada SKU yang cocok dengan pemetaan OtomaX. Tidak ada harga yang diubah.',rows},409);
