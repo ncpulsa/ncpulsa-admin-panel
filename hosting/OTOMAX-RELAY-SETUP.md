@@ -39,3 +39,7 @@ Relay hanya menerima POST JSON dan header `X-NcPulsa-Otomax-Key`. Action:
 Pemeriksaan status hanya membaca status REFID yang sudah ada; tidak mengirim transaksi baru. Respons yang tidak cocok dengan pola tetap berstatus belum diketahui, bukan otomatis gagal.
 
 Endpoint status menggunakan pola standar OtomaX `trx` dengan parameter `check=1` dan REFID. Fitur ini harus diuji terlebih dahulu terhadap versi/server provider yang digunakan. Belum ada polling otomatis; pemeriksaan dilakukan manual dari panel. Jika hasil transaksi tidak pasti karena timeout, periksa status dengan REFID yang sama dan jangan mengirim ulang dengan REFID baru secara membabi buta.
+
+
+## Impor pricelist
+Panel menyediakan impor manual dari teks CSV/TSV dengan kolom `SKU,HargaModal`. Sistem melakukan preview dan mencocokkan SKU hanya ke `otomax_product_mappings`. Saat diterapkan, hanya `cost_price` yang diperbarui. Harga jual, status produk, SKU Digiflazz, dan katalog provider lain tidak disentuh. SKU yang tidak ditemukan dilaporkan; baris dengan modal di atas harga jual ditandai sebagai peringatan margin. Tidak ada endpoint pricelist otomatis yang diasumsikan karena format endpoint harga khusus provider belum diverifikasi.
