@@ -54,7 +54,7 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
     finally { setBusy(false); }
   }
   function parsePriceImport(text: string) {
-    return text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).filter((line,index)=>!(index===0 && /sku/i.test(line.split(/[\t,;]/)[0])).map(line=>{
+    return text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).filter((line,index)=>!(index===0 && /sku/i.test(line.split(/[\t,;]/)[0]))).map(line=>{
       const parts=line.split(/[\t,;]/).map(x=>x.trim().replace(/^["']|["']$/g,''));
       return {sku:parts[0]||'',costPrice:Number(String(parts[1]||'').replace(/[^0-9]/g,''))};
     });
