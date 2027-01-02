@@ -35,24 +35,16 @@ function validApiCenter(value: unknown): string {
   const raw = String(value || 'http://apirakan.com:9000/').trim();
   try {
     const url = new URL(raw);
-    const host = url.hostname.toLowerCase();
-    const isProviderHost = host === 'apirakan.com';
-    const octets = host.split('.').map(Number);
-    const isIpv4Syntax = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) && octets.every(n => Number.isInteger(n) && n >= 0 && n <= 255);
-    const isPublicIpv4 = isIpv4Syntax && (() => {
-      const [a,b] = octets;
-      return a !== 0 && a !== 10 && a !== 127 && a < 224 &&
-        !(a === 100 && b >= 64 && b <= 127) &&
-        !(a === 169 && b === 254) &&
-        !(a === 172 && b >= 16 && b <= 31) &&
-        !(a === 192 && b === 168) &&
-        !(a === 192 && b === 0) &&
-        !(a === 198 && (b === 18 || b === 19));
-    })();
-    if (url.protocol !== 'http:' || (!isProviderHost && !isPublicIpv4) || url.port !== '9000' || url.pathname !== '/' || url.search || url.hash || url.username || url.password)
+    // Rakan has specified the IP Center by hostname. Keep the provider
+    // endpoint stable and prevent accidental substitution with arbitrary IPs.
+    if (url.protocol !== 'http:' || url.hostname.toLowerCase() !== 'apirakan.com' ||
+        url.port !== '9000' || url.pathname !== '/' || url.search || url.hash ||
+        url.username || url.password)
       throw new Error();
-    return url.toString();
-  } catch { throw new Error('IP Center tidak valid. Gunakan http://apirakan.com:9000/ atau IPv4 publik baru dari provider dengan port 9000.'); }
+    return 'http://apirakan.com:9000/';
+  } catch {
+    throw new Error('IP Center Otomax harus menggunakan hostname resmi http://apirakan.com:9000/. Jangan mengganti dengan alamat IP.');
+  }
 }
 function validatePatterns(value: unknown) {
   if (!Array.isArray(value) || value.length > 100) throw new Error('Daftar pola respons tidak valid (maksimal 100 pola).');
