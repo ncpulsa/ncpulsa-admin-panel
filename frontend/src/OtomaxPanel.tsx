@@ -24,6 +24,8 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
   const [testResult, setTestResult] = useState<any>(null);
   const [reviewResult, setReviewResult] = useState<any>(null);
   const [balance, setBalance] = useState<any>(null);
+  const [statusRefId, setStatusRefId] = useState('');
+  const [transactionStatusResult, setTransactionStatusResult] = useState<any>(null);
   const [transactionForm, setTransactionForm] = useState({ product: '', dest: '', qty: '1', refID: '' });
   const [transactionResult, setTransactionResult] = useState<any>(null);
   const [busy, setBusy] = useState(false);
@@ -68,6 +70,7 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
     finally { setBusy(false); }
   }
   async function checkBalance() { setBalance(null); setError(''); setBusy(true); try { const result=await call('/api/provider/otomax/balance',{method:'POST',body:JSON.stringify({})}); setBalance(result); } catch(e:any) { setBalance({ ok:false, error:e.message || 'Gagal mengecek saldo Otomax.', ...(e.details || {}) }); } finally { setBusy(false); } }
+  async function checkTransactionStatus() { setTransactionStatusResult(null); setError(''); setBusy(true); try { const result=await call('/api/provider/otomax/transaction/status',{method:'POST',body:JSON.stringify({refID:statusRefId.trim()})}); setTransactionStatusResult(result); await load(); } catch(e:any) { setTransactionStatusResult({ok:false,...(e.details||{}),error:e.message||'Gagal memeriksa status transaksi.'}); } finally { setBusy(false); } }
   function reviewPattern(item: Pattern) {
     setReviewResult(null);
     const required = ['refid','tujuan','serial_number','price','balance'];
@@ -109,6 +112,22 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
       <div className="actions"><button className="primary" disabled={busy || !settings?.memberIdConfigured} onClick={()=>void checkBalance()}>{busy?'Memeriksa…':'Periksa Saldo Otomax'}</button><button className="secondary" disabled={busy} onClick={()=>void load()}>Muat Ulang Status</button></div>
       {!settings?.memberIdConfigured && <p className="muted tiny">Lengkapi Username / Member ID dan autentikasi pada halaman Setting Otomax terlebih dahulu.</p>}
       <div className="panel" style={{marginTop:12}}><div className="panel-head"><h4>Riwayat Permintaan Otomax</h4><button className="secondary" type="button" disabled={busy} onClick={()=>void load()}>Muat Ulang</button></div><div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Jenis</th><th>REFID</th><th>HTTP</th><th>Durasi</th><th>Respons</th></tr></thead><tbody>{requestLogs.map(log=><tr key={log.id}><td>{log.created_at}</td><td>{log.mode}</td><td>{log.request_ref}</td><td>{log.http_status}</td><td>{log.duration_ms} ms</td><td><details><summary>Lihat</summary><pre>{log.response_body}</pre></details></td></tr>)}{!requestLogs.length&&<tr><td colSpan={6} className="muted">Belum ada riwayat permintaan.</td></tr>}</tbody></table></div></div>
+      <div className="panel" style={{marginTop:12}}>
+        <h4>Cek Status Transaksi Otomax</h4>
+        <p className="muted tiny">Masukkan REFID transaksi yang sudah pernah dikirim. Pemeriksaan memakai check=1 dan tidak membuat transaksi baru.</p>
+        <div className="form-grid">
+          <label>REFID transaksi<input value={statusRefId} onChange={e=>setStatusRefId(e.target.value)} placeholder="Masukkan REFID yang sudah ada"/></label>
+        </div>
+        <div className="actions"><button className="primary" type="button" disabled={busy || !settings?.memberIdConfigured || !/^[A-Za-z0-9._-]{3,100}$/.test(statusRefId.trim())} onClick={()=>void checkTransactionStatus()}>{busy?'Memeriksa…':'Cek Status dengan REFID'}</button></div>
+        {transactionStatusResult && <div className={transactionStatusResult.ok ? 'alert success' : 'alert error'}>
+          <b>{transactionStatusResult.ok ? 'Hasil cek status Otomax' : 'Pemeriksaan status gagal'}</b>
+          <p>REFID: {transactionStatusResult.refID || statusRefId} · HTTP: {transactionStatusResult.providerHttpStatus ?? '—'}</p>
+          <p>Status pola: <b>{transactionStatusResult.parsed?.status || 'unknown'}</b>{transactionStatusResult.parsed?.label ? ' — '+transactionStatusResult.parsed.label : ''}</p>
+          {transactionStatusResult.error && <p>{transactionStatusResult.error}</p>}
+          {transactionStatusResult.warning && <p>{transactionStatusResult.warning}</p>}
+          {transactionStatusResult.raw && <details><summary>Respons mentah IP Center</summary><pre>{transactionStatusResult.raw}</pre></details>}
+        </div>}
+      </div>
       {balance && <div className={balance.ok ? 'alert success' : 'alert error'}><b>{balance.ok ? 'Hasil pemeriksaan saldo Otomax' : 'Log diagnostik koneksi Otomax'}</b><p>{balance.error || balance.hint || 'Respons diterima dari provider.'}</p>{balance.balance !== undefined && <p><b>Saldo:</b> Rp {Number(balance.balance).toLocaleString('id-ID')}</p>}{balance.stage && <p><b>Tahap:</b> {balance.stage}</p>}{balance.relayHttpStatus !== undefined && <p><b>HTTP relay:</b> {balance.relayHttpStatus}</p>}{balance.providerHttpStatus !== undefined && <p><b>HTTP IP Center:</b> {balance.providerHttpStatus}</p>}{balance.rejectedIp && <p><b>IP yang ditolak Otomax:</b> <code>{balance.rejectedIp}</code></p>}{balance.relayContentType && <p><b>Content-Type relay:</b> {balance.relayContentType}</p>}{balance.hint && <p><b>Petunjuk:</b> {balance.hint}</p>}{balance.relayBodyPreview && <details open><summary>Respons hosting relay (cuplikan aman)</summary><pre>{balance.relayBodyPreview}</pre></details>}{balance.diagnostics && <details open><summary>Detail teknis koneksi</summary><pre>{JSON.stringify(balance.diagnostics,null,2)}</pre></details>}{balance.raw && <details open><summary>Respons mentah IP Center</summary><pre>{balance.raw}</pre></details>}</div>}
     </div>}
     {view === 'test' && <div className="panel">
