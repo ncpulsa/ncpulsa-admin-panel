@@ -1841,3 +1841,17 @@ label{
  .otomax-workspace .alert{padding:12px}
 }
 @media(prefers-reduced-motion:reduce){.otomax-workspace *{scroll-behavior:auto;transition:none}}
+
+/* OtomaX v1.3.2: compact mobile-first product picker and advanced settings. */
+.otomax-product-picker{margin:16px 0;padding:16px;border:1px solid #dce9ed;border-radius:14px;background:linear-gradient(145deg,#f8fcfc,#fff)}
+.otomax-picker-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.otomax-picker-heading b{color:#21475a;font-size:14px}
+.otomax-picker-heading p{margin:5px 0 0;max-width:620px}
+.otomax-workspace details>summary{cursor:pointer;color:#1b6674;font-weight:700}
+.otomax-workspace details[open]>summary{margin-bottom:12px}
+.otomax-workspace .otomax-product-picker .form-grid{margin:10px 0 0}
+@media(max-width:640px){
+ .otomax-picker-heading{flex-direction:column}
+ .otomax-product-picker{padding:12px}
+ .otomax-workspace .table-wrap table{min-width:720px}
+}
