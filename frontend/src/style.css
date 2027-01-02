@@ -1899,3 +1899,14 @@ label{
 .otomax-serpul-advanced summary{cursor:pointer;color:#28717b;font-size:12px;font-weight:700}
 .otomax-serpul-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-top:12px}
 @media(max-width:640px){.otomax-serpul-item{padding:12px}.otomax-serpul-footer{grid-template-columns:1fr}.otomax-serpul-label textarea{font-size:11px}}
+
+/* OtomaX mobile status summary: prevent technical keys from forcing a wide table. */
+.otomax-status-panel{min-width:0;overflow:hidden}
+.otomax-status-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.otomax-status-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.otomax-status-check{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:10px 11px;border:1px solid #e1ebef;border-radius:9px;background:#fff;color:#476174;font-size:12px}
+.otomax-status-check span{min-width:0;overflow-wrap:anywhere;text-transform:capitalize}
+.otomax-status-check strong{flex:0 0 auto;font-size:11px}
+.otomax-status-check .is-ready{color:#16804f}
+.otomax-status-check .is-missing{color:#a56a13}
+@media(max-width:640px){.otomax-status-checks{grid-template-columns:1fr}.otomax-status-check{padding:9px 10px}.otomax-status-heading{align-items:flex-start}}
