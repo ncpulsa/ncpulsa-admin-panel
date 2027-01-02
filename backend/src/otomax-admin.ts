@@ -136,6 +136,52 @@ async function canManage(c: any): Promise<boolean> {
   const actor = c.get('admin');
   return ['Super Admin', 'Developer'].includes(String(actor?.role || ''));
 }
+router.get('/status', async c => {
+  const config = await readConfig(c.env.DB);
+  const relayUrl = String(c.env.OTOMAX_RELAY_URL || '').trim();
+  const relaySecretConfigured = String(c.env.OTOMAX_RELAY_SECRET || '').length >= 32;
+  let relayUrlConfigured = false;
+  try {
+    const url = new URL(relayUrl);
+    relayUrlConfigured = url.protocol === 'https:' && url.pathname.endsWith('/otomax-relay.php') && !url.search && !url.hash;
+  } catch { relayUrlConfigured = false; }
+  const [mappingCount, activeMappingCount, recent] = await Promise.all([
+    c.env.DB.prepare("SELECT COUNT(*) total FROM otomax_product_mappings").first<any>(),
+    c.env.DB.prepare("SELECT COUNT(*) total FROM otomax_product_mappings WHERE status='active'").first<any>(),
+    c.env.DB.prepare("SELECT http_status,created_at FROM provider_request_logs WHERE provider='otomax-api' ORDER BY created_at DESC LIMIT 1").first<any>()
+  ]);
+  const checks = {
+    memberIdConfigured: !!config.memberId,
+    authenticationConfigured: config.authMode === 'sign'
+      ? !!config.signEncrypted
+      : config.authMode === 'pin_password' && !!config.pinEncrypted && !!config.passwordEncrypted,
+    relayUrlConfigured,
+    relaySecretConfigured,
+    providerHostnameValid: (() => { try { return validApiCenter(config.apiCenter) === 'http://apirakan.com:9000/'; } catch { return false; } })()
+  };
+  const configurationReady = Object.values(checks).every(Boolean);
+  return c.json({
+    ok: true,
+    provider: 'Otomax',
+    enabled: config.enabled === true,
+    state: config.enabled === true && configurationReady ? 'configured' : 'not_ready',
+    configurationReady,
+    checks,
+    relayReachability: 'not_checked',
+    note: 'Status ini memeriksa kelengkapan konfigurasi, bukan memastikan koneksi TCP ke IP Center berhasil. Uji koneksi aktual tetap diperlukan.',
+    products: { total: Number(mappingCount?.total || 0), active: Number(activeMappingCount?.total || 0) },
+    lastRequest: recent ? { httpStatus: Number(recent.http_status || 0), createdAt: recent.created_at } : null,
+    checkedAt: new Date().toISOString()
+  });
+});
+
+router.get('/logs', async c => {
+  const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || 50)));
+  const rows = await c.env.DB.prepare("SELECT id,mode,request_ref,http_status,response_body,duration_ms,created_at FROM provider_request_logs WHERE provider='otomax-api' ORDER BY created_at DESC LIMIT ?")
+    .bind(limit).all<any>();
+  return c.json({ items: rows.results || [], limit });
+});
+
 router.get('/products', async c => {
   const rows = await c.env.DB.prepare(`SELECT m.id,m.product_id,m.provider_sku,m.cost_price,m.selling_price,m.status,m.created_at,m.updated_at,
     p.name,p.brand,p.category_id,p.product_type,p.status product_status,cat.name category_name
