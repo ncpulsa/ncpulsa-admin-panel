@@ -1910,3 +1910,20 @@ label{
 .otomax-status-check .is-ready{color:#16804f}
 .otomax-status-check .is-missing{color:#a56a13}
 @media(max-width:640px){.otomax-status-checks{grid-template-columns:1fr}.otomax-status-check{padding:9px 10px}.otomax-status-heading{align-items:flex-start}}
+
+/* Serpul-style response pattern editor: status groups and distinct white/black columns. */
+.otomax-serpul-guide{display:grid;gap:5px;padding:13px 15px;margin:14px 0;border:1px solid #d9e7e9;border-left:4px solid #1596a2;border-radius:9px;background:#f4fafb;color:#294b57;font-size:12px}
+.otomax-serpul-guide span{color:#60747c;line-height:1.55}
+.otomax-serpul-group{min-width:0;padding:13px;margin:0 0 16px;border:1px solid #dbe6e9;border-radius:11px;background:#f8fbfc}
+.otomax-serpul-group-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 2px 12px;margin-bottom:12px;border-bottom:1px solid #dce7e9}
+.otomax-serpul-group-head>div{display:grid;gap:4px;min-width:0}
+.otomax-serpul-group-head b{font-size:14px;color:#244956}
+.otomax-serpul-group-head small{font-size:11px;font-weight:400;line-height:1.45;color:#6a7c84}
+.otomax-serpul-group-head>span{flex:0 0 auto;padding:5px 9px;border-radius:20px;background:#e7f1f3;color:#37616b;font-size:11px;font-weight:700}
+.otomax-serpul-item{box-shadow:0 2px 8px rgba(25,65,76,.045);margin:0 0 11px}
+.otomax-serpul-item:last-of-type{margin-bottom:0}
+.otomax-serpul-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.otomax-serpul-white textarea{background:#fff!important;color:#233f4c!important;border-color:#cfdde1!important}
+.otomax-serpul-black textarea{background:#24343c!important;color:#f2f7f8!important;border-color:#24343c!important}
+.otomax-serpul-empty{padding:14px;border:1px dashed #cbdadd;border-radius:8px;background:#fff;color:#75858b;font-size:12px}
+@media(max-width:640px){.otomax-serpul-group{padding:9px}.otomax-serpul-group-head{align-items:flex-start}.otomax-serpul-columns{grid-template-columns:1fr;gap:0}.otomax-serpul-columns textarea{min-height:118px}.otomax-serpul-guide{padding:11px}}
