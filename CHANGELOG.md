@@ -1,3 +1,15 @@
+## [1.3.8] — Stabilitas Toggle & Pemuatan Koneksi OtomaX
+- **Tanggal:** 2027-01-02 (Asia/Jakarta)
+- **Diperbaiki:** Pemuatan pengaturan koneksi dipisahkan dari endpoint pendukung; kegagalan katalog, pemetaan, status, atau log tidak lagi menggagalkan seluruh halaman koneksi.
+- **Diperbaiki:** Pilihan switch yang sudah diubah admin dilindungi dari respons pemuatan lama yang datang terlambat dan menimpa state lokal.
+- **Perubahan:** Data status dan daftar pendukung divalidasi sebelum dimasukkan ke state; kegagalan parsial ditampilkan sebagai peringatan yang dapat dipulihkan melalui Muat Ulang.
+- **Fitur lama dipertahankan:** Alamat IP Center, metode autentikasi, kredensial tersimpan, interval polling, simpan pengaturan, produk, pemetaan SKU, pola respons, saldo, log, dan tes transaksi tidak dihapus atau diganti.
+- **Pengujian:** Menunggu build/typecheck, version guard, security audit, dan pemeriksaan regresi CI; uji perangkat nyata belum dilakukan.
+- **PR/commit:** Branch `fix/otomax-toggle-stability-v1.3.8`; PR dibuat setelah perubahan diverifikasi.
+- **Sinkronisasi:** Dikembangkan di `ncpulsa`; sinkronisasi ke `Ro0TN3T/main` setelah CI dan merge.
+- **Deploy:** Belum; tidak mengubah Worker, D1, secrets, relay, kredensial, atau transaksi.
+- **Risiko/rollback:** Frontend saja; rollback dengan mengembalikan `OtomaxPanel.tsx`, versi paket, dan changelog.
+ 
 ## [1.3.7] — Perlindungan Render Halaman Koneksi OtomaX
 - **Tanggal:** 2027-01-02 (Asia/Jakarta)
 - **Diperbaiki:** Pembaruan state sakelar koneksi memakai updater fungsional dan nilai status dari API dinormalisasi menjadi boolean.
