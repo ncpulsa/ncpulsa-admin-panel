@@ -94,16 +94,24 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
   async function checkTransactionStatus() { setTransactionStatusResult(null); setError(''); setBusy(true); try { const result=await call('/api/provider/otomax/transaction/status',{method:'POST',body:JSON.stringify({refID:statusRefId.trim()})}); setTransactionStatusResult(result); await load(); } catch(e:any) { setTransactionStatusResult({ok:false,...(e.details||{}),error:e.message||'Gagal memeriksa status transaksi.'}); } finally { setBusy(false); } }
   function reviewPattern(item: Pattern) {
     setReviewResult(null);
-    if (item.example?.trim()) setSample(item.example.trim());
-    const required = ['refid','tujuan','serial_number','price','balance'];
+    // Use this pattern's own example synchronously; React state updates are async.
+    const example = String(item.example || '').trim();
+    if (!example) {
+      setReviewResult({ valid:false, error:'Isi Kolom Hitam dengan contoh respons asli sebelum menguji pola ini.' });
+      return;
+    }
+    setSample(example);
     try {
-      const regex = new RegExp(item.pattern);
-      const match = regex.exec(sample);
-      const groupNames = [...item.pattern.matchAll(/\(\?<([A-Za-z_$][A-Za-z0-9_$]*)>/g)].map(x=>x[1]);
-      const missing = required.filter(name=>!groupNames.includes(name));
-      setReviewResult({ valid:true, matched:!!match, groups:groupNames, missing, captures:match?.groups || null, match:match?.[0] || null, index:match?.index ?? null });
+      const regex = new RegExp(item.pattern, 'i');
+      const match = regex.exec(example);
+      const groupNames = [...item.pattern.matchAll(/\\(\\?<([A-Za-z_$][A-Za-z0-9_$]*)>/g)].map(x=>x[1]);
+      setReviewResult({
+        valid:true, matched:!!match, groups:groupNames, missing:[],
+        captures:match?.groups || null, match:match?.[0] || null,
+        index:match?.index ?? null, testedLabel:item.label, testedStatus:item.status
+      });
     } catch(e:any) {
-      setReviewResult({ valid:false, error:e.message || 'Format regex tidak valid.' });
+      setReviewResult({ valid:false, error:e.message || 'Format regex tidak valid.', testedLabel:item.label });
     }
   }
   async function testPattern() {
