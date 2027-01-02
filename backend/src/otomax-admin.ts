@@ -35,24 +35,16 @@ function validApiCenter(value: unknown): string {
   const raw = String(value || 'http://apirakan.com:9000/').trim();
   try {
     const url = new URL(raw);
-    const host = url.hostname.toLowerCase();
-    const isProviderHost = host === 'apirakan.com';
-    const octets = host.split('.').map(Number);
-    const isIpv4Syntax = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) && octets.every(n => Number.isInteger(n) && n >= 0 && n <= 255);
-    const isPublicIpv4 = isIpv4Syntax && (() => {
-      const [a,b] = octets;
-      return a !== 0 && a !== 10 && a !== 127 && a < 224 &&
-        !(a === 100 && b >= 64 && b <= 127) &&
-        !(a === 169 && b === 254) &&
-        !(a === 172 && b >= 16 && b <= 31) &&
-        !(a === 192 && b === 168) &&
-        !(a === 192 && b === 0) &&
-        !(a === 198 && (b === 18 || b === 19));
-    })();
-    if (url.protocol !== 'http:' || (!isProviderHost && !isPublicIpv4) || url.port !== '9000' || url.pathname !== '/' || url.search || url.hash || url.username || url.password)
+    // Rakan has specified the IP Center by hostname. Keep the provider
+    // endpoint stable and prevent accidental substitution with arbitrary IPs.
+    if (url.protocol !== 'http:' || url.hostname.toLowerCase() !== 'apirakan.com' ||
+        url.port !== '9000' || url.pathname !== '/' || url.search || url.hash ||
+        url.username || url.password)
       throw new Error();
-    return url.toString();
-  } catch { throw new Error('IP Center tidak valid. Gunakan http://apirakan.com:9000/ atau IPv4 publik baru dari provider dengan port 9000.'); }
+    return 'http://apirakan.com:9000/';
+  } catch {
+    throw new Error('IP Center Otomax harus menggunakan hostname resmi http://apirakan.com:9000/. Jangan mengganti dengan alamat IP.');
+  }
 }
 function validatePatterns(value: unknown) {
   if (!Array.isArray(value) || value.length > 100) throw new Error('Daftar pola respons tidak valid (maksimal 100 pola).');
@@ -144,6 +136,114 @@ async function canManage(c: any): Promise<boolean> {
   const actor = c.get('admin');
   return ['Super Admin', 'Developer'].includes(String(actor?.role || ''));
 }
+router.get('/status', async c => {
+  const config = await readConfig(c.env.DB);
+  const relayUrl = String(c.env.OTOMAX_RELAY_URL || '').trim();
+  const relaySecretConfigured = String(c.env.OTOMAX_RELAY_SECRET || '').length >= 32;
+  let relayUrlConfigured = false;
+  try {
+    const url = new URL(relayUrl);
+    relayUrlConfigured = url.protocol === 'https:' && url.pathname.endsWith('/otomax-relay.php') && !url.search && !url.hash;
+  } catch { relayUrlConfigured = false; }
+  const [mappingCount, activeMappingCount, recent] = await Promise.all([
+    c.env.DB.prepare("SELECT COUNT(*) total FROM otomax_product_mappings").first<any>(),
+    c.env.DB.prepare("SELECT COUNT(*) total FROM otomax_product_mappings WHERE status='active'").first<any>(),
+    c.env.DB.prepare("SELECT http_status,created_at FROM provider_request_logs WHERE provider='otomax-api' ORDER BY created_at DESC LIMIT 1").first<any>()
+  ]);
+  const checks = {
+    memberIdConfigured: !!config.memberId,
+    authenticationConfigured: config.authMode === 'sign'
+      ? !!config.signEncrypted
+      : config.authMode === 'pin_password' && !!config.pinEncrypted && !!config.passwordEncrypted,
+    relayUrlConfigured,
+    relaySecretConfigured,
+    providerHostnameValid: (() => { try { return validApiCenter(config.apiCenter) === 'http://apirakan.com:9000/'; } catch { return false; } })()
+  };
+  const configurationReady = Object.values(checks).every(Boolean);
+  return c.json({
+    ok: true,
+    provider: 'Otomax',
+    enabled: config.enabled === true,
+    state: config.enabled === true && configurationReady ? 'configured' : 'not_ready',
+    configurationReady,
+    checks,
+    relayReachability: 'not_checked',
+    note: 'Status ini memeriksa kelengkapan konfigurasi, bukan memastikan koneksi TCP ke IP Center berhasil. Uji koneksi aktual tetap diperlukan.',
+    products: { total: Number(mappingCount?.total || 0), active: Number(activeMappingCount?.total || 0) },
+    lastRequest: recent ? { httpStatus: Number(recent.http_status || 0), createdAt: recent.created_at } : null,
+    checkedAt: new Date().toISOString()
+  });
+});
+
+router.get('/logs', async c => {
+  const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || 50)));
+  const rows = await c.env.DB.prepare("SELECT id,mode,request_ref,http_status,response_body,duration_ms,created_at FROM provider_request_logs WHERE provider='otomax-api' ORDER BY created_at DESC LIMIT ?")
+    .bind(limit).all<any>();
+  return c.json({ items: rows.results || [], limit });
+});
+
+router.get('/products/available', async c => {
+  const limit = Math.min(100, Math.max(1, Number(c.req.query('limit') || 100)));
+  const offset = Math.max(0, Number(c.req.query('offset') || 0));
+  const [rows, total] = await Promise.all([
+    c.env.DB.prepare(`SELECT p.id,p.name,p.provider_sku,p.product_type,p.status,cat.id category_id,cat.name category_name,cat.sort_order
+      FROM products p JOIN categories cat ON cat.id=p.category_id
+      WHERE p.status='inactive' AND p.product_type='prepaid' AND (p.provider_sku IS NULL OR TRIM(p.provider_sku)='')
+        AND cat.status='active'
+        AND NOT EXISTS (SELECT 1 FROM otomax_product_mappings m WHERE m.product_id=p.id)
+      ORDER BY cat.sort_order ASC,cat.name COLLATE NOCASE ASC,p.name COLLATE NOCASE ASC
+      LIMIT ? OFFSET ?`).bind(limit, offset).all<any>(),
+    c.env.DB.prepare(`SELECT COUNT(*) total FROM products p JOIN categories cat ON cat.id=p.category_id
+      WHERE p.status='inactive' AND p.product_type='prepaid' AND (p.provider_sku IS NULL OR TRIM(p.provider_sku)='')
+        AND cat.status='active'
+        AND NOT EXISTS (SELECT 1 FROM otomax_product_mappings m WHERE m.product_id=p.id)`).first<any>()
+  ]);
+  return c.json({ items: rows.results || [], total: Number(total?.total || 0), limit, offset });
+});
+
+router.post('/products/import-pricelist', async c => {
+  if (!(await canManage(c))) return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengimpor harga Otomax.' }, 403);
+  const body = await c.req.json<any>().catch(() => ({}));
+  const items = Array.isArray(body.items) ? body.items : [];
+  const apply = body.apply === true;
+  if (!items.length || items.length > 500) return c.json({ error: 'Data pricelist harus berisi 1–500 baris.' }, 400);
+  type PriceImportItem = { row: number; sku: string; costPrice: number };
+  type PriceImportPreviewRow = {
+    row: number; sku: string; costPrice: number; matched: boolean;
+    previousCostPrice: number | null; sellingPrice: number | null; status: string | null;
+    marginWarning: boolean; mappingId: string | null;
+  };
+  const normalized: PriceImportItem[] = items.map((item: any, index: number): PriceImportItem => ({
+    row: index + 1, sku: String(item?.sku || '').trim(), costPrice: Number(item?.costPrice)
+  }));
+  const seen = new Set<string>(), duplicateRows = new Set<number>();
+  for (const item of normalized) { const key=item.sku.toUpperCase(); if(key && seen.has(key)) duplicateRows.add(item.row); if(key) seen.add(key); }
+  const invalid = normalized.filter(item => !/^[A-Za-z0-9._-]{1,100}$/.test(item.sku) || !Number.isSafeInteger(item.costPrice) || item.costPrice < 0 || duplicateRows.has(item.row));
+  if (invalid.length) return c.json({ error: 'Ada SKU/harga tidak valid atau SKU duplikat dalam file.', invalidRows: invalid.map(x => x.row) }, 400);
+  const skuList = [...new Set(normalized.map(x => x.sku))], placeholders = skuList.map(() => '?').join(',');
+  const found = await c.env.DB.prepare(`SELECT id,provider_sku,cost_price,selling_price,status FROM otomax_product_mappings WHERE provider_sku IN (${placeholders})`).bind(...skuList).all<any>();
+  const bySku = new Map((found.results || []).map((row: any) => [String(row.provider_sku).toUpperCase(), row]));
+  const rows: PriceImportPreviewRow[] = normalized.map((item: PriceImportItem): PriceImportPreviewRow => {
+    const mapping: any = bySku.get(item.sku.toUpperCase());
+    return {
+      row: item.row, sku: item.sku, costPrice: item.costPrice, matched: !!mapping,
+      previousCostPrice: mapping ? Number(mapping.cost_price) : null,
+      sellingPrice: mapping ? Number(mapping.selling_price) : null,
+      status: mapping?.status ? String(mapping.status) : null,
+      marginWarning: mapping ? item.costPrice > Number(mapping.selling_price) : false,
+      mappingId: mapping?.id ? String(mapping.id) : null
+    };
+  });
+  const matched=rows.filter(x=>x.matched), unmatched=rows.filter(x=>!x.matched);
+  if (!apply) return c.json({ok:true,preview:true,total:rows.length,matched:matched.length,unmatched:unmatched.length,marginWarnings:matched.filter(x=>x.marginWarning).length,rows});
+  if (!matched.length) return c.json({error:'Tidak ada SKU yang cocok dengan pemetaan OtomaX. Tidak ada harga yang diubah.',rows},409);
+  const now=new Date().toISOString(), actor=c.get('admin');
+  const statements=matched.map(item=>c.env.DB.prepare('UPDATE otomax_product_mappings SET cost_price=?,updated_at=? WHERE id=?').bind(item.costPrice,now,item.mappingId));
+  statements.push(c.env.DB.prepare('INSERT INTO admin_logs(id,admin_id,action,entity,entity_id,details,created_at) VALUES(?,?,?,?,?,?,?)').bind(crypto.randomUUID(),String(actor.id),'otomax.pricelist_imported','provider','otomax',JSON.stringify({imported:matched.length,unmatched:unmatched.length,marginWarnings:matched.filter(x=>x.marginWarning).length}),now));
+  await c.env.DB.batch(statements);
+  return c.json({ok:true,applied:true,updated:matched.length,unmatched:unmatched.length,marginWarnings:matched.filter(x=>x.marginWarning).length,unmatchedRows:unmatched,note:'Hanya harga modal yang diperbarui. Harga jual, SKU, status produk, dan katalog Digiflazz tidak diubah.'});
+});
+
 router.get('/products', async c => {
   const rows = await c.env.DB.prepare(`SELECT m.id,m.product_id,m.provider_sku,m.cost_price,m.selling_price,m.status,m.created_at,m.updated_at,
     p.name,p.brand,p.category_id,p.product_type,p.status product_status,cat.name category_name
@@ -211,10 +311,74 @@ router.delete('/products/:id', async c => {
 });
 
 
+router.post('/transaction/status', async c => {
+  const actor = c.get('admin');
+  if (!['Super Admin', 'Developer'].includes(String(actor?.role || '')))
+    return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengecek status transaksi Otomax.' }, 403);
+  const body = await c.req.json<any>().catch(() => ({}));
+  const refID = String(body.refID || '').trim();
+  if (!/^[A-Za-z0-9._-]{3,100}$/.test(refID))
+    return c.json({ error: 'REFID tidak valid. Gunakan REFID transaksi Otomax yang sudah pernah dikirim.' }, 400);
+  const config = await readConfig(c.env.DB);
+  if (!config.memberId || !config.authMode)
+    return c.json({ error: 'Member ID atau metode autentikasi Otomax belum lengkap.' }, 409);
+  const relayUrl = String(c.env.OTOMAX_RELAY_URL || '').trim();
+  const relaySecret = String(c.env.OTOMAX_RELAY_SECRET || '');
+  try {
+    const url = new URL(relayUrl);
+    if (url.protocol !== 'https:' || !url.pathname.endsWith('/otomax-relay.php') || url.search || url.hash || relaySecret.length < 32)
+      return c.json({ error: 'Konfigurasi relay Otomax belum valid.' }, 503);
+  } catch { return c.json({ error: 'Relay Otomax belum dikonfigurasi.' }, 503); }
+  const payload: Record<string,string> = {
+    apiCenter: validApiCenter(config.apiCenter), authMode: config.authMode,
+    memberID: config.memberId, refID
+  };
+  try {
+    if (config.authMode === 'sign' && config.signEncrypted) payload.sign = await decryptSecret(config.signEncrypted, c.env.SESSION_SECRET);
+    else if (config.authMode === 'pin_password' && config.pinEncrypted && config.passwordEncrypted) {
+      payload.pin = await decryptSecret(config.pinEncrypted, c.env.SESSION_SECRET);
+      payload.password = await decryptSecret(config.passwordEncrypted, c.env.SESSION_SECRET);
+    } else return c.json({ error: 'Kredensial Otomax belum lengkap.' }, 409);
+    const started = Date.now();
+    const response = await fetch(relayUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-NcPulsa-Otomax-Key': relaySecret },
+      body: JSON.stringify({ action: 'status', payload }),
+      signal: AbortSignal.timeout(30000)
+    });
+    const textBody = await response.text();
+    let relay: any;
+    try { relay = JSON.parse(textBody); } catch {
+      return c.json({ error: 'Respons relay status Otomax bukan JSON valid.', relayHttpStatus: response.status }, 502);
+    }
+    const providerStatus = Number(relay?.provider_http_status || 0);
+    const raw = String(relay?.raw || relay?.error || 'Respons status kosong').slice(0, 8000);
+    const duration = Date.now() - started;
+    await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
+      .bind(crypto.randomUUID(), 'otomax-api', 'transaction_status', refID, providerStatus || response.status,
+        JSON.stringify({ raw, relayError: relay?.error || null }).slice(0, 8000), duration, new Date().toISOString()).run();
+    if (!response.ok || relay?.ok !== true)
+      return c.json({ error: relay?.error || 'Relay gagal memeriksa status transaksi.', refID, relayHttpStatus: response.status, raw }, 502);
+    if (providerStatus < 200 || providerStatus >= 300)
+      return c.json({ error: 'IP Center menolak pemeriksaan status.', refID, providerHttpStatus: providerStatus, raw }, 502);
+    let parsed: any = { matched: false, status: 'unknown', message: 'Respons belum cocok dengan pola. Jangan anggap transaksi gagal; verifikasi di OtomaX.' };
+    const patterns = config.responsePatterns || [...DEFAULT_PATTERNS];
+    for (const item of [...patterns].filter(p => p.enabled).sort((a,b) => a.priority-b.priority)) {
+      const match = new RegExp(item.pattern, 'i').exec(raw);
+      if (match) { parsed = { matched: true, patternId: item.id, label: item.label, status: item.status, captures: match.groups || {} }; break; }
+    }
+    return c.json({ ok: true, refID, check: 1, providerHttpStatus: providerStatus, raw, parsed,
+      warning: parsed.status === 'unknown' ? 'Status belum dapat dipastikan. Jangan kirim ulang transaksi hanya karena respons belum dikenali.' : undefined });
+  } catch (error) {
+    return c.json({ error: error instanceof Error ? error.message : 'Gagal memeriksa status OtomaX.', refID }, 502);
+  }
+});
+
 router.post('/transaction/test', async c => {
   const actor = c.get('admin');
   if (!['Super Admin', 'Developer'].includes(String(actor?.role || ''))) return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengirim tes transaksi Otomax.' }, 403);
   const body = await c.req.json<any>().catch(() => ({}));
+  if (body.acknowledgeRisk !== true) return c.json({ error: 'Persetujuan risiko wajib dikirim dari server sebelum tes transaksi. Permintaan ini dapat menjadi transaksi sungguhan dan memotong saldo provider.' }, 400);
   const product = String(body.product || '').trim(), dest = String(body.dest || '').trim(), qty = String(body.qty ?? '1').trim(), refID = String(body.refID || '').trim();
   if (!/^[A-Za-z0-9._-]{1,100}$/.test(product) || !/^[A-Za-z0-9+._-]{3,80}$/.test(dest) || !/^[0-9]{1,8}$/.test(qty) || Number(qty) < 1 || !/^[A-Za-z0-9._-]{3,100}$/.test(refID))
     return c.json({ error: 'Kode produk, tujuan, qty, atau REFID tidak valid.' }, 400);

@@ -90,6 +90,25 @@ if ($action === 'transaction') {
         respond(400, ['ok' => false, 'error' => 'Invalid auth mode']);
     }
     $path = 'balance';
+} elseif ($action === 'status') {
+    $authMode = (string)($payload['authMode'] ?? '');
+    $params = [
+        'refID' => $clean('refID', 100),
+        'memberID' => $clean('memberID', 100),
+        'check' => '1',
+    ];
+    if (!preg_match('/^[A-Za-z0-9._-]{3,100}$/', $params['refID'])) {
+        respond(400, ['ok' => false, 'error' => 'Invalid REFID']);
+    }
+    if ($authMode === 'sign') {
+        $params['sign'] = $clean('sign', 512);
+    } elseif ($authMode === 'pin_password') {
+        $params['pin'] = $clean('pin', 128);
+        $params['password'] = $clean('password', 256);
+    } else {
+        respond(400, ['ok' => false, 'error' => 'Invalid auth mode']);
+    }
+    $path = 'trx';
 } else {
     respond(400, ['ok' => false, 'error' => 'Unsupported action']);
 }
