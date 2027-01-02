@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { Component, useEffect, useState } from 'react';
+import type { ErrorInfo } from 'react';
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://ncpulsa-api.ncpulsa.workers.dev';
 type Pattern = { id: string; label: string; keyword?: string; pattern: string; example?: string; status: string; enabled: boolean; priority: number; replyTemplate?: string };
@@ -11,7 +12,7 @@ async function call(path: string, init: RequestInit = {}) {
   if (!response.ok) { const error:any = new Error(data.error || 'Permintaan gagal.'); error.details = data; throw error; }
   return data;
 }
-export default function OtomaxPanel({ view = 'connection' }: { view?: 'connection' | 'products' | 'patterns' | 'test' | 'balance' }) {
+function OtomaxPanelContent({ view = 'connection' }: { view?: 'connection' | 'products' | 'patterns' | 'test' | 'balance' }) {
   const [settings, setSettings] = useState<Settings|null>(null);
   const [providerStatus, setProviderStatus] = useState<any>(null);
   const [requestLogs, setRequestLogs] = useState<any[]>([]);
@@ -39,7 +40,7 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
   const [error, setError] = useState('');
   async function load() {
     setBusy(true); setError('');
-    try { const [data, productData, mappingData, statusData, logData] = await Promise.all([call('/api/provider/otomax/settings'), (async()=>{const all:ProductOption[]=[];for(let offset=0;offset<10000;offset+=100){const page=await call('/api/provider/otomax/products/available?limit=100&offset='+offset);const rows=page.items||[];all.push(...rows);if(rows.length<100)break;}return all;})(), call('/api/provider/otomax/products'), call('/api/provider/otomax/status'), call('/api/provider/otomax/logs?limit=20')]); setSettings(data); setProviderStatus(statusData); setRequestLogs(logData.items || []); setPatterns(data.responsePatterns || []); setProducts(productData); setMappings(mappingData.items || []); setForm(v => ({ ...v, apiCenter: data.apiCenter, authMode: data.authMode, enabled: data.enabled, pollIntervalSeconds: data.pollIntervalSeconds })); }
+    try { const [data, productData, mappingData, statusData, logData] = await Promise.all([call('/api/provider/otomax/settings'), (async()=>{const all:ProductOption[]=[];for(let offset=0;offset<10000;offset+=100){const page=await call('/api/provider/otomax/products/available?limit=100&offset='+offset);const rows=page.items||[];all.push(...rows);if(rows.length<100)break;}return all;})(), call('/api/provider/otomax/products'), call('/api/provider/otomax/status'), call('/api/provider/otomax/logs?limit=20')]); setSettings(data); setProviderStatus(statusData); setRequestLogs(logData.items || []); setPatterns(data.responsePatterns || []); setProducts(productData); setMappings(mappingData.items || []); setForm(v => ({ ...v, apiCenter: data.apiCenter, authMode: data.authMode, enabled: data.enabled === true || data.enabled === 1 || data.enabled === '1' || data.enabled === 'true', pollIntervalSeconds: data.pollIntervalSeconds })); }
     catch (e:any) { setError(e.message || 'Gagal memuat pengaturan Otomax.'); }
     finally { setBusy(false); }
   }
@@ -145,7 +146,7 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
         {form.authMode==='sign' ? <label>SIGN<input type="password" autoComplete="new-password" value={form.sign} onChange={e=>setForm({...form,sign:e.target.value})} placeholder={settings?.signConfigured?'Sudah tersimpan — isi hanya jika ingin mengganti':'Masukkan SIGN Otomax'}/></label> : <><label>PIN<input type="password" autoComplete="new-password" value={form.pin} onChange={e=>setForm({...form,pin:e.target.value})} placeholder={settings?.pinConfigured?'Sudah tersimpan — isi hanya jika ingin mengganti':'PIN SW Pulsa'}/></label><label>Password<input type="password" autoComplete="new-password" value={form.password} onChange={e=>setForm({...form,password:e.target.value})} placeholder={settings?.passwordConfigured?'Sudah tersimpan — isi hanya jika ingin mengganti':'Password SW Pulsa'}/></label></>}
         <label>Interval cek status (detik)<input type="number" min="30" max="300" value={form.pollIntervalSeconds} onChange={e=>setForm({...form,pollIntervalSeconds:Number(e.target.value)})}/></label>
       </div>
-      <section className={'otomax-connection-toggle '+(form.enabled?'is-enabled':'is-disabled')}><div className="otomax-connection-toggle-copy"><b>Aktifkan koneksi OtomaX</b><span>{form.enabled?'Koneksi akan diaktifkan setelah pengaturan disimpan.':'Koneksi OtomaX saat ini dinonaktifkan.'}</span></div><label className="otomax-switch" aria-label="Aktifkan koneksi OtomaX"><input type="checkbox" checked={form.enabled} onChange={e=>setForm({...form,enabled:e.target.checked})}/><span className="otomax-switch-track"/><span className="otomax-switch-state">{form.enabled?'AKTIF':'NONAKTIF'}</span></label></section>
+      <section className={'otomax-connection-toggle '+(form.enabled?'is-enabled':'is-disabled')}><div className="otomax-connection-toggle-copy"><b>Aktifkan koneksi OtomaX</b><span>{form.enabled?'Koneksi akan diaktifkan setelah pengaturan disimpan.':'Koneksi OtomaX saat ini dinonaktifkan.'}</span></div><label className="otomax-switch" aria-label="Aktifkan koneksi OtomaX"><input type="checkbox" checked={form.enabled} onChange={e=>setForm(current=>({...current,enabled:e.currentTarget.checked}))}/><span className="otomax-switch-track"/><span className="otomax-switch-state">{form.enabled?'AKTIF':'NONAKTIF'}</span></label></section>
       <p className="muted tiny">Gunakan hostname IP Center resmi provider: http://apirakan.com:9000/. Jangan mengganti dengan IP pengirim provider atau alamat IP lain tanpa instruksi resmi provider. Kredensial dienkripsi di server. Jangan kirim PIN, password, atau SIGN melalui chat. Interval awal minimal 30 detik untuk menghindari permintaan status terlalu sering.</p>
       <div className="actions"><button className="primary" disabled={busy} onClick={()=>void save()}>{busy?'Menyimpan…':'Simpan Pengaturan Otomax'}</button><button className="secondary" disabled={busy} onClick={()=>void load()}>Muat Ulang</button></div>
     </div>}
@@ -262,4 +263,42 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
     </div>}
     {view === 'connection' && <div className="panel"><h3>Catatan keamanan koneksi</h3><p className="muted tiny">Otomax yang diberikan menggunakan HTTP, bukan HTTPS. Walaupun akses dari Worker ke relay dapat memakai HTTPS, komunikasi relay menuju Otomax tetap tidak terenkripsi. Jika provider menolak akses, minta whitelist IPv4 publik OUTBOUND hosting yang statis. IP ini harus dikonfirmasi oleh penyedia hosting; jangan gunakan IP server masuk, IP lokal, atau IP Cloudflare. Log Cek Saldo menampilkan tahap dan detail koneksi tanpa membuka kredensial.</p></div>}
   </div>;
+}
+
+
+type OtomaxPanelProps = { view?: 'connection' | 'products' | 'patterns' | 'test' | 'balance' };
+type OtomaxPanelBoundaryState = { hasError: boolean; error: string };
+
+class OtomaxPanelBoundary extends Component<OtomaxPanelProps, OtomaxPanelBoundaryState> {
+  state: OtomaxPanelBoundaryState = { hasError: false, error: '' };
+
+  static getDerivedStateFromError(error: Error): OtomaxPanelBoundaryState {
+    return { hasError: true, error: error?.message || 'Kesalahan tidak diketahui.' };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('[NcPulsa] OtomaX panel render error:', error, info.componentStack);
+  }
+
+  componentDidUpdate(previousProps: OtomaxPanelProps) {
+    if (previousProps.view !== this.props.view && this.state.hasError) {
+      this.setState({ hasError: false, error: '' });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return <div className="panel otomax-render-error" role="alert">
+        <h3>Halaman OtomaX mengalami kesalahan tampilan</h3>
+        <p className="muted">Bagian OtomaX gagal dirender, tetapi halaman Admin Panel lainnya tetap dapat digunakan.</p>
+        <p className="alert error">Detail: {this.state.error}</p>
+        <button className="primary" type="button" onClick={() => this.setState({ hasError: false, error: '' })}>Coba Muat Ulang Halaman OtomaX</button>
+      </div>;
+    }
+    return <OtomaxPanelContent view={this.props.view} />;
+  }
+}
+
+export default function OtomaxPanel(props: OtomaxPanelProps) {
+  return <OtomaxPanelBoundary view={props.view} />;
 }
