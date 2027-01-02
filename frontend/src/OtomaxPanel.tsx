@@ -104,7 +104,7 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
     try {
       const regex = new RegExp(item.pattern, 'i');
       const match = regex.exec(example);
-      const groupNames = [...item.pattern.matchAll(/\\(\\?<([A-Za-z_$][A-Za-z0-9_$]*)>/g)].map(x=>x[1]);
+      const groupNames = [...item.pattern.matchAll(/\(\?<([A-Za-z_$][A-Za-z0-9_$]*)>/g)].map(x=>x[1]);
       setReviewResult({
         valid:true, matched:!!match, groups:groupNames, missing:[],
         captures:match?.groups || null, match:match?.[0] || null,
