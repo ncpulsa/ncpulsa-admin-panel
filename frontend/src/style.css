@@ -1901,15 +1901,23 @@ label{
 @media(max-width:640px){.otomax-serpul-item{padding:12px}.otomax-serpul-footer{grid-template-columns:1fr}.otomax-serpul-label textarea{font-size:11px}}
 
 /* OtomaX mobile status summary: prevent technical keys from forcing a wide table. */
-.otomax-status-panel{min-width:0;overflow:hidden}
-.otomax-status-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.otomax-connection-head{align-items:flex-start!important}
+.otomax-connection-head>div{min-width:0}
+.otomax-connection-head p{max-width:680px}
+.otomax-status-panel{display:grid;gap:12px;min-width:0;margin:0 0 18px;padding:14px;border:1px solid #e0e9ee;border-radius:13px;background:#f7fafb}
+.otomax-status-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.otomax-status-summary-item{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:12px 14px;border:1px solid #e0e9ee;border-radius:10px;background:#fff}
+.otomax-status-summary-item span{color:#607583;font-size:12px;font-weight:600}
+.otomax-status-summary-item strong{flex:0 0 auto;font-size:12px}
+.otomax-status-summary-item .is-ready{color:#16804f}
+.otomax-status-summary-item .is-missing{color:#a56a13}
 .otomax-status-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .otomax-status-check{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:10px 11px;border:1px solid #e1ebef;border-radius:9px;background:#fff;color:#476174;font-size:12px}
 .otomax-status-check span{min-width:0;overflow-wrap:anywhere;text-transform:capitalize}
 .otomax-status-check strong{flex:0 0 auto;font-size:11px}
 .otomax-status-check .is-ready{color:#16804f}
 .otomax-status-check .is-missing{color:#a56a13}
-@media(max-width:640px){.otomax-status-checks{grid-template-columns:1fr}.otomax-status-check{padding:9px 10px}.otomax-status-heading{align-items:flex-start}}
+@media(max-width:640px){.otomax-status-summary,.otomax-status-checks{grid-template-columns:1fr}.otomax-status-summary-item{padding:11px 12px}.otomax-status-check{padding:9px 10px}}
 
 /* Serpul-style response pattern editor: status groups and distinct white/black columns. */
 .otomax-serpul-guide{display:grid;gap:5px;padding:13px 15px;margin:14px 0;border:1px solid #d9e7e9;border-left:4px solid #1596a2;border-radius:9px;background:#f4fafb;color:#294b57;font-size:12px}
