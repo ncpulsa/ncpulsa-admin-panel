@@ -58,7 +58,9 @@ function validatePatterns(value: unknown) {
       throw new Error('Pola respons memiliki ID, label, regex, status, atau prioritas yang tidak valid.');
     try { new RegExp(pattern, 'i'); } catch { throw new Error('Regex tidak valid pada pola: ' + label); }
     const replyTemplate = String(item?.replyTemplate || '').slice(0, 240);
-    return { id, label, pattern, status, enabled: item?.enabled !== false, priority, replyTemplate };
+    const keyword = String(item?.keyword || '').trim().slice(0, 80);
+    const example = String(item?.example || '').slice(0, 1000);
+    return { id, label, keyword, pattern, example, status, enabled: item?.enabled !== false, priority, replyTemplate };
   });
 }
 router.get('/settings', async c => {
