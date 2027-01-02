@@ -15,16 +15,13 @@ private val catalogOperators = listOf(
     CatalogOperator("Smartfren", listOf("smartfren"))
 )
 
-private fun normalizeOperatorText(value: String): String =
-    value.lowercase().replace(Regex("[^a-z0-9]"), " ")
-
 private fun operatorsMentioned(value: String): Set<String> {
-    val normalized = normalizeOperatorText(value)
+    val normalized = value.lowercase()
     return catalogOperators.filter { operator ->
         operator.aliases.any { alias ->
-            val token = alias.lowercase().replace(Regex("[^a-z0-9]"), "")
+            val token = alias.lowercase()
             token.isNotBlank() && Regex(
-                "(^|\\s)" + Regex.escape(token) + "($|\\s)",
+                "(^|[^a-z0-9])" + Regex.escape(token) + "([^a-z0-9]|$)",
                 RegexOption.IGNORE_CASE
             ).containsMatchIn(normalized)
         }
