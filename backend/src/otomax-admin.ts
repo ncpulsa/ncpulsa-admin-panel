@@ -268,6 +268,69 @@ router.delete('/products/:id', async c => {
 });
 
 
+router.post('/transaction/status', async c => {
+  const actor = c.get('admin');
+  if (!['Super Admin', 'Developer'].includes(String(actor?.role || '')))
+    return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengecek status transaksi Otomax.' }, 403);
+  const body = await c.req.json<any>().catch(() => ({}));
+  const refID = String(body.refID || '').trim();
+  if (!/^[A-Za-z0-9._-]{3,100}$/.test(refID))
+    return c.json({ error: 'REFID tidak valid. Gunakan REFID transaksi Otomax yang sudah pernah dikirim.' }, 400);
+  const config = await readConfig(c.env.DB);
+  if (!config.memberId || !config.authMode)
+    return c.json({ error: 'Member ID atau metode autentikasi Otomax belum lengkap.' }, 409);
+  const relayUrl = String(c.env.OTOMAX_RELAY_URL || '').trim();
+  const relaySecret = String(c.env.OTOMAX_RELAY_SECRET || '');
+  try {
+    const url = new URL(relayUrl);
+    if (url.protocol !== 'https:' || !url.pathname.endsWith('/otomax-relay.php') || url.search || url.hash || relaySecret.length < 32)
+      return c.json({ error: 'Konfigurasi relay Otomax belum valid.' }, 503);
+  } catch { return c.json({ error: 'Relay Otomax belum dikonfigurasi.' }, 503); }
+  const payload: Record<string,string> = {
+    apiCenter: validApiCenter(config.apiCenter), authMode: config.authMode,
+    memberID: config.memberId, refID
+  };
+  try {
+    if (config.authMode === 'sign' && config.signEncrypted) payload.sign = await decryptSecret(config.signEncrypted, c.env.SESSION_SECRET);
+    else if (config.authMode === 'pin_password' && config.pinEncrypted && config.passwordEncrypted) {
+      payload.pin = await decryptSecret(config.pinEncrypted, c.env.SESSION_SECRET);
+      payload.password = await decryptSecret(config.passwordEncrypted, c.env.SESSION_SECRET);
+    } else return c.json({ error: 'Kredensial Otomax belum lengkap.' }, 409);
+    const started = Date.now();
+    const response = await fetch(relayUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-NcPulsa-Otomax-Key': relaySecret },
+      body: JSON.stringify({ action: 'status', payload }),
+      signal: AbortSignal.timeout(30000)
+    });
+    const textBody = await response.text();
+    let relay: any;
+    try { relay = JSON.parse(textBody); } catch {
+      return c.json({ error: 'Respons relay status Otomax bukan JSON valid.', relayHttpStatus: response.status }, 502);
+    }
+    const providerStatus = Number(relay?.provider_http_status || 0);
+    const raw = String(relay?.raw || relay?.error || 'Respons status kosong').slice(0, 8000);
+    const duration = Date.now() - started;
+    await c.env.DB.prepare('INSERT INTO provider_request_logs(id,provider,mode,request_ref,http_status,response_body,duration_ms,created_at) VALUES(?,?,?,?,?,?,?,?)')
+      .bind(crypto.randomUUID(), 'otomax-api', 'transaction_status', refID, providerStatus || response.status,
+        JSON.stringify({ raw, relayError: relay?.error || null }).slice(0, 8000), duration, new Date().toISOString()).run();
+    if (!response.ok || relay?.ok !== true)
+      return c.json({ error: relay?.error || 'Relay gagal memeriksa status transaksi.', refID, relayHttpStatus: response.status, raw }, 502);
+    if (providerStatus < 200 || providerStatus >= 300)
+      return c.json({ error: 'IP Center menolak pemeriksaan status.', refID, providerHttpStatus: providerStatus, raw }, 502);
+    let parsed: any = { matched: false, status: 'unknown', message: 'Respons belum cocok dengan pola. Jangan anggap transaksi gagal; verifikasi di OtomaX.' };
+    const patterns = config.responsePatterns || [...DEFAULT_PATTERNS];
+    for (const item of [...patterns].filter(p => p.enabled).sort((a,b) => a.priority-b.priority)) {
+      const match = new RegExp(item.pattern, 'i').exec(raw);
+      if (match) { parsed = { matched: true, patternId: item.id, label: item.label, status: item.status, captures: match.groups || {} }; break; }
+    }
+    return c.json({ ok: true, refID, check: 1, providerHttpStatus: providerStatus, raw, parsed,
+      warning: parsed.status === 'unknown' ? 'Status belum dapat dipastikan. Jangan kirim ulang transaksi hanya karena respons belum dikenali.' : undefined });
+  } catch (error) {
+    return c.json({ error: error instanceof Error ? error.message : 'Gagal memeriksa status OtomaX.', refID }, 502);
+  }
+});
+
 router.post('/transaction/test', async c => {
   const actor = c.get('admin');
   if (!['Super Admin', 'Developer'].includes(String(actor?.role || ''))) return c.json({ error: 'Hanya Super Admin atau Developer yang dapat mengirim tes transaksi Otomax.' }, 403);
