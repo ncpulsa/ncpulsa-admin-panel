@@ -63,7 +63,7 @@ export default function OtomaxPanel({ view = 'connection' }: { view?: 'connectio
     setTransactionResult(null); setError('');
     if (!testAcknowledged) { setError('Centang persetujuan risiko sebelum mengirim tes transaksi.'); return; }
     setBusy(true);
-    try { setTransactionResult(await call('/api/provider/otomax/transaction/test', { method:'POST', body:JSON.stringify(transactionForm) })); }
+    try { setTransactionResult(await call('/api/provider/otomax/transaction/test', { method:'POST', body:JSON.stringify({ ...transactionForm, acknowledgeRisk: true }) })); }
     catch(e:any) { setError(e.message || 'Tes transaksi Otomax gagal.'); }
     finally { setBusy(false); }
   }
