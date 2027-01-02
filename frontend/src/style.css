@@ -1959,3 +1959,54 @@ label{
  .otomax-switch-state{min-width:56px;font-size:9px}
 }
 @media(prefers-reduced-motion:reduce){.otomax-connection-toggle,.otomax-switch-track,.otomax-switch-track:after{transition:none}}
+
+
+/* v1.3.10: native button-based accessible OtomaX switch; no hidden checkbox. */
+.otomax-switch-control{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  flex:0 0 auto!important;
+  width:52px!important;
+  min-width:52px!important;
+  height:32px!important;
+  min-height:32px!important;
+  padding:2px!important;
+  border:0!important;
+  border-radius:999px!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.otomax-switch-control:focus-visible{
+  outline:3px solid rgba(23,162,184,.3)!important;
+  outline-offset:3px!important;
+}
+.otomax-switch-control:disabled{opacity:.55;cursor:not-allowed}
+.otomax-switch-track{
+  display:flex;
+  align-items:center;
+  width:48px;
+  height:27px;
+  padding:3px;
+  box-sizing:border-box;
+  border-radius:999px;
+  background:#b7c3cc;
+  transition:background .18s ease;
+}
+.otomax-switch-track:after{content:none!important}
+.otomax-switch-thumb{
+  display:block;
+  width:21px;
+  height:21px;
+  flex:0 0 21px;
+  border-radius:50%;
+  background:#fff;
+  box-shadow:0 1px 4px rgba(20,40,55,.2);
+  transform:translateX(0);
+  transition:transform .18s ease;
+}
+.otomax-connection-toggle.is-enabled .otomax-switch-track{background:#159a78}
+.otomax-connection-toggle.is-enabled .otomax-switch-thumb{transform:translateX(21px)}
+@media(prefers-reduced-motion:reduce){.otomax-switch-track,.otomax-switch-thumb{transition:none}}
