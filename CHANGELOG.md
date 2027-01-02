@@ -1,3 +1,14 @@
+## [1.3.7] — Perlindungan Render Halaman Koneksi OtomaX
+- **Tanggal:** 2027-01-02 (Asia/Jakarta)
+- **Diperbaiki:** Pembaruan state sakelar koneksi memakai updater fungsional dan nilai status dari API dinormalisasi menjadi boolean.
+- **Perlindungan:** Error render pada komponen OtomaX ditangkap secara lokal agar tidak membuat seluruh Admin Panel menjadi layar putih; halaman menampilkan detail error dan tombol coba ulang.
+- **Fitur lama dipertahankan:** Pengaturan koneksi, penyimpanan konfigurasi, kredensial tersimpan, pola respons, pemetaan produk, cek saldo, log, dan tes transaksi tetap menggunakan alur yang ada.
+- **Pengujian:** Menunggu build/typecheck, version guard, security audit, dan pemeriksaan regresi CI. Uji perangkat nyata belum dilakukan.
+- **Commit / PR:** Branch `fix/otomax-switch-blank-screen-v1.3.7`; PR dicatat setelah dibuat.
+- **Sinkronisasi:** Dikembangkan di `ncpulsa`; sinkronisasi ke `Ro0TN3T/main` menunggu CI dan merge.
+- **Deploy:** Belum. Tidak ada perubahan Worker, D1, secrets, relay, kredensial, atau transaksi.
+- **Risiko/rollback:** Perubahan frontend saja; rollback dengan mengembalikan OtomaxPanel.tsx, package.json, dan changelog ke versi sebelumnya.
+
 ## [1.3.6] — Penyempurnaan Popup Pola Respon & Koneksi OtomaX
 - **Tanggal:** 2027-01-02 (Asia/Jakarta)
 - **Fitur baru:** Form **Tambah Pola Respon** dibuka dalam popup terpisah; tersedia **Preview / Review Respon** dalam dialog yang menampilkan validasi regex, template JSON, dan hasil capture jika contoh cocok.
